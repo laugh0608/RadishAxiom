@@ -1,6 +1,6 @@
 # G0 第二批样盘封盘入口
 
-2026-11-29，以 `050b4c8` 为基线，完成 `storage-02` 的离线实现。macOS `26A434`、arm64 宿主上，两次独立构建得到相同的三个签名制品和构建清单。新入口仅在制备实例成功退出后接受分配量低于逻辑长度的原件。首次可写交接、封盘副本和读回仍要求满分配。七个文件已完成本机受保护交付，随后单次制备成功封盘。 [构建清单](2026-11-29-ax-b01-g0-storage-02-entry.json) · [分配实验及计算依据](2026-11-29-ax-b01-g0-storage-allocation.md)
+2026-11-29，以 `050b4c8` 为基线，完成 `storage-02` 的离线实现。macOS `26A434`、arm64 宿主上，两次独立构建得到相同的三个签名制品和构建清单。新入口仅在制备实例成功退出后接受分配量低于逻辑长度的原件。首次可写交接、封盘副本和读回仍要求满分配。七个文件已完成本机受保护交付，随后分别完成一次制备封盘和一次新实例只读挂载。 [构建清单](2026-11-29-ax-b01-g0-storage-02-entry.json) · [分配实验及计算依据](2026-11-29-ax-b01-g0-storage-allocation.md)
 
 ## 制备与读回
 
@@ -23,7 +23,7 @@
 
 两次构建分别使用 `.tmp/g0-storage-02-entry-a/` 和 `.tmp/g0-storage-02-entry-b/`，均使用 Go 1.26.7 和 Xcode `27B52`。三个制品逐字节一致，并在错误参数下返回各自的预期拒绝。另四个启动输入沿用原摘要。七个文件的长度、摘要和预定权限已与交付脚本逐项比对。四个可执行文件通过严格签名检查，只有两个 VM 程序带虚拟化 entitlement。构建清单的 SHA-256 为 `6f0da1e78b1a258142300fe2311a2a2b5291bbf974c063eb258685b528bf549a`。 [构建入口](../../scripts/cvc5-build-support/g0-storage/host/build_entry.py) · [交付脚本](../../scripts/cvc5-build-support/g0-storage/host/deliver_storage.sh)
 
-九项入口测试带竞态检查连续三轮通过，`go vet` 通过。256 KiB 合成原件释放全零区后只分配 192 KiB，实际封盘复制函数产生 256 KiB 满分配副本，重读摘要与预期相同。同内容的稀疏副本、复制期间被改写的原件、短写、模拟空间不足、交接字段及检查回执不符均按预期被拒绝。实例循环的五种模拟情形通过。真实 VM、来宾空间硬限及独立终止仍待相应批次验收。 [分配对照](../../scripts/cvc5-build-support/g0-storage/host/entry/allocation_review_darwin_test.go) · [入口负例](../../scripts/cvc5-build-support/g0-storage/host/entry/files_darwin_test.go)
+九项入口测试带竞态检查连续三轮通过，`go vet` 通过。256 KiB 合成原件释放全零区后只分配 192 KiB，实际封盘复制函数产生 256 KiB 满分配副本，重读摘要与预期相同。同内容的稀疏副本、复制期间被改写的原件、短写、模拟空间不足、交接字段及检查回执不符均按预期被拒绝。实例循环的五种模拟情形通过。真实制备和读回实例的结果见末节。块与 inode 写入硬限、耗尽后留证及失联时的独立终止仍待验收。 [分配对照](../../scripts/cvc5-build-support/g0-storage/host/entry/allocation_review_darwin_test.go) · [入口负例](../../scripts/cvc5-build-support/g0-storage/host/entry/files_darwin_test.go)
 
 在仓库根目录，以已核对的本机构建工具运行以下命令。构建输出须为 `.tmp/` 下尚不存在的目录。
 
@@ -48,7 +48,7 @@ python3 -B -m unittest discover -s scripts/cvc5-build-support/g0-storage/host -p
 | 核对项 | 交付后的结果 |
 | --- | --- |
 | 制品 | 管理员逐件核对长度、SHA-256、单链接、`root:wheel`、权限及 ACL，四个可执行文件通过严格签名核验。调度入口为 `0500`，所在目录为 `0700`。普通账户再次读取六个 `boot/` 文件并复算摘要，复核三个可执行文件的签名和 entitlement，只有两个 VM 程序带虚拟化权限 |
-| 空间 | 七件制品逻辑长度共 48,313,582 bytes。管理员在目标卷上逐件读取 `st_blocks`，共 94,392 个 512 字节单位，即 **48,328,704 bytes**，与工作区核算一致。未来两批并存的 837.11 MiB 仍包含旧批估算及尚待创建的样盘 |
+| 空间 | 七件制品逻辑长度共 48,313,582 bytes。管理员在目标卷上逐件读取 `st_blocks`，共 94,392 个 512 字节单位，即 **48,328,704 bytes**，与工作区核算一致。837.11 MiB 为交付时的两批并存估算，其中包含旧批留存和当时尚待创建的新样盘 |
 | 运行现场 | 管理员核对 `staging/`、`sealed/`、`records/` 均为空且为 `root:wheel 0711`。普通账户复核根目录与五个子目录的权限和 ACL，并确认两个角色均无登记、原件和封盘路径尚未创建。首批失败现场保留 |
 
 原始系统输出位于 `.tmp/g0-storage-02-delivery-20261129/receipt.txt`，1,854 bytes，SHA-256 为 `1df600308b81ab054b38a36927ae5d2e45b36a97ef0979941aaa8933ed37b049`。仓内回执仅将传输行结束符统一为 LF，保留全部 21 行，包括七个文件的分配量。

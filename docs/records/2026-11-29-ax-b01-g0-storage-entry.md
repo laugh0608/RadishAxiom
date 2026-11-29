@@ -1,6 +1,6 @@
 # G0 样盘一次性宿主入口
 
-2026-11-29，基线 `508b19b`。已构建并离线核对三个 Darwin arm64 制品。在模拟实例中，宿主能区分主动关机、其他实例的回调、框架错误和强停。在宿主临时文件中，封盘后经旧写句柄修改原件，独立 inode 上的副本保持原字节。随后七个文件已完成本机受保护交付。专用身份带盘启动和实际样盘读回待验收。 [启动输入](2026-11-29-ax-b01-g0-storage-inputs.md) · [源文件与制品摘要](2026-11-29-ax-b01-g0-storage-entry.json)
+2026-11-29，基线 `508b19b`。已构建并离线核对三个 Darwin arm64 制品。在模拟实例中，宿主能区分主动关机、其他实例的回调、框架错误和强停。在宿主临时文件中，封盘后经旧写句柄修改原件，独立 inode 上的副本保持原字节。随后七个文件已完成本机受保护交付。本记录按首批交付时点列出实现与检查，后续制备结果见末节。 [启动输入](2026-11-29-ax-b01-g0-storage-inputs.md) · [源文件与制品摘要](2026-11-29-ax-b01-g0-storage-entry.json)
 
 ## 制品与保护路径
 
@@ -30,9 +30,9 @@
 - 使用 Xcode `27B52` 和 Go `1.26.7`，从两份已核对的启动包分别冷构建。最终 `.tmp/g0-storage-entry-20261129-f/` 与 `.tmp/g0-storage-entry-20261129-g/` 中三个签名制品和清单逐字节相同。清单 SHA-256 为 `368f093e1501a9bd36bb1458cf938d24787660d79924f9dad1918c201fc72451`。核过签名、entitlement 和实际参数拒绝。原有两个仅校验配置的可执行文件重新构建后也与上批逐字节相同。 [离线构建入口](../../scripts/cvc5-build-support/g0-storage/host/build_entry.py)
 - 普通用户的五项 Go 用例覆盖并发及重复领取、进行中或失败的交接、实际文件分配与长度、链接拒绝、另建 inode、原件旧写句柄、原子发布冲突、输出上限与继承 FD。一次测试发现 Darwin 的 `/dev/fd` 枚举会包含无效描述符，现按名称枚举并将打开的额外描述符标记为 exec 时关闭。 [宿主文件测试](../../scripts/cvc5-build-support/g0-storage/host/entry/files_darwin_test.go)
 - 同一采集循环在五个模拟场景下分别验证正常关机、其他对象的停止回调、框架错误、取消强停和超长串行帧，逐案检查返回值和原始输出。样盘布局与来宾回执回归通过，旧无盘入口的 13 项测试也通过。新增 Go 模块通过静态分析和竞态检测。早期调度制品虽通过签名检查，因缺少 Mach-O 的 `LC_UUID` 被 dyld 拒绝加载。最终构建保留 UUID，并要求实际返回预期的参数错误。 [生命周期测试](../../scripts/cvc5-build-support/g0-storage/host/test_storage_vm.py)
-- 本批三个调度源文件合计 655 行，新增的实例循环文件 117 行，分别负责文件与身份检查、进程调度与封盘、实例判定。磁盘检查工具与来宾输入复用上批。没有可核准的人日账。离线评审提出先由所有者确认向新目录交付七个固定文件，核对摘要、权限、签名及空的运行目录。预计占用约 48.3 MB，耗时数十秒。交付撤销范围为本批七个具名文件和空目录。真实制备及随后带盘读回各待单独授权，实际运行失败保留现场。 [当前顺位](../status/current.md#接下来的事项)
+- 本批三个调度源文件合计 655 行，新增的实例循环文件 117 行，分别负责文件与身份检查、进程调度与封盘、实例判定。磁盘检查工具与来宾输入复用上批。没有可核准的人日账。离线评审提出先由所有者确认向新目录交付七个固定文件，核对摘要、权限、签名及空的运行目录。预计占用约 48.3 MB，耗时数十秒。交付撤销范围为本批七个具名文件和空目录。交付时，真实制备及随后带盘读回各待单独授权，实际运行失败保留现场。
 
-以下离线复核命令从仓库根运行。构建目标须是仓库 `.tmp/` 中的新目录。
+复核首批制品时，使用提交 `c3f83ba` 的源码树，并对照首批构建清单中的九个源文件摘要。以下命令从该版本的仓库根运行，构建目标须为其 `.tmp/` 下的新目录。自 `b0700f2` 起，同名构建脚本生成的是 `storage-02` 入口。 [首批构建清单](2026-11-29-ax-b01-g0-storage-entry.json) · [第二批入口](2026-11-29-ax-b01-g0-storage-02-entry.md)
 
 ```sh
 python3 -B scripts/cvc5-build-support/g0-storage/host/build_entry.py \
@@ -45,7 +45,7 @@ env GOROOT=/Users/luobo/.local/share/mise/installs/go/1.26.7 GO111MODULE=off \
 
 ## 本机受保护交付结果
 
-2026-11-29，代码基线 `c3f83ba`。所有者确认本批只交付和核对。一次 macOS 系统认证后，交付进程在 `/private/var/db/radishaxiom/ax-b01-g0/storage-01/` 独占创建批次目录，退出码为 0。七个文件共 **48,297,150 bytes**，已保留供后续单次制备与读回使用。 [交付回执](2026-11-29-ax-b01-g0-storage-delivery.txt) · [交付脚本](../../scripts/cvc5-build-support/g0-storage/host/deliver_storage.sh)
+2026-11-29，代码基线 `c3f83ba`。所有者确认本批只交付和核对。一次 macOS 系统认证后，交付进程在 `/private/var/db/radishaxiom/ax-b01-g0/storage-01/` 独占创建批次目录，退出码为 0。七个文件共 **48,297,150 bytes**。首批交付脚本可用 `git show bc60f0e:scripts/cvc5-build-support/g0-storage/host/deliver_storage.sh` 读取，摘要见下文。 [交付回执](2026-11-29-ax-b01-g0-storage-delivery.txt)
 
 | 核对范围 | 实际观察 |
 | --- | --- |
@@ -55,4 +55,4 @@ env GOROOT=/Users/luobo/.local/share/mise/installs/go/1.26.7 GO111MODULE=off \
 
 认证执行前按 SHA-256 `7b7a40eab4f68b59d684e09a1ab2c6838ddb82a2d97102515ab24025cad3c9e8` 核对了实际传入系统 shell 的脚本文本。原始回执位于 `.tmp/g0-storage-delivery-20261129/receipt.txt`，共 1,124 bytes，SHA-256 为 `aedf326d03c4b5c4dcb0b7a740bd7e9dc1ab1bdd9313f28476ecf112c123772e`。仓内回执移除了传输层末尾的一个空行，错误输出为空。
 
-下一次需单独确认调用 `entry/storage-once prepare` **一次**。该动作会创建 256 MiB 原件，启动一个 512 MiB 制备 VM。只有成功回执、同一实例主动停止、EOF、子进程退出和整盘核对齐备，才发布另一份 256 MiB 只读副本及 `prepare.ok`。登记后本角色外层上限为 211 秒。失败保留登记、原件及已写出的回执。真实读回在取得制备结果后另行确认。 [当前顺位](../status/current.md#接下来的事项)
+首批交付后获准调用了一次 `entry/storage-once prepare`。来宾主动关机且子进程退出 0。宿主因原件实际分配不足 256 MiB 拒绝封盘，留下 `prepare.failed` 和空的 `sealed/work.pending`。首批现场保留，读回条件未满足。后续成功读回来自独立的第二批 `storage-02`。 [首批制备回执](2026-11-29-ax-b01-g0-storage-prepare.md) · [第二批读回结果](2026-11-29-ax-b01-g0-storage-02-read.md)
