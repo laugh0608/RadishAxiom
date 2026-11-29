@@ -1,0 +1,14 @@
+host=26A434 arm64
+identity=_raxcg0 uid=850 gid=850 shell=/usr/bin/false admin=no
+file=boot/Image bytes=36306944 sha256=a2cecb9b6fdbd83e87bd43c8040de67300d5b8dde1fc50c34714faa272888f17 mode=444
+file=boot/prepare.cpio.gz bytes=3267482 sha256=d8704df0674fde4cc73e98c287a8cf842b18b57df7c038840e3b327c0ad9563e mode=444
+file=boot/read.cpio.gz bytes=2544004 sha256=8a3c07386dc5f336b6d48f2a105d12b1e4b183e18d7d3d838c098ac92ead33de mode=444
+file=boot/storage-inspect bytes=3644096 sha256=5f431adc791816680b3829bc73547a4d8f7b5de503acbabc2b842f8b53460b95 mode=555
+file=boot/vm-prepare bytes=78800 sha256=acb0d5eb0389e570ef088ef6eff8b66a13f98c476963790590ec6e244e8461c2 mode=555
+file=boot/vm-read bytes=78752 sha256=7731728f1e7676bdceae8d180406889ba2ec77667bca94d405d78e8935c42fa3 mode=555
+file=entry/storage-once bytes=2377072 sha256=f50684413dde8f914e96e1c8ee41d1aa777b0c8c80b36a1e2937511d9db244d9 mode=500
+empty=staging owner=0:0 mode=711
+empty=sealed owner=0:0 mode=711
+empty=records owner=0:0 mode=711
+batch=/private/var/db/radishaxiom/ax-b01-g0/storage-01 files=7 bytes=48297150 owner=0:0 acl=none signatures=4
+delivery=verified
