@@ -1,6 +1,6 @@
 # RadishAxiom 当前状态
 
-更新日期：2026-11-29（AX-B01 G0 宿主身份与路径预检通过）
+更新日期：2026-11-29（AX-B01 G0 首启入口已交付）
 
 用途：供日常协作者读取现状、顺位、停止线和验证入口。整体目标见[开发计划](../development-plan.md)，归属与任务来源见[能力专题地图](../topics.md)；历史流水见[整理前快照](../records/status-before-planning-alignment-2026-11-01.md)与[早期归档](../records/status-through-2026-09-03.md)。
 
@@ -15,7 +15,7 @@
 | 语义与 IR | P1 / P2 内部组件已有本机证据；不等于完整生产阶段或 Evidence v0.2 | [语义与义务来源](../topics.md#semantics-ir) |
 | 验证管线 | 限定 P3、P4-A / B 与紧凑表示已有组件证据，AX-B01 P5 已完成限定本机生产接受。真实 solver、P6 和完整 P0–P9 仍待验收 | [管线与反例来源](../topics.md#verification-pipeline) |
 | Evidence / Checker | v0.1 有受限离线消费。v0.2 已完成合成 AX-B01 的 P1 / P2、S1–S3、P4-A、五类 P4-B、attestation 历史与消费策略、结论聚合和三类结构化中止验收。真实结果的独立验收、M1 和公共读取待完成 | [独立复核来源](../topics.md#independent-checker) |
-| 运行交付 | 诊断启动器完成 L3 构建与 L4 离线制品验收。G0 的专用身份与受保护路径预检通过，无盘首启待单独评审，L5 仍待精确执行环境验收 | [运行与交付来源](../topics.md#runtime-delivery) |
+| 运行交付 | 诊断启动器完成 L3 构建与 L4 离线制品验收。G0 的专用身份与受保护路径预检通过，首启入口已交付，一次无盘首启待单独授权，L5 仍待精确执行环境验收 | [运行与交付来源](../topics.md#runtime-delivery) |
 | 实验评估 | 三表示、两模型、四任务、72 个 trial bundle 已预注册；execution lock、完整装置、正式模型与收益未验收 | [实验来源](../topics.md#evaluation) |
 
 独立 checker 的产品制品与动态基线沿用历史记录。M1 的旧包已完成源码级核验，独立证明数为 0。合成 AX-B01 v0.2 完整包的五类精确归因已有独立验收。旧 v0.1 与首题以外的一般归因仍待复核。跨仓交接见[开发计划](../development-plan.md#独立-checker-语义验收与跨仓交接)，group 义务版本边界见 [ADR 0009](../adr/0009-axiom-evidence-v0-drift-and-migration.md)。
@@ -29,7 +29,7 @@
 | 顺位 | 必须继续 | 必要阻塞 / 结束条件 |
 | --- | --- | --- |
 | 1 | 合成 AX-B01 独立结果支持已验收 | 五类精确重放、历史 / 信任 / 结论及具名三类中止均已复核。实际 Evidence 仍须按同一摘要逐义务独立核对。 [验收记录](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核) |
-| 2 | 唯一待审候选 `cvc5 1.3.4 / USE_POLY=OFF` 的 C1 固定输入已限定接受 | L3 / L4 已交付。G0 原签名启动器在专用身份下预检退出 0，下一项为一次无盘首启评审。真实接线仍需 G0 资格，L5 仍需镜像及实际权限验收。 [C1 接受](../records/2026-11-22-cvc5-no-poly-c1-acceptance.md) · [G0 宿主验收结果](../records/2026-11-29-ax-b01-g0-credential-preflight.md#宿主验收结果) |
+| 2 | 唯一待审候选 `cvc5 1.3.4 / USE_POLY=OFF` 的 C1 固定输入已限定接受 | L3 / L4 已交付。G0 原签名启动器在专用身份下预检退出 0，受保护的首启入口已核定并保留，待所有者单独授权一次运行。真实接线仍需 G0 资格，L5 仍需镜像及实际权限验收。 [C1 接受](../records/2026-11-22-cvc5-no-poly-c1-acceptance.md) · [G0 宿主验收结果](../records/2026-11-29-ax-b01-g0-credential-preflight.md#宿主验收结果) |
 | 3 | 实际受限校准，再取得 AX-B01 全部结果 | 保持原容量及 128 MiB / 6 s；按 E0、E4–E6 和具体授权取真实结果。九项后端结果与四项结构类义务支持齐备后装配，独立核对精确目标、信任与同一 Evidence 摘要 |
 | 4 | P6–P9 与首个真实纵向闭环 | 提前登记 Node P7 的来源、宿主和硬资源缺口；P4/P5 真结果不足时 P6 继续 closed。correct 全链、两个 wrong、invalid、真实 timeout 与篡改/门控拒绝按原契约验收 |
 
@@ -97,9 +97,9 @@ G0 以证据不足结束，真实接线仍未放行。L1 / L2 的源绑定、报
 
 ### 接下来的事项
 
-#### 下一批：G0 无盘首启评审
+#### 下一批：G0 单次无盘首启待授权
 
-1. **单独评审一次无盘首启。** 本批入口仅执行路径预检，已清理。先核对首启执行入口如何以同一专用身份调用原签名制品，再由所有者授权固定配置的一次运行。按 1 vCPU、512 MiB 来宾内存和原 90 s 外层窗口核对单向回执、端口、只读挂载、cgroup 控制器与同一实例退出。回执缺失、异常或退出未确认时保留现场。私有盘块与 inode 硬限、写别名、失联时的独立整树终止仍须按 G0 矩阵验收。 [宿主预检回执](../records/2026-11-29-ax-b01-g0-credential-preflight.md#宿主验收结果) · [首启配置](../records/2026-11-22-ax-b01-g0-diskless-first-boot.md#单次启动参数) · [G0 真实资格矩阵](../query/solver-local-cvc5-control-plane-plan.md#a3--a4--a7--a8-真实负向矩阵)
+1. **由所有者决定是否授权一次无盘首启。** 受保护的 `run-entry/identity-run` 已完成交付核对，一次性登记尚未消耗。入口只接受无参数调用，降权为 `_raxcg0` 后以固定 `--run` 进入原签名启动器。按 1 vCPU、512 MiB 来宾内存和原 90 s 外层窗口核对单向回执、端口、只读挂载、cgroup 控制器与同一实例退出。回执缺失、异常或退出未确认时保留现场。私有盘块与 inode 硬限、写别名、失联时的独立整树终止仍须按 G0 矩阵验收。 [首启入口交付](../records/2026-11-29-ax-b01-g0-first-boot-entry.md) · [首启配置](../records/2026-11-22-ax-b01-g0-diskless-first-boot.md#单次启动参数) · [G0 真实资格矩阵](../query/solver-local-cvc5-control-plane-plan.md#a3--a4--a7--a8-真实负向矩阵)
 2. **继续核对 L5 和 solver 的前置条件。** L5 复用现有 L4 只读交付，就固定镜像接受、实际权限、proc / seccomp、bind 写别名和清理范围给出结论。solver 路线沿唯一无 Poly 候选推进。环境资格和执行授权齐备后，依 C3 至 E6 的现有顺位取得九项实际后端结果，再恢复 M1。提前登记 P7 所需 Node 目标制品、宿主和硬限制缺口，P6 继续关闭。 [L5 运行前复核](../records/2026-11-22-linux-channel-g0-l5-preflight.md) · [solver 批次与停止线](../query/solver-cvc5-build-candidate-plan.md#批次占用授权与停止线)
 
 #### AX-B01 Evidence v0.2
