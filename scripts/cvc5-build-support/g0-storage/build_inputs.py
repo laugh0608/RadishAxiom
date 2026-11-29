@@ -88,19 +88,21 @@ def archive(entries):
         out.extend(b"\x00" * (-len(out) % 4))
     return gzip.compress(bytes(out), mtime=0)
 
-def host_config(tmp, output, role, bundle):
+def host_config(tmp, output, role, bundle, *, execution=False):
     data = first_boot.identity(bundle)
     header = Path(tmp) / "storage-pins.h"
     header.write_text(f'#define STORAGE_ROLE "{role}"\n#define STORAGE_RO {int(role == "read")}\n'
                       f'#define STORAGE_ARCHIVE "{bundle.name}"\n#define STORAGE_BYTES {data["bytes"]}\n'
                       f'#define STORAGE_SHA "{data["sha256"]}"\n#define KERNEL_SHA "{first_boot.IMAGE_SHA}"\n')
-    target = output / ("config-" + role)
+    kind = "vm" if execution else "config"
+    target = output / f"{kind}-{role}"
     first_boot.capture([first_boot.TOOLS / "clang", "-isysroot", first_boot.SDK, "-target", "arm64-apple-macos27.0",
                         "-fobjc-arc", "-O2", "-Wall", "-Wextra", "-Werror", "-I", tmp,
+                        *(["-DSTORAGE_EXECUTION=1"] if execution else []),
                         "-framework", "Foundation", "-framework", "Virtualization",
                         HERE / "host/storage_config.m", "-o", target])
     first_boot.capture(["/usr/bin/codesign", "--force", "--sign", "-", "--timestamp=none", "--options", "runtime",
-                        "--identifier", "org.radishaxiom.ax-b01.g0-storage-config-" + role,
+                        "--identifier", f"org.radishaxiom.ax-b01.g0-storage-{kind}-{role}",
                         "--entitlements", first_boot.HERE / "entitlements.plist", target])
     first_boot.capture(["/usr/bin/codesign", "--verify", "--strict", target])
     return first_boot.identity(target)

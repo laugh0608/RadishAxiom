@@ -1,4 +1,4 @@
-// Construct and read back the exact VZ device graph. This review tool has no VM start entry.
+// Both build variants construct and read back the same device graph before proceeding.
 #import <Foundation/Foundation.h>
 #import <Virtualization/Virtualization.h>
 #import <CommonCrypto/CommonDigest.h>
@@ -35,21 +35,36 @@ static void input(NSString *path, size_t size, NSString *sha) {
     require([hex isEqualToString:sha], @"boot input digest mismatch");
 }
 
+#ifdef STORAGE_EXECUTION
+#include "storage_run.h"
+#endif
+
 int main(int argc, const char **argv) {
     @autoreleasepool {
+#ifdef STORAGE_EXECUTION
+        require(argc == 1, @"storage worker accepts no arguments");
+        checkRunAuthority();
+        NSString *bundle = @STORAGE_ROOT "/boot";
+        (void)argv;
+#else
         require(argc == 3 && !strcmp(argv[1], "--review-bundle"), @"expected --review-bundle ABSOLUTE_DIRECTORY");
         NSString *bundle = [NSString stringWithUTF8String:argv[2]];
         require(bundle.isAbsolutePath, @"expected absolute bundle path");
+#endif
         NSURL *dir = [NSURL fileURLWithPath:bundle isDirectory:YES];
         NSURL *kernel = [dir URLByAppendingPathComponent:@"Image"];
         NSURL *initrd = [dir URLByAppendingPathComponent:@STORAGE_ARCHIVE];
         input(kernel.path, 36306944, @KERNEL_SHA);
         input(initrd.path, STORAGE_BYTES, @STORAGE_SHA);
 
+#ifdef STORAGE_EXECUTION
+        NSURL *fixture = [NSURL fileURLWithPath:@STORAGE_ROOT "/" STORAGE_DISK];
+#else
         // Only this 4 KiB synthetic, zero-filled test file may be opened for the API readback.
         // A protected execution path must pin the real 256 MiB file separately.
         NSURL *fixture = [dir URLByAppendingPathComponent:@"attachment-check.bin"];
         input(fixture.path, 4096, @"ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7");
+#endif
         NSError *err = nil;
         VZDiskImageStorageDeviceAttachment *a = [[VZDiskImageStorageDeviceAttachment alloc]
             initWithURL:fixture readOnly:STORAGE_RO cachingMode:VZDiskImageCachingModeUncached
@@ -99,9 +114,16 @@ int main(int argc, const char **argv) {
              config.graphicsDevices, config.keyboards, config.pointingDevices, config.usbControllers, config.customVirtioDevices])
             require(devices.count == 0, @"unexpected auxiliary device");
         BOOL valid = [config validateWithError:&err];
+#ifndef STORAGE_EXECUTION
         printf("role=%s data_disks=1 read_only=%d mac_to_guest=0 fixture_bytes=4096 validated=%d\n",
                STORAGE_ROLE, STORAGE_RO, (int)valid);
+#endif
         require(valid, [NSString stringWithFormat:@"%@ (%ld) %@", err.domain, (long)err.code, err.localizedDescription]);
+#ifdef STORAGE_EXECUTION
+        return runStorageVM(pipe, ^VZVirtualMachine *{
+            return [[VZVirtualMachine alloc] initWithConfiguration:config queue:dispatch_get_main_queue()];
+        });
+#endif
     }
     return 0;
 }
