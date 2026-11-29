@@ -1,5 +1,7 @@
 # AX-B01 G0 专用执行身份预检复核
 
+**本批最终结果**：在 macOS `26A434` 上，原签名启动器通过专用身份与受保护路径预检，退出 0。五个样本的成对读回、三个 boot 文件的防写、临时目录的清理均已复核。G0 的下一项是单独评审一次无盘首启。[宿主验收结果](#宿主验收结果)
+
 2026-11-29，在主仓 `867b716` 复核已部署的 Darwin 启动器。G0 本批沿用最多 0.5 人日的投入上限，出口为同一签名制品的 `--preflight-paths` 回执或具名阻塞。已有投入缺少完整工时账。[已有部署与回执](2026-11-22-ax-b01-g0-diskless-host-deployment.md) · [投入与停止条件](../query/solver-local-cvc5-control-plane-plan.md)
 
 ## 本机读回
@@ -71,3 +73,53 @@ os.execv("/usr/bin/sudo", ["sudo", "-u", "_raxcg0", "-g", "_raxcg0", "--", "/usr
 现有 sudo 入口已取得明确的负例。下一项决定是是否接受**同宿主、一次性、仅向专用账户降权的受保护入口**进入实现审阅。旧原生探针与其目录均归开发账户所有，实际检查的也是账户默认组；沿用其历史制品作为特权入口缺少所有权保护及本批验收。
 
 候选可复用现有专用账户、三个制品与上述非特权观察。新增成本在特权代码及交付路径的来源审查、描述符与环境交接、退出后的有效访问权限负例，以及更新时重新验收这些边界。接受候选需由所有者另行裁定；若可信交付和维护投入超出原 G0 上限，保留本次负例，暂停该运行线并重估宿主。实际资格仍要求专用进程只有允许的组、有效权限检查符合边界、原签名制品完整预检退出 0。G0 保持 `evidence-insufficient-stop-before-wiring`。
+
+### 一次性入口的源码与验收样本
+
+本批选择在仓内实现并离线审阅同宿主候选。原启动器和诊断脚本沿用前批字节。此前的 sudo 负例用于选取对照身份，旧原生探针只作历史资料。
+
+| 审阅项 | 范围与判定 |
+| --- | --- |
+| 特权入口 | [73 行 C 源码](../../scripts/cvc5-build-support/g0-first-boot/identity_preflight.c)。仅接受无参数、真实和有效 root 的调用，核对固定账户和组后切换到 850，读回四个 ID。解释器在降权完成后执行。Darwin 的 `POSIX_SPAWN_SETEXEC` 保持 PID，`CLOEXEC_DEFAULT` 配合文件动作将 stdin 接到 `/dev/null`，只继承两个写端回执管道。程序、参数和环境固定。 |
+| 可信交付 | 所有者按本批摘要批准一次执行。仅在受保护的 G0 根内独占新建 `identity-review/`，先限 root 访问，核对三份交付字节、原制品及解释器的摘要、签名适用范围、逐级所有权、模式与 ACL，再开放样本的目录遍历。入口为 root:wheel 0500，无 setuid 位。管理员认证、受保护落盘、校验与清理同属本批可信操作；开发工作区里的候选仅供离线检查。 |
+| 降权后观察 | [实际访问检查](../../scripts/cvc5-build-support/g0-first-boot/group_access_review.py)用现有 Xcode Python 的 `-I -S -B` 模式运行，沿用原诊断的两个组接口。五个空的单链接普通文件均由 root 持有，模式为 0040，无额外 ACL；所属组分别为 850、12、61、701、100。对照进程须能打开全部五个文件。候选进程须能打开主组样本，另外四个须实际返回 `EACCES`。两帧逐项核对设备号和 inode；缺文件、路径错误、对照失败或额外组仍可读均停止。 |
+| 原制品出口 | 候选进程对三个 boot 文件依次作无截断、无写入的写打开，三次均须返回 `EACCES`。随后复用原诊断核对非 admin、路径和启动器摘要，并以同一 PID 进入原签名制品的 `--preflight-paths`。以外层取得的实际退出 0 为路径预检出口。 |
+| 单批成本与维护 | 仓内新增特权入口 73 行、非特权观察 84 行，另含定向回归。建议仅投入一次受保护交付，对照和候选各运行一次。结束时逐名清理本批八个文件，再移除空目录。机器执行预计约 1 分钟，人工审核和认证另计。后续复用须有维护人承接，宿主 build、工具、源码、交付摘要、账户或 ACL 变化时重新核定。历史工时不完整，仍以 G0 原投入上限决定是否续做。 |
+
+在 Darwin arm64 `26A434`、Xcode `27B52`、SDK `27.2` 上，用 Apple clang `21.0.0 (clang-2100.4.1.1)` 编译。以下命令从仓根执行，两个独立输出目录须使用同一制品文件名。两次编译和 ad hoc 加固签名得到相同的 34,832 bytes，严格验签通过，动态链接仅见系统 libSystem。签名绑定本机构建字节，源码及批准摘要承担来源核对。
+
+```sh
+xcrun --sdk macosx27.2 clang -target arm64-apple-macos27.0 -std=c17 -Wall -Wextra -Werror -O2 \
+  scripts/cvc5-build-support/g0-first-boot/identity_preflight.c -o "$out/identity-preflight"
+/usr/bin/codesign --force --sign - --timestamp=none --options runtime \
+  --identifier org.radishaxiom.g0.identity-preflight "$out/identity-preflight"
+/usr/bin/codesign --verify --strict "$out/identity-preflight"
+/usr/bin/python3 -I -S -B -m unittest discover -s scripts/cvc5-build-support/g0-first-boot -p 'test_*.py'
+```
+
+| 材料 | SHA-256 |
+| --- | --- |
+| `identity_preflight.c` | `1fcb2700cba7d66b420b8b0f95b2eed1cfed6294ea2bc0144172b0e3f8f472af` |
+| 签名后的 `identity-preflight` | `251c0a3457e48b6d8785bc8c10c5213eeeb0050b913ca3a6c72fc5c9487757e7` |
+| `group_access_review.py` | `af1749d7e0f1336db9cb9cb35df8e233fc6950834486a4f4a62d94166b9417a5` |
+
+Clang 静态分析退出 0，九项组接口与访问判定的合成测试通过。普通开发身份实际调用新入口和非特权观察均以 2 拒绝。重算原 boot 三份制品与解释器摘要均匹配前批登记。
+
+### 宿主验收结果
+
+所有者授权一次宿主验收和清理。普通开发进程读入并核对三份候选制品，将字节作为数据传入一次 macOS 系统认证。受保护交付批次使用精简环境和系统工具，核对宿主、路径、摘要与签名，独占建立 `identity-review/`，只在核定的受保护副本上执行候选。脚本 SHA-256 为 `75698846e257ac9f121537084efc2d4a31a9a54e7f54055ff2f7d4281b020c08`。[交付、对照与清理脚本](../../scripts/cvc5-build-support/g0-first-boot/review_identity_host.sh)
+
+| 同一宿主上的实测 | sudo 对照 | 一次性降权入口 |
+| --- | --- | --- |
+| 真实及有效 UID/GID | 四项均为 850 | 四项均为 850 |
+| 进程组 | `850,12,61,701,100` | 仅 `850`。原守卫使用的两项缓冲返回 1，errno 为 0 |
+| 账户默认组 | `850,12,61,701,100` | 同左。独立 admin 成员查询为否 |
+| 主组 850 的样本 | 读打开成功 | 读打开成功 |
+| 组 12、61、701、100 各自的样本 | 四次读打开均成功 | 四次读打开逐项返回 `EACCES` |
+| 该进程的实际出口 | 完成对照后退出 0 | 三个 boot 文件的无截断写打开均返回 `EACCES`。观察程序核对启动器摘要后以同一 PID 进入原签名制品的 `--preflight-paths`，整条调用退出 0 |
+
+从本批回执独立比对，两次访问逐项命中相同设备号和 inode，五个样本彼此不同。候选进程的专用根、boot 目录及三份制品可写查询均为否，records 目录写入与遍历权限查询为是。启动器预检核对了路径、身份、ACL 和两个来宾输入的固定字节。三个 boot 文件的摘要在验收前后逐项一致，启动器在清理后仍通过严格验签。
+
+八个临时文件逐名清理返回 0，空目录移除返回 0。普通开发进程随后对精确目录执行 `lstat` 得到 `ENOENT`。本机原始回执 `.tmp/g0-host-preflight-20261129.f9xGso/host-receipt.txt` 为 1,686 bytes，SHA-256 为 `6b48fb28340360b2cea009d3f9c47b87350a34c7c93106a0b2ec15483eae5192`。仓内副本仅移除传输层最后一个空行，保留两帧访问记录、凭据、路径和各退出码。[本批实测回执](2026-11-29-ax-b01-g0-host-preflight.txt)
+
+**决定**：该宿主、专用身份、三个固定制品的路径预检限定通过。一次性入口只调用预检且已清理。下一批单独审阅首启的受保护执行入口、精确配置、资源、回执和退出条件，并取得首启授权。本批没有启动虚拟机或运行 solver。G0 仍为 `evidence-insufficient-stop-before-wiring`，实际首启、块与 inode 硬限、写别名及独立终止仍待验收。

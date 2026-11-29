@@ -149,7 +149,7 @@ aside h3 { margin: 0 0 8px; font-size: 13px; }
 {
   "reviewed": "2026-11-29",
   "statusDate": "2026-11-29",
-  "focus": ["boot", "actual", "check-sim", "first"],
+  "focus": ["diskless-boot", "actual", "check-sim", "first"],
   "overview": ["p2", "p5", "m1", "linux", "prereg", "ci"],
   "states": {
     "部分交付": ["partial","子项已有交付，完整范围仍待验收。"],
@@ -235,8 +235,9 @@ aside h3 { margin: 0 0 8px; font-size: 13px; }
     {"id": "c5","parent": "build","title": "构建制品交给运行层","status": "待验收","stage": "C5 · 运行准备","note": "已接受的工具进入实际宿主、装载和资源资格审阅，按 E4–E6 逐阶段处理。","sources": ["docs/query/solver-cvc5-build-candidate-plan.md","docs/query/solver-execution-implementation-plan.md"],"upstream": ["e0"]},
     {"id": "matrix","parent": "build","title": "来源保证验收矩阵","status": "已定规范","stage": "A1–A10","note": "逐项区分版本、输入接受与封闭、阶段冻结、生成及链接、捕获、资源、制品接受与兼容。部分项目须真实环境。","sources": ["docs/query/solver-local-cvc5-build-provenance-review.md","docs/query/solver-local-cvc5-control-plane-plan.md"],"upstream": []},
     {"id": "linux","parent": "runtime","title": "构建宿主与诊断通道","status": "部分交付","stage": "G0 / L1–L5","note": "专用无盘宿主与 OrbStack 诊断通道分别验收。已取得的 L4 单文件制品可用于后续 L5 核对。","sources": ["docs/records/2026-11-22-closeout.md","docs/query/solver-local-cvc5-control-plane-plan.md","docs/records/2026-11-22-linux-channel-g0-l5-preflight.md"],"upstream": []},
-    {"id": "boot","parent": "linux","title": "专用宿主首启预检","status": "受阻","stage": "G0 · 已定位附加组拒绝","note": "专用进程的四个 UID/GID 均为 850、非 admin。原守卫读取五个进程组时返回 EINVAL，预检退出 1。待裁定受保护的一次性专用身份入口。","sources": ["docs/records/2026-11-29-ax-b01-g0-credential-preflight.md","docs/records/2026-11-22-ax-b01-g0-diskless-host-deployment.md","scripts/cvc5-build-support/g0-first-boot/credential_review.py"],"upstream": []},
-    {"id": "g0","parent": "linux","title": "构建宿主与冻结资格","status": "受阻","stage": "G0 · 停在接线前","note": "仍缺合格首启、块与 inode 硬限、无写别名及独立终止等实测事实。宿主资格决定 C3 能否开始。","sources": ["docs/query/solver-local-cvc5-control-plane-plan.md","docs/records/2026-11-22-ax-b01-g0-diskless-host-deployment.md","docs/status/current.md"],"upstream": ["boot","matrix"]},
+    {"id": "boot","parent": "linux","title": "专用宿主首启预检","status": "限定已验","stage": "G0 · 宿主身份与路径预检通过","note": "在 macOS 26A434 上，专用进程仅持主组，四个额外组样本的读取及三个 boot 文件的写打开均返回 EACCES。原签名制品预检退出 0，临时入口已清理。","sources": ["docs/records/2026-11-29-ax-b01-g0-credential-preflight.md","docs/records/2026-11-29-ax-b01-g0-host-preflight.txt","scripts/cvc5-build-support/g0-first-boot/identity_preflight.c","scripts/cvc5-build-support/g0-first-boot/group_access_review.py"],"upstream": []},
+    {"id": "diskless-boot","parent": "linux","title": "专用虚拟机无盘首启","status": "待验收","stage": "G0 · 单次首启待评审","note": "待评审首启的专用身份入口并单独授权。首次运行须取得单向来宾回执，核对只读挂载、cgroup 控制器和同一实例退出。","sources": ["docs/records/2026-11-22-ax-b01-g0-diskless-first-boot.md","docs/status/current.md"],"upstream": ["boot"]},
+    {"id": "g0","parent": "linux","title": "构建宿主与冻结资格","status": "受阻","stage": "G0 · 停在接线前","note": "仍缺合格首启、块与 inode 硬限、无写别名及独立终止等实测事实。宿主资格决定 C3 能否开始。","sources": ["docs/query/solver-local-cvc5-control-plane-plan.md","docs/records/2026-11-29-ax-b01-g0-credential-preflight.md","docs/status/current.md"],"upstream": ["diskless-boot","matrix"]},
     {"id": "l1","parent": "linux","title": "采集正文与报告","status": "离线已验","stage": "L1 · 源绑定","note": "绑定固定采集正文，独立核对 Rust / Python 合成报告及互操作。","sources": ["docs/query/solver-linux-channel-l1.md"],"upstream": []},
     {"id": "l2","parent": "linux","title": "PID 1 与有界回收","status": "离线已验","stage": "L2 · 启动器","note": "实现管道、唯一首时钟、截止、回收和 raw exit 分支。源码与脚本核验留有记录。","sources": ["docs/query/solver-linux-channel-l2.md"],"upstream": ["l1"]},
     {"id": "l3","parent": "linux","title": "诊断启动器目标构建","status": "限定已验","stage": "L3 · Linux AArch64","note": "已对固定源码、工具与输入限定信任，完成真实目标构建并保留失败及成功回执。","sources": ["docs/query/solver-linux-channel-l3.md","docs/records/2026-11-22-closeout.md"],"upstream": ["l2"]},
