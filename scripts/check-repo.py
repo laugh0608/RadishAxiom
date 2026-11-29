@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 from urllib.parse import unquote
 
+from architecture_map import check_architecture_map
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MAX_PATH_LENGTH = 180
@@ -965,6 +966,7 @@ def main() -> int:
     check_json_files(paths, errors)
     check_markdown_links(paths, errors)
     check_agent_files(errors)
+    check_architecture_map(REPO_ROOT, errors)
     check_ruleset_contract(errors)
     check_workflow_contract(errors)
     check_benchmark_corpus(errors)

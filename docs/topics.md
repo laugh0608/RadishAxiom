@@ -84,4 +84,4 @@
 
 ## 任务来源与维护
 
-实施清单中的既有切片保留任务范围、依赖和验收标准，实际结果引用 records；current 摘录当前动作与阻塞，地图不维护完成勾选。新任务先指向本页一个主要归属，并声明具体来源文件；无真实新合同就不新建平行任务库。完整规则见[协作专题](governance/agent-collaboration.md#planning-hierarchy)。
+实施清单中的既有切片保留任务范围、依赖和验收标准，实际结果引用 records；current 摘录当前动作与阻塞。本页维护专题归属，各模块的上下游、阶段和验收进度可在[架构与进度图](architecture/architecture-map.html)中查看。新任务先指向本页一个主要归属，并声明具体来源文件；无真实新合同就不新建平行任务库。完整规则见[协作专题](governance/agent-collaboration.md#planning-hierarchy)。

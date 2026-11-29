@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>架构与进度图 · RadishAxiom</title>
+<style>
+:root {
+    --ink: #192c32; --muted: #536970; --line: #cfdbd9; --green: #14594e; --canvas: #f3f6f2;
+    --tree-line: #91a9a2; --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    font: 15px/1.5 Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; color: var(--ink); background: #f9faf7;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button, select { cursor: pointer; }
+button, a { touch-action: manipulation; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+    outline: 3px solid #147d9b; outline-offset: 2px;
+}
+a { color: var(--green); text-underline-offset: .2em; }
+button { background: white; border: 1px solid var(--line); border-radius: 6px; }
+button:hover:not(:disabled), select:hover { border-color: #78998e; }
+button:disabled { opacity: .45; cursor: default; }
+.frame { width: min(1700px, 100%); margin: auto; padding: 0 clamp(14px, 3.2vw, 58px); }
+header { background: #153e38; color: #fff; }
+header .frame, header nav, .brand, .tools, .board-head, .zoom, .status, .detail-status { display: flex; align-items: center; }
+header .frame { min-height: 52px; justify-content: space-between; gap: 12px; }
+.brand { gap: 11px; font: 700 19px/1 var(--mono); letter-spacing: -.05em; }
+.mark { width: 18px; height: 17px; border: 2px solid #b4dbc3; border-right: 0; position: relative; margin-left: 4px; }
+.mark::before, .mark::after { content: ""; position: absolute; width: 6px; height: 6px; background: #d7efad; right: -1px; }
+.mark::before { top: -4px; } .mark::after { bottom: -4px; }
+header nav { gap: clamp(12px, 2vw, 32px); }
+header a { color: #e2efeb; text-decoration: none; font-size: 13px; }
+header a:hover { text-decoration: underline; }
+.intro { display: flex; gap: 18px; align-items: end; justify-content: space-between; padding: 24px 0 20px; }
+h1 { margin: 0; font-size: clamp(27px, 3vw, 43px); line-height: 1.2; letter-spacing: -.045em; }
+.intro p { margin: 7px 0 0; color: var(--muted); }
+.dates { font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; }
+time, .count, #scale { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.tools { gap: 10px; flex-wrap: wrap; padding-bottom: 13px; }
+.search { position: relative; width: min(350px, 100%); }
+.search::before { content: ""; position: absolute; left: 13px; top: 11px; height: 10px; width: 10px; border: 1.6px solid var(--muted); border-radius: 50%; }
+.search::after { content: ""; position: absolute; left: 23px; top: 23px; height: 1.6px; width: 6px; background: var(--muted); transform: rotate(45deg); }
+.search input, select, .tools button { height: 38px; background: white; border: 1px solid var(--line); border-radius: 6px; padding: 0 12px; }
+.search input { width: 100%; padding-left: 37px; }
+.tools button, select { font-size: 14px; }
+#overview { margin-left: auto; }
+.workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 29%); gap: 14px; align-items: stretch; }
+.board, aside { border: 1px solid var(--line); border-radius: 11px; overflow: hidden; background: white; min-width: 0; }
+.board-head { min-height: 45px; padding: 6px 14px; gap: 12px; border-bottom: 1px solid var(--line); }
+.board-head h2 { font-size: 15px; margin: 0; }
+.count { font-size: 12px; color: var(--muted); }
+.zoom { margin-left: auto; gap: 7px; }
+.zoom button { width: 29px; height: 29px; line-height: 1; font-size: 17px; }
+#scale { text-align: center; min-width: 38px; font-size: 12px; }
+#viewport { height: clamp(485px, 63vh, 840px); overflow: auto; background-color: var(--canvas);
+    background-image: radial-gradient(#c8d4ca 0.9px, transparent 1px); background-size: 16px 16px; }
+#diagram { width: max-content; min-height: 100%; display: flex; align-items: center; padding: 20px 26px; }
+.branch { display: flex; align-items: center; }
+.children { display: flex; flex-direction: column; list-style: none; padding: 0 0 0 24px; margin: 0; position: relative; }
+.children::before { content: ""; position: absolute; width: 24px; left: 0; top: 50%; border-top: 1px solid var(--tree-line); }
+.children > li { padding: 4px 0 4px 24px; position: relative; }
+@media (min-width: 541px) { .children > li:only-child { padding-block: 0; } }
+.children > li::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; border-left: 1px solid var(--tree-line); }
+.children > li:first-child::before { top: 50%; }
+.children > li:last-child::before { bottom: 50%; }
+.children > li::after { content: ""; position: absolute; top: 50%; left: 0; width: 24px; border-top: 1px solid var(--tree-line); }
+.node { display: flex; align-items: stretch; flex: none; width: 218px; border: 1px solid #bbcfc5; border-radius: 7px; background: #fff; box-shadow: 0 2px 4px #172f2610; }
+.node.active { border-color: var(--green); box-shadow: 0 0 0 2px #37765a3b; background: #f4faf4; }
+.node.root { width: 174px; background: var(--green); color: #fff; border-color: var(--green); }
+.pick { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: start; gap: 3px; padding: 9px 6px 9px 12px; text-align: left; background: transparent; border: 0; }
+.pick strong { font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.pick small { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.root .pick small { color: #d7e8dd; }
+.fold { flex: none; align-self: center; margin-right: 8px; font: 15px/1 var(--mono); width: 25px; height: 25px; padding: 0; color: var(--green); background: #f1f6ef; }
+.status { width: fit-content; gap: 5px; color: var(--tone); font-size: 11px; font-weight: 650; }
+.status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--tone); }
+.partial { --tone: #366a7e; } .defined { --tone: #595d8a; } .accepted { --tone: #17664b; }
+.offline { --tone: #38645f; } .synthetic { --tone: #755188; } .pending { --tone: #805b1f; }
+.blocked { --tone: #aa3e24; } .deferred { --tone: #636968; }
+.root .status { color: #f5f9df; } .root .status::before { background: #d5eb8f; }
+aside { height: calc(clamp(485px, 63vh, 840px) + 47px); overflow: auto; padding: 19px clamp(14px, 1.6vw, 26px) 22px; }
+.crumb { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+aside h2 { margin: 10px 0; font-size: clamp(22px, 2vw, 30px); letter-spacing: -.025em; line-height: 1.22; }
+.detail-status { gap: 10px; flex-wrap: wrap; color: var(--muted); font: 12px/1.4 var(--mono); }
+.detail-status .status { border: 1px solid var(--tone); border-radius: 4px; padding: 2px 6px; }
+aside p { font-size: 14px; margin: 12px 0 15px; line-height: 1.65; }
+aside section { border-top: 1px solid #dfe6df; padding-top: 12px; margin-top: 13px; }
+aside h3 { margin: 0 0 8px; font-size: 13px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { padding: 4px 8px; color: #245548; background: #f7faf6; font-size: 12px; }
+.sources { list-style: none; padding: 0; margin: 0; }
+.sources li + li { margin-top: 6px; }
+.sources a { font-size: 12px; overflow-wrap: anywhere; }
+.empty { line-height: 1.8; color: var(--muted); font-size: 14px; }
+#diagram .empty { padding: 15px; background: var(--canvas); }
+.legend { margin: 14px 0 26px; color: var(--muted); font-size: 13px; }
+.legend summary { cursor: pointer; width: fit-content; color: var(--ink); }
+#legend-items { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; }
+#legend-items div { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.mobile-link { display: none; }
+@media (max-width: 820px) {
+    .workspace { grid-template-columns: 1fr; }
+    .intro { align-items: start; flex-direction: column; gap: 8px; padding-top: 18px; }
+    .dates { text-align: left; } .dates br { display: none; } .dates time { margin-right: 12px; }
+    .tools { gap: 7px; } .search { width: auto; flex: 1 1 210px; } #overview { margin-left: 0; }
+    #viewport { height: clamp(340px, 55vh, 510px); }
+    aside { height: auto; max-height: none; }
+    .mobile-link { display: inline-block; font-size: 12px; }
+}
+@media (max-width: 540px) {
+    header .frame { min-height: 45px; } header a { font-size: 12px; } .brand { font-size: 16px; }
+    .intro p { font-size: 13px; } .board-head { gap: 7px; padding: 6px 9px; } .count { font-size: 11px; }
+    .search { flex-basis: 56%; } .tools select { flex: 1; } .tools .mobile-link { margin-left: auto; }
+    #diagram { padding: 12px; align-items: start; }
+    .branch { display: block; } .node, .node.root { width: 202px; }
+    .children { padding: 0 0 0 13px; } .children::before { display: none; }
+    .children > li { padding: 5px 0 0 14px; } .children > li::after { top: 19px; width: 14px; }
+    .children > li:first-child::before { top: 0; } .children > li:last-child::before { bottom: auto; height: 19px; }
+    .pick { padding: 6px 8px; gap: 2px; } .board-head .mobile-link { display: none; }
+}
+</style>
+</head>
+<body>
+<header><div class="frame"><div class="brand"><span class="mark" aria-hidden="true"></span>RadishAxiom</div>
+<nav aria-label="项目文档"><a href="../status/current.md">当前状态 ↗</a><a href="../topics.md">能力专题 ↗</a></nav></div></header>
+<main class="frame">
+<div class="intro"><div><h1>架构与进度图</h1><p>沿树查看模块归属，选择节点追踪上下游、交付阶段与验收依据。</p></div>
+<div class="dates">导图复核 <time id="reviewed"></time><br> 状态来源 <time id="baseline"></time></div></div>
+<div class="tools" role="group" aria-label="浏览工具">
+<label class="search"><input id="search" type="search" aria-label="搜索模块、阶段或源码" placeholder="搜索模块、阶段或源码"></label>
+<select id="filter" aria-label="按状态筛选"><option value="">全部状态</option></select>
+<button id="overview">返回总览</button><button id="expand">展开全树</button><a class="mobile-link" href="#detail">节点详情 ↓</a>
+</div>
+<div class="workspace">
+<section class="board" aria-label="可交互架构树"><div class="board-head"><h2>模块树</h2><span class="count" id="count" role="status"></span>
+<div class="zoom"><button id="minus" aria-label="缩小">−</button><output id="scale" aria-label="缩放比例">100%</output><button id="plus" aria-label="放大">+</button></div></div>
+<div id="viewport" tabindex="0" aria-label="可滚动的模块树"><div id="diagram"></div></div></section>
+<aside id="detail" tabindex="-1" aria-label="节点详情"></aside>
+</div>
+<noscript><p>请启用 JavaScript 查看交互树，也可查阅<a href="../topics.md">能力专题地图</a>和<a href="../status/current.md">当前状态</a>。</p></noscript>
+<details class="legend"><summary>状态含义与更新方式</summary><div id="legend-items"></div>
+<p>树枝表示归属。节点详情中的上游提供输入、服务或验收前提，下游使用该节点的结果。进度标签描述工程交付范围；验证义务的五态及剩余信任见对应 Evidence。</p>
+<p>单个 HTML 可离线浏览；依据链接在仓库内可用。变更同步、活跃周复核与里程碑交接见<a href="../governance/agent-collaboration.md#architecture-map">导图同步约定</a>。</p></details>
+</main>
+<script id="map-data" type="application/json">
+{
+  "reviewed": "2026-11-29",
+  "statusDate": "2026-11-22",
+  "focus": ["boot", "actual", "check-sim", "first"],
+  "overview": ["p2", "p5", "m1", "linux", "prereg", "ci"],
+  "states": {
+    "部分交付": ["partial","子项已有交付，完整范围仍待验收。"],
+    "已定规范": ["defined","规范、设计或注册已固定。"],
+    "限定已验": ["accepted","通过节点所列制品、宿主或组件范围的验收。"],
+    "离线已验": ["offline","已核对静态材料、离线组件或制品。"],
+    "合成已验": ["synthetic","已使用合成输入或模拟响应复核。"],
+    "待验收": ["pending","验收目标已列明，实际结果待取得。"],
+    "受阻": ["blocked","存在明确的前置缺口或关闭的门控。"],
+    "后置": ["deferred","已列入后续范围，按专题的恢复条件推进。"]
+  },
+  "nodes": [
+    {"id": "axiom","parent": "","title": "RadishAxiom","status": "部分交付","stage": "受控实现","note": "首域是有键有限表的确定性纯转换。下一交付是 AX-B01 的实际验证结果、完整 Evidence 和同摘要独立复核，再接通 P0–P9。","sources": ["docs/status/current.md","docs/topics.md","docs/development-plan.md"],"upstream": []},
+    {"id": "sem","parent": "axiom","title": "语义、IR 与义务","status": "部分交付","stage": "首域 · P1 / P2","note": "从候选字节得到有类型的规范 IR、内容身份和义务全集，向查询编码与独立复核提供版本化输入。","sources": ["docs/topics.md","crates/axiom-ir/README.md"],"upstream": []},
+    {"id": "pipe","parent": "axiom","title": "验证管线与反例","status": "部分交付","stage": "raxc · P0–P9","note": "Rust 生产管线先验证再生成目标。查询、模型解码、重放和夹具已有局部验收，真实后端和完整纵向验收仍待完成。","sources": ["docs/axiom-pipeline-first-slice-dependency-review.md","docs/status/current.md"],"upstream": ["p2"]},
+    {"id": "evidence","parent": "axiom","title": "Evidence 与独立 Checker","status": "部分交付","stage": "v0.1 → v0.2","note": "主仓装配可导出的证据，独立 Go Checker 离线核对。合成首题已完成限定交接，实际结果与公共读取仍待验收。","sources": ["docs/status/current.md","docs/records/2026-11-22-ax-b01-checker-and-solver-path-review.md"],"upstream": ["p2"]},
+    {"id": "runtime","parent": "axiom","title": "运行资格与产品交付","status": "部分交付","stage": "构建、监督与隔离","note": "为 solver、目标宿主和 Checker 分别核定工具、宿主与资源。诊断启动器完成 L4，产品 checker payload 仍处于未激活登记。","sources": ["docs/status/current.md","docs/records/2026-11-22-closeout.md","contracts/checker-runtime-payloads-v0.1/README.md"],"upstream": []},
+    {"id": "eval","parent": "axiom","title": "实验评估与用户反馈","status": "部分交付","stage": "四题 · 72 组试验","note": "用相同任务比较候选表示和失败反馈；四题材料与预注册已形成，正式模型结果和收益仍待验收。","sources": ["docs/experiments/agent-representation-preregistration-v0.md","docs/status/current.md"],"upstream": []},
+    {"id": "shared","parent": "axiom","title": "共享工程与产品入口","status": "部分交付","stage": "跨主线支撑","note": "共用摘要、版本、工程门禁与许可支持各条能力线。面向用户的语法、CLI、SDK 和 IDE 仍后置。","sources": ["docs/product-definition.md","docs/status/current.md"],"upstream": []},
+    {"id": "domain","parent": "sem","title": "有键有限表","status": "已定规范","stage": "语义 v0.2","note": "显式模式、键、有限容量、敏感标签与纯转换界定首域。规范是每项义务的判断依据。","sources": ["docs/semantics/keyed-finite-table-semantics-v0.2.md"],"upstream": []},
+    {"id": "p1","parent": "sem","title": "IR 读取与规范化","status": "限定已验","stage": "P1 · 内部组件","note": "axiom-ir 接收受支持的 v0.1 及 v0.2 候选，输出规范字节和内容身份，或带位置的诊断。","sources": ["crates/axiom-ir/README.md","docs/ir/p1-support-boundary-review.md","docs/records/2026-10-05-closeout.md"],"upstream": ["domain","digest"]},
+    {"id": "decode","parent": "p1","title": "有界 JSON 与类型声明","status": "限定已验","stage": "P1 · 输入","note": "严格解析 UTF-8、重复键、数学整数与类型引用，按版本核对声明身份。","sources": ["crates/axiom-ir/README.md","crates/axiom-ir/src/json.rs","crates/axiom-ir/src/declarations.rs"],"upstream": ["domain"]},
+    {"id": "type","parent": "p1","title": "表达式、节点与表图","status": "限定已验","stage": "P1 · 类型与流向","note": "按绑定检查表达式、转换图和标签流，核对键投影、可达性与节点身份。","sources": ["crates/axiom-ir/README.md","crates/axiom-ir/src/nodes.rs"],"upstream": ["decode"]},
+    {"id": "contract","parent": "p1","title": "契约与输出接口","status": "限定已验","stage": "P1 · 完整文档","note": "检查 assume、guarantee、非干扰策略和输出引用，重建契约 ID 与完整文档。","sources": ["crates/axiom-ir/README.md","crates/axiom-ir/src/contracts.rs"],"upstream": ["type"]},
+    {"id": "migration","parent": "sem","title": "显式 IR 迁移","status": "限定已验","stage": "IR v0.1 → v0.2","note": "具名迁移只处理共同支持的输入，重算类型、节点、契约与文档身份，保留无法映射时的拒绝。","sources": ["docs/ir/ir-v0.1-to-v0.2-migration.md","crates/axiom-ir/README.md"],"upstream": ["p1"]},
+    {"id": "p2","parent": "sem","title": "从 IR 派生验证义务","status": "限定已验","stage": "P2 · ir-derived","note": "根据规范 IR 和显式 profile 重建义务全集及稳定 ID。AX-B01 有 13 项核心义务，向 P3 与 Evidence 提供目标。","sources": ["docs/evidence/ir-derived-obligations-v0.2.md","docs/records/2026-10-05-closeout.md","contracts/ir-derived-obligations-v0.2/README.md"],"upstream": ["p1"]},
+    {"id": "spec-review","parent": "sem","title": "规范质量与非空性诊断","status": "后置","stage": "规划 · 规范审查","note": "计划用矛盾前提、空表见证和过弱后置条件检验规范质量；纳入正式义务前需单独审定。","sources": ["docs/development-plan.md"],"upstream": ["domain"]},
+    {"id": "p0","parent": "pipe","title": "调用与工具身份","status": "已定规范","stage": "P0 · invocation","note": "绑定模式、保证要求、工具和资源限制；已有指定态契约，完整生产调用仍待验收。","sources": ["docs/axiom-pipeline-first-slice-dependency-review.md","contracts/pipeline-artifacts-v0.1/README.md"],"upstream": ["tools"]},
+    {"id": "p3","parent": "pipe","title": "查询编码与结构推导","status": "部分交付","stage": "P3 · A–F","note": "消费 P2 目标，生成 QF_UFLIA 查询或结构推导；限定组件有本机证据，完整首域范围仍待验收。","sources": ["docs/development-plan.md","crates/axiom-ir/README.md"],"upstream": ["p2"]},
+    {"id": "p3a","parent": "p3","title": "数值范围与契约保证","status": "限定已验","stage": "P3-A · query v0.1","note": "对 map / filter 的两类目标生成规范查询，按独立有限语义比较字节与判定。","sources": ["docs/query/map-filter-query-v0.1.md","docs/records/2026-10-05-closeout.md","contracts/map-filter-query-v0.1/README.md"],"upstream": ["p2"]},
+    {"id": "p3b","parent": "p3","title": "节点总性","status": "限定已验","stage": "P3-B · query v0.2","note": "加入指定节点的 totality 目标，区分依赖、无关节点和契约故障。","sources": ["docs/records/2026-10-08-p3b-validation.md","contracts/map-filter-query-v0.2/README.md"],"upstream": ["p2"]},
+    {"id": "p3c","parent": "p3","title": "键与基数","status": "限定已验","stage": "P3-C · query v0.3","note": "核对容量检查之前的局部键与基数，保留预算拒绝。","sources": ["docs/records/2026-10-08-p3c-validation.md","contracts/map-filter-query-v0.3/README.md"],"upstream": ["p2"]},
+    {"id": "p3d","parent": "p3","title": "双向行覆盖","status": "限定已验","stage": "P3-D · query v0.4","note": "核对 map / filter 两侧应保留的行及恰好一次的键关系。","sources": ["docs/records/2026-10-08-p3d-validation.md","contracts/map-filter-query-v0.4/README.md"],"upstream": ["p2"]},
+    {"id": "p3e","parent": "p3","title": "纯核心空效果","status": "限定已验","stage": "P3-E · 结构推导","note": "从纯构造重建规则、前提和路径，输出 effect-empty 推导记录。","sources": ["docs/records/2026-10-08-p3e-validation.md","contracts/core-empty-effects-v0.1/README.md"],"upstream": ["p2"]},
+    {"id": "p3f","parent": "p3","title": "字段来源与保守标签","status": "限定已验","stage": "P3-F · 结构推导","note": "区分字段值、控制、求值上下文与声明的来源边，保留未覆盖情形。","sources": ["docs/records/2026-10-08-p3f-validation.md","contracts/core-field-origin-v0.1/README.md"],"upstream": ["p2"]},
+    {"id": "compact","parent": "p3","title": "紧凑查询与模型符号映射","status": "限定已验","stage": "query v0.5","note": "AX-B01 原容量的紧凑查询已通过 1 MiB stdin 门槛，配对 P4-A v0.2；实际时间与内存仍待校准。","sources": ["docs/records/2026-10-17-compact-query-production-validation.md","docs/query/map-filter-query-v0.5.md"],"upstream": ["p3a","p3b","p3c","p3d"]},
+    {"id": "p4","parent": "pipe","title": "求解、解码与反例重放","status": "部分交付","stage": "P4 · 后端","note": "组件能读回模型并对原 IR 重放。真实结果要求同一请求、合格工具、宿主和资源记录。","sources": ["docs/axiom-pipeline-first-slice-dependency-review.md","docs/status/current.md"],"upstream": ["compact"]},
+    {"id": "p4a","parent": "p4","title": "请求、响应与模型解码","status": "限定已验","stage": "P4-A · v0.1 / v0.2","note": "从精确绑定的请求与响应恢复候选世界；合成模型覆盖解码，真实响应来源需另外核验。","sources": ["docs/records/2026-10-12-p4a-validation.md","docs/records/2026-10-17-compact-query-production-validation.md","contracts/solver-model-v0.1/README.md"],"upstream": ["compact"]},
+    {"id": "p4b","parent": "p4","title": "具体世界与目标重放","status": "限定已验","stage": "P4-B · 五类目标","note": "在原 IR 上检查 WF、全部 Pre 和精确目标。有限见证只支持该输入上的目标归因。","sources": ["docs/records/2026-10-13-p4b-validation.md","crates/axiom-ir/src/replay.rs"],"upstream": ["p4a","p1"]},
+    {"id": "actual","parent": "p4","title": "首题实际后端结果","status": "受阻","stage": "AX-B01 · 九项后端目标","note": "九项目标已有查询和离线请求；需在原容量与 128 MiB / 6 s 下取得真实逐义务结果、来源与信任记录。","sources": ["docs/status/current.md","docs/records/2026-11-22-ax-b01-checker-and-solver-path-review.md"],"upstream": ["e6","p4b"]},
+    {"id": "p5","parent": "pipe","title": "夹具、封套与同案回执","status": "限定已验","stage": "P5 · Darwin arm64","note": "精确 release 制品在指定 macOS 宿主通过七案生产接受，向后续门控提供输入、封套与回执。","sources": ["docs/records/2026-11-07-ax-b01-p5-darwin-release-review.md","contracts/pipeline-artifacts-v0.2/README.md"],"upstream": ["p1","corpus"]},
+    {"id": "fixtures","parent": "p5","title": "输入夹具与前置检查","status": "限定已验","stage": "P5 · base / boundary / invalid","note": "从基准输入生成同案宿主数据，核对键、容量及输入前置，保留 invalid 拒绝。","sources": ["docs/records/2026-11-07-ax-b01-p5-darwin-release-review.md","crates/axiom-ir/src/fixtures.rs"],"upstream": ["p1","corpus"]},
+    {"id": "envelope","parent": "p5","title": "宿主数据与回执配对","status": "限定已验","stage": "P5 · v0.2","note": "绑定 host-data 与 IR、候选和同案原件，七案回执的门控仍是 closed / p6-not-evaluated。","sources": ["docs/records/2026-11-07-ax-b01-p5-darwin-release-review.md","crates/axiom-ir/src/host_data.rs"],"upstream": ["fixtures"]},
+    {"id": "p6","parent": "pipe","title": "目标门控与代码生成","status": "受阻","stage": "P6 · closed","note": "P4/P5 真实结果满足门控后才可生成自包含 Node 模块；当前没有获准发射的目标。","sources": ["docs/axiom-pipeline-first-slice-dependency-review.md","docs/status/current.md"],"upstream": ["actual","p5","first"]},
+    {"id": "p7","parent": "pipe","title": "受控 Node 执行","status": "待验收","stage": "P7 · Node.js 24.19.0","note": "每个输入启动独立目标进程，需精确 Node 来源、宿主许可与 OS 硬资源保证。","sources": ["docs/axiom-pipeline-first-slice-dependency-review.md","docs/adr/0006-first-target-runtime-and-execution-path.md"],"upstream": ["p6","node-host"]},
+    {"id": "p8","parent": "pipe","title": "输出解码与黄金比较","status": "待验收","stage": "P8 · 输出","note": "严格解码宿主结果，独立比较 golden，分别报告输出差异与运行失败。","sources": ["docs/axiom-pipeline-first-slice-dependency-review.md"],"upstream": ["p7","corpus"]},
+    {"id": "p9","parent": "pipe","title": "全管线 Evidence 与回执","status": "待验收","stage": "P9 · 全链装配","note": "保存所有真实 attempt、制品、失败与恢复历史；按门控结果装配，正确路径含 P8 输出。","sources": ["docs/axiom-pipeline-first-slice-dependency-review.md","contracts/pipeline-artifacts-v0.1/README.md"],"upstream": ["p0","p4","p5","p8"]},
+    {"id": "first","parent": "pipe","title": "首题验证与独立复核","status": "受阻","stage": "AX-B01 · 第一出口","note": "合并九项实际后端结果与四项结构支持，再由独立路径逐项核对同一 Evidence 摘要。该出口允许先于目标代码执行交付。","sources": ["docs/axiom-pipeline-first-slice-dependency-review.md","docs/status/current.md"],"upstream": ["actual","s1","s2","s3","check-real"]},
+    {"id": "vertical","parent": "pipe","title": "首个真实纵向闭环","status": "待验收","stage": "AX-B01 · 第二出口","note": "correct、两个 wrong、invalid、真实 timeout 与篡改拒绝按原契约验收，连通 P0–P9 和独立结果。","sources": ["docs/axiom-pipeline-first-slice-dependency-review.md","contracts/implementation-readiness-v0.1/README.md"],"upstream": ["first","p9"]},
+    {"id": "four","parent": "pipe","title": "四题语义闭环","status": "待验收","stage": "AX-B01–B04","note": "用同一生产路径覆盖四题、八个错误候选和 readiness 失败矩阵。","sources": ["docs/development-plan.md","contracts/implementation-readiness-v0.1/README.md"],"upstream": ["vertical","corpus"]},
+    {"id": "v01","parent": "evidence","title": "Evidence v0.1 与离线包","status": "限定已验","stage": "v0.1 · 受限消费","note": "旧版定义五态、反例和 trust；固定包已有受限离线核对，group 义务漂移按 ADR 0009 处理。","sources": ["docs/evidence/axiom-evidence-v0-validation.md","docs/records/2026-11-07-ax-b01-evidence-m1-preflight.md","docs/adr/0009-axiom-evidence-v0-drift-and-migration.md"],"upstream": ["exchange"]},
+    {"id": "v02","parent": "evidence","title": "Evidence v0.2 候选","status": "部分交付","stage": "S1–S3 · 后端绑定","note": "本仓 Rust 严格读回按 IR 重建义务全集，核对结构支持、后端结果与来源。公开消费仍有迁移门槛。","sources": ["docs/evidence/evidence-v0.2-machine-contract/README.md","docs/status/current.md","crates/axiom-ir/src/evidence_review.rs"],"upstream": ["p1","p2"]},
+    {"id": "s1","parent": "v02","title": "IR 结构判定","status": "合成已验","stage": "S1 · 一项支持","note": "从合法 subject 重建 P1 与结构判定；分仓已复核首题合成包。","sources": ["docs/evidence/ir-structure-result-v0.2-review.md","docs/records/2026-11-14-evidence-checker-v0.2-exchange.md"],"upstream": ["p1","p2"]},
+    {"id": "s2","parent": "v02","title": "空效果结果","status": "合成已验","stage": "S2 · 一项支持","note": "重建 effect-empty 的前提及推导，在合成首题包中已有独立核对。","sources": ["docs/evidence/effect-empty-result-v0.2-review.md","docs/records/2026-11-14-evidence-checker-v0.2-exchange.md"],"upstream": ["p3e"]},
+    {"id": "s3","parent": "v02","title": "字段来源结果","status": "合成已验","stage": "S3 · 两项支持","note": "首题公开标量片段的两个来源目标已有独立支持；一般构造仍需各自验收。","sources": ["docs/evidence/field-origin-result-v0.2-review.md","docs/records/2026-11-14-evidence-checker-v0.2-exchange.md"],"upstream": ["p3f"]},
+    {"id": "backend","parent": "v02","title": "后端历史、信任与中止","status": "合成已验","stage": "D1–D5 / R1–R6","note": "绑定运行来源、模型、精确重放、attestation 历史及结构化中止。已有合成完整包与拒绝用例。","sources": ["docs/evidence/evidence-v0.2-machine-contract/README.md","docs/records/2026-11-14-evidence-structured-backend.md"],"upstream": ["p4a","p4b"]},
+    {"id": "m1","parent": "evidence","title": "旧包到新版 Evidence 的迁移","status": "受阻","stage": "ADR 0009 · M1","note": "旧 CHK-PROOF-02 已源码级核对，迁移得到 13 项义务。缺九项实际后端结果，新包尚未完成迁移演练。","sources": ["docs/records/2026-11-07-ax-b01-evidence-m1-preflight.md","docs/status/current.md"],"upstream": ["v01","migration","actual","v02"]},
+    {"id": "public","parent": "evidence","title": "公共读取与兼容性","status": "待验收","stage": "Evidence v0.2 · 公共入口","note": "审定结果机读契约，完成 group 差异、历史状态、新旧版本拒绝矩阵与独立检查。","sources": ["docs/adr/0009-axiom-evidence-v0-drift-and-migration.md","docs/status/current.md"],"upstream": ["m1","check-real"]},
+    {"id": "exchange","parent": "evidence","title": "独立交换协议","status": "已定规范","stage": "request / bundle / result","note": "生产者交付原件与摘要，Checker 根据请求策略独立出具结果；v0.1 有指定态契约，v0.2 为候选。","sources": ["contracts/independent-check-v0.1/README.md","docs/evidence/evidence-v0.2-independent-check-review.md"],"upstream": []},
+    {"id": "independent","parent": "evidence","title": "独立 Go Checker","status": "部分交付","stage": "RadishAxiomChecker · 跨仓","note": "分仓维护独立解析、语义重建与结果判断。此处记录主仓交接的具体包和范围。","sources": ["docs/development-plan.md","docs/records/2026-11-22-ax-b01-checker-and-solver-path-review.md"],"upstream": ["exchange"]},
+    {"id": "check-sim","parent": "independent","title": "合成首题逐义务复核","status": "合成已验","stage": "14 个原包 · 32 个对照回执","note": "已核对五类 P4-B、历史信任、结论和三类中止。十个原生交接包为 7 个 accepted-with-trust、2 个 rejected、1 个 incomplete。","sources": ["docs/records/2026-11-22-ax-b01-checker-and-solver-path-review.md","docs/records/2026-11-14-evidence-checker-v0.2-exchange.md"],"upstream": ["s1","s2","s3","backend","exchange"]},
+    {"id": "check-real","parent": "independent","title": "实际 Evidence 同摘要复核","status": "受阻","stage": "首题 · 真实来源","note": "等待完整实际材料，按同一 Evidence 摘要核对义务、精确目标、来源与剩余信任。","sources": ["docs/status/current.md","docs/axiom-pipeline-first-slice-dependency-review.md"],"upstream": ["actual","s1","s2","s3","exchange"]},
+    {"id": "proof","parent": "independent","title": "独立正向证明与同域泛化","status": "待验收","stage": "规则 / certificate","note": "旧 M1 包独立证明数为 0。独立正向证明、其他同域题和一般归因各有验收范围。","sources": ["docs/records/2026-11-07-ax-b01-evidence-m1-preflight.md","docs/development-plan.md","docs/records/2026-11-22-ax-b01-checker-and-solver-path-review.md"],"upstream": ["p2"]},
+    {"id": "tools","parent": "runtime","title": "工具与执行 profile","status": "部分交付","stage": "精确登记 · 逐制品接受","note": "分别登记 Rust、Go、cvc5、Node 的版本、payload 与执行限制；各工具按精确制品和用途接受。","sources": ["contracts/toolchain-adapters-v0.1/README.md","contracts/toolchain-payload-acceptance-v0.1/README.md","contracts/execution-profiles-v0.1/README.md"],"upstream": []},
+    {"id": "node-host","parent": "tools","title": "Node 目标宿主","status": "待验收","stage": "P7 前置 · 硬资源","note": "固定 Node.js 身份、Permission Model、总进程硬内存和时限，仍需实际平台与工具来源验收。","sources": ["docs/axiom-pipeline-first-slice-dependency-review.md","docs/status/current.md"],"upstream": ["tools"]},
+    {"id": "exec","parent": "runtime","title": "solver 诊断与执行","status": "部分交付","stage": "E0–E6","note": "solver-diagnostic-host 组合计划、受限传输和监督组件；真实执行依赖精确 solver 制品及 Linux 宿主资格。","sources": ["docs/query/solver-execution-implementation-plan.md","docs/status/current.md","crates/solver-diagnostic-host/Cargo.toml"],"upstream": ["f1"]},
+    {"id": "e0","parent": "exec","title": "solver 制品接受","status": "受阻","stage": "E0 · 工具前置","note": "根据 C4 的实际 ELF、完整组成与许可决定本地工具身份。当前候选还没有 accepted 制品。","sources": ["docs/query/solver-cvc5-no-poly-offline.md","docs/status/current.md"],"upstream": ["c4"]},
+    {"id": "e1","parent": "exec","title": "请求与执行计划","status": "合成已验","stage": "E1 · 单次诊断","note": "用精确请求生成带资源、身份与输入字节的模拟计划和观察。","sources": ["docs/records/2026-10-17-solver-simulation-validation.md","docs/query/solver-execution-implementation-plan.md"],"upstream": ["p4a"]},
+    {"id": "e2","parent": "exec","title": "控制端与有界传输","status": "合成已验","stage": "E2 · 控制与传输","note": "单次状态机和流量受限的内存传输已验收；实际控制适配仍待接线。","sources": ["docs/records/2026-10-17-solver-simulation-validation.md","docs/query/solver-execution-implementation-plan.md"],"upstream": ["e1"]},
+    {"id": "e3","parent": "exec","title": "Linux 监督与资源策略","status": "离线已验","stage": "E3 · 监督组件","note": "ABI、封套、cgroup 事实与监督状态机有离线验收。真实负向矩阵留给 E4。","sources": ["docs/records/2026-10-17-solver-e3-components-validation.md","docs/query/solver-execution-implementation-plan.md"],"upstream": ["e2"]},
+    {"id": "e4","parent": "exec","title": "精确宿主与运行资格","status": "受阻","stage": "E4 · 实际环境","note": "需按真实制品和宿主检查装载、硬资源、失联终止及回收，取得资格后才进入校准。","sources": ["docs/query/solver-execution-implementation-plan.md","docs/status/current.md"],"upstream": ["c5","e3","f2","g0"]},
+    {"id": "e5","parent": "exec","title": "原容量真实校准","status": "受阻","stage": "E5 · 至多八份","note": "在获准执行器上校准原请求，保持 128 MiB / 6 s；记录真实响应和资源观察。","sources": ["docs/query/solver-execution-implementation-plan.md","docs/status/current.md"],"upstream": ["e4","compact"]},
+    {"id": "e6","parent": "exec","title": "一次精确错误目标尝试","status": "受阻","stage": "E6 · wrong-add","note": "校准通过后单独评审一次 contract-guarantee 尝试，以精确目标和原 IR 重放核对见证。","sources": ["docs/query/solver-execution-implementation-plan.md","docs/status/current.md"],"upstream": ["e5","p4b"]},
+    {"id": "native","parent": "runtime","title": "原生 bootstrap 与 FFI","status": "部分交付","stage": "F1 / F2","note": "共享启动边界已有本机验收，Linux 原生监督实现已有源码，solver 实例接线与真实负例仍待验。","sources": ["docs/query/solver-bootstrap-ffi-implementation-plan.md","docs/status/current.md"],"upstream": []},
+    {"id": "f1","parent": "native","title": "共享监督核心","status": "限定已验","stage": "F1 · solver-supervision-core","note": "绑定启动描述、身份、封套与握手。供诊断宿主及 Linux bootstrap 共用。","sources": ["docs/records/2026-10-17-solver-f1-validation.md","crates/solver-supervision-core/Cargo.toml"],"upstream": ["digest"]},
+    {"id": "f2","parent": "native","title": "Linux 原生监督实现","status": "部分交付","stage": "F2 · solver-bootstrap-linux","note": "已有 ABI、FD 所有权、监督与 syscall 源码及有限静态／脚本核验；solver 目标构建与实际资格待验。","sources": ["docs/records/2026-10-17-solver-f2-validation.md","docs/status/current.md","crates/solver-bootstrap-linux/Cargo.toml"],"upstream": ["f1","e3"]},
+    {"id": "build","parent": "runtime","title": "cvc5 来源与受控构建","status": "部分交付","stage": "C0–C5 · 单一待审路线","note": "当前评估固定 cvc5 1.3.4 Linux AArch64 的 USE_POLY=OFF 候选。C1 输入已限定接受，实际构建与 E0 仍受阻。","sources": ["docs/query/solver-cvc5-no-poly-offline.md","docs/records/2026-11-22-cvc5-no-poly-c1-acceptance.md","docs/status/current.md"],"upstream": ["tools"]},
+    {"id": "c0","parent": "build","title": "候选身份与差分","status": "离线已验","stage": "C0 · USE_POLY=OFF","note": "固定源码、补丁及离线配置差分；旧含 Poly 路线与发布 ZIP 各保留原身份。","sources": ["docs/query/solver-cvc5-no-poly-offline.md","docs/records/2026-11-22-ax-b01-checker-and-solver-path-review.md"],"upstream": []},
+    {"id": "c1","parent": "build","title": "固定输入接受","status": "限定已验","stage": "C1 · 本地诊断用途","note": "固定 GCC / Binutils、glibc / CRT、SDK 与生成器按限定用途接受；制品另行验收。","sources": ["docs/records/2026-11-22-cvc5-no-poly-c1-acceptance.md"],"upstream": ["c0"]},
+    {"id": "c2","parent": "build","title": "离线配方与输入清单","status": "离线已验","stage": "C2 · 构建准备","note": "离线重建步骤、补丁与清单绑定，真实依赖输出、链接闭包和环境仍待取得。","sources": ["docs/query/solver-cvc5-no-poly-offline.md"],"upstream": ["c0"]},
+    {"id": "c3","parent": "build","title": "依赖与主目标构建","status": "受阻","stage": "C3 · 实际构建","note": "合格宿主上先构建依赖，核对 ABI 及 Editline 链接闭包，再配置、编译并记录主目标。","sources": ["docs/query/solver-cvc5-no-poly-offline.md","docs/query/solver-cvc5-build-candidate-plan.md"],"upstream": ["c1","c2","g0"]},
+    {"id": "c4","parent": "build","title": "链接组成与 ELF 审阅","status": "受阻","stage": "C4 · E0 决定依据","note": "核对实际配置、对象、归档成员、链接顺序、map 与许可，形成精确接受候选。","sources": ["docs/query/solver-cvc5-build-candidate-plan.md","docs/query/solver-cvc5-no-poly-offline.md"],"upstream": ["c3"]},
+    {"id": "c5","parent": "build","title": "构建制品交给运行层","status": "待验收","stage": "C5 · 运行准备","note": "已接受的工具进入实际宿主、装载和资源资格审阅，按 E4–E6 逐阶段处理。","sources": ["docs/query/solver-cvc5-build-candidate-plan.md","docs/query/solver-execution-implementation-plan.md"],"upstream": ["e0"]},
+    {"id": "matrix","parent": "build","title": "来源保证验收矩阵","status": "已定规范","stage": "A1–A10","note": "逐项区分版本、输入接受与封闭、阶段冻结、生成及链接、捕获、资源、制品接受与兼容。部分项目须真实环境。","sources": ["docs/query/solver-local-cvc5-build-provenance-review.md","docs/query/solver-local-cvc5-control-plane-plan.md"],"upstream": []},
+    {"id": "linux","parent": "runtime","title": "构建宿主与诊断通道","status": "部分交付","stage": "G0 / L1–L5","note": "专用无盘宿主与 OrbStack 诊断通道分别验收。已取得的 L4 单文件制品可用于后续 L5 核对。","sources": ["docs/records/2026-11-22-closeout.md","docs/query/solver-local-cvc5-control-plane-plan.md","docs/records/2026-11-22-linux-channel-g0-l5-preflight.md"],"upstream": []},
+    {"id": "boot","parent": "linux","title": "专用宿主首启预检","status": "受阻","stage": "G0 · Darwin 凭据","note": "已部署固定启动器及受保护制品。实际执行身份带入四个额外组，预检拒绝；先满足原凭据守卫，再评审单次无盘首启。","sources": ["docs/records/2026-11-22-ax-b01-g0-diskless-host-deployment.md","docs/records/2026-11-22-closeout.md"],"upstream": []},
+    {"id": "g0","parent": "linux","title": "构建宿主与冻结资格","status": "受阻","stage": "G0 · 停在接线前","note": "仍缺合格首启、块与 inode 硬限、无写别名及独立终止等实测事实。宿主资格决定 C3 能否开始。","sources": ["docs/query/solver-local-cvc5-control-plane-plan.md","docs/records/2026-11-22-ax-b01-g0-diskless-host-deployment.md","docs/status/current.md"],"upstream": ["boot","matrix"]},
+    {"id": "l1","parent": "linux","title": "采集正文与报告","status": "离线已验","stage": "L1 · 源绑定","note": "绑定固定采集正文，独立核对 Rust / Python 合成报告及互操作。","sources": ["docs/query/solver-linux-channel-l1.md"],"upstream": []},
+    {"id": "l2","parent": "linux","title": "PID 1 与有界回收","status": "离线已验","stage": "L2 · 启动器","note": "实现管道、唯一首时钟、截止、回收和 raw exit 分支。源码与脚本核验留有记录。","sources": ["docs/query/solver-linux-channel-l2.md"],"upstream": ["l1"]},
+    {"id": "l3","parent": "linux","title": "诊断启动器目标构建","status": "限定已验","stage": "L3 · Linux AArch64","note": "已对固定源码、工具与输入限定信任，完成真实目标构建并保留失败及成功回执。","sources": ["docs/query/solver-linux-channel-l3.md","docs/records/2026-11-22-closeout.md"],"upstream": ["l2"]},
+    {"id": "l4","parent": "linux","title": "诊断启动器制品交付","status": "离线已验","stage": "L4 · 静态 ELF","note": "已离线验收 AArch64 ELF、嵌入正文、归档与许可材料，形成只读的单文件交付。","sources": ["docs/query/solver-linux-channel-build-and-delivery-plan.md","docs/records/2026-11-22-closeout.md"],"upstream": ["l3"]},
+    {"id": "l5","parent": "linux","title": "实际诊断环境","status": "受阻","stage": "L5 · 镜像与权限","note": "镜像仍待接受，需核定实际权限、proc / seccomp / bind、诊断参数和清理范围。","sources": ["docs/records/2026-11-22-linux-channel-g0-l5-preflight.md","docs/status/current.md"],"upstream": ["l4"]},
+    {"id": "checker-runtime","parent": "runtime","title": "Checker 产品运行时","status": "部分交付","stage": "checker-runtime · policy 0.3","note": "本仓负责登记、安装事务、资格、attempt 与结果消费。已有受限切片，产品 policy 为 specified-not-implemented，active 为 0。","sources": ["contracts/checker-runtime-payloads-v0.1/README.md","docs/status/current.md","crates/checker-runtime/Cargo.toml"],"upstream": ["digest"]},
+    {"id": "register","parent": "checker-runtime","title": "payload 登记与选择","status": "限定已验","stage": "Darwin · registered-inactive","note": "精确 release 制品已登记，具备来源与分发接受记录；安装和资格激活仍待完成。","sources": ["contracts/checker-runtime-payloads-v0.1/README.md","docs/checker-runtime-rust-first-slice-review.md"],"upstream": ["tools"]},
+    {"id": "archive","parent": "checker-runtime","title": "分发归档与业务清单","status": "限定已验","stage": "USTAR · manifest","note": "严格读取内外层 USTAR 和 distribution / candidate 清单，按登记身份核对成员。","sources": ["docs/checker-runtime-rust-ustar-slice-review.md","docs/checker-runtime-manifest-parser-slice-review.md"],"upstream": ["register"]},
+    {"id": "store","parent": "checker-runtime","title": "安装回执与 Darwin 存储","status": "限定已验","stage": "checker-runtime-darwin-store","note": "事务存储用描述符相对路径操作，在合成临时根验收本机并发及崩溃恢复。容纳安装回执、资格与尝试日志。","sources": ["docs/checker-runtime-darwin-store-slice-review.md","docs/checker-runtime-rust-receipt-slice-review.md","crates/checker-runtime-darwin-store/Cargo.toml"],"upstream": ["archive"]},
+    {"id": "attempt","parent": "checker-runtime","title": "qualification 与 attempt 持久化","status": "限定已验","stage": "store v0.1 · 合成临时根","note": "资格文档独占发布、追加观察与失败记录已在限定根验证；资格判定与实际执行另行验收。","sources": ["docs/checker-runtime-evidence-store-slice-review.md"],"upstream": ["store"]},
+    {"id": "spawn","parent": "checker-runtime","title": "启动计划与原生进程","status": "部分交付","stage": "spawn plan · 外层状态机","note": "资格检查与调用共用不可变启动计划；Darwin 原生进程仍缺所需强隔离保证。","sources": ["docs/checker-runtime-spawn-plan-slice-review.md","docs/checker-runtime-darwin-process-isolation-review.md"],"upstream": ["register"]},
+    {"id": "consumer","parent": "checker-runtime","title": "独立结果消费","status": "限定已验","stage": "v0.1 · result consumer","note": "按现有协议核对独立结果、覆盖与运行边界，保留进程失败和未完成的区别。","sources": ["docs/checker-runtime-result-consumer-slice-review.md"],"upstream": ["exchange"]},
+    {"id": "guest","parent": "checker-runtime","title": "逐次虚拟化隔离","status": "部分交付","stage": "Darwin · ADR 0013–0015","note": "逐次 Hypervisor runner、App Sandbox 与虚拟化资源边界已有设计和合成观察。真实 Checker 负载与公共身份迁移仍待验收。","sources": ["docs/checker-runtime-productization-dependency-review.md","docs/checker-runtime-darwin-hard-isolation-review.md"],"upstream": ["spawn"]},
+    {"id": "guest-src","parent": "guest","title": "guest 内核、init 与 builder","status": "后置","stage": "来源与产品构建","note": "已有部分原包与来源核对；新增通用工具链取证按实际产品构建目标与成本恢复。","sources": ["docs/checker-runtime-guest-source-build-review.md","docs/status/current.md"],"upstream": []},
+    {"id": "activate","parent": "checker-runtime","title": "真实安装、资格与激活","status": "后置","stage": "产品交付 · active = 0","note": "产品路径需按同一 launcher 完成真实安装、三条 qualification、持久化与授权激活。","sources": ["contracts/checker-runtime-payloads-v0.1/README.md","docs/development-plan.md"],"upstream": ["register","attempt","guest","consumer"]},
+    {"id": "corpus","parent": "eval","title": "首域基准与预期断言","status": "限定已验","stage": "语料 v0.1 · 四题","note": "每题有正确及两个错误候选、base / boundary / invalid 夹具、超时与预期断言，供实验及管线验收。","sources": ["docs/benchmarks/keyed-finite-table-corpus-v0.md","benchmarks/keyed-finite-table-v0.1/README.md"],"upstream": []},
+    {"id": "b01","parent": "corpus","title": "结算净额","status": "限定已验","stage": "AX-B01 · 语料","note": "筛选 settled 行并计算减法净额；错误候选分别改为加法和丢弃零净额行。","sources": ["docs/benchmarks/keyed-finite-table-corpus-v0.md","benchmarks/keyed-finite-table-v0.1/ax-b01/task.json"],"upstream": []},
+    {"id": "b02","parent": "corpus","title": "客户键连接","status": "限定已验","stage": "AX-B02 · 语料","note": "按 customer_id 恰好一次连接；错误候选使用非唯一地区键或常量层级。","sources": ["docs/benchmarks/keyed-finite-table-corpus-v0.md","benchmarks/keyed-finite-table-v0.1/ax-b02/task.json"],"upstream": []},
+    {"id": "b03","parent": "corpus","title": "账户分组聚合","status": "限定已验","stage": "AX-B03 · 语料","note": "按账户计数并求和；错误候选合并所有账户，或把每行数量改成 1。","sources": ["docs/benchmarks/keyed-finite-table-corpus-v0.md","benchmarks/keyed-finite-table-v0.1/ax-b03/task.json"],"upstream": []},
+    {"id": "b04","parent": "corpus","title": "工单最小化导出","status": "限定已验","stage": "AX-B04 · 语料","note": "保留全部行并只投影公开字段；两种错误分别通过筛选与派生值泄露敏感字段。","sources": ["docs/benchmarks/keyed-finite-table-corpus-v0.md","benchmarks/keyed-finite-table-v0.1/ax-b04/task.json"],"upstream": []},
+    {"id": "prereg","parent": "eval","title": "三表示对照预注册","status": "已定规范","stage": "H1 / H4 · 72 组","note": "固定 SQL、JSON plan、Axiom projection，按两模型、四任务、三次重复登记。分别检验严格首答和反馈修复收益。","sources": ["docs/experiments/agent-representation-preregistration-v0.md","experiments/agent-representation-v0.1/registration.json"],"upstream": ["corpus"]},
+    {"id": "harness","parent": "eval","title": "实验装置与执行锁","status": "待验收","stage": "execution lock","note": "需锁定模型修订、提示、任务卡、表示适配、评分器及独立检查器，并审计泄漏、预算和失败保留。","sources": ["docs/experiments/agent-representation-preregistration-v0.md","docs/development-plan.md"],"upstream": ["prereg","independent"]},
+    {"id": "models","parent": "eval","title": "正式模型试验与分析","status": "后置","stage": "H1 表示 / H4 反馈","note": "按锁定协议运行后才能报告分层成功率、修复率和成本。当前尚无正式收益结论。","sources": ["docs/experiments/agent-representation-preregistration-v0.md","docs/status/current.md"],"upstream": ["harness"]},
+    {"id": "feedback","parent": "eval","title": "维护者审阅与资源曲线","status": "后置","stage": "人类反馈 · 成本","note": "评估定位义务、行、键、字段和剩余信任的能力；沿容量和图结构记录实际时间、内存与重放成本。","sources": ["docs/development-plan.md","docs/product-definition.md"],"upstream": ["v02","actual"]},
+    {"id": "digest","parent": "shared","title": "共享 SHA-256","status": "限定已验","stage": "digest · 内容身份","note": "Rust 组件共用仓内摘要实现与增量输入测试，独立 Go Checker 保持独立实现。","sources": ["crates/digest/README.md"],"upstream": []},
+    {"id": "versions","parent": "shared","title": "版本与兼容层","status": "已定规范","stage": "ADR 0003","note": "分别管理语言、IR、Evidence、工具与运行身份，保留旧制品读取和版本拒绝边界。","sources": ["docs/adr/0003-version-identities-and-compatibility-layers.md"],"upstream": []},
+    {"id": "ci","parent": "shared","title": "仓库治理与工程回归","status": "限定已验","stage": "本地检查与 PR CI","note": "仓库入口校验契约和文本，PR 汇总 Repo Hygiene、Rust 格式 / Clippy 与测试；普通 dev push 使用本地验证。","sources": ["docs/governance/repository-governance.md",".github/workflows/pr-check.yml"],"upstream": []},
+    {"id": "readiness","parent": "shared","title": "机器契约与就绪矩阵","status": "已定规范","stage": "contracts · 指定态","note": "固定四题、Checker 与流水线失败场景，区分预期制品和实际回执。","sources": ["contracts/README.md","contracts/implementation-readiness-v0.1/README.md","contracts/keyed-finite-table-checker-bundles-v0.1/README.md"],"upstream": ["corpus"]},
+    {"id": "license","parent": "shared","title": "许可证与生成物边界","status": "已定规范","stage": "核心 · 依赖 · 用户产物","note": "原创材料采用 Apache-2.0，第三方依赖逐项归属，用户程序、嵌入运行时及模板按其实际组成判断。","sources": ["docs/licensing-strategy.md","THIRD_PARTY_NOTICES.md"],"upstream": []},
+    {"id": "surface","parent": "shared","title": "表面语法与开发者工具","status": "后置","stage": ".rax / CLI / SDK / IDE","note": "产品命名与首批工作流已有定义；表面语法、公开命令、SDK、编辑器及额外平台留待核心闭环后审定。","sources": ["docs/product-definition.md","docs/status/current.md"],"upstream": ["p1"]},
+    {"id": "resume","parent": "p9","title": "制品缓存、恢复与离线重放","status": "已定规范","stage": "ADR 0007 · receipt","note": "使用精确输入、工具和策略身份核对缓存，从回执恢复缺失阶段并保留历史 attempt；完整生产恢复路径待验收。","sources": ["docs/adr/0007-first-verification-first-compilation-pipeline.md","contracts/pipeline-artifacts-v0.1/README.md"],"upstream": ["p0","digest"]}
+  ]
+}
+</script>
+<script>
+'use strict';
+const get = id => document.getElementById(id);
+const model = JSON.parse(get('map-data').textContent);
+const {nodes, states} = model;
+const index = new Map(nodes.map(node => [node.id, node]));
+const children = new Map(nodes.map(node => [node.id, []]));
+const downstream = new Map(nodes.map(node => [node.id, []]));
+for (const node of nodes) {
+    if (node.parent) children.get(node.parent).push(node.id);
+    for (const id of node.upstream) downstream.get(id).push(node.id);
+}
+const root = nodes.find(node => !node.parent);
+const openBranches = new Set([root.id]);
+const previews = new Map(model.overview.map(id => [index.get(id).parent, id]));
+const previewBranches = new Set(previews.keys());
+const search = get('search'), filter = get('filter'), diagram = get('diagram'), detail = get('detail');
+let selected = root.id;
+let zoom = 100;
+
+function element(tag, text, className) {
+    const el = document.createElement(tag);
+    if (text !== undefined) el.textContent = text;
+    if (className) el.className = className;
+    return el;
+}
+function button(label, action, className) {
+    const el = element('button', label, className);
+    el.type = 'button';
+    el.addEventListener('click', action);
+    return el;
+}
+function badge(state) {
+    return element('span', state, 'status ' + states[state][0]);
+}
+function lineage(id) {
+    const path = [];
+    for (let node = index.get(id); node; node = index.get(node.parent)) path.unshift(node.id);
+    return path;
+}
+function showCard(id, focus) {
+    const card = get('node-' + id);
+    if (!card) return;
+    const viewport = get('viewport');
+    const frame = viewport.getBoundingClientRect(), rect = card.getBoundingClientRect();
+    if (rect.left < frame.left || rect.right > frame.right) viewport.scrollLeft += rect.left - frame.left - 12;
+    if (rect.top < frame.top || rect.bottom > frame.bottom) viewport.scrollTop += rect.top - frame.top - 16;
+    if (focus) card.querySelector('.pick').focus({preventScroll: true});
+}
+function jump(id) {
+    search.value = '';
+    filter.value = '';
+    for (const ancestor of lineage(id).slice(0, -1)) openBranches.add(ancestor);
+    selected = id;
+    render();
+    showCard(id, true);
+    if (matchMedia('(max-width: 820px)').matches) get('viewport').scrollIntoView({block: 'nearest'});
+}
+function section(title) {
+    const box = element('section');
+    box.append(element('h3', title));
+    detail.append(box);
+    return box;
+}
+function relations(title, ids) {
+    if (!ids.length) return;
+    const chips = element('div', undefined, 'chips');
+    for (const id of ids) chips.append(button(index.get(id).title, () => jump(id)));
+    section(title).append(chips);
+}
+function showDetails() {
+    detail.replaceChildren();
+    if (!selected) {
+        detail.append(element('p', '没有匹配节点。可调整关键词、切换状态或返回总览。', 'empty'));
+        return;
+    }
+    const node = index.get(selected);
+    const ancestors = lineage(node.id).slice(0, -1);
+    detail.append(element('div', ancestors.map(id => index.get(id).title).join(' / ') || '项目总览', 'crumb'),
+        element('h2', node.title));
+    const meta = element('div', undefined, 'detail-status');
+    meta.append(badge(node.status), element('span', node.stage));
+    detail.append(meta, element('p', node.note));
+    if (node.id === root.id) relations('当前交付与阻塞', model.focus);
+    relations('上游 · 输入与前提', node.upstream);
+    relations('下游 · 使用此结果', downstream.get(node.id));
+    relations('下一级模块', children.get(node.id));
+    const sources = element('ul', undefined, 'sources');
+    for (const path of node.sources) {
+        const parts = path.split('/');
+        const name = parts.pop();
+        const label = ['README.md','Cargo.toml','task.json'].includes(name) ? parts.pop() + '/' + name : name;
+        const link = element('a', label + ' ↗');
+        link.href = '../../' + path;
+        link.title = path;
+        const item = element('li');
+        item.append(link);
+        sources.append(item);
+    }
+    section('状态与范围依据').append(sources);
+    const back = element('a', '返回模块树 ↑', 'mobile-link');
+    back.href = '#viewport';
+    detail.append(back);
+    detail.scrollTop = 0;
+}
+function pick(id) {
+    const previous = get('node-' + selected);
+    if (previous) {
+        previous.classList.remove('active');
+        previous.querySelector('.pick').setAttribute('aria-pressed', 'false');
+    }
+    selected = id;
+    const card = get('node-' + id);
+    card.classList.add('active');
+    card.querySelector('.pick').setAttribute('aria-pressed', 'true');
+    showDetails();
+    if (matchMedia('(max-width: 820px)').matches) {
+        detail.focus({preventScroll: true});
+        detail.scrollIntoView({block: 'start'});
+    }
+}
+function toggle(id, expanded) {
+    previewBranches.delete(id);
+    if (expanded) {
+        openBranches.delete(id);
+        if (lineage(selected).includes(id)) selected = id;
+    } else {
+        openBranches.add(id);
+    }
+    render();
+    get('node-' + id).querySelector('.fold').focus({preventScroll: true});
+}
+function branch(id, visible, filtering) {
+    const node = index.get(id);
+    const group = element('div', undefined, 'branch');
+    const card = element('div', undefined, 'node');
+    card.id = 'node-' + id;
+    card.classList.toggle('active', selected === id);
+    card.classList.toggle('root', id === root.id);
+    const select = button('', () => pick(id), 'pick');
+    select.setAttribute('aria-pressed', selected === id);
+    select.append(element('strong', node.title), element('small', node.stage), badge(node.status));
+    card.append(select);
+    group.append(card);
+    const kids = children.get(id).filter(child => !visible || visible.has(child));
+    if (kids.length) {
+        const expanded = filtering || openBranches.has(id);
+        const preview = !expanded && previewBranches.has(id) ? previews.get(id) : null;
+        if (!filtering) {
+            const fold = button(expanded ? '−' : '+', () => toggle(id, expanded), 'fold');
+            fold.setAttribute('aria-label', (expanded ? '折叠' : '展开') + node.title);
+            fold.setAttribute('aria-expanded', expanded);
+            fold.title = expanded ? '收起子树' : '显示全部 ' + kids.length + ' 个下一级模块';
+            card.append(fold);
+        }
+        if (expanded || preview) {
+            const list = element('ul', undefined, 'children');
+            for (const child of expanded ? kids : [preview]) {
+                const li = element('li');
+                li.append(branch(child, visible, filtering));
+                list.append(li);
+            }
+            group.append(list);
+        }
+    }
+    return group;
+}
+function render() {
+    const query = search.value.trim().toLowerCase();
+    const filtering = Boolean(query || filter.value);
+    const hits = filtering ? nodes.filter(n => (!filter.value || n.status === filter.value) &&
+        [n.title, n.id, n.stage, n.note, n.status, ...n.sources].join(' ').toLowerCase().includes(query)) : nodes;
+    const visible = filtering ? new Set(hits.flatMap(n => lineage(n.id))) : null;
+    if (filtering && !hits.some(n => n.id === selected)) selected = hits[0]?.id || null;
+    if (!filtering && (!selected || !lineage(selected).slice(1).every(id => {
+        const parent = index.get(id).parent;
+        return openBranches.has(parent) || (previewBranches.has(parent) && previews.get(parent) === id);
+    }))) selected = root.id;
+    diagram.replaceChildren(hits.length ? branch(root.id, visible, filtering) : element('p', '没有匹配的模块', 'empty'));
+    get('count').textContent = filtering ? hits.length + ' 项匹配 · 含归属路径' :
+        diagram.querySelectorAll('.node').length + ' / ' + nodes.length + ' 个节点';
+    const allOpen = nodes.every(n => !children.get(n.id).length || openBranches.has(n.id));
+    get('expand').disabled = filtering || allOpen;
+    showDetails();
+}
+function applyZoom(value) {
+    zoom = Math.max(50, Math.min(150, value));
+    diagram.style.zoom = zoom / 100;
+    get('scale').textContent = zoom + '%';
+    get('minus').disabled = zoom === 50;
+    get('plus').disabled = zoom === 150;
+}
+for (const [name, [, meaning]] of Object.entries(states)) {
+    filter.add(new Option(name, name));
+    const entry = element('div');
+    entry.append(badge(name), element('span', meaning));
+    get('legend-items').append(entry);
+}
+for (const [id, date] of [['reviewed', model.reviewed], ['baseline', model.statusDate]]) {
+    get(id).dateTime = get(id).textContent = date;
+}
+function filterChanged() {
+    render();
+    if (selected) showCard(selected, false);
+}
+search.addEventListener('input', filterChanged);
+filter.addEventListener('change', filterChanged);
+get('overview').addEventListener('click', () => {
+    openBranches.clear();
+    openBranches.add(root.id);
+    for (const id of previews.keys()) previewBranches.add(id);
+    selected = root.id;
+    search.value = filter.value = '';
+    applyZoom(100);
+    render();
+    get('viewport').scrollTo(0, 0);
+});
+get('expand').addEventListener('click', () => {
+    for (const node of nodes) if (children.get(node.id).length) openBranches.add(node.id);
+    render();
+    showCard(selected, false);
+});
+get('minus').addEventListener('click', () => applyZoom(zoom - 10));
+get('plus').addEventListener('click', () => applyZoom(zoom + 10));
+applyZoom(100);
+render();
+</script>
+</body>
+</html>

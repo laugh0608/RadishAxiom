@@ -38,6 +38,7 @@ AX-B01 的 P5 已在限定 Darwin arm64 宿主上用精确 release 制品完成�
 
 ## 文档
 
+- [架构与进度图（离线 HTML）](docs/architecture/architecture-map.html)
 - [文档入口](docs/README.md)
 - [机器契约入口](contracts/README.md)
 - [产品定义与首批工作流](docs/product-definition.md)
