@@ -29,7 +29,7 @@
 | 顺位 | 必须继续 | 必要阻塞 / 结束条件 |
 | --- | --- | --- |
 | 1 | 合成 AX-B01 独立结果支持已验收 | 五类精确重放、历史 / 信任 / 结论及具名三类中止均已复核。实际 Evidence 仍须按同一摘要逐义务独立核对。 [验收记录](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核) |
-| 2 | 唯一待审候选 `cvc5 1.3.4 / USE_POLY=OFF` 的 C1 固定输入已限定接受 | L3 / L4 已交付。G0 固定启动器再次拒绝现有执行入口，暂停重试，先评审专用执行身份。真实接线仍需 G0 资格，L5 仍需镜像及实际权限验收。 [C1 接受](../records/2026-11-22-cvc5-no-poly-c1-acceptance.md) · [G0 预检与恢复条件](../records/2026-11-29-ax-b01-g0-credential-preflight.md) |
+| 2 | 唯一待审候选 `cvc5 1.3.4 / USE_POLY=OFF` 的 C1 固定输入已限定接受 | L3 / L4 已交付。G0 已定位 sudo 进程携带五个组，超出启动器身份契约；待裁定一次性专用身份入口。真实接线仍需 G0 资格，L5 仍需镜像及实际权限验收。 [C1 接受](../records/2026-11-22-cvc5-no-poly-c1-acceptance.md) · [G0 预检与恢复条件](../records/2026-11-29-ax-b01-g0-credential-preflight.md) |
 | 3 | 实际受限校准，再取得 AX-B01 全部结果 | 保持原容量及 128 MiB / 6 s；按 E0、E4–E6 和具体授权取真实结果。九项后端结果与四项结构类义务支持齐备后装配，独立核对精确目标、信任与同一 Evidence 摘要 |
 | 4 | P6–P9 与首个真实纵向闭环 | 提前登记 Node P7 的来源、宿主和硬资源缺口；P4/P5 真结果不足时 P6 继续 closed。correct 全链、两个 wrong、invalid、真实 timeout 与篡改/门控拒绝按原契约验收 |
 
@@ -99,7 +99,7 @@ G0 以证据不足结束，真实接线仍未放行。L1 / L2 的源绑定、报
 
 #### 下一批：G0 宿主凭据与首启评审
 
-1. **评审同宿主的专用执行身份方案。** 11 月 29 日已复核三个制品和非 admin 身份。系统认证后，原启动器以 `execution credentials mismatch` 退出 1，现有 sudo 入口暂停重试。旧原生探针读到的是账户默认组。恢复前先核定如何在拟用进程中分别读回 UID/GID、进程组和默认组，验证实际权限，再以同一签名制品的 `--preflight-paths` 返回 0 为出口。 [两种组列表、评审成本与停止条件](../records/2026-11-29-ax-b01-g0-credential-preflight.md)
+1. **裁定同宿主的一次性专用身份入口。** 同进程诊断已定位现有 sudo 入口的拒绝原因：四个 UID/GID 均为 850，非 admin，但进程组有五项，原守卫的两项缓冲返回 `EINVAL`。下一步由所有者评审受保护降权入口的来源、交付与维护成本。获准后验证专用进程的组列表及实际访问边界，再以原签名制品完整预检退出 0 为出口。 [同进程实测与候选评审](../records/2026-11-29-ax-b01-g0-credential-preflight.md#同一进程的逐项诊断)
 2. **预检通过后单独评审一次无盘首启。** 绑定原三份制品和精确配置，按 1 vCPU、512 MiB 来宾内存和原 90 s 外层窗口核对单向回执、端口、只读挂载、cgroup 控制器与同一实例退出。回执缺失、异常或退出未确认时保留现场。私有盘块与 inode 硬限、写别名、失联时的独立整树终止仍须按 G0 矩阵验收。 [首启配置](../records/2026-11-22-ax-b01-g0-diskless-first-boot.md#单次启动参数) · [G0 真实资格矩阵](../query/solver-local-cvc5-control-plane-plan.md#a3--a4--a7--a8-真实负向矩阵)
 3. **继续核对 L5 和 solver 的前置条件。** L5 复用现有 L4 只读交付，就固定镜像接受、实际权限、proc / seccomp、bind 写别名和清理范围给出结论。solver 路线沿唯一无 Poly 候选推进。环境资格和执行授权齐备后，依 C3 至 E6 的现有顺位取得九项实际后端结果，再恢复 M1。提前登记 P7 所需 Node 目标制品、宿主和硬限制缺口，P6 继续关闭。 [L5 运行前复核](../records/2026-11-22-linux-channel-g0-l5-preflight.md) · [solver 批次与停止线](../query/solver-cvc5-build-candidate-plan.md#批次占用授权与停止线)
 
