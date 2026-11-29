@@ -11,6 +11,7 @@ package main
 #include <stdlib.h>
 #include <string.h>
 #include <sys/acl.h>
+#include "storage_root.h"
 
 static int check_acl(int fd) {
     acl_t acl = acl_get_fd_np(fd, ACL_TYPE_EXTENDED);
@@ -41,6 +42,8 @@ import (
 	"syscall"
 	"unsafe"
 )
+
+const base = C.STORAGE_ROOT
 
 func checkACL(f *os.File) error {
 	if code := C.check_acl(C.int(f.Fd())); code != 0 {

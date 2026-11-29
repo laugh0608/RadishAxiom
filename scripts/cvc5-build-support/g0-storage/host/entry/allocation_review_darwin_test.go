@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -47,7 +46,7 @@ func TestG0AllocationAcrossSeal(t *testing.T) {
 	if err := writer.Sync(); err != nil {
 		t.Fatal(err)
 	}
-	initial, err := image(writer, nil, size)
+	initial, err := image(writer, nil, size, fullAllocation)
 	if err != nil || initial.SHA != want {
 		t.Fatal("initial dense image", initial, err)
 	}
@@ -58,7 +57,7 @@ func TestG0AllocationAcrossSeal(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer source.Close()
-	var before, after syscall.Stat_t
+	var before syscall.Stat_t
 	if err := syscall.Fstat(int(source.Fd()), &before); err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +66,7 @@ func TestG0AllocationAcrossSeal(t *testing.T) {
 		before.Nlink != 1 || allocated <= 0 || allocated >= size {
 		t.Fatalf("expected same single-link file with reduced allocation: %+v", before)
 	}
-	if _, err := diskStat(source, size); err == nil {
+	if _, err := diskStat(source, size, fullAllocation); err == nil {
 		t.Fatal("full-allocation check accepted the deallocated range")
 	}
 
@@ -80,7 +79,7 @@ func TestG0AllocationAcrossSeal(t *testing.T) {
 		t.Fatal(err)
 	}
 	punchZeroRange(t, sparseCopy, rangeSize, rangeSize)
-	sparseStat, err := diskStat(sparseCopy, size)
+	sparseStat, err := diskStat(sparseCopy, size, fullAllocation)
 	if err == nil || sparseStat.Ino == initial.Inode || sparseStat.Size != size ||
 		sparseStat.Blocks <= 0 || sparseStat.Blocks*512 >= size {
 		t.Fatalf("expected a distinct, underallocated destination: %+v, %v", sparseStat, err)
@@ -89,40 +88,31 @@ func TestG0AllocationAcrossSeal(t *testing.T) {
 	if err != nil || !bytes.Equal(sparseBytes, payload) {
 		t.Fatal("invalid sparse control", err)
 	}
-	if _, err := image(sparseCopy, nil, size); err == nil {
+	if _, err := image(sparseCopy, nil, size, fullAllocation); err == nil {
 		t.Fatal("sealed-image check accepted sparse destination with matching bytes")
 	}
 
-	// For this review only, materialize every logical byte from the read-only
-	// source into a new file; retain the production full-allocation check on it.
+	// Exercise the same copy and handoff checks used by the supervisor.
 	pending := scratchFile(t, filepath.Join(dir, "pending"))
-	h := sha256.New()
-	if _, err := io.CopyN(io.MultiWriter(pending, h), io.NewSectionReader(source, 0, size), size); err != nil {
-		t.Fatal(err)
-	}
-	if err := syscall.Fstat(int(source.Fd()), &after); err != nil {
-		t.Fatal(err)
-	}
-	if after.Ctimespec != before.Ctimespec || after.Blocks != before.Blocks || fmt.Sprintf("%x", h.Sum(nil)) != want {
-		t.Fatal("source changed or logical bytes differed from the fixture")
-	}
 	if err := pending.Chmod(0400); err != nil {
 		t.Fatal(err)
 	}
-	if err := pending.Sync(); err != nil {
-		t.Fatal(err)
-	}
-	if err := pending.Close(); err != nil {
-		t.Fatal(err)
+	copied, err := writePending(source, pending, size)
+	if err != nil || copied.Device != initial.Device || copied.Inode != initial.Inode ||
+		copied.Allocated != allocated || copied.SHA != want {
+		t.Fatal("post-exit copy", copied, err)
 	}
 	copyFD, err := os.Open(pending.Name())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer copyFD.Close()
-	sealed, err := image(copyFD, nil, size)
+	sealed, err := image(copyFD, nil, size, fullAllocation)
 	if err != nil || sealed.Device != initial.Device || sealed.Inode == initial.Inode || sealed.SHA != want {
 		t.Fatal("dense copy readback", sealed, err)
+	}
+	if err := (handoff{copied, sealed}).validate(size); err != nil {
+		t.Fatal(err)
 	}
 	final := filepath.Join(dir, "sealed")
 	if err := publish(pending.Name(), final); err != nil {
@@ -136,7 +126,7 @@ func TestG0AllocationAcrossSeal(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer published.Close()
-	got, err := image(published, nil, size)
+	got, err := image(published, nil, size, fullAllocation)
 	if err != nil || got != sealed {
 		t.Fatal("published inode, allocation or bytes changed after a write to the source", got, err)
 	}

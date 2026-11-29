@@ -5,7 +5,7 @@
 #include <sys/sysctl.h>
 #include <time.h>
 
-#define STORAGE_ROOT "/private/var/db/radishaxiom/ax-b01-g0/storage-01"
+#include "entry/storage_root.h"
 #if STORAGE_RO
 #define STORAGE_DISK "sealed/work.raw"
 #else

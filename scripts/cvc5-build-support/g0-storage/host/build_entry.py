@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the storage-01 supervisor and both fixed workers. No installation or VM execution."""
+"""Build the storage-02 supervisor and both fixed workers. No installation or VM execution."""
 import json
 import os
 from pathlib import Path
@@ -15,6 +15,7 @@ import build_inputs
 first = build_inputs.first_boot
 RECEIPT = first.REPO / "docs/records/2026-11-29-ax-b01-g0-storage-inputs.json"
 RECEIPT_SHA = "96d17e3520ebbda0a7eebacf534571cf4e7282d147ce1eb8984d6b857478b029"
+BATCH = "/private/var/db/radishaxiom/ax-b01-g0/storage-02"
 
 
 def build(bundle, output):
@@ -53,14 +54,17 @@ def build(bundle, output):
         for name, message, status in (("storage-once", b"expected exactly prepare or read", 2),
                                       ("vm-prepare", b"storage worker accepts no arguments", 1),
                                       ("vm-read", b"storage worker accepts no arguments", 1)):
+            binary = (output / name).read_bytes()
+            if BATCH.encode() not in binary or b"/ax-b01-g0/storage-01" in binary:
+                raise ValueError(f"{name} does not bind the expected isolated batch")
             rejected = subprocess.run([output / name, "invalid", "arity"], capture_output=True, timeout=5,
                                       env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"})
             if rejected.returncode != status or rejected.stderr.strip() != message or rejected.stdout:
                 raise ValueError(f"{name} did not reach its argument guard: {rejected.stderr!r}")
         artifacts[target.name] = first.identity(target)
-    sources = sorted((HERE / "entry").glob("*.go")) + [Path(__file__), HERE / "storage_config.m", HERE / "storage_run.h",
+    sources = sorted((HERE / "entry").glob("*.go")) + [Path(__file__), HERE / "entry/storage_root.h", HERE / "storage_config.m", HERE / "storage_run.h",
                Path(build_inputs.__file__), Path(first.__file__), first.HERE / "entitlements.plist"]
-    report = {"scope": "offline-storage-entry", "xcode": "27B52", "go": "1.26.7", "inputs_receipt_sha256": RECEIPT_SHA,
+    report = {"scope": "offline-storage-entry", "batch": BATCH, "xcode": "27B52", "go": "1.26.7", "inputs_receipt_sha256": RECEIPT_SHA,
               "boot_inputs": expected, "artifacts": artifacts,
               "sources": {str(p.relative_to(first.REPO)): first.identity(p) for p in sources if not p.name.endswith("_test.go")}}
     (output / "build.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")

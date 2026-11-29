@@ -234,7 +234,8 @@ func prepare(ctx context.Context, ticket *os.File) error {
 	if err = disk.Sync(); err != nil {
 		return err
 	}
-	if _, err = diskStat(disk, diskBytes); err != nil {
+	initial, err := diskStat(disk, diskBytes, fullAllocation)
+	if err != nil {
 		return err
 	}
 	if err = disk.Chown(0, dedicated); err != nil {
@@ -257,6 +258,18 @@ func prepare(ctx context.Context, ticket *os.File) error {
 	if err := fixed.Chmod(0440); err != nil {
 		return err
 	}
+	readOnly, err := protected(stageDisk, 0440, dedicated)
+	if err != nil {
+		return err
+	}
+	defer readOnly.Close()
+	current, err := diskStat(readOnly, diskBytes, postExitAllocation)
+	if err != nil {
+		return err
+	}
+	if current.Dev != initial.Dev || current.Ino != initial.Ino {
+		return fmt.Errorf("staging inode changed since writable handoff")
+	}
 	if err := child(ctx, "prepare-inspect", "storage-inspect", []string{stageDisk, records + "prepare.out"}, nil, 30*time.Second); err != nil {
 		return err
 	}
@@ -264,32 +277,95 @@ func prepare(ctx context.Context, ticket *os.File) error {
 	if err != nil {
 		return err
 	}
-	source, sealed, err := copyImage(fixed, dst, diskBytes)
-	closeErr := dst.Close()
+	source, err := writePending(readOnly, dst, diskBytes)
 	if err != nil {
 		return err
 	}
-	if closeErr != nil {
-		return closeErr
+	if err := confirmInspection("prepare-inspect", source); err != nil {
+		return err
 	}
-	// Open again with the final permissions before handing the bytes to the independent process.
 	file, err := protected(pendingDisk, 0440, dedicated)
 	if err != nil {
 		return err
 	}
-	file.Close()
+	defer file.Close()
+	sealed, err := image(file, nil, diskBytes, fullAllocation)
+	if err != nil {
+		return err
+	}
+	h := handoff{source, sealed}
+	if err := h.validate(diskBytes); err != nil {
+		return err
+	}
 	if err := child(ctx, "sealed-inspect", "storage-inspect", []string{pendingDisk, records + "prepare.out"}, nil, 30*time.Second); err != nil {
+		return err
+	}
+	if err := confirmInspection("sealed-inspect", sealed); err != nil {
 		return err
 	}
 	if err := publish(pendingDisk, sealedDisk); err != nil {
 		return err
 	}
-	return record("prepare.ok", handoff{source, sealed})
+	return record("prepare.ok", h)
+}
+
+// The pinned inspector checked GPT, both ext4 superblocks and the canonical
+// guest frame. Bind its file identity and digest to the bytes the supervisor saw.
+func confirmInspection(label string, want imageID) error {
+	f, err := protected(records+label+".out", 0440, dedicated)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if err := matchInspection(f, want); err != nil {
+		return fmt.Errorf("%s: %w", label, err)
+	}
+	return nil
+}
+
+func matchInspection(r io.Reader, want imageID) error {
+	raw, err := io.ReadAll(io.LimitReader(r, 8193))
+	if err != nil {
+		return err
+	}
+	if len(raw) > 8192 {
+		return fmt.Errorf("oversize disk inspection")
+	}
+	var report struct {
+		Device    int32  `json:"host_device"`
+		Inode     uint64 `json:"host_inode"`
+		Bytes     int64  `json:"bytes"`
+		Allocated int64  `json:"allocated_bytes"`
+		SHA       string `json:"disk_sha256"`
+	}
+	if err := json.Unmarshal(raw, &report); err != nil {
+		return err
+	}
+	if (imageID{report.Device, report.Inode, report.Bytes, report.Allocated, report.SHA}) != want {
+		return fmt.Errorf("inspector and supervisor observed different disk identities")
+	}
+	return nil
 }
 
 type handoff struct {
 	Source imageID `json:"staging"`
 	Sealed imageID `json:"sealed"`
+}
+
+func (h handoff) validate(size int64) error {
+	src, dst := h.Source, h.Sealed
+	digest, err := hex.DecodeString(src.SHA)
+	if err != nil || len(digest) != sha256.Size || hex.EncodeToString(digest) != src.SHA || src.SHA != dst.SHA {
+		return fmt.Errorf("invalid or mismatched handoff digest")
+	}
+	if src.Device == 0 || src.Device != dst.Device || src.Inode == 0 || dst.Inode == 0 || src.Inode == dst.Inode {
+		return fmt.Errorf("handoff requires distinct inodes on the same device")
+	}
+	if src.Bytes != size || dst.Bytes != size || !postExitAllocation.accepts(src.Allocated, size) ||
+		!fullAllocation.accepts(dst.Allocated, size) {
+		return fmt.Errorf("handoff size or allocation outside stage requirements")
+	}
+	return nil
 }
 
 func finishedPreparation(ticket *os.File, directory string) error {
@@ -333,8 +409,8 @@ func readHandoff() (imageID, error) {
 	if err = json.Unmarshal(raw, &h); err != nil {
 		return h.Sealed, err
 	}
-	if h.Source.Device != h.Sealed.Device || h.Source.Inode == h.Sealed.Inode || h.Source.SHA != h.Sealed.SHA {
-		return h.Sealed, fmt.Errorf("unbound handoff")
+	if err := h.validate(diskBytes); err != nil {
+		return h.Sealed, err
 	}
 	return h.Sealed, nil
 }
@@ -345,7 +421,7 @@ func requireSealed(want imageID) error {
 		return err
 	}
 	defer f.Close()
-	got, err := image(f, nil, diskBytes)
+	got, err := image(f, nil, diskBytes, fullAllocation)
 	if err != nil {
 		return err
 	}
@@ -396,6 +472,9 @@ func run(role string) (outcome error) {
 		return err
 	}
 	if err := child(ctx, "read-inspect", "storage-inspect", []string{sealedDisk, records + "prepare.out", records + "read.out"}, nil, 30*time.Second); err != nil {
+		return err
+	}
+	if err := confirmInspection("read-inspect", expected); err != nil {
 		return err
 	}
 	if err := requireSealed(expected); err != nil {

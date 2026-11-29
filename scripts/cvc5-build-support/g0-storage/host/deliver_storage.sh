@@ -1,14 +1,14 @@
 #!/bin/bash
-# Deliver storage-01 exactly once. Supply this reviewed text to a clean system shell.
+# Deliver storage-02 exactly once. Supply this reviewed text to a clean system shell.
 set -euo pipefail
 set -C
 umask 077
 cd /
 
 parent=/private/var/db/radishaxiom/ax-b01-g0
-batch=$parent/storage-01
+batch=$parent/storage-02
 inputs=/Users/luobo/Code/RadishAxiom/.tmp/g0-storage-inputs-20261129-f
-entry=/Users/luobo/Code/RadishAxiom/.tmp/g0-storage-entry-20261129-f
+entry=/Users/luobo/Code/RadishAxiom/.tmp/g0-storage-02-entry-a
 
 fail() { echo "$*" >&2; exit 2; }
 metadata() {
@@ -82,9 +82,9 @@ deliver "$inputs/Image" boot/Image 444 36306944 a2cecb9b6fdbd83e87bd43c8040de673
 deliver "$inputs/prepare.cpio.gz" boot/prepare.cpio.gz 444 3267482 d8704df0674fde4cc73e98c287a8cf842b18b57df7c038840e3b327c0ad9563e
 deliver "$inputs/read.cpio.gz" boot/read.cpio.gz 444 2544004 8a3c07386dc5f336b6d48f2a105d12b1e4b183e18d7d3d838c098ac92ead33de
 deliver "$inputs/storage-inspect" boot/storage-inspect 555 3644096 5f431adc791816680b3829bc73547a4d8f7b5de503acbabc2b842f8b53460b95
-deliver "$entry/vm-prepare" boot/vm-prepare 555 78800 acb0d5eb0389e570ef088ef6eff8b66a13f98c476963790590ec6e244e8461c2
-deliver "$entry/vm-read" boot/vm-read 555 78752 7731728f1e7676bdceae8d180406889ba2ec77667bca94d405d78e8935c42fa3
-deliver "$entry/storage-once" entry/storage-once 500 2377072 f50684413dde8f914e96e1c8ee41d1aa777b0c8c80b36a1e2937511d9db244d9
+deliver "$entry/vm-prepare" boot/vm-prepare 555 78800 8bb670eb6c6aaccbd50cb52129fe18c318ea9bd9e628e0aba690b41f87c13fd6
+deliver "$entry/vm-read" boot/vm-read 555 78752 a4f9ac3f7a2aebcb2bff6d83132d96ab704fc496da20a18c0fe2f698ea7f013b
+deliver "$entry/storage-once" entry/storage-once 500 2393504 a6995ce4c3a86876accf6eaa69be7b338b2723fa1f0f2d7b1132bb9740607ab4
 for name in staging sealed records; do
     metadata "$batch/$name" 'Directory|0:0:711'
     contents=$(/bin/ls -A "$batch/$name")
@@ -93,4 +93,4 @@ for name in staging sealed records; do
 done
 /bin/chmod 0755 "$batch"
 metadata "$batch" 'Directory|0:0:755'
-printf 'batch=%s files=7 bytes=48297150 owner=0:0 acl=none signatures=4\ndelivery=verified\n' "$batch"
+printf 'batch=%s files=7 bytes=48313582 owner=0:0 acl=none signatures=4\ndelivery=verified\n' "$batch"

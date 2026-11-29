@@ -14,7 +14,6 @@ import (
 )
 
 const (
-	base      = "/private/var/db/radishaxiom/ax-b01-g0/storage-01"
 	diskBytes = 256 << 20
 	dedicated = 850
 )
@@ -93,22 +92,37 @@ type imageID struct {
 	SHA       string `json:"sha256"`
 }
 
-func diskStat(f *os.File, size int64) (syscall.Stat_t, error) {
+type allocationRule int
+
+const (
+	fullAllocation allocationRule = iota
+	postExitAllocation
+)
+
+func (rule allocationRule) accepts(allocated, size int64) bool {
+	if allocated <= 0 || allocated > size || allocated%512 != 0 {
+		return false
+	}
+	return rule == postExitAllocation || (rule == fullAllocation && allocated == size)
+}
+
+func diskStat(f *os.File, size int64, rule allocationRule) (syscall.Stat_t, error) {
 	var st syscall.Stat_t
 	if err := syscall.Fstat(int(f.Fd()), &st); err != nil {
 		return st, err
 	}
 	if st.Mode&syscall.S_IFMT != syscall.S_IFREG || st.Size != size || st.Nlink != 1 ||
-		st.Blocks*512 != size {
-		return st, fmt.Errorf("%s: unexpected type, size, link count or allocated bytes", f.Name())
+		!rule.accepts(st.Blocks*512, size) {
+		return st, fmt.Errorf("%s: mode=%#o bytes=%d links=%d allocated=%d outside image requirements",
+			f.Name(), st.Mode, st.Size, st.Nlink, st.Blocks*512)
 	}
 	return st, nil
 }
 
 // Hash exactly one image. Optionally copy those same bytes to an exclusively created file.
-func image(f *os.File, dst io.Writer, size int64) (imageID, error) {
+func image(f *os.File, dst io.Writer, size int64, rule allocationRule) (imageID, error) {
 	var id imageID
-	before, err := diskStat(f, size)
+	before, err := diskStat(f, size, rule)
 	if err != nil {
 		return id, err
 	}
@@ -120,30 +134,27 @@ func image(f *os.File, dst io.Writer, size int64) (imageID, error) {
 	if _, err = io.CopyN(writer, io.NewSectionReader(f, 0, size), size); err != nil {
 		return id, err
 	}
-	after, err := diskStat(f, size)
+	after, err := diskStat(f, size, rule)
 	if err != nil {
 		return id, err
 	}
-	if before.Ctimespec != after.Ctimespec {
+	if before.Dev != after.Dev || before.Ino != after.Ino || before.Blocks != after.Blocks ||
+		before.Ctimespec != after.Ctimespec {
 		return id, fmt.Errorf("image changed during read: %s", f.Name())
 	}
 	return imageID{after.Dev, after.Ino, size, after.Blocks * 512, hex.EncodeToString(h.Sum(nil))}, nil
 }
 
-func copyImage(src, dst *os.File, size int64) (imageID, imageID, error) {
-	var copied imageID
-	original, err := image(src, dst, size)
-	if err != nil {
-		return original, copied, err
+// Consume the pending file's only write descriptor, including on failure.
+func writePending(src, dst *os.File, size int64) (imageID, error) {
+	original, err := image(src, dst, size, postExitAllocation)
+	if err == nil {
+		err = dst.Sync()
 	}
-	if err = dst.Sync(); err != nil {
-		return original, copied, err
+	if closeErr := dst.Close(); err == nil {
+		err = closeErr
 	}
-	copied, err = image(dst, nil, size)
-	if err == nil && (copied.Device != original.Device || copied.Inode == original.Inode || copied.SHA != original.SHA) {
-		err = fmt.Errorf("sealed copy does not have a distinct inode with identical bytes")
-	}
-	return original, copied, err
+	return original, err
 }
 
 // os/exec preserves descriptors the original caller left without FD_CLOEXEC.
