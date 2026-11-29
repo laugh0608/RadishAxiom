@@ -1,0 +1,76 @@
+{
+  "scope": "ax-b01-g0-storage-01-prepare",
+  "baseline_commit": "bc60f0e",
+  "begin_utc": "2026-11-29T12:40:44Z",
+  "end_utc": "2026-11-29T12:40:53Z",
+  "entry_exit": 1,
+  "entry_diagnostic": "/private/var/db/radishaxiom/ax-b01-g0/storage-01/staging/work.raw: unexpected type, size, link count or allocated bytes",
+  "read_attempt": "absent",
+  "transport": {
+    "bytes": 2844,
+    "sha256": "b2bf5a805f9a84919a841e7db229c5097f0f5cb2a702fbbf19268a689d88659b"
+  },
+  "images": {
+    "staging/work.raw": {
+      "device": 16777231,
+      "inode": 77013400,
+      "bytes": 268435456,
+      "allocated_bytes": 243187712,
+      "uid": 0,
+      "gid": 850,
+      "mode": "440",
+      "sha256": "abe67d2079abdbabc58fa9e8b7328fda042ae46d247507798cdcbee6f32d15dc"
+    },
+    "sealed/work.pending": {
+      "device": 16777231,
+      "inode": 77013763,
+      "bytes": 0,
+      "allocated_bytes": 0,
+      "uid": 0,
+      "gid": 850,
+      "mode": "440"
+    }
+  },
+  "records": {
+    "prepare.attempt": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "text": ""
+    },
+    "prepare.out": {
+      "bytes": 672,
+      "sha256": "d179c05881a5ef73279ba212d3e683b604994c7dd6a29df0d7ffb5b9c1ae43eb",
+      "text": "{\"format\":\"radishaxiom-private-g0-storage-v1\",\"role\":\"prepare\",\"boot_id\":\"ab1edbd2-193d-43c8-acf8-d0daf4e5fbba\",\"disk_id\":\"raxc-g0-sample-v1\",\"read_only\":false,\"disk_sha256\":\"abe67d2079abdbabc58fa9e8b7328fda042ae46d247507798cdcbee6f32d15dc\",\"result\":[{\"label\":\"work\",\"uuid\":\"a2b93e7a-8c40-5deb-9f88-bfc944091a04\",\"start_sector\":2048,\"sectors\":131072,\"blocks_4096\":16384,\"reserved_blocks\":0,\"free_blocks\":15055,\"inodes\":4096,\"free_inodes\":4084,\"clean\":true},{\"label\":\"records\",\"uuid\":\"c9d9c92d-5fd1-5179-94f1-560c4f2e5c91\",\"start_sector\":133120,\"sectors\":389120,\"blocks_4096\":48640,\"reserved_blocks\":0,\"free_blocks\":43692,\"inodes\":12160,\"free_inodes\":12148,\"clean\":true}]}\n"
+    },
+    "prepare.log": {
+      "bytes": 102,
+      "sha256": "cf2f2db46758ab0cef85f07f9a01d94ead77d509010a10f917179b31c7573948",
+      "text": "role=prepare start_ok=1 guest_stop=1 stopped=1 eof=1 forced=0 frame_bytes=672 outcome=instance-exited\n"
+    },
+    "prepare.exit": {
+      "bytes": 28,
+      "sha256": "b0e8f9dd6ebbf1ec1f66ddc43ce9dbe4495db760447dd782c4f22801a53691bb",
+      "text": "{\"pid\":83717,\"exit_code\":0}\n"
+    },
+    "prepare-inspect.out": {
+      "bytes": 608,
+      "sha256": "eaa3a2b2b10d75f367817202ed82598cf20d67ec45169f0be1a186d94c9ec5d7",
+      "text": "{\"bytes\":268435456,\"disk_sha256\":\"abe67d2079abdbabc58fa9e8b7328fda042ae46d247507798cdcbee6f32d15dc\",\"allocated_bytes\":243187712,\"host_device\":16777231,\"host_inode\":77013400,\"partitions\":[{\"label\":\"work\",\"uuid\":\"a2b93e7a-8c40-5deb-9f88-bfc944091a04\",\"start_sector\":2048,\"sectors\":131072,\"blocks_4096\":16384,\"reserved_blocks\":0,\"free_blocks\":15055,\"inodes\":4096,\"free_inodes\":4084,\"clean\":true},{\"label\":\"records\",\"uuid\":\"c9d9c92d-5fd1-5179-94f1-560c4f2e5c91\",\"start_sector\":133120,\"sectors\":389120,\"blocks_4096\":48640,\"reserved_blocks\":0,\"free_blocks\":43692,\"inodes\":12160,\"free_inodes\":12148,\"clean\":true}]}\n"
+    },
+    "prepare-inspect.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "text": ""
+    },
+    "prepare-inspect.exit": {
+      "bytes": 28,
+      "sha256": "566ec335dccbe8b1d7a3388218e2451c9425c72cf84a2e26723394124212a9e8",
+      "text": "{\"pid\":83753,\"exit_code\":0}\n"
+    },
+    "prepare.failed": {
+      "bytes": 132,
+      "sha256": "84d1302f02e023e4f01e413d8d7bd8098bfbffdafe7fcd7371734b9c3a383d78",
+      "text": "{\"error\":\"/private/var/db/radishaxiom/ax-b01-g0/storage-01/staging/work.raw: unexpected type, size, link count or allocated bytes\"}\n"
+    }
+  }
+}

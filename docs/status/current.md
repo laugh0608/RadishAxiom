@@ -1,6 +1,6 @@
 # RadishAxiom 当前状态
 
-更新日期：2026-11-29（AX-B01 G0 样盘入口已完成本机受保护交付）
+更新日期：2026-11-29（AX-B01 G0 样盘来宾已退出，原件分配量检查阻断封盘）
 
 用途：供日常协作者读取现状、顺位、停止线和验证入口。整体目标见[开发计划](../development-plan.md)，归属与任务来源见[能力专题地图](../topics.md)；历史流水见[整理前快照](../records/status-before-planning-alignment-2026-11-01.md)与[早期归档](../records/status-through-2026-09-03.md)。
 
@@ -15,7 +15,7 @@
 | 语义与 IR | P1 / P2 内部组件已有本机证据；不等于完整生产阶段或 Evidence v0.2 | [语义与义务来源](../topics.md#semantics-ir) |
 | 验证管线 | 限定 P3、P4-A / B 与紧凑表示已有组件证据，AX-B01 P5 已完成限定本机生产接受。真实 solver、P6 和完整 P0–P9 仍待验收 | [管线与反例来源](../topics.md#verification-pipeline) |
 | Evidence / Checker | v0.1 有受限离线消费。v0.2 已完成合成 AX-B01 的 P1 / P2、S1–S3、P4-A、五类 P4-B、attestation 历史与消费策略、结论聚合和三类结构化中止验收。真实结果的独立验收、M1 和公共读取待完成 | [独立复核来源](../topics.md#independent-checker) |
-| 运行交付 | 诊断启动器完成 L3 构建与 L4 离线制品验收。G0 已取得专用身份无盘首启的来宾回执，同一实例已正常退出。存储、冻结和失联终止资格仍待验收，L5 另待执行环境验收 | [运行与交付来源](../topics.md#runtime-delivery) |
+| 运行交付 | 诊断启动器完成 L3 构建与 L4 离线制品验收。G0 无盘首启与单次样盘制备均取得来宾回执并确认实例正常退出。样盘封盘在宿主分配量检查处失败。存储、冻结和失联终止资格仍待验收，L5 另待执行环境验收 | [运行与交付来源](../topics.md#runtime-delivery) |
 | 实验评估 | 三表示、两模型、四任务、72 个 trial bundle 已预注册；execution lock、完整装置、正式模型与收益未验收 | [实验来源](../topics.md#evaluation) |
 
 独立 checker 的产品制品与动态基线沿用历史记录。M1 的旧包已完成源码级核验，独立证明数为 0。合成 AX-B01 v0.2 完整包的五类精确归因已有独立验收。旧 v0.1 与首题以外的一般归因仍待复核。跨仓交接见[开发计划](../development-plan.md#独立-checker-语义验收与跨仓交接)，group 义务版本边界见 [ADR 0009](../adr/0009-axiom-evidence-v0-drift-and-migration.md)。
@@ -29,7 +29,7 @@
 | 顺位 | 必须继续 | 必要阻塞 / 结束条件 |
 | --- | --- | --- |
 | 1 | 合成 AX-B01 独立结果支持已验收 | 五类精确重放、历史 / 信任 / 结论及具名三类中止均已复核。实际 Evidence 仍须按同一摘要逐义务独立核对。 [验收记录](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核) |
-| 2 | 唯一待审候选 `cvc5 1.3.4 / USE_POLY=OFF` 的 C1 固定输入已限定接受 | L3 / L4 已交付。G0 单次无盘首启通过。双 ext4 样盘所需的七个固定文件已完成受保护交付，待单次真实制备及只读回执。存储硬限、冻结和失联终止仍待实测，L5 仍需镜像及实际权限验收。 [C1 接受](../records/2026-11-22-cvc5-no-poly-c1-acceptance.md) · [单次首启结果](../records/2026-11-29-ax-b01-g0-first-boot-result.md) |
+| 2 | 唯一待审候选 `cvc5 1.3.4 / USE_POLY=OFF` 的 C1 固定输入已限定接受 | L3 / L4 已交付。G0 单次无盘首启通过。双 ext4 样盘的制备帧和原件已核对，封盘因原件实际分配量低于固定长度而失败，读回受阻。存储硬限、冻结和失联终止仍待实测，L5 仍需镜像及实际权限验收。 [C1 接受](../records/2026-11-22-cvc5-no-poly-c1-acceptance.md) · [单次首启结果](../records/2026-11-29-ax-b01-g0-first-boot-result.md) |
 | 3 | 实际受限校准，再取得 AX-B01 全部结果 | 保持原容量及 128 MiB / 6 s；按 E0、E4–E6 和具体授权取真实结果。九项后端结果与四项结构类义务支持齐备后装配，独立核对精确目标、信任与同一 Evidence 摘要 |
 | 4 | P6–P9 与首个真实纵向闭环 | 提前登记 Node P7 的来源、宿主和硬资源缺口；P4/P5 真结果不足时 P6 继续 closed。correct 全链、两个 wrong、invalid、真实 timeout 与篡改/门控拒绝按原契约验收 |
 
@@ -97,9 +97,9 @@ G0 以证据不足结束，真实接线仍未放行。L1 / L2 的源绑定、报
 
 ### 接下来的事项
 
-#### 下一批待确认一次 G0 样盘制备
+#### 下一批离线核对 G0 样盘封盘的分配要求
 
-1. **经所有者单独确认后，执行一次样盘制备。** 七个固定文件已交付到 `storage-01/`，三个运行目录经核对为空。一次 `entry/storage-once prepare` 将创建 256 MiB 原件，核对制备帧、同一实例停止、EOF 和进程退出，再按整盘摘要及新 inode 发布只读副本。失败保留现场，读回待制备结果出来后另行确认。存储硬限、冻结写别名及失联终止仍阻断 C3。 [本机交付结果](../records/2026-11-29-ax-b01-g0-storage-entry.md#本机受保护交付结果) · [G0 真实资格矩阵](../query/solver-local-cvc5-control-plane-plan.md#a3--a4--a7--a8-真实负向矩阵)
+1. **离线核对封盘时的宿主分配要求。** 本次制备 VM 主动关机，来宾与宿主读出的分区和整盘摘要一致。256 MiB 原件实际分配 243,187,712 bytes，入口在复制前退出 1。保留 `storage-01` 的原件、失败登记和空的待发布文件。下一批以小型合成文件核对原件与封盘副本各自需要的空间保证，同时复核保留现场后的峰值预算。当前批次停止，读回等待有效封盘交接，C3 继续受阻。 [单次制备结果](../records/2026-11-29-ax-b01-g0-storage-prepare.md) · [G0 真实资格矩阵](../query/solver-local-cvc5-control-plane-plan.md#a3--a4--a7--a8-真实负向矩阵)
 2. **继续核对 L5 和 solver 的前置条件。** L5 复用现有 L4 只读交付，就固定镜像接受、实际权限、proc / seccomp、bind 写别名和清理范围给出结论。solver 路线沿唯一无 Poly 候选推进。环境资格和执行授权齐备后，依 C3 至 E6 的现有顺位取得九项实际后端结果，再恢复 M1。提前登记 P7 所需 Node 目标制品、宿主和硬限制缺口，P6 继续关闭。 [L5 运行前复核](../records/2026-11-22-linux-channel-g0-l5-preflight.md) · [solver 批次与停止线](../query/solver-cvc5-build-candidate-plan.md#批次占用授权与停止线)
 
 #### AX-B01 Evidence v0.2
