@@ -149,7 +149,9 @@ ADR 定义决策和重评条件，不表示相关生产能力已完成；实现�
 | 2026-11-29 G0 样盘一次性入口 | [专用身份、实例退出与封盘交接](records/2026-11-29-ax-b01-g0-storage-entry.md) · [七件制品的宿主交付回执](records/2026-11-29-ax-b01-g0-storage-delivery.txt) |
 | 2026-11-29 G0 样盘单次制备 | [实例退出、双分区原件及封盘拒绝](records/2026-11-29-ax-b01-g0-storage-prepare.md) · [本次回执](records/2026-11-29-ax-b01-g0-storage-prepare-receipt.json) |
 | 2026-11-29 G0 封盘分配对照 | [原件和副本的分阶段验收提案、保留失败现场的峰值预算](records/2026-11-29-ax-b01-g0-storage-allocation.md) |
-| 2026-11-29 G0 第二批样盘入口 | [分阶段封盘、负例与实物预算](records/2026-11-29-ax-b01-g0-storage-02-entry.md) · [签名制品清单](records/2026-11-29-ax-b01-g0-storage-02-entry.json) |
+| 2026-11-29 G0 第二批样盘入口 | [分阶段封盘、负例与实物预算](records/2026-11-29-ax-b01-g0-storage-02-entry.md) · [签名制品清单](records/2026-11-29-ax-b01-g0-storage-02-entry.json) · [本机交付与分配量回执](records/2026-11-29-ax-b01-g0-storage-02-delivery.txt) |
+| 2026-11-29 G0 第二批制备与封盘 | [实例退出与满分配副本交接](records/2026-11-29-ax-b01-g0-storage-02-prepare.md) · [本次回执](records/2026-11-29-ax-b01-g0-storage-02-prepare-receipt.json) |
+| 2026-11-29 G0 第二批单次只读启动 | [双分区可用空间、实例退出与封盘身份](records/2026-11-29-ax-b01-g0-storage-02-read.md) · [读回回执](records/2026-11-29-ax-b01-g0-storage-02-read-receipt.json) |
 | Rust Linux 与静态目标输入 | [签名 / 归档盘点、安装候选与 kernel 许可审阅](records/rust-linux-input-review/README.md) |
 | 2026-10-17 日终回顾 | [紧凑查询、监督组件与 C0 全天提交、代码 / 文档复核及接续事项](records/2026-10-17-closeout.md) |
 | 2026-10-08 日终回顾 | [P3-B–F 全天提交、代码与文档核对及明日交接](records/2026-10-08-closeout.md) |
