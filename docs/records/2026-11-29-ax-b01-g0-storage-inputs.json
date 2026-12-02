@@ -1,0 +1,363 @@
+{
+  "darwin_config_source": {
+    "bytes": 6779,
+    "sha256": "f83b77ed809b95857be59da5b946198e933973ff2c9cdde90af4605dd2bbeaf5"
+  },
+  "entitlements": {
+    "bytes": 249,
+    "sha256": "5c1c6753b84cc1a1349de2a465074f166b5a47bade536b231683c22f53072259"
+  },
+  "first_boot_builder": {
+    "bytes": 7723,
+    "sha256": "66d6c47499896354e3a60aacfaeeb02893184c0b00584d81ed17b4a287de5dee"
+  },
+  "go": "1.26.7",
+  "iso_sha256": "cf88d8ba67389d20d9ed307366b52e487c15d7d3ee3233b62b95f709daa1d430",
+  "kernel": {
+    "bytes": 36306944,
+    "sha256": "a2cecb9b6fdbd83e87bd43c8040de67300d5b8dde1fc50c34714faa272888f17"
+  },
+  "packages": {
+    "e2fsprogs-1.47.4-r0": {
+      "declared_license": "GPL-2.0-or-later AND LGPL-2.0-or-later AND BSD-3-Clause AND MIT",
+      "sha256": "52fd401e79ce6b0ff7648733ba4de3135083cd0132543534e72106e7ea767a00"
+    },
+    "e2fsprogs-libs-1.47.4-r0": {
+      "declared_license": "GPL-2.0-or-later AND LGPL-2.0-or-later AND BSD-3-Clause AND MIT",
+      "sha256": "52124971ae397d599aadd79263fcd68fc9e271922ccf8185b124f35fe24c60c8"
+    },
+    "libblkid-2.42.3-r1": {
+      "declared_license": "LGPL-2.1-or-later",
+      "sha256": "9d0f24976c575c53c12526b6e078edf34c980c153bc8e5f1c1053cbece5b8cfa"
+    },
+    "libcom_err-1.47.4-r0": {
+      "declared_license": "GPL-2.0-or-later AND LGPL-2.0-or-later AND BSD-3-Clause AND MIT",
+      "sha256": "a75b5955ff57046e33fc2842cfe466dc77d8e68305d5c86c6646b38a069490a2"
+    },
+    "libeconf-0.8.3-r0": {
+      "declared_license": "MIT",
+      "sha256": "cf0899d49ded0a6891e3cdf1b37887f2ecd77293afe1d8f3cb8937763c83f183"
+    },
+    "libfdisk-2.42.3-r1": {
+      "declared_license": "LGPL-2.1-or-later",
+      "sha256": "061e5c9c82eff00f806bd51bdd414d3ff6aaec99de02ed4c1b60f3e13578e2b7"
+    },
+    "libncursesw-6.6_p20260516-r0": {
+      "declared_license": "X11",
+      "sha256": "51a7aa4b3ec40b144d0801c0544e0a9f62e2a41d04b6067bb5e95786040741c6"
+    },
+    "libsmartcols-2.42.3-r1": {
+      "declared_license": "LGPL-2.1-or-later",
+      "sha256": "e2a4b6c2e2f493100305b0e62b9b10454611a49625534b1b06a3bc8aa0087818"
+    },
+    "libuuid-2.42.3-r1": {
+      "declared_license": "BSD-3-Clause",
+      "sha256": "9ce20c7ffe2ccaa7c321893c10564abbca13c3f2edb82f60a35f1f68e004f86c"
+    },
+    "musl-1.2.6-r3": {
+      "declared_license": "MIT",
+      "sha256": "2e17864102278d9049c3a56f1bceed9e8cf287065617e579325123443daed8a5"
+    },
+    "ncurses-terminfo-base-6.6_p20260516-r0": {
+      "declared_license": "X11",
+      "sha256": "e0c546b9461bdce206a90bc720cb69aa4628b5a5b8d908c3e5084e00f28f6a9d"
+    },
+    "sfdisk-2.42.3-r1": {
+      "declared_license": "GPL-1.0-or-later",
+      "sha256": "ca922fbfb1be4c3736b011608086db92a4396c300fa13079eda430438e3fb865"
+    }
+  },
+  "python": "3.14.5",
+  "roles": {
+    "prepare": {
+      "archive": {
+        "bytes": 3267482,
+        "sha256": "d8704df0674fde4cc73e98c287a8cf842b18b57df7c038840e3b327c0ad9563e"
+      },
+      "configuration_tool": {
+        "bytes": 57520,
+        "sha256": "a0e18277f9b02cc795f14d9693c926d96ae1190e551bb18d276608e960131ef6"
+      },
+      "members": {
+        "dev": {
+          "bytes": 0,
+          "mode": "0o40755",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "dev/console": {
+          "bytes": 0,
+          "mode": "0o20600",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "dev/null": {
+          "bytes": 0,
+          "mode": "0o20666",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "etc/mke2fs.conf": {
+          "bytes": 813,
+          "mode": "0o100444",
+          "sha256": "c998d64f9b58c2235186f8ee75ba602d1fdb2991d94695fd687ab0e8096b6727"
+        },
+        "etc/terminfo/d/dumb": {
+          "bytes": 308,
+          "mode": "0o100444",
+          "sha256": "123c85a2812a517d967db5f31660db0e6aded4a0b95ed943c5ab435368e7a25c"
+        },
+        "init": {
+          "bytes": 3806261,
+          "mode": "0o100555",
+          "sha256": "5b6212d65dccd59ff90f48e0e7f9be5885a351f24c08e063ad192a82dde97df6"
+        },
+        "lib/ld-musl-aarch64.so.1": {
+          "bytes": 723480,
+          "mode": "0o100555",
+          "sha256": "53282acc2be8a08a9fdcf880334bf35bbfd0a13862b7f3616be3919fcda11793"
+        },
+        "lib/libc.musl-aarch64.so.1": {
+          "bytes": 20,
+          "mode": "0o120777",
+          "sha256": "57ab7f8f42dee852d0491892f1e8abd2553b31eefeefb361f6ffe136689d1d37"
+        },
+        "proc": {
+          "bytes": 0,
+          "mode": "0o40755",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "run": {
+          "bytes": 0,
+          "mode": "0o40700",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "sbin/mke2fs": {
+          "bytes": 133304,
+          "mode": "0o100555",
+          "sha256": "3677d24ae90aebe408167c0e91e0778932000144c3c40221919b875e3f82610e"
+        },
+        "sbin/sfdisk": {
+          "bytes": 133080,
+          "mode": "0o100555",
+          "sha256": "81186b79eee836c846f706a323a8d6b33dbf53ef282ace555ded68ad1320b31b"
+        },
+        "sys": {
+          "bytes": 0,
+          "mode": "0o40755",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "tmp": {
+          "bytes": 0,
+          "mode": "0o40700",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "usr/lib/libblkid.so.1": {
+          "bytes": 17,
+          "mode": "0o120777",
+          "sha256": "c6f3004caf3586c483099404abe5045d36675a544bde5c9929f34d6e9bef4c23"
+        },
+        "usr/lib/libblkid.so.1.1.0": {
+          "bytes": 265064,
+          "mode": "0o100555",
+          "sha256": "71790a1903993019123b84ff1f935c59992ee921abde4ea00754def9e3cf11a3"
+        },
+        "usr/lib/libcom_err.so.2": {
+          "bytes": 17,
+          "mode": "0o120777",
+          "sha256": "409e93e870abb4313a4b8640c036271d350530f2303742312ff6afd13fc56795"
+        },
+        "usr/lib/libcom_err.so.2.1": {
+          "bytes": 67320,
+          "mode": "0o100555",
+          "sha256": "24566328c96f483f5f52dd99c7c0a9654f84175cd96cb98dfcc838179bd805f2"
+        },
+        "usr/lib/libe2p.so.2": {
+          "bytes": 13,
+          "mode": "0o120777",
+          "sha256": "fa956189dddee06e84e2cd127ff873ea94680a51f5dbddf2d8219f4707318e58"
+        },
+        "usr/lib/libe2p.so.2.3": {
+          "bytes": 69136,
+          "mode": "0o100555",
+          "sha256": "081b01f9a00f5da139e4644ebf5adcc31d21f1ecc6f553beca4235d49d851c82"
+        },
+        "usr/lib/libeconf.so.0": {
+          "bytes": 17,
+          "mode": "0o120777",
+          "sha256": "b7b88e6b23c077e501704beff03428d802f50f3a036ff00dffaa50772797291b"
+        },
+        "usr/lib/libeconf.so.0.8.3": {
+          "bytes": 67472,
+          "mode": "0o100555",
+          "sha256": "04fd33baed57573fd8e500c8adfcdd786991903b0422f698050f640a288f8c12"
+        },
+        "usr/lib/libext2fs.so.2": {
+          "bytes": 16,
+          "mode": "0o120777",
+          "sha256": "a4df4b26b9e2cda589915afbc75037883ffc5285d590990563d9443cf4e1c32e"
+        },
+        "usr/lib/libext2fs.so.2.4": {
+          "bytes": 462712,
+          "mode": "0o100555",
+          "sha256": "7a3f424af397551bc52ea97d9ec887e67641afaabd769b59525477e998389958"
+        },
+        "usr/lib/libfdisk.so.1": {
+          "bytes": 17,
+          "mode": "0o120777",
+          "sha256": "99e0371475cc50e15795e0cd9ddf657c04c923258aa49d789de779294b013b24"
+        },
+        "usr/lib/libfdisk.so.1.1.0": {
+          "bytes": 329792,
+          "mode": "0o100555",
+          "sha256": "bc6632135386c459623fa7056a99b1012fd8de69caa90c6f991698c1a436264d"
+        },
+        "usr/lib/libncursesw.so.6": {
+          "bytes": 18,
+          "mode": "0o120777",
+          "sha256": "65fb342ac25e0d74d25253c9de4a7b1e9e6b84c10a227cf78bf88be0ebc72100"
+        },
+        "usr/lib/libncursesw.so.6.6": {
+          "bytes": 396160,
+          "mode": "0o100555",
+          "sha256": "a9e06c751f47179afa780c9285e5e22ed8883d6ee1379de25a4fc9eb90054345"
+        },
+        "usr/lib/libsmartcols.so.1": {
+          "bytes": 21,
+          "mode": "0o120777",
+          "sha256": "704126d709744e1a260147a3c74f10b7360536a84a6a0be95dd4517de6cb1fc1"
+        },
+        "usr/lib/libsmartcols.so.1.1.0": {
+          "bytes": 133008,
+          "mode": "0o100555",
+          "sha256": "14b2b1933b6bfffa622d5954845b02765e336b49c01ee1a60d9b9f857007bd98"
+        },
+        "usr/lib/libuuid.so.1": {
+          "bytes": 16,
+          "mode": "0o120777",
+          "sha256": "5106e5a2079097d6cf84a73ae5d9dd53a3279a06006e7616d60be7afdb144556"
+        },
+        "usr/lib/libuuid.so.1.3.0": {
+          "bytes": 67544,
+          "mode": "0o100555",
+          "sha256": "49c90e9b4d831bcefcbb680e948261c42fe901a1718491d8d46f8f5b4ae91343"
+        },
+        "virtio_blk.ko": {
+          "bytes": 49695,
+          "mode": "0o100444",
+          "sha256": "281fdaf8f4538d1a2ac6caf8db28a43e055febfba63c62c411deed23b03d4791"
+        },
+        "virtio_mmio.ko": {
+          "bytes": 34527,
+          "mode": "0o100444",
+          "sha256": "97c9144f7c1c4e8d38a4cef9b83fec13214b4eb90bb49b438f546a1711279b26"
+        }
+      }
+    },
+    "read": {
+      "archive": {
+        "bytes": 2544004,
+        "sha256": "8a3c07386dc5f336b6d48f2a105d12b1e4b183e18d7d3d838c098ac92ead33de"
+      },
+      "configuration_tool": {
+        "bytes": 57504,
+        "sha256": "c19c07b0ceff8f725beacbb3e1304d0adc4ebc0f5f58857ed861a9948eba4e15"
+      },
+      "members": {
+        "crc16.ko": {
+          "bytes": 10983,
+          "mode": "0o100444",
+          "sha256": "e21c815cc7dd67fb8cc69203f8f5acfbb786353c1972ee12c4d1735d8ef61e40"
+        },
+        "dev": {
+          "bytes": 0,
+          "mode": "0o40755",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "dev/console": {
+          "bytes": 0,
+          "mode": "0o20600",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "dev/null": {
+          "bytes": 0,
+          "mode": "0o20666",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "ext4.ko": {
+          "bytes": 1586695,
+          "mode": "0o100444",
+          "sha256": "349bc568d2324a5c15e6dd023816219a0b37a0610d3eb60e563519795ab68d2f"
+        },
+        "init": {
+          "bytes": 3626004,
+          "mode": "0o100555",
+          "sha256": "58eaa140bae21d9ab454c84a63a11bcf9170b4fb25a214ab7e2c0c80237ca748"
+        },
+        "inspect": {
+          "bytes": 0,
+          "mode": "0o40555",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "jbd2.ko": {
+          "bytes": 285079,
+          "mode": "0o100444",
+          "sha256": "d34d8602752fa0f29b70f07870981d3edaf44c5a707893c8f36af1868f099de1"
+        },
+        "mbcache.ko": {
+          "bytes": 28495,
+          "mode": "0o100444",
+          "sha256": "d132f2d734ed19bcb8f1ea7ff6dbb5bac8c0fb35dfe0c8b60b268cf7212bdc0c"
+        },
+        "proc": {
+          "bytes": 0,
+          "mode": "0o40755",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "sys": {
+          "bytes": 0,
+          "mode": "0o40755",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "virtio_blk.ko": {
+          "bytes": 49695,
+          "mode": "0o100444",
+          "sha256": "281fdaf8f4538d1a2ac6caf8db28a43e055febfba63c62c411deed23b03d4791"
+        },
+        "virtio_mmio.ko": {
+          "bytes": 34527,
+          "mode": "0o100444",
+          "sha256": "97c9144f7c1c4e8d38a4cef9b83fec13214b4eb90bb49b438f546a1711279b26"
+        }
+      }
+    }
+  },
+  "scope": "offline-guest-inputs",
+  "sources": {
+    "build_inputs.py": {
+      "bytes": 10701,
+      "sha256": "d79dfa25cad8b5eafec13586186e890468a6f9802abc9a983b652bb94daa87bc"
+    },
+    "init_linux.go": {
+      "bytes": 7122,
+      "sha256": "c774083652528736030634731445be907b818554b2c65f61bfb44b4e33dba049"
+    },
+    "inspect_darwin.go": {
+      "bytes": 4784,
+      "sha256": "92676544488308384c778a23df2459c0bf610e6c2f15b6fc0d8e5f7c28c1609a"
+    },
+    "layout.go": {
+      "bytes": 6233,
+      "sha256": "d639cabb7f12dda51acbc6cfbfd52416ce497e33c381d29819463371c43a38f8"
+    },
+    "prepare_linux.go": {
+      "bytes": 3093,
+      "sha256": "25fd94413e849d6db76941fdd3840360e16da713195960d7017557ec7293ad57"
+    },
+    "read_linux.go": {
+      "bytes": 1839,
+      "sha256": "6403a893f9cf0cada1bc4c5596f173a6b2cdaa254a15e0a4996623168e6d4f81"
+    }
+  },
+  "storage_inspect": {
+    "bytes": 3644096,
+    "sha256": "5f431adc791816680b3829bc73547a4d8f7b5de503acbabc2b842f8b53460b95"
+  }
+}

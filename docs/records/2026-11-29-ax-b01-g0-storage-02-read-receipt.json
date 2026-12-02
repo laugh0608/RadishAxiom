@@ -1,0 +1,79 @@
+{
+  "scope": "ax-b01-g0-storage-02-read",
+  "baseline_commit": "b0700f2",
+  "prepare_receipt_sha256": "2f24902639e9b1a36837c66acf9c97707aaad577a13f35abce5bd14afbcac706",
+  "begin_utc": "2026-11-29T13:25:55Z",
+  "end_utc": "2026-11-29T13:25:57Z",
+  "entry_exit": 0,
+  "entry_diagnostic": "",
+  "transport": {
+    "bytes": 2934,
+    "sha256": "2cd83c12fc950c8164f0ba95a0ea30f81b58eb690451bcd531bd3982ce2feb75"
+  },
+  "sealed": {
+    "before": {
+      "device": 16777231,
+      "inode": 77162366,
+      "bytes": 268435456,
+      "allocated_bytes": 268435456,
+      "uid": 0,
+      "gid": 850,
+      "mode": "440",
+      "sha256": "f105ea27d151d73e2f06b49f4b7c22e19e68e12fd049eeebad2fcbaa76ae4e5f",
+      "nlink": 1
+    },
+    "after": {
+      "device": 16777231,
+      "inode": 77162366,
+      "bytes": 268435456,
+      "allocated_bytes": 268435456,
+      "uid": 0,
+      "gid": 850,
+      "mode": "440",
+      "sha256": "f105ea27d151d73e2f06b49f4b7c22e19e68e12fd049eeebad2fcbaa76ae4e5f",
+      "nlink": 1
+    }
+  },
+  "records": {
+    "read.attempt": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "text": ""
+    },
+    "read.out": {
+      "bytes": 831,
+      "sha256": "20f2291504487db4ee9b535bd5ce3cc1d66e8a21d71e6ca8093500aaadd0fa40",
+      "text": "{\"format\":\"radishaxiom-private-g0-storage-v1\",\"role\":\"read\",\"boot_id\":\"f0b67600-ba39-4800-9f60-01b6a6494fe0\",\"disk_id\":\"raxc-g0-sample-v1\",\"read_only\":true,\"disk_sha256\":\"f105ea27d151d73e2f06b49f4b7c22e19e68e12fd049eeebad2fcbaa76ae4e5f\",\"result\":[{\"label\":\"work\",\"uuid\":\"a2b93e7a-8c40-5deb-9f88-bfc944091a04\",\"start_sector\":2048,\"sectors\":131072,\"blocks_4096\":16384,\"reserved_blocks\":0,\"free_blocks\":15055,\"inodes\":4096,\"free_inodes\":4084,\"clean\":true,\"statfs_available_blocks\":14728,\"statfs_free_inodes\":4084,\"mount_read_only\":true},{\"label\":\"records\",\"uuid\":\"c9d9c92d-5fd1-5179-94f1-560c4f2e5c91\",\"start_sector\":133120,\"sectors\":389120,\"blocks_4096\":48640,\"reserved_blocks\":0,\"free_blocks\":43692,\"inodes\":12160,\"free_inodes\":12148,\"clean\":true,\"statfs_available_blocks\":42720,\"statfs_free_inodes\":12148,\"mount_read_only\":true}]}\n"
+    },
+    "read.log": {
+      "bytes": 99,
+      "sha256": "f0a1df2f47bf71bec64b9855ff97f67f356af9babcdcd29a7025bf19cfaeebf5",
+      "text": "role=read start_ok=1 guest_stop=1 stopped=1 eof=1 forced=0 frame_bytes=831 outcome=instance-exited\n"
+    },
+    "read.exit": {
+      "bytes": 28,
+      "sha256": "4ee89dbe60752396a877114dd96f113b86c4268259dd2544072fe151000bb205",
+      "text": "{\"pid\":21387,\"exit_code\":0}\n"
+    },
+    "read-inspect.out": {
+      "bytes": 608,
+      "sha256": "f2323f9b744c765554fd47f93d4b2ddd38d81857e1fdac69502311cb3f9eb877",
+      "text": "{\"bytes\":268435456,\"disk_sha256\":\"f105ea27d151d73e2f06b49f4b7c22e19e68e12fd049eeebad2fcbaa76ae4e5f\",\"allocated_bytes\":268435456,\"host_device\":16777231,\"host_inode\":77162366,\"partitions\":[{\"label\":\"work\",\"uuid\":\"a2b93e7a-8c40-5deb-9f88-bfc944091a04\",\"start_sector\":2048,\"sectors\":131072,\"blocks_4096\":16384,\"reserved_blocks\":0,\"free_blocks\":15055,\"inodes\":4096,\"free_inodes\":4084,\"clean\":true},{\"label\":\"records\",\"uuid\":\"c9d9c92d-5fd1-5179-94f1-560c4f2e5c91\",\"start_sector\":133120,\"sectors\":389120,\"blocks_4096\":48640,\"reserved_blocks\":0,\"free_blocks\":43692,\"inodes\":12160,\"free_inodes\":12148,\"clean\":true}]}\n"
+    },
+    "read-inspect.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "text": ""
+    },
+    "read-inspect.exit": {
+      "bytes": 28,
+      "sha256": "68d728d3c4cc05ad2731695d1d3e443278049dad4d766e5a28f143a1e9d06a57",
+      "text": "{\"pid\":21392,\"exit_code\":0}\n"
+    },
+    "read.ok": {
+      "bytes": 159,
+      "sha256": "5deaa4e995c5bb21420804c08e6af63a6381ec912b87d479765952404afd5405",
+      "text": "{\"device\":16777231,\"inode\":77162366,\"bytes\":268435456,\"allocated_bytes\":268435456,\"sha256\":\"f105ea27d151d73e2f06b49f4b7c22e19e68e12fd049eeebad2fcbaa76ae4e5f\"}\n"
+    }
+  }
+}

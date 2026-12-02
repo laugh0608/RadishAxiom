@@ -1,0 +1,81 @@
+{
+  "artifacts": {
+    "storage-once": {
+      "bytes": 2393504,
+      "sha256": "a6995ce4c3a86876accf6eaa69be7b338b2723fa1f0f2d7b1132bb9740607ab4"
+    },
+    "vm-prepare": {
+      "bytes": 78800,
+      "sha256": "8bb670eb6c6aaccbd50cb52129fe18c318ea9bd9e628e0aba690b41f87c13fd6"
+    },
+    "vm-read": {
+      "bytes": 78752,
+      "sha256": "a4f9ac3f7a2aebcb2bff6d83132d96ab704fc496da20a18c0fe2f698ea7f013b"
+    }
+  },
+  "batch": "/private/var/db/radishaxiom/ax-b01-g0/storage-02",
+  "boot_inputs": {
+    "Image": {
+      "bytes": 36306944,
+      "sha256": "a2cecb9b6fdbd83e87bd43c8040de67300d5b8dde1fc50c34714faa272888f17"
+    },
+    "prepare.cpio.gz": {
+      "bytes": 3267482,
+      "sha256": "d8704df0674fde4cc73e98c287a8cf842b18b57df7c038840e3b327c0ad9563e"
+    },
+    "read.cpio.gz": {
+      "bytes": 2544004,
+      "sha256": "8a3c07386dc5f336b6d48f2a105d12b1e4b183e18d7d3d838c098ac92ead33de"
+    },
+    "storage-inspect": {
+      "bytes": 3644096,
+      "sha256": "5f431adc791816680b3829bc73547a4d8f7b5de503acbabc2b842f8b53460b95"
+    }
+  },
+  "go": "1.26.7",
+  "inputs_receipt_sha256": "96d17e3520ebbda0a7eebacf534571cf4e7282d147ce1eb8984d6b857478b029",
+  "scope": "offline-storage-entry",
+  "sources": {
+    "scripts/cvc5-build-support/g0-first-boot/build.py": {
+      "bytes": 7723,
+      "sha256": "66d6c47499896354e3a60aacfaeeb02893184c0b00584d81ed17b4a287de5dee"
+    },
+    "scripts/cvc5-build-support/g0-first-boot/entitlements.plist": {
+      "bytes": 249,
+      "sha256": "5c1c6753b84cc1a1349de2a465074f166b5a47bade536b231683c22f53072259"
+    },
+    "scripts/cvc5-build-support/g0-storage/build_inputs.py": {
+      "bytes": 10837,
+      "sha256": "df538d7d2100584ff581163deb57fc2f04813a3dc09d74dbcf905517426dae1d"
+    },
+    "scripts/cvc5-build-support/g0-storage/host/build_entry.py": {
+      "bytes": 4874,
+      "sha256": "42e4f3e2d5587f31f2eafc29e609538507cf05b439bbf3fe5e20bf6cdd24598b"
+    },
+    "scripts/cvc5-build-support/g0-storage/host/entry/files_darwin.go": {
+      "bytes": 4732,
+      "sha256": "68f0c63bfa96bbd5731749b4a1f108f870fa89e1cc9bd85bb44c0f20a6273dc6"
+    },
+    "scripts/cvc5-build-support/g0-storage/host/entry/main_darwin.go": {
+      "bytes": 13549,
+      "sha256": "58f0cd4b0023b206aac9f098cb19d9be1402e0185383005e9f0d79d3df3cf829"
+    },
+    "scripts/cvc5-build-support/g0-storage/host/entry/platform_darwin.go": {
+      "bytes": 1709,
+      "sha256": "e85cb133eca5871c7fb8ee8ca99ed2b687cd79c8a4d0d5902e474e0274b58742"
+    },
+    "scripts/cvc5-build-support/g0-storage/host/entry/storage_root.h": {
+      "bytes": 72,
+      "sha256": "9636fc66941d361c1ce05f1850591d90f9abecc5dcf6832f883305b612e2bc09"
+    },
+    "scripts/cvc5-build-support/g0-storage/host/storage_config.m": {
+      "bytes": 7395,
+      "sha256": "b10aa8e17c985dfc708744a40a9939a93cc4c13b2874530b05dee70a12bb4b3f"
+    },
+    "scripts/cvc5-build-support/g0-storage/host/storage_run.h": {
+      "bytes": 5163,
+      "sha256": "1646ca7c4ce730ff1598b95d26e53acbcb3180ad26377d40177a184cbe72def9"
+    }
+  },
+  "xcode": "27B52"
+}

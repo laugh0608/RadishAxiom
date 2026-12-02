@@ -1,0 +1,27 @@
+"""Exercise the storage worker's serial and stop loop using a simulated instance."""
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+
+class StorageVMTests(unittest.TestCase):
+    def test_lifecycle(self):
+        source = Path(__file__).resolve().with_suffix(".m")
+        with tempfile.TemporaryDirectory() as tmp:
+            fixture = Path(tmp) / "storage-vm-fixture"
+            subprocess.run(["/usr/bin/xcrun", "--sdk", "macosx27.2", "clang", "-fobjc-arc", "-O2",
+                            "-Wall", "-Wextra", "-Werror", "-Wno-unused-function", "-framework", "Foundation",
+                            "-framework", "Virtualization", source, "-o", fixture], check=True)
+            for case, success, outcome in [
+                ("success", True, "guest_stop=1 stopped=1 eof=1 forced=0"),
+                ("wrong", False, "guest_stop=0 stopped=1 eof=1"),
+                ("error", False, "outcome=virtualization"),
+                ("cancel", False, "forced=1"),
+                ("overflow", False, "outcome=frame-overflow"),
+            ]:
+                with self.subTest(case=case):
+                    run = subprocess.run([fixture, case], capture_output=True, timeout=5)
+                    self.assertEqual(run.returncode, 0 if success else 1, run.stderr)
+                    self.assertIn(outcome.encode(), run.stderr)
+                    self.assertEqual(run.stdout, {"cancel": b"", "overflow": bytes(8192)}.get(case, b"synthetic\n"))

@@ -1,0 +1,9 @@
+directory=/private/var/db/radishaxiom/ax-b01-g0/run-entry root:wheel 0700
+entry=/private/var/db/radishaxiom/ax-b01-g0/run-entry/identity-run root:wheel 0500
+sha256=dc4fa1a7742a2b8e59bb1169b104344f095d592dea8b955b633cc8c61625f4d9
+bytes=35632
+links=1
+acl=none
+signature=verified
+reservation=absent
+delivery=verified

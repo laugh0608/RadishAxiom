@@ -53,6 +53,7 @@
 | 任务 | 优先读取 |
 | --- | --- |
 | 当前阶段、下一步、临时门禁 | [当前状态](docs/status/current.md) |
+| 模块、上下游或验收进度变化 | 同批更新[架构与进度图](docs/architecture/architecture-map.html)，按[同步约定](docs/governance/agent-collaboration.md#architecture-map)定期复核 |
 | 产品定位、命名和长期边界 | [产品定义](docs/product-definition.md) |
 | Agent 协作、工作区、验证和交接 | [Agent 协作与执行规则](docs/governance/agent-collaboration.md) |
 | 分支、PR、CI 和 Ruleset | [仓库治理](docs/governance/repository-governance.md)、[ADR 0001](docs/adr/0001-branch-and-pr-governance.md) |

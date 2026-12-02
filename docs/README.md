@@ -9,6 +9,7 @@
 | 任务 | 入口 |
 | --- | --- |
 | 现状、下一步、停止线、验证命令 | [当前状态](status/current.md) |
+| 全局架构树、模块上下游、阶段与验收依据 | [架构与进度图（离线 HTML）](architecture/architecture-map.html) |
 | 能力主线、子专题、任务与验收来源 | [能力专题地图](topics.md) |
 | 产品定位、首批工作流与价值验收 | [产品定义](product-definition.md) |
 | 核心闭环、运行能力、证明覆盖与实验验收 | [开发目标与验收计划](development-plan.md) |
@@ -79,7 +80,7 @@ ADR 定义决策和重评条件，不表示相关生产能力已完成；实现�
 - [C1 输入接受与 C2 离线准备](query/solver-cvc5-input-preparation.md)：原包、内容库存与限定历史签名已核对，LibPoly 许可仍未接受；[SDK 组装与构建监督接线设计](query/solver-cvc5-execution-preparation.md)记录布局 / 事件检查和真实适配器缺口，未安装、组装或构建 SDK / solver。
 
 - [ADR 0031（Accepted）：本地 cvc5 构建来源保证边界](adr/0031-local-cvc5-build-provenance-boundary.md)：选项二的限定替代已接受，保留 / 减少的保证、三类材料、信任、验收和停止条件明确；[阶段拆分与有限实施计划](query/solver-local-cvc5-phase-plan.md)已完成静态核定，[私有 v0.2 离线切片](query/solver-local-cvc5-offline-v0.2.md)已按授权完成，实际检查见[本批记录](records/2026-10-27-cvc5-offline-phases.md)；旧入口及实际执行门禁仍有效。
-- [本地 cvc5 控制面与真实资格方案](query/solver-local-cvc5-control-plane-plan.md)：固定宿主候选、代码接线位置、阶段冻结、资源与真实正负例；G0 已以证据不足结束，恢复须先指定精确现有 Linux 管理入口和候选根，不授权探针或真实构建。
+- [本地 cvc5 控制面与真实资格方案](query/solver-local-cvc5-control-plane-plan.md)涵盖宿主候选、代码接线、阶段冻结与资源资格。专用宿主已通过路径预检和无盘首启。第二批样盘已封盘，并由新实例只读挂载。G0 的块与 inode 写入硬限、冻结与独立终止仍待验收。
 - [新 Linux 管理通道最小方案](query/solver-linux-management-channel-minimum-plan.md)：同一 daemon 的一次性非 root 只读诊断候选，明确精确镜像、权限 / 输入、资源和 CID 清理；镜像与执行未接受，环境未创建，不替代独立终止 / 冻结资格。
 - [诊断镜像与宿主权限离线核对](records/2026-11-01-linux-channel-offline-review.md)：固定平台字节链、原始 rootfs / 包与许可声明、参考内核路径；保留真实差异并修正直接 PID 1 timeout 假设，没有创建 / 启动环境或接受运行资格。
 - [诊断 PID 1 启动器源码切片](records/2026-11-01-linux-channel-init-review.md)：初始库内监督 / 回收与合成验证；后续 L2 已有默认关闭的诊断 leaf，L3 已接严格输入捕获，仍无 Linux 制品 / 镜像接入或实际环境。
@@ -139,6 +140,19 @@ ADR 定义决策和重评条件，不表示相关生产能力已完成；实现�
 | 2026-11-01 日终回顾 | [全天提交、代码对应文档复核与下一批有限输入接受审阅](records/2026-11-01-closeout.md) |
 | 2026-11-10 收口规划 | [首题两级出口、有限运行投入与后置范围](records/2026-11-10-planning-closeout.md) |
 | 2026-11-07 日终回顾 | [全天提交、L3／P5／Evidence 代码与文档复核](records/2026-11-07-closeout.md) |
+| 2026-11-22 日终回顾 | [两仓提交、L3／L4 实际回执与 G0 首启交接](records/2026-11-22-closeout.md) |
+| 2026-11-29 G0 宿主预检 | [一次性降权、实际访问对照、原签名启动器退出与清理结果](records/2026-11-29-ax-b01-g0-credential-preflight.md#宿主验收结果) |
+| 2026-11-29 G0 首启入口 | [固定调用、制品摘要与受保护交付回执](records/2026-11-29-ax-b01-g0-first-boot-entry.md) |
+| 2026-11-29 G0 单次无盘首启 | [来宾回执、同一实例退出与现场留存](records/2026-11-29-ax-b01-g0-first-boot-result.md) |
+| 2026-11-29 G0 私有存储评审 | [格式化工具来源、容量核算、合成样盘几何与独立终止缺项](records/2026-11-29-ax-b01-g0-storage-review.md) |
+| 2026-11-29 G0 样盘启动输入 | [制备工具运行根、只读来宾、整盘核对与交付预算](records/2026-11-29-ax-b01-g0-storage-inputs.md) |
+| 2026-11-29 G0 样盘一次性入口 | [专用身份、实例退出与封盘交接](records/2026-11-29-ax-b01-g0-storage-entry.md) · [七件制品的宿主交付回执](records/2026-11-29-ax-b01-g0-storage-delivery.txt) |
+| 2026-11-29 G0 样盘单次制备 | [实例退出、双分区原件及封盘拒绝](records/2026-11-29-ax-b01-g0-storage-prepare.md) · [本次回执](records/2026-11-29-ax-b01-g0-storage-prepare-receipt.json) |
+| 2026-11-29 G0 封盘分配对照 | [原件和副本的分阶段验收提案、保留失败现场的峰值预算](records/2026-11-29-ax-b01-g0-storage-allocation.md) |
+| 2026-11-29 G0 第二批样盘入口 | [分阶段封盘、负例与实物预算](records/2026-11-29-ax-b01-g0-storage-02-entry.md) · [签名制品清单](records/2026-11-29-ax-b01-g0-storage-02-entry.json) · [本机交付与分配量回执](records/2026-11-29-ax-b01-g0-storage-02-delivery.txt) |
+| 2026-11-29 G0 第二批制备与封盘 | [实例退出与满分配副本交接](records/2026-11-29-ax-b01-g0-storage-02-prepare.md) · [本次回执](records/2026-11-29-ax-b01-g0-storage-02-prepare-receipt.json) |
+| 2026-11-29 G0 第二批单次只读启动 | [双分区可用空间、实例退出与封盘身份](records/2026-11-29-ax-b01-g0-storage-02-read.md) · [读回回执](records/2026-11-29-ax-b01-g0-storage-02-read-receipt.json) |
+| 2026-11-29 日终回顾 | [全天提交、两批样盘的源码与回执核对、下次耗尽用例评审](records/2026-11-29-closeout.md) |
 | Rust Linux 与静态目标输入 | [签名 / 归档盘点、安装候选与 kernel 许可审阅](records/rust-linux-input-review/README.md) |
 | 2026-10-17 日终回顾 | [紧凑查询、监督组件与 C0 全天提交、代码 / 文档复核及接续事项](records/2026-10-17-closeout.md) |
 | 2026-10-08 日终回顾 | [P3-B–F 全天提交、代码与文档核对及明日交接](records/2026-10-08-closeout.md) |

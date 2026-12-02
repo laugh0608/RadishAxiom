@@ -1,0 +1,12 @@
+protected_delivery=verified
+{"mode": "--baseline", "pid": 85698, "ids": [850, 850, 850, 850], "process_groups": [850, 12, 61, 701, 100], "account_default_groups": [850, 12, 61, 701, 100], "group_files": [{"gid": 850, "dev": 16777231, "ino": 76483176, "read": "opened"}, {"gid": 12, "dev": 16777231, "ino": 76483178, "read": "opened"}, {"gid": 61, "dev": 16777231, "ino": 76483179, "read": "opened"}, {"gid": 701, "dev": 16777231, "ino": 76483180, "read": "opened"}, {"gid": 100, "dev": 16777231, "ino": 76483181, "read": "opened"}]}
+baseline_exit=0
+{"mode": "--preflight", "pid": 85700, "ids": [850, 850, 850, 850], "process_groups": [850], "account_default_groups": [850, 12, 61, 701, 100], "group_files": [{"gid": 850, "dev": 16777231, "ino": 76483176, "read": "opened"}, {"gid": 12, "dev": 16777231, "ino": 76483178, "read": "EACCES"}, {"gid": 61, "dev": 16777231, "ino": 76483179, "read": "EACCES"}, {"gid": 701, "dev": 16777231, "ino": 76483180, "read": "EACCES"}, {"gid": 100, "dev": 16777231, "ino": 76483181, "read": "EACCES"}]}
+three protected boot files: write open denied (EACCES)
+{"ids": {"uid": 850, "euid": 850, "gid": 850, "egid": 850}, "checks": {"dedicated_account": true, "primary_group": true, "uid": true, "euid": true, "gid": true, "egid": true, "supplementary": true}, "getgroups_2": {"count": 1, "errno": 0, "groups": [850]}, "process_groups": [850], "account_default_groups": [850, 12, 61, 701, 100], "account_is_admin": false}
+{"writable_protected_paths": [], "records_write_search": true, "launcher_sha256": "ae3391bb1639f4675fa1102f19a5290b0043780ed50b59c29604b764858a65f3"}
+candidate_chain_exit=0
+cleanup_files_exit=0
+cleanup_directory_exit=0
+
+outer_exit=0
