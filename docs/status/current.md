@@ -1,6 +1,6 @@
 # RadishAxiom 当前状态
 
-更新日期：2026-11-29（AX-B01 G0 第二批封盘样盘已完成单次只读启动，块与 inode 硬限待验）
+更新日期：2026-12-02（日常 PR 检查迁移至 Linux amd64，GitHub 首跑待验）
 
 用途：供日常协作者读取现状、顺位、停止线和验证入口。整体目标见[开发计划](../development-plan.md)，归属与任务来源见[能力专题地图](../topics.md)；历史流水见[整理前快照](../records/status-before-planning-alignment-2026-11-01.md)与[早期归档](../records/status-through-2026-09-03.md)。
 
@@ -172,15 +172,21 @@ Checker 语义线的目标归因、同域泛化与独立证明链仍待独立验
 ./scripts/check-repo.sh
 ```
 
-当前已验收的 macOS arm64 主机使用显式工具链，避免 `RUSTUP_TOOLCHAIN=1.96.0` 覆盖 pin：
+日常 PR 的 Rust 命令在标准 Linux amd64 runner 上使用显式工具链。迁移后的 GitHub 首跑、耗时和失败传播待实际验收。
 
 ```bash
-cargo +1.97.1-aarch64-apple-darwin fmt --all --check
-cargo +1.97.1-aarch64-apple-darwin clippy --workspace --all-targets --all-features --locked --offline -- -D warnings
-cargo +1.97.1-aarch64-apple-darwin test --workspace --all-targets --locked --offline
+cargo +1.97.1-x86_64-unknown-linux-gnu fmt --all --check
+cargo +1.97.1-x86_64-unknown-linux-gnu clippy --workspace --all-targets --all-features --locked --offline -- -D warnings
+cargo +1.97.1-x86_64-unknown-linux-gnu test --workspace --all-targets --locked --offline
 ```
 
-命令以工具和依赖已验收安装为前提，不授权下载；其他平台先确认精确工具与执行范围。
+涉及 Darwin Store、Checker 的 Darwin 持久化或进程恢复时，在已验收的本机 macOS arm64 环境复跑原生测试，并在 PR 登记实际宿主和结果。 [Darwin 文件系统审阅](../checker-runtime-darwin-filesystem-review.md)
+
+```bash
+cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-checker-runtime -p radishaxiom-checker-runtime-darwin-store --all-targets --locked --offline
+```
+
+本机命令以工具和依赖已安装为前提。
 
 ## 按需阅读
 

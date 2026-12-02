@@ -84,7 +84,7 @@
 
 ## CI 契约
 
-`Candidate Quality` 是 Ruleset 唯一绑定的稳定聚合 job。仓库 workflow 定义三个组件：`Repo Hygiene`、`Rust Quality (macOS arm64)` 和 `Rust Tests (macOS arm64)`；真实远程运行的验收进度见[当前状态](../status/current.md)。其中 `Repo Hygiene` 覆盖：
+`Candidate Quality` 是 Ruleset 唯一绑定的稳定聚合 job。日常 CI 的三个组件 `Repo Hygiene`、`Rust Quality (Linux amd64)`、`Rust Tests (Linux amd64)` 与聚合 job 均使用标准 `ubuntu-24.04` runner。真实远程运行的验收进度见[当前状态](../status/current.md)。`Repo Hygiene` 覆盖：
 
 - 必需治理文件是否存在；
 - UTF-8、BOM、LF、末尾换行与尾随空格；
@@ -109,14 +109,16 @@
 
 ### Rust 工程门禁
 
-两个 Rust job 独立执行：`Rust Quality` 运行格式检查和 Clippy（warnings 为错误），`Rust Tests` 运行 workspace 全 target 测试，包含 Darwin store 和真实合成进程测试。聚合使用 `if: always()` 等待三个组件，只有三个结果全部为 `success` 才通过；失败、取消、跳过或缺失结果均不接受。required context 与普通 `dev` push 不触发 CI 的策略保持不变。
+两个 Rust job 独立执行。`Rust Quality` 运行格式检查和 Clippy，warnings 视为错误。`Rust Tests` 运行 Linux amd64 上的 workspace 全 target 测试，包括该平台启用的合成进程测试。聚合使用 `if: always()` 等待三个组件，只有三个结果全部为 `success` 才通过。失败、取消、跳过或缺失结果均阻塞门禁。
+
+改动涉及 Darwin Store、Checker 的 Darwin 持久化或相关进程恢复路径时，在受支持的本机 macOS arm64 环境执行[原生回归](../status/current.md#验证入口与本次审阅)，在 PR 记录宿主版本、结果和未覆盖项。独占重命名、跨进程并发和崩溃恢复以这份本机结果为准。GitHub 上的 macOS runner 仅用于必须在其上执行的 macOS 安装包构建。
 
 平台与工具准备由仓库内的 [Rust setup composite action](../../.github/actions/setup-rust/action.yml) 复用：
 
-- 使用 GitHub-hosted `macos-26`，执行前核对 `Darwin` / `arm64`，记录 OS、runner image 和 rustup 版本；每个 Rust job 上限 20 分钟。选择依据为 [GitHub runner 平台表](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)、[macOS 26 arm64 image 来源](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md) 与现有 [Darwin 原语审阅](../checker-runtime-darwin-filesystem-review.md) 的 SDK 26.5 flags。macOS 15 hosted 首跑的独占 rename 返回 `EINVAL`，不能仅因 CPU 架构匹配就把旧系统用于这些成功路径测试。标签固定 OS 大版本，但 image 会更新；实际版本以运行日志为准，不表示最低支持矩阵或生产宿主已验收。
-- 使用 image 已有 rustup，在 `RUNNER_TEMP` 新建独立 `RUSTUP_HOME`，不复用 image 预装的 Rust toolchain。先从 Rust 官方 HTTPS dist 读取精确 channel manifest 并与现有登记摘要核对，再由 rustup 安装 `1.97.1-aarch64-apple-darwin` 的 `minimal`、`rustfmt`、`clippy`，禁止 rustup 自更新。沿用已审阅的 [Rust component 来源与许可证边界](../checker-runtime-rust-first-slice-review.md)，不新增第三方 setup action。
+- 使用 GitHub-hosted `ubuntu-24.04`，执行前核对 `Linux` / `x86_64`，记录内核、runner image 和 rustup 版本。每个 Rust job 上限 20 分钟。标签固定 Ubuntu 发行版，实际镜像版本以运行日志为准。 [GitHub runner 平台表](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+- 使用 image 已有 rustup，在 `RUNNER_TEMP` 新建独立 `RUSTUP_HOME`。从 Rust 官方 HTTPS dist 读取精确 channel manifest，与现有登记摘要核对后安装 `1.97.1-x86_64-unknown-linux-gnu` 的 `minimal`、`rustfmt`、`clippy`，并禁止 rustup 自更新。这是 CI 用途的工具身份核对。产品工具接受按[制品验收登记](../../contracts/toolchain-payload-acceptance-v0.1/README.md)处理。
 - Cargo / rustc 命令显式指定完整 toolchain，避免环境中的 `RUSTUP_TOOLCHAIN` 覆盖 pin；核对实际 rustc release / host 与 Cargo version，并记录 quality component 身份。channel 摘要检查与 rustup 的下载校验仍信任 runner image、rustup 和官方分发服务，不构成工具源码可复现构建或产品供应链 qualification。
-- 准备阶段以 `cargo fetch --locked --target aarch64-apple-darwin` 获取现有 lockfile 的依赖，后续 Clippy 和测试使用 `--locked --offline`。现有唯一 registry crate 的来源、checksum、许可证及 build script 边界见 [Darwin store 切片审阅](../checker-runtime-darwin-store-slice-review.md)。不升级依赖或改写 lockfile；临时 toolchain 和 Cargo 缓存随 hosted job 销毁，不产生发布制品。
+- 准备阶段以 `cargo fetch --locked --target x86_64-unknown-linux-gnu` 获取现有 lockfile 对应目标的依赖，后续 Clippy 和测试使用 `--locked --offline`。临时 toolchain 和 Cargo 缓存随 hosted job 销毁。
 - 仓库基线检查固定 job、平台、命令、聚合依赖与结果绑定，防止接入后静默退回仅文本检查。修改门禁时应复验一个真实 Rust 故障能阻断聚合，同时核对取消 / 跳过结果；本地执行聚合 shell 不能替代 GitHub 的实际调度和失败传播验收。
 
 这些 job 只检查仓库已有实现，不运行真实 checker、cvc5、Node 或 Hypervisor。远程推送 / 调度仍需按具体任务授权，Ruleset 或设置修改单独授权；首次运行已经完成不构成后续远程动作的授权。本地命令、实际验收与未覆盖范围由[当前状态](../status/current.md)维护。

@@ -517,19 +517,22 @@ def check_workflow_contract(errors: list[str]) -> None:
 
     # This is a check of our fixed workflow layout, not a general YAML parser.
     jobs = dict(re.findall(r"^  ([a-z-]+):\n(.*?)(?=^  [a-z-]+:|\Z)", text, re.M | re.S))
+    for job, body in jobs.items():
+        if re.findall(r"^    runs-on: (.+)$", body, re.M) != ["ubuntu-24.04"]:
+            errors.append(f"{job} must run on ubuntu-24.04 Linux amd64")
+
     rust_commands = {
         "rust-quality": (
-            "cargo +1.97.1-aarch64-apple-darwin fmt --all --check",
-            "cargo +1.97.1-aarch64-apple-darwin clippy --workspace --all-targets --all-features --locked --offline -- -D warnings",
+            "cargo +1.97.1-x86_64-unknown-linux-gnu fmt --all --check",
+            "cargo +1.97.1-x86_64-unknown-linux-gnu clippy --workspace --all-targets --all-features --locked --offline -- -D warnings",
         ),
         "rust-tests": (
-            "cargo +1.97.1-aarch64-apple-darwin test --workspace --all-targets --locked --offline",
+            "cargo +1.97.1-x86_64-unknown-linux-gnu test --workspace --all-targets --locked --offline",
         ),
     }
     for job, commands in rust_commands.items():
         body = jobs.get(job, "")
         for fragment in (
-            "    runs-on: macos-26\n",
             "    timeout-minutes: 20\n",
             "        uses: ./.github/actions/setup-rust\n",
             "          ref: ${{ github.event.pull_request.head.sha || github.sha }}\n",
@@ -565,16 +568,16 @@ def check_workflow_contract(errors: list[str]) -> None:
     if setup.is_file():
         setup_text = setup.read_text(encoding="utf-8")
         for fragment in (
-            'test "$(uname -s)" = Darwin',
-            'test "$(uname -m)" = arm64',
+            'test "$(uname -s)" = Linux',
+            'test "$(uname -m)" = x86_64',
             "RUSTUP_DIST_SERVER: https://static.rust-lang.org",
             "https://static.rust-lang.org/dist/channel-rust-1.97.1.toml",
             'rust["rustup_distribution"]["manifest"]["raw_sha256"]',
-            "rustup toolchain install 1.97.1-aarch64-apple-darwin",
+            "rustup toolchain install 1.97.1-x86_64-unknown-linux-gnu",
             "--profile minimal --component rustfmt --component clippy --no-self-update",
             "grep -Fx 'release: 1.97.1'",
-            "grep -Fx 'host: aarch64-apple-darwin'",
-            "cargo +1.97.1-aarch64-apple-darwin fetch --locked --target aarch64-apple-darwin",
+            "grep -Fx 'host: x86_64-unknown-linux-gnu'",
+            "cargo +1.97.1-x86_64-unknown-linux-gnu fetch --locked --target x86_64-unknown-linux-gnu",
         ):
             if fragment not in setup_text:
                 errors.append(f"Rust setup is missing contract fragment: {fragment}")

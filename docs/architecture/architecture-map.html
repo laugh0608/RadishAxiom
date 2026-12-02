@@ -147,8 +147,8 @@ aside h3 { margin: 0 0 8px; font-size: 13px; }
 </main>
 <script id="map-data" type="application/json">
 {
-  "reviewed": "2026-11-29",
-  "statusDate": "2026-11-29",
+  "reviewed": "2026-12-02",
+  "statusDate": "2026-12-02",
   "focus": ["g0", "actual", "check-sim", "first"],
   "overview": ["p2", "p5", "m1", "linux", "prereg", "ci"],
   "states": {
@@ -271,7 +271,7 @@ aside h3 { margin: 0 0 8px; font-size: 13px; }
     {"id": "feedback","parent": "eval","title": "维护者审阅与资源曲线","status": "后置","stage": "人类反馈 · 成本","note": "评估定位义务、行、键、字段和剩余信任的能力；沿容量和图结构记录实际时间、内存与重放成本。","sources": ["docs/development-plan.md","docs/product-definition.md"],"upstream": ["v02","actual"]},
     {"id": "digest","parent": "shared","title": "共享 SHA-256","status": "限定已验","stage": "digest · 内容身份","note": "Rust 组件共用仓内摘要实现与增量输入测试，独立 Go Checker 保持独立实现。","sources": ["crates/digest/README.md"],"upstream": []},
     {"id": "versions","parent": "shared","title": "版本与兼容层","status": "已定规范","stage": "ADR 0003","note": "分别管理语言、IR、Evidence、工具与运行身份，保留旧制品读取和版本拒绝边界。","sources": ["docs/adr/0003-version-identities-and-compatibility-layers.md"],"upstream": []},
-    {"id": "ci","parent": "shared","title": "仓库治理与工程回归","status": "限定已验","stage": "本地检查与 PR CI","note": "仓库入口校验契约和文本，PR 汇总 Repo Hygiene、Rust 格式 / Clippy 与测试；普通 dev push 使用本地验证。","sources": ["docs/governance/repository-governance.md",".github/workflows/pr-check.yml"],"upstream": []},
+    {"id": "ci","parent": "shared","title": "仓库治理与工程回归","status": "部分交付","stage": "Linux amd64 PR CI · Darwin 本机回归","note": "Candidate Quality 汇总 Linux amd64 上的仓库基线、Rust 格式、Clippy 与测试。新 runner 首跑待验。Darwin 原生文件系统与进程恢复在本机复核。","sources": ["docs/governance/repository-governance.md",".github/workflows/pr-check.yml","docs/status/current.md"],"upstream": []},
     {"id": "readiness","parent": "shared","title": "机器契约与就绪矩阵","status": "已定规范","stage": "contracts · 指定态","note": "固定四题、Checker 与流水线失败场景，区分预期制品和实际回执。","sources": ["contracts/README.md","contracts/implementation-readiness-v0.1/README.md","contracts/keyed-finite-table-checker-bundles-v0.1/README.md"],"upstream": ["corpus"]},
     {"id": "license","parent": "shared","title": "许可证与生成物边界","status": "已定规范","stage": "核心 · 依赖 · 用户产物","note": "原创材料采用 Apache-2.0，第三方依赖逐项归属，用户程序、嵌入运行时及模板按其实际组成判断。","sources": ["docs/licensing-strategy.md","THIRD_PARTY_NOTICES.md"],"upstream": []},
     {"id": "surface","parent": "shared","title": "表面语法与开发者工具","status": "后置","stage": ".rax / CLI / SDK / IDE","note": "产品命名与首批工作流已有定义；表面语法、公开命令、SDK、编辑器及额外平台留待核心闭环后审定。","sources": ["docs/product-definition.md","docs/status/current.md"],"upstream": ["p1"]},

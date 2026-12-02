@@ -998,6 +998,7 @@ impl FilesystemStore {
     }
 }
 
+#[cfg(target_os = "macos")]
 fn split_parent(relative: &str) -> Result<(&str, &str), StoreError> {
     validate_staging_relative_path(relative)?;
     Ok(relative.rsplit_once('/').unwrap_or(("", relative)))
@@ -1722,13 +1723,15 @@ fn raw_digest(bytes: &[u8]) -> String {
 #[cfg(all(test, unix))]
 mod tests {
     use std::fs;
+    #[cfg(target_os = "macos")]
     use std::io::{BufRead, BufReader, Write as _};
     use std::os::unix::fs::symlink;
     use std::path::{Path, PathBuf};
+    #[cfg(target_os = "macos")]
     use std::process::{Command, Output, Stdio};
     use std::sync::atomic::{AtomicU64, Ordering};
-    use std::thread;
-    use std::time::Duration;
+    #[cfg(target_os = "macos")]
+    use std::{thread, time::Duration};
 
     use super::{
         FilesystemStore, SlotPublishAction, StagingRecovery, StoreTransactionIdentity, raw_digest,

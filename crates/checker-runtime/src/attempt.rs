@@ -1,19 +1,26 @@
+use crate::canonical::{DocumentError, Value, canonical_bytes};
+#[cfg(any(test, target_os = "macos"))]
 use crate::canonical::{
-    DocumentError, ShapeSpec, Value, as_object, canonical_bytes, domain_digest,
-    domain_digest_value, member, parse_decimal, string_member, validate_digest, validate_shape,
+    ShapeSpec, as_object, domain_digest, domain_digest_value, member, parse_decimal, string_member,
+    validate_digest, validate_shape,
 };
 use crate::receipt::valid_utc_timestamp;
+#[cfg(any(test, target_os = "macos"))]
 use crate::registration::RegistrationRecord;
 
 const OBSERVATION_FORMAT: &str = "radishaxiom-checker-runtime-bounded-observation";
 const OBSERVATION_VERSION: &str = "0.1";
+#[cfg(any(test, target_os = "macos"))]
 const ATTEMPT_FORMAT: &str = "radishaxiom-checker-runtime-attempt";
+#[cfg(any(test, target_os = "macos"))]
 const ATTEMPT_VERSION: &str = "0.1";
+#[cfg(any(test, target_os = "macos"))]
 const ATTEMPT_DOMAIN: &str = "radishaxiom.checker-runtime-attempt.v0.1";
 
 pub const MAX_ATTEMPT_OBSERVATION_BYTES: usize = 4_096;
 pub const MAX_ATTEMPTS_PER_REGISTRATION: u64 = 1_000_000;
 
+#[cfg(any(test, target_os = "macos"))]
 const ATTEMPT_SHAPE: ShapeSpec<'static> = ShapeSpec {
     object_fields: &[
         (
@@ -46,6 +53,7 @@ impl AttemptStage {
         }
     }
 
+    #[cfg(any(test, target_os = "macos"))]
     fn parse(value: &str) -> Result<Self, DocumentError> {
         match value {
             "installation" => Ok(Self::Installation),
@@ -76,6 +84,7 @@ impl AttemptClassification {
         }
     }
 
+    #[cfg(any(test, target_os = "macos"))]
     fn parse(value: &str) -> Result<Self, DocumentError> {
         match value {
             "installation-failed" => Ok(Self::InstallationFailed),
@@ -163,6 +172,7 @@ impl BoundedAttemptObservation {
         &self.observed_at
     }
 
+    #[cfg(any(test, target_os = "macos"))]
     fn from_value(value: &Value) -> Result<Self, DocumentError> {
         let object = as_object(value, "$.observation")?;
         expect_string(
@@ -192,6 +202,7 @@ impl BoundedAttemptObservation {
     }
 }
 
+#[cfg(any(test, target_os = "macos"))]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct AttemptDocument {
     canonical: Box<[u8]>,
@@ -199,6 +210,7 @@ pub(crate) struct AttemptDocument {
     ordinal: u64,
 }
 
+#[cfg(any(test, target_os = "macos"))]
 impl AttemptDocument {
     pub(crate) fn build(
         record: &RegistrationRecord,
@@ -361,6 +373,7 @@ fn object<const N: usize>(members: [(&str, Value); N]) -> Value {
     )
 }
 
+#[cfg(any(test, target_os = "macos"))]
 fn expect_string(
     object: &[(String, Value)],
     name: &str,
@@ -378,7 +391,9 @@ fn expect_string(
 #[cfg(test)]
 mod tests {
     use super::{AttemptClassification, AttemptDocument, AttemptStage, BoundedAttemptObservation};
-    use crate::canonical::{Value, canonical_bytes, domain_digest, parse};
+    use crate::canonical::{
+        Value, as_object, canonical_bytes, domain_digest, parse, string_member,
+    };
     use crate::parse_registration_record;
 
     const RECORD: &[u8] = include_bytes!(concat!(
@@ -438,6 +453,13 @@ mod tests {
         )
         .unwrap();
         let attempt = AttemptDocument::build(&record, 0, &observation).unwrap();
+        assert_eq!(attempt.ordinal(), 0);
+        let encoded = parse(attempt.canonical_bytes(), true).unwrap();
+        let encoded = as_object(&encoded, "$").unwrap();
+        assert_eq!(
+            string_member(encoded, "document_digest", "$").unwrap(),
+            attempt.document_digest()
+        );
         assert_eq!(
             AttemptDocument::parse(attempt.canonical_bytes(), &record).unwrap(),
             attempt

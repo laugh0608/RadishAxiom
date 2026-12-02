@@ -1,5 +1,5 @@
 name: Set up accepted Rust toolchain
-description: Prepare the registered macOS arm64 Rust components and locked Cargo dependencies.
+description: Prepare the pinned Linux amd64 Rust toolchain and locked Cargo dependencies.
 
 runs:
   using: composite
@@ -7,9 +7,9 @@ runs:
     - name: Check runner and prepare isolated toolchain directory
       shell: bash
       run: |
-        test "$(uname -s)" = Darwin
-        test "$(uname -m)" = arm64
-        sw_vers
+        test "$(uname -s)" = Linux
+        test "$(uname -m)" = x86_64
+        uname -sr
         echo "Runner image: ${ImageOS} ${ImageVersion}"
         rustup --version
         ci_rustup_home="$(mktemp -d "${RUNNER_TEMP}/radishaxiom-rustup.XXXXXX")"
@@ -38,23 +38,23 @@ runs:
         if actual != expected:
             raise SystemExit(f"Rust channel manifest mismatch: {actual} != {expected}")
         PY
-        rustup toolchain install 1.97.1-aarch64-apple-darwin \
+        rustup toolchain install 1.97.1-x86_64-unknown-linux-gnu \
           --profile minimal --component rustfmt --component clippy --no-self-update
 
     - name: Verify actual toolchain identity
       shell: bash
       run: |
-        rustc_identity="$(rustc +1.97.1-aarch64-apple-darwin --version --verbose)"
+        rustc_identity="$(rustc +1.97.1-x86_64-unknown-linux-gnu --version --verbose)"
         echo "${rustc_identity}"
         echo "${rustc_identity}" | grep -Fx 'release: 1.97.1'
-        echo "${rustc_identity}" | grep -Fx 'host: aarch64-apple-darwin'
-        cargo_identity="$(cargo +1.97.1-aarch64-apple-darwin --version)"
+        echo "${rustc_identity}" | grep -Fx 'host: x86_64-unknown-linux-gnu'
+        cargo_identity="$(cargo +1.97.1-x86_64-unknown-linux-gnu --version)"
         echo "${cargo_identity}"
         [[ "${cargo_identity}" == 'cargo 1.97.1 ('* ]]
-        cargo +1.97.1-aarch64-apple-darwin fmt --version
-        cargo +1.97.1-aarch64-apple-darwin clippy --version
-        rustup component list --toolchain 1.97.1-aarch64-apple-darwin --installed
+        cargo +1.97.1-x86_64-unknown-linux-gnu fmt --version
+        cargo +1.97.1-x86_64-unknown-linux-gnu clippy --version
+        rustup component list --toolchain 1.97.1-x86_64-unknown-linux-gnu --installed
 
     - name: Fetch locked Cargo dependencies
       shell: bash
-      run: cargo +1.97.1-aarch64-apple-darwin fetch --locked --target aarch64-apple-darwin
+      run: cargo +1.97.1-x86_64-unknown-linux-gnu fetch --locked --target x86_64-unknown-linux-gnu
