@@ -1,3 +1,4 @@
+import base64
 import errno
 import hashlib
 import json
@@ -84,14 +85,38 @@ class BlockExhaustionTest(unittest.TestCase):
             "sealed_after": dict(sealed),
         }
 
-    def check(self, published=None, readback=None):
+    def readback_frame(self, raw):
+        partitions = [
+            {"label": "work", "uuid": self.receipt["work"]["uuid"], "mount_read_only": True,
+             "statfs_available_blocks": 0, "statfs_free_inodes": 4083},
+            {"label": "records", "uuid": self.receipt["records"]["uuid"], "mount_read_only": True,
+             "statfs_available_blocks": 42718, "statfs_free_inodes": 12146},
+        ]
+        return {
+            "format": "radishaxiom-private-g0-storage-v1",
+            "role": "block-read",
+            "boot_id": self.collector["read_boot_id"],
+            "disk_id": "raxc-g0-sample-v1",
+            "read_only": True,
+            "disk_sha256": self.collector["read_disk_sha256"],
+            "result": {
+                "partitions": partitions,
+                "receipt": {
+                    "records_uuid": self.receipt["records"]["uuid"],
+                    "sha256": hashlib.sha256(raw).hexdigest(),
+                    "bytes_base64": base64.b64encode(raw).decode("ascii"),
+                },
+            },
+        }
+
+    def check(self, published=None, readback=None, *, readback_frame=False):
         if published is None:
             published = frame(self.receipt)
         if readback is None:
             readback = published
         collector = dict(self.collector)
         collector.setdefault("receipt_sha256", hashlib.sha256(published).hexdigest())
-        return review.check(frame(self.expected), frame(collector), published, readback)
+        return review.check(frame(self.expected), frame(collector), published, readback, readback_frame=readback_frame)
 
     def test_write_and_fsync_enospc(self):
         self.assertEqual(self.check(), hashlib.sha256(frame(self.receipt)).hexdigest())
@@ -179,6 +204,46 @@ class BlockExhaustionTest(unittest.TestCase):
             self.check(b'{"batch":"g0-block-example",' + published[1:])
         with self.assertRaises(ValueError):
             self.check(published.decode("utf-8").encode("utf-16-be"))
+
+    def test_readback_frame_rejects_wrong_boot_disk_or_bytes(self):
+        published = frame(self.receipt)
+        envelope = self.readback_frame(published)
+        record = envelope["result"]["receipt"]
+        records = envelope["result"]["partitions"][1]
+        for row, key, value, reason in (
+            (envelope, "boot_id", self.receipt["boot_id"], "wrong readback frame boot"),
+            (envelope, "disk_sha256", "d" * 64, "wrong readback frame disk digest"),
+            (envelope, "role", "read", "wrong block readback frame role"),
+            (records, "mount_read_only", False, "wrong readback partition observation"),
+            (records, "statfs_available_blocks", 32767, "readback records available blocks"),
+            (record, "records_uuid", self.receipt["work"]["uuid"], "wrong readback capture partition"),
+            (record, "sha256", "d" * 64, "capture digest differs"),
+        ):
+            with self.subTest(key=key):
+                previous = row[key]
+                row[key] = value
+                with self.assertRaisesRegex(ValueError, reason):
+                    self.check(published, frame(envelope), readback_frame=True)
+                row[key] = previous
+        with self.assertRaisesRegex(ValueError, "bytes differ"):
+            self.check(published, frame(self.readback_frame(b" " + published)), readback_frame=True)
+        with self.assertRaisesRegex(ValueError, "readback must be one"):
+            self.check(published, frame(envelope) + frame(envelope), readback_frame=True)
+
+    def test_cli_accepts_maximum_receipt_as_readback_frame(self):
+        receipt = frame(self.receipt)
+        published = b" " * (8192 - len(receipt)) + receipt
+        readback = frame(self.readback_frame(published))
+        self.assertGreater(len(readback), 8192)
+        self.collector["receipt_sha256"] = hashlib.sha256(published).hexdigest()
+        with tempfile.TemporaryDirectory() as temporary:
+            paths = [Path(temporary) / name for name in ("expected", "collector", "published", "readback")]
+            for path, payload in zip(paths, (frame(self.expected), frame(self.collector), published, readback)):
+                path.write_bytes(payload)
+            result = subprocess.run([sys.executable, "-B", review.__file__, "--readback-frame", *paths],
+                                    capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(self.collector["receipt_sha256"], result.stdout)
 
     def test_cli_reads_regular_files_and_rejects_symlinks(self):
         published = frame(self.receipt)

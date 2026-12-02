@@ -219,7 +219,7 @@ func run(ctx context.Context) error {
 	if encErr != nil {
 		return encErr
 	}
-	if len(raw) > 8191 {
+	if len(raw) >= serialFrameLimit {
 		return fmt.Errorf("serial frame limit")
 	}
 	b := append(raw, '\n')

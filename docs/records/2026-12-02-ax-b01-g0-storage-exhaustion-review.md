@@ -46,7 +46,19 @@ python3 -B -m unittest discover -s scripts/cvc5-build-support/g0-storage -p test
 python3 -B scripts/cvc5-build-support/g0-storage/check_block_exhaustion.py expected.json collector.json published.json readback.json
 ```
 
-第一条命令已通过 7 项离线测试，包含实际从合成文件调用第二条命令。当前结果只覆盖对照规则。真实的文件分配进展、过程计数、权限拒绝、持久写入和封盘采集仍需由专用角色观察，再把原始材料交给脚本核对。 [合成测试](../../scripts/cvc5-build-support/g0-storage/test_block_exhaustion.py)
+首次离线核对通过 7 项测试，包含从合成文件调用第二条命令。真实的文件分配进展、过程计数、权限拒绝、持久写入和封盘采集仍需由专用角色观察，再把原始材料交给脚本核对。 [合成测试](../../scripts/cvc5-build-support/g0-storage/test_block_exhaustion.py)
+
+### 只读回查来宾角色
+
+`g0blockread` 构建角色复用既有 GPT、ext4 和只读 `noload` 挂载检查。在 `records` 分区读取 `/g0-block/receipt.json`，核对目录与文件属于同一分区、UID / GID 为 0、目录为 `0700`、回执为单链接 `0600` 普通文件。目录与文件拒绝符号链接，仍有 `receipt.pending` 时回查失败。原回执限 8,192 bytes，读取时保留末尾换行及其余原始字节。 [来宾读回](../../scripts/cvc5-build-support/g0-storage/read_linux.go) · [读取与身份检查](../../scripts/cvc5-build-support/g0-storage/block_receipt_unix.go)
+
+新的 `block-read` 串行帧单独使用 16,384 bytes 上限，容纳原回执的 Base64 字节、分区计数、回执 SHA-256、来宾 boot ID 和整盘 SHA-256。现行 `prepare` 和 `read` 帧继续使用 8,192 bytes 上限。回查同时沿用现有只读角色的 128 MiB 可用空间要求，因此实测卷预算须覆盖回执发布后的开销。离线核对可直接接收该帧，先与宿主采集记录核对 boot、样盘摘要和留证分区，再解码并逐字节比较。 [离线核对脚本](../../scripts/cvc5-build-support/g0-storage/check_block_exhaustion.py)
+
+```sh
+python3 -B scripts/cvc5-build-support/g0-storage/check_block_exhaustion.py --readback-frame expected.json collector.json published.json guest-serial.json
+```
+
+Go 1.26.7 的宿主测试覆盖合成文件读取、8,192 bytes 原文往返、残留待发布文件和链接拒绝。`g0prepare`、`g0read` 和 `g0blockread` 均完成 Linux arm64 交叉编译。Python 离线测试共 9 项，包含最大回执和错误 boot、样盘、挂载、余量、摘要及读回字节。临时目录中的 8,192 bytes 合成回执经 Go 读取并生成串行帧，由 Python 命令逐字节核对通过。实际受限写入、独立发布留证、新宿主角色登记和回查帧的实际采集仍待接入。 [Go 测试](../../scripts/cvc5-build-support/g0-storage/block_receipt_unix_test.go) · [Python 测试](../../scripts/cvc5-build-support/g0-storage/test_block_exhaustion.py)
 
 ## 两层预算
 
@@ -70,7 +82,7 @@ python3 -B scripts/cvc5-build-support/g0-storage/check_block_exhaustion.py expec
 
 首选块耗尽案，因为它可复用预建文件来隔离数据块分配。进入实测前须同时具备：
 
-1. 新样盘与来宾输入的固定几何、精确制品摘要和只接入新后备文件的配置。写入与独立只读回查均有明确入口。
+1. 新样盘与来宾输入的固定几何、精确制品摘要和只接入新后备文件的配置。只读回查已有来宾源码和离线帧核对，待接入新宿主登记与串行采集。实际写入入口仍需准备。
 2. 能确认工作身份与记录器访问边界的证据，以及首次分配失败、停止写入、同一实例退出及持久回执的观测办法。离线核对已有合成回执，待把真实采集出口接入。
 3. 以新制品和实际目标卷重新核定的空间上界、用例步数与时限、归档和清理范围，以及本批的精确执行授权。
 

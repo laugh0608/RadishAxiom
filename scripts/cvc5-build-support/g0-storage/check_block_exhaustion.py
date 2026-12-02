@@ -2,6 +2,7 @@
 """Check collected G0 block-exhaustion evidence without opening a disk or starting a VM."""
 
 import argparse
+import base64
 import errno
 import hashlib
 import json
@@ -14,6 +15,7 @@ from pathlib import Path
 
 RECEIPT_FORMAT = "radishaxiom-private-g0-block-exhaustion-v1"
 FRAME_LIMIT = 8192
+READBACK_FRAME_LIMIT = 16384
 BLOCK_BYTES = 4096
 WORK_BYTES = 64 * 1024 * 1024
 DISK_BYTES = 256 * 1024 * 1024
@@ -37,8 +39,8 @@ def unique_object(pairs):
     return result
 
 
-def parse(raw, name):
-    require(0 < len(raw) <= FRAME_LIMIT, f"{name}: invalid byte length")
+def parse(raw, name, limit=FRAME_LIMIT):
+    require(0 < len(raw) <= limit, f"{name}: invalid byte length")
     return json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object)
 
 
@@ -129,13 +131,48 @@ def check_host(host, expected, receipt, published):
     return digest
 
 
-def check(expected_raw, host_raw, published, readback):
+def decode_readback_frame(raw, host):
+    require(raw.endswith(b"\n") and raw.count(b"\n") == 1, "readback must be one LF-terminated frame")
+    envelope = parse(raw, "readback frame", READBACK_FRAME_LIMIT)
+    fields(envelope, "readback frame", "format", "role", "boot_id", "disk_id", "read_only", "disk_sha256", "result")
+    require(envelope["format"] == "radishaxiom-private-g0-storage-v1" and envelope["role"] == "block-read",
+            "wrong block readback frame role or format")
+    require(envelope["disk_id"] == "raxc-g0-sample-v1" and envelope["read_only"] is True,
+            "readback frame requires the read-only fixture disk")
+    require(isinstance(host, dict) and envelope["boot_id"] == host.get("read_boot_id"), "wrong readback frame boot")
+    require(envelope["disk_sha256"] == host.get("read_disk_sha256"), "wrong readback frame disk digest")
+    result = envelope["result"]
+    fields(result, "readback result", "partitions", "receipt")
+    rows = result["partitions"]
+    require(isinstance(rows, list) and len(rows) == 2, "readback frame requires two partition observations")
+    geometry = (("work", WORK_UUID, 0, 16384, 4096), ("records", RECORDS_UUID, RECORDS_RESERVE, 48640, 12160))
+    for row, (label, uuid, min_blocks, max_blocks, max_inodes) in zip(rows, geometry):
+        require(isinstance(row, dict) and row.get("label") == label and row.get("uuid") == uuid
+                and row.get("mount_read_only") is True, f"wrong readback partition observation: {label}")
+        integer(row.get("statfs_available_blocks"), min_blocks, max_blocks, f"readback {label} available blocks")
+        integer(row.get("statfs_free_inodes"), 1, max_inodes, f"readback {label} free inodes")
+    capture = result["receipt"]
+    fields(capture, "readback capture", "records_uuid", "sha256", "bytes_base64")
+    require(capture["records_uuid"] == RECORDS_UUID, "wrong readback capture partition")
+    encoded = capture["bytes_base64"]
+    require(isinstance(encoded, str), "invalid readback capture encoding")
+    decoded = base64.b64decode(encoded, validate=True)
+    require(0 < len(decoded) <= FRAME_LIMIT and base64.b64encode(decoded).decode("ascii") == encoded,
+            "invalid readback capture length or encoding")
+    require(hashlib.sha256(decoded).hexdigest() == capture["sha256"], "readback capture digest differs")
+    return decoded
+
+
+def check(expected_raw, host_raw, published, readback, *, readback_frame=False):
     expected = parse(expected_raw, "expected binding")
     fields(expected, "expected binding", "batch", "input_disk_sha256", "worker_uid", "worker_gid")
     matching(expected["batch"], r"[a-z0-9][a-z0-9-]{0,47}", "expected batch")
     matching(expected["input_disk_sha256"], r"[0-9a-f]{64}", "expected initial disk SHA-256")
     for field in ("worker_uid", "worker_gid"):
         integer(expected[field], 1, (1 << 32) - 2, f"expected {field}")
+    host = parse(host_raw, "collector")
+    if readback_frame:
+        readback = decode_readback_frame(readback, host)
     require(published == readback, "published and read-back receipt bytes differ")
     require(published.endswith(b"\n") and published.count(b"\n") == 1, "receipt must be one LF-terminated frame")
     receipt = parse(published, "published receipt")
@@ -160,16 +197,16 @@ def check(expected_raw, host_raw, published, readback):
             and records["before"]["free_inodes"] >= 1, "insufficient independent records reserve")
     check_worker(receipt["worker"], expected, work["device"])
     check_failure(receipt["first_failure"])
-    return check_host(parse(host_raw, "collector"), expected, receipt, published)
+    return check_host(host, expected, receipt, published)
 
 
-def read_regular(path):
+def read_regular(path, limit=FRAME_LIMIT):
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK
     with os.fdopen(os.open(path, flags), "rb") as stream:
         initial = os.fstat(stream.fileno())
-        require(stat.S_ISREG(initial.st_mode) and 0 < initial.st_size <= FRAME_LIMIT,
+        require(stat.S_ISREG(initial.st_mode) and 0 < initial.st_size <= limit,
                 f"{path}: expected a bounded regular file")
-        raw = stream.read(FRAME_LIMIT + 1)
+        raw = stream.read(limit + 1)
         final = os.fstat(stream.fileno())
         require(len(raw) == initial.st_size and final.st_size == initial.st_size
                 and final.st_ctime_ns == initial.st_ctime_ns, f"{path}: file changed while reading")
@@ -180,13 +217,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("expected", "collector", "published", "readback"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--readback-frame", action="store_true", help="read the block-read guest serial frame")
     args = parser.parse_args()
     try:
         digest = check(
             read_regular(args.expected),
             read_regular(args.collector),
             read_regular(args.published),
-            read_regular(args.readback),
+            read_regular(args.readback, READBACK_FRAME_LIMIT if args.readback_frame else FRAME_LIMIT),
+            readback_frame=args.readback_frame,
         )
     except (OSError, ValueError, RecursionError) as error:
         print(f"block-exhaustion evidence rejected: {error}", file=sys.stderr)

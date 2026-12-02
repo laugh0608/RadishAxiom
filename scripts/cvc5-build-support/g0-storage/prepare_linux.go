@@ -1,4 +1,4 @@
-//go:build linux && arm64 && g0prepare && !g0read
+//go:build linux && arm64 && g0prepare && !g0read && !g0blockread
 
 package main
 
@@ -14,6 +14,7 @@ import (
 
 const role = "prepare"
 const expectedRO = 0
+const serialFrameLimit = storageFrameLimit
 
 type tailLog []byte
 
