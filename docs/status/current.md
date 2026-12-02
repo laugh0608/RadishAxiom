@@ -1,6 +1,6 @@
 # RadishAxiom 当前状态
 
-更新日期：2026-12-02（日常 PR 检查迁移至 Linux amd64，GitHub 首跑待验）
+更新日期：2026-12-02（G0 耗尽与独立留证用例已完成离线评审，真实写入待核定）
 
 用途：供日常协作者读取现状、顺位、停止线和验证入口。整体目标见[开发计划](../development-plan.md)，归属与任务来源见[能力专题地图](../topics.md)；历史流水见[整理前快照](../records/status-before-planning-alignment-2026-11-01.md)与[早期归档](../records/status-through-2026-09-03.md)。
 
@@ -99,9 +99,9 @@ G0 以证据不足结束，真实接线仍未放行。L1 / L2 的源绑定、报
 
 ### 接下来的事项
 
-#### 离线评审 G0 块与 inode 硬限及耗尽后留证
+#### 准备 G0 块耗尽的单次验收
 
-1. **先离线写出工作区耗尽后的两项验收用例。** 一项在仍有空闲 inode 时耗尽工作分区的数据块，另一项在仍有可用块时耗尽 inode。每项列明工作负载和外围记录器各能写哪个分区、如何确认首次分配失败，以及如何核对外围记录器仍能落盘的完整失败回执。以第二批只读挂载时记录分区的 42,720 个可用块（166.875 MiB）和 12,148 个空闲 inode 为基线，核算 128 MiB 留证预留、所需 inode 及两批现场保留时新增样盘的峰值。交付物是用例表和空间预算，真实写入另批核定。C3 继续受阻。 [单次只读启动结果](../records/2026-11-29-ax-b01-g0-storage-02-read.md) · [读回回执](../records/2026-11-29-ax-b01-g0-storage-02-read-receipt.json) · [G0 真实资格矩阵](../query/solver-local-cvc5-control-plane-plan.md#a3--a4--a7--a8-真实负向矩阵)
+1. **两项耗尽用例和空间预算已完成离线评审，下一批先准备块耗尽案。** 固定一份全新合成样盘、受限工作身份和独立记录器，复核首次分配失败与完整回执读回的证据链。准入前核定精确制品、只读回查入口、实际卷占用、执行时限及留存清理范围，再取得单次写入授权。inode 耗尽使用另一份样盘。G0 维持 `evidence-insufficient-stop-before-wiring`，C3 继续受阻。 [评审与预算](../records/2026-12-02-ax-b01-g0-storage-exhaustion-review.md)
 2. **继续核对 L5 和 solver 的前置条件。** L5 复用现有 L4 只读交付，就固定镜像接受、实际权限、proc / seccomp、bind 写别名和清理范围给出结论。solver 路线沿唯一无 Poly 候选推进。环境资格和执行授权齐备后，依 C3 至 E6 的现有顺位取得九项实际后端结果，再恢复 M1。提前登记 P7 所需 Node 目标制品、宿主和硬限制缺口，P6 继续关闭。 [L5 运行前复核](../records/2026-11-22-linux-channel-g0-l5-preflight.md) · [solver 批次与停止线](../query/solver-cvc5-build-candidate-plan.md#批次占用授权与停止线)
 
 #### AX-B01 Evidence v0.2
