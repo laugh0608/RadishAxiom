@@ -1,6 +1,6 @@
 # RadishAxiom 当前状态
 
-更新日期：2026-12-03（G0 块耗尽启动包已用合成摘要完成可重复构建，宿主交接和实测待验收）
+更新日期：2026-12-03（G0 块耗尽首案初始样盘已发布，待单次写入授权）
 
 用途：供日常协作者读取现状、顺位、停止线和验证入口。整体目标见[开发计划](../development-plan.md)，归属与任务来源见[能力专题地图](../topics.md)；历史流水见[整理前快照](../records/status-before-planning-alignment-2026-11-01.md)与[早期归档](../records/status-through-2026-09-03.md)。
 
@@ -101,7 +101,7 @@ G0 以证据不足结束，真实接线仍未放行。L1 / L2 的源绑定、报
 
 #### 准备 G0 块耗尽的单次验收
 
-1. **块耗尽首案的写入和只读回查启动包已用合成摘要完成可重复构建，写入 ELF 的三个绑定值已复核。** 接下来接入宿主一次性登记、16 KiB 串行采集与封盘交接。实测启动包须以全新格式化样盘的整盘摘要重建。准入前核定精确制品、实际卷占用、执行步数与时限、留存和清理范围，再取得单次写入授权。inode 耗尽使用另一份样盘。G0 维持 `evidence-insufficient-stop-before-wiring`，C3 继续受阻。 [启动包核对与宿主接入](../records/2026-12-03-ax-b01-g0-block-boot-inputs.md)
+1. **首案 `g0-block-01` 已交付六件制品并发布满分配初始样盘。** 写入启动包已绑定新格式化样盘的整盘 SHA-256。已在同卷不同 inode 发布 256 MiB 暂存副本，整盘摘要与制备封盘、启动包绑定一致。首次复制的额外分配已在同一未发布副本上恢复并留证。封盘和回执目录为空，两项登记均未消耗。下一步待授权单次块耗尽写入，随后独立只读回查另行授权。inode 耗尽使用另一份样盘。G0 维持 `evidence-insufficient-stop-before-wiring`，C3 继续受阻。 [复制与写入准入](../records/2026-12-03-ax-b01-g0-block-01-prepare.md#初始样盘复制与发布) · [复制回执](../records/2026-12-03-ax-b01-g0-block-01-initial-copy.json)
 2. **继续核对 L5 和 solver 的前置条件。** L5 复用现有 L4 只读交付，就固定镜像接受、实际权限、proc / seccomp、bind 写别名和清理范围给出结论。solver 路线沿唯一无 Poly 候选推进。环境资格和执行授权齐备后，依 C3 至 E6 的现有顺位取得九项实际后端结果，再恢复 M1。提前登记 P7 所需 Node 目标制品、宿主和硬限制缺口，P6 继续关闭。 [L5 运行前复核](../records/2026-11-22-linux-channel-g0-l5-preflight.md) · [solver 批次与停止线](../query/solver-cvc5-build-candidate-plan.md#批次占用授权与停止线)
 
 #### AX-B01 Evidence v0.2

@@ -1,0 +1,13 @@
+host=26A434 arm64
+identity=_raxcg0 uid=850 gid=850 shell=/usr/bin/false admin=no
+file=boot/Image bytes=36306944 sha256=a2cecb9b6fdbd83e87bd43c8040de67300d5b8dde1fc50c34714faa272888f17 mode=444 blocks512=70912
+file=boot/block-read.cpio.gz bytes=2551267 sha256=305d21e8be51f598a34000e2019192757edf7739f745a598ae9721bca1c637c7 mode=444 blocks512=4984
+file=boot/block-write.cpio.gz bytes=4715041 sha256=5d2792e8a3dd4aa7a0561c6942bc8dc9f0bb1e7c656d04bf02415fd6843c198c mode=444 blocks512=9216
+file=boot/vm-block-read bytes=78800 sha256=3f0fbf5a3d07d11c69702ed1d23baac451df682bf7edf3e214236ec02e36fc35 mode=555 blocks512=160
+file=boot/vm-block-write bytes=78816 sha256=2cef24faf72f20fb2916b6fd60b1f902c171164de10fc9bf1e0fe860fa7ed67b mode=555 blocks512=160
+file=entry/storage-once bytes=2689376 sha256=b6d2c71afb4a2790b07b1c03549593f41b453b70495fe7942d44466faa5bef20 mode=500 blocks512=5256
+empty=staging owner=0:0 mode=711
+empty=sealed owner=0:0 mode=711
+empty=records owner=0:0 mode=711
+batch=/private/var/db/radishaxiom/ax-b01-g0/g0-block-01 files=6 bytes=46420244 allocated_bytes=46432256 owner=0:0 acl=none signatures=3
+delivery=verified

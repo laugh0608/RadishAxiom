@@ -1,0 +1,55 @@
+{
+  "begin_utc": "2026-12-03T12:34:16Z",
+  "delivery_receipt_sha256": "aa41bb9f73004783b12b84b2ca8a0baeae7b53bfb46eab709e6014b0f5631e3b",
+  "directory_synced": true,
+  "end_utc": "2026-12-03T12:34:19Z",
+  "file_synced": true,
+  "first_attempt": {
+    "allocated_bytes": 275775488,
+    "diagnostic": "179:266: execution error: unexpected image identity: /private/var/db/radishaxiom/ax-b01-g0/g0-block-01/staging/work.pending\n (255)",
+    "exit_code": 1,
+    "pending_inode": 80712014,
+    "script_sha256": "f664a84ee93a6affbafed15a384d8bc6b081b4c718c1677d64648c066f704a56",
+    "stderr_sha256": "2558dc1555fbb7f7a5c351460c0b82b05697de61bb575fd901577af7983019f3"
+  },
+  "host_build": "26A434",
+  "independent_path_metadata_readback": true,
+  "prepare_receipt_sha256": "7147ca711e0042bfbabfb10b95b00f361cda4c26e5e4dd85b87f253d94aecc4a",
+  "published_exclusively": true,
+  "recovery_script_sha256": "5c6113347731cd25d30d75ed4a320ba090f952cd5d7a7b4361e32ef74398d924",
+  "scope": "g0-block-01-initial-disk-copy",
+  "sealed_and_records_empty": true,
+  "signed_manifest_sha256": "e73777c129656697bfa8935d59641ebb65827426c31535952542fdd9ba64d7a7",
+  "source": {
+    "allocated_bytes": 268435456,
+    "bytes": 268435456,
+    "device": 16777231,
+    "gid": 850,
+    "inode": 80568107,
+    "links": 1,
+    "mode": "0440",
+    "path": "/private/var/db/radishaxiom/ax-b01-g0/g0-block-01-prepare/sealed/work.raw",
+    "sha256": "1ed03e771c031a66179cdf45099c88cdc9b240b1f7de551b0610ea04d10621fc",
+    "uid": 0
+  },
+  "staged": {
+    "allocated_bytes": 268435456,
+    "bytes": 268435456,
+    "device": 16777231,
+    "gid": 850,
+    "inode": 80712014,
+    "links": 1,
+    "mode": "0440",
+    "path": "/private/var/db/radishaxiom/ax-b01-g0/g0-block-01/staging/work.raw",
+    "sha256": "1ed03e771c031a66179cdf45099c88cdc9b240b1f7de551b0610ea04d10621fc",
+    "uid": 0
+  },
+  "staged_allocation_before_recovery": 275775488,
+  "temporary_extension_bytes": 4096,
+  "transport": {
+    "bytes": 935,
+    "exit_code": 0,
+    "sha256": "4598ff1a23df3bc45cc8840bb833683e835bf55ebb1cbb41b0c12aeffa4fbba8"
+  },
+  "volume_available_kib_before": 120653448
+}

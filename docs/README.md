@@ -154,7 +154,9 @@ ADR 定义决策和重评条件，不表示相关生产能力已完成；实现�
 | 2026-11-29 G0 第二批单次只读启动 | [双分区可用空间、实例退出与封盘身份](records/2026-11-29-ax-b01-g0-storage-02-read.md) · [读回回执](records/2026-11-29-ax-b01-g0-storage-02-read-receipt.json) |
 | 2026-11-29 日终回顾 | [全天提交、两批样盘的源码与回执核对、下次耗尽用例评审](records/2026-11-29-closeout.md) |
 | 2026-12-02 G0 耗尽与留证评审 | [块和 inode 耗尽用例、独立回执、并存预算与下一批准入](records/2026-12-02-ax-b01-g0-storage-exhaustion-review.md) |
-| 2026-12-03 G0 块耗尽启动包 | [合成绑定、可重复构建与宿主接入边界](records/2026-12-03-ax-b01-g0-block-boot-inputs.md) |
+| 2026-12-03 G0 块耗尽启动包和宿主 | [合成绑定、可重复构建与 macOS 宿主交接](records/2026-12-03-ax-b01-g0-block-boot-inputs.md) |
+| 2026-12-03 G0 首份块耗尽样盘制备 | [专用入口签名、交付和分段准入](records/2026-12-03-ax-b01-g0-block-preparation-preflight.md) · [本次交付回执](records/2026-12-03-ax-b01-g0-block-prepare-delivery.txt) |
+| 2026-12-03 G0 首案新样盘与实际启动包 | [单次制备、启动包、制品交付和初始样盘发布](records/2026-12-03-ax-b01-g0-block-01-prepare.md) · [制备回执](records/2026-12-03-ax-b01-g0-block-01-prepare-receipt.json) · [制品交付回执](records/2026-12-03-ax-b01-g0-block-01-delivery.txt) · [样盘复制回执](records/2026-12-03-ax-b01-g0-block-01-initial-copy.json) |
 | Rust Linux 与静态目标输入 | [签名 / 归档盘点、安装候选与 kernel 许可审阅](records/rust-linux-input-review/README.md) |
 | 2026-10-17 日终回顾 | [紧凑查询、监督组件与 C0 全天提交、代码 / 文档复核及接续事项](records/2026-10-17-closeout.md) |
 | 2026-10-08 日终回顾 | [P3-B–F 全天提交、代码与文档核对及明日交接](records/2026-10-08-closeout.md) |
