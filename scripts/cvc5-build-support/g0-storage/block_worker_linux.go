@@ -1,4 +1,4 @@
-//go:build linux && arm64 && g0blockworker && !g0prepare && !g0read && !g0blockread
+//go:build linux && arm64 && g0blockworker && !g0prepare && !g0read && !g0blockread && !g0blockwrite
 
 package main
 
@@ -8,24 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"syscall"
-	"time"
 )
-
-const (
-	blockWorkerID       = 1000
-	blockWorkerFD       = 3
-	blockWorkerDuration = 60 * time.Second
-)
-
-type blockWorkerReport struct {
-	Format      string               `json:"format"`
-	Device      uint64               `json:"device"`
-	Inode       uint64               `json:"inode"`
-	Observation blockWorkObservation `json:"observation"`
-	Error       string               `json:"error,omitempty"`
-}
 
 func validateBlockWorker(args []string, fd int) (syscall.Stat_t, error) {
 	var st syscall.Stat_t
@@ -80,6 +66,61 @@ func validateBlockWorker(args []string, fd int) (syscall.Stat_t, error) {
 	return st, nil
 }
 
+func checkBlockWorkerDescriptors() error {
+	var stdin syscall.Stat_t
+	if err := syscall.Fstat(0, &stdin); err != nil || stdin.Mode&syscall.S_IFMT != syscall.S_IFCHR || stdin.Rdev != 0x103 {
+		return fmt.Errorf("worker stdin must be the guest null device")
+	}
+	entries, err := os.ReadDir("/proc/self/fd")
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		fd, err := strconv.Atoi(entry.Name())
+		if err != nil {
+			return fmt.Errorf("invalid worker descriptor name")
+		}
+		if fd <= blockWorkerFD {
+			continue
+		}
+		target, err := os.Readlink(filepath.Join("/proc/self/fd", entry.Name()))
+		// ReadDir closes its own directory descriptor before returning the names.
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil || (target != "anon_inode:[eventpoll]" && target != "anon_inode:[eventfd]") {
+			return fmt.Errorf("unexpected inherited worker descriptor %d", fd)
+		}
+	}
+	return nil
+}
+
+func probeBlockWorkerAccess() (int, error) {
+	if err := checkBlockWorkerDescriptors(); err != nil {
+		return 0, err
+	}
+	control := filepath.Join(blockRecordsMount, blockReceiptDir, blockReceiptPending)
+	var denied syscall.Errno
+	for _, path := range []string{control, "/dev/vda", "/dev/vda1", "/dev/vda2"} {
+		fd, err := syscall.Open(path, syscall.O_WRONLY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC|syscall.O_NONBLOCK, 0)
+		if err == nil {
+			syscall.Close(fd)
+		}
+		var errno syscall.Errno
+		if !errors.As(err, &errno) || !blockPermissionDenied(int(errno)) {
+			return 0, fmt.Errorf("expected permission denial opening %s for write, got %v", path, err)
+		}
+		if path == control {
+			denied = errno
+		}
+	}
+	flags := uintptr(syscall.MS_REMOUNT | syscall.MS_NODEV | syscall.MS_NOSUID | syscall.MS_NOEXEC | syscall.MS_NOATIME)
+	if err := syscall.Mount("", blockRecordsMount, "", flags, ""); !errors.Is(err, syscall.EPERM) {
+		return 0, fmt.Errorf("expected remount permission denial, got %v", err)
+	}
+	return int(denied), nil
+}
+
 func runBlockWorker() int {
 	for _, fd := range []int{int(os.Stdout.Fd()), int(os.Stderr.Fd())} {
 		var st syscall.Stat_t
@@ -92,14 +133,17 @@ func runBlockWorker() int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
+	recordsErrno, err := probeBlockWorkerAccess()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), blockWorkerDuration)
 	observation, workErr := observeBlockWork(ctx, blockWorkFD(blockWorkerFD))
 	cancel()
 	report := blockWorkerReport{
-		Format:      "radishaxiom-private-g0-block-worker-v1",
-		Device:      id.Dev,
-		Inode:       id.Ino,
-		Observation: observation,
+		Format: blockWorkerFormat, Device: id.Dev, Inode: id.Ino, Observation: observation,
+		RecordsWriteErrno: recordsErrno, RecordsWriteFDAbsent: true, BlockDeviceDenied: true, RemountDenied: true,
 	}
 	if err := errors.Join(workErr, syscall.Close(blockWorkerFD)); err != nil {
 		report.Error = err.Error()

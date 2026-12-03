@@ -1,4 +1,4 @@
-//go:build linux && arm64 && (g0read || g0blockread) && !g0prepare
+//go:build linux && arm64 && (g0read || g0blockread) && !g0prepare && !g0blockwrite
 
 package main
 
@@ -62,7 +62,7 @@ func inspectMount(mount string, device uint64, o fsObservation, result *blockRea
 	return nil
 }
 
-func operate(ctx context.Context, disk *os.File) (any, error) {
+func operate(ctx context.Context, disk *os.File, _ string) (any, error) {
 	if err := checkGPT(disk); err != nil {
 		return nil, err
 	}

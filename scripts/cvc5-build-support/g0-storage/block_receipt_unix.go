@@ -21,6 +21,8 @@ const (
 	blockReceiptDir     = "g0-block"
 	blockReceiptPending = "receipt.pending"
 	blockReceiptFinal   = "receipt.json"
+	blockWorkMount      = "/block-work"
+	blockRecordsMount   = "/block-records"
 )
 
 type blockReceiptCapture struct {

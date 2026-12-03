@@ -203,7 +203,7 @@ func run(ctx context.Context) error {
 	if err == nil {
 		row.Device = diskID
 		row.ReadOnly = expectedRO == 1
-		row.Result, err = operate(ctx, disk)
+		row.Result, err = operate(ctx, disk, id)
 		if err == nil {
 			row.SHA256, err = diskDigest(disk)
 		}
@@ -213,7 +213,9 @@ func run(ctx context.Context) error {
 	}
 	if err != nil {
 		row.Error = err.Error()
-		row.Result = nil
+		if role != "block-write" {
+			row.Result = nil
+		}
 	}
 	raw, encErr := json.Marshal(row)
 	if encErr != nil {
@@ -254,8 +256,21 @@ func openFixture(ctx context.Context) (*os.File, error) {
 	return f, nil
 }
 
+func flushFixtureCache(disk *os.File) error {
+	syscall.Sync()
+	const blkFlsBuf = 0x1261
+	if _, _, errno := syscall.Syscall(syscall.SYS_IOCTL, disk.Fd(), blkFlsBuf, 0); errno != 0 {
+		return fmt.Errorf("refresh fixture device cache: %w", errno)
+	}
+	return nil
+}
+
 func main() {
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	duration := 60 * time.Second
+	if role == "block-write" {
+		duration = 90 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), duration)
 	err := run(ctx)
 	cancel()
 	if err != nil {

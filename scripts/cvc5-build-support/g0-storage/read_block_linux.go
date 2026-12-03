@@ -1,4 +1,4 @@
-//go:build linux && arm64 && g0blockread && !g0read && !g0prepare
+//go:build linux && arm64 && g0blockread && !g0read && !g0prepare && !g0blockwrite
 
 package main
 

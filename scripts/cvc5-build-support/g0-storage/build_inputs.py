@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Build the two AX-B01 guest boot inputs offline. Never opens a target disk."""
+"""Build AX-B01 guest boot inputs offline without opening a target disk."""
+import argparse
 import gzip
 import hashlib
 import io
 import json
 import os
 from pathlib import Path
+import re
 import stat
 import subprocess
 import sys
@@ -107,31 +109,68 @@ def host_config(tmp, output, role, bundle, *, execution=False):
     first_boot.capture(["/usr/bin/codesign", "--verify", "--strict", target])
     return first_boot.identity(target)
 
-def build(output):
+def create_output(output):
     if output.parent != first_boot.REPO / ".tmp":
         raise ValueError("use a new direct child of the repository .tmp")
     output.mkdir(mode=0o700)
+
+
+def storage_inputs():
     kernel, mmio = first_boot.kernel_inputs(SOURCE)
     iso = pinned((SOURCE / first_boot.ISO).read_bytes(), first_boot.ISO_SHA)
     initrd = pinned(first_boot.capture(["/usr/bin/bsdtar", "-xOf", "-", "boot/initramfs-virt"], data=iso),
                     "a0aca3b06df6b029711099e78cf01635f53331754d14af608f87bf9254630bac")
-    tools, packages = runtime_files(iso)
     modules = {name + ".ko": regular(pinned(first_boot.capture(["/usr/bin/bsdtar", "-xOf", "-", MODULE_ROOT + path], data=initrd), sha))
                for name, (path, sha) in MODULES.items()}
     base = {p: (stat.S_IFDIR | 0o755, b"", 0, 0) for p in ("sys", "dev", "proc")}
     base.update({"dev/console": (stat.S_IFCHR | 0o600, b"", 5, 1), "dev/null": (stat.S_IFCHR | 0o666, b"", 1, 3),
                  "virtio_mmio.ko": regular(mmio), "virtio_blk.ko": modules["virtio_blk.ko"]})
+    return kernel, iso, base, modules
+
+
+def guest_env(tmp):
+    return {"PATH": "/usr/bin:/bin", "GOROOT": str(first_boot.GO), "GOCACHE": tmp + "/cache",
+            "GOTMPDIR": tmp, "GOPATH": tmp + "/gopath", "GOTOOLCHAIN": "local", "GO111MODULE": "off",
+            "GOENV": "off", "GOWORK": "off", "GOPROXY": "off", "GOSUMDB": "off", "CGO_ENABLED": "0",
+            "GOOS": "linux", "GOARCH": "arm64", "GOARM64": "v8.0"}
+
+
+def build_guest(tmp, env, tag, pins=()):
+    binary = Path(tmp) / tag
+    flags = " ".join(("-buildid=", *(f"-X=main.{key}={value}" for key, value in pins)))
+    subprocess.run([first_boot.GO / "bin/go", "build", "-tags=" + tag, "-trimpath", "-buildvcs=false",
+                    "-ldflags=" + flags, "-o", binary, "."], cwd=HERE, env=env, check=True, timeout=180)
+    return binary.read_bytes()
+
+
+def write_bundle(output, role, entries):
+    bundle = output / (role + ".cpio.gz")
+    bundle.write_bytes(archive(entries))
+    return bundle, {
+        "archive": first_boot.identity(bundle),
+        "members": {name: {"mode": oct(mode), "bytes": len(raw), "sha256": first_boot.sha(raw)}
+                    for name, (mode, raw, _, _) in sorted(entries.items())},
+    }
+
+
+def build_report(output, scope, roles):
+    return {"scope": scope, "iso_sha256": first_boot.ISO_SHA, "kernel": first_boot.identity(output / "Image"),
+            "go": "1.26.7", "python": sys.version.split()[0], "roles": roles,
+            "sources": {p.name: first_boot.identity(p) for p in [Path(__file__), *sorted(HERE.glob("*.go"))]
+                        if not p.name.endswith("_test.go")},
+            "first_boot_builder": first_boot.identity(Path(first_boot.__file__))}
+
+
+def build(output):
+    create_output(output)
+    kernel, iso, base, modules = storage_inputs()
+    tools, packages = runtime_files(iso)
     (output / "Image").write_bytes(kernel)
     inventory = {}
     with tempfile.TemporaryDirectory(dir=output) as tmp:
-        env = {"PATH": "/usr/bin:/bin", "GOROOT": str(first_boot.GO), "GOCACHE": tmp + "/cache",
-               "GOTMPDIR": tmp, "GOPATH": tmp + "/gopath", "GOTOOLCHAIN": "local", "GO111MODULE": "off",
-               "GOENV": "off", "GOWORK": "off", "GOPROXY": "off", "GOSUMDB": "off", "CGO_ENABLED": "0",
-               "GOOS": "linux", "GOARCH": "arm64", "GOARM64": "v8.0"}
+        env = guest_env(tmp)
         for role in ("prepare", "read"):
-            init = Path(tmp) / "init"
-            subprocess.run([first_boot.GO / "bin/go", "build", "-tags=g0" + role, "-trimpath", "-buildvcs=false",
-                            "-ldflags=-buildid=", "-o", init, "."], cwd=HERE, env=env, check=True, timeout=180)
+            init = build_guest(tmp, env, "g0" + role)
             entries = dict(base)
             if role == "prepare":
                 entries.update(tools)
@@ -140,12 +179,9 @@ def build(output):
             else:
                 entries.update(modules)
                 entries["inspect"] = (stat.S_IFDIR | 0o555, b"", 0, 0)
-            entries["init"] = regular(init.read_bytes(), 0o555)
-            bundle = output / (role + ".cpio.gz")
-            bundle.write_bytes(archive(entries))
-            inventory[role] = {"archive": first_boot.identity(bundle), "configuration_tool": host_config(tmp, output, role, bundle),
-                               "members": {k: {"mode": oct(v[0]), "bytes": len(v[1]), "sha256": first_boot.sha(v[1])}
-                                           for k,v in sorted(entries.items())}}
+            entries["init"] = regular(init, 0o555)
+            bundle, inventory[role] = write_bundle(output, role, entries)
+            inventory[role]["configuration_tool"] = host_config(tmp, output, role, bundle)
         inspector = output / "storage-inspect"
         subprocess.run([first_boot.GO / "bin/go", "build", "-trimpath", "-buildvcs=false",
                         "-ldflags=-buildid=", "-o", inspector, "."], cwd=HERE,
@@ -154,18 +190,51 @@ def build(output):
                             "--identifier", "org.radishaxiom.ax-b01.g0-storage-inspect", inspector])
         first_boot.capture(["/usr/bin/codesign", "--verify", "--strict", inspector])
     (output / "attachment-check.bin").write_bytes(bytes(4096))
-    report = {"scope": "offline-guest-inputs", "iso_sha256": first_boot.ISO_SHA, "kernel": first_boot.identity(output / "Image"),
-              "go": "1.26.7", "python": sys.version.split()[0], "packages": packages, "roles": inventory,
-              "storage_inspect": first_boot.identity(inspector),
-              "sources": {p.name: first_boot.identity(p) for p in [Path(__file__), *sorted(HERE.glob("*.go"))]
-                          if not p.name.endswith("_test.go")},
-              "first_boot_builder": first_boot.identity(Path(first_boot.__file__)),
-              "darwin_config_source": first_boot.identity(HERE / "host/storage_config.m"),
-              "entitlements": first_boot.identity(first_boot.HERE / "entitlements.plist")}
+    report = build_report(output, "offline-guest-inputs", inventory)
+    report.update(packages=packages, storage_inspect=first_boot.identity(inspector),
+                  darwin_config_source=first_boot.identity(HERE / "host/storage_config.m"),
+                  entitlements=first_boot.identity(first_boot.HERE / "entitlements.plist"))
     (output / "build.json").write_text(json.dumps(report, sort_keys=True, indent=2) + "\n")
 
+
+def build_block(output, batch, input_disk_sha256):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,47}", batch) or not re.fullmatch(r"[0-9a-f]{64}", input_disk_sha256):
+        raise ValueError("invalid block batch or lowercase input disk SHA-256")
+    create_output(output)
+    kernel, _, base, modules = storage_inputs()
+    (output / "Image").write_bytes(kernel)
+    base.update(modules)
+    with tempfile.TemporaryDirectory(dir=output) as tmp:
+        env = guest_env(tmp)
+        worker = build_guest(tmp, env, "g0blockworker")
+        worker_sha256 = first_boot.sha(worker)
+        pins = (("blockWriteBatch", batch), ("blockWriteInputSHA", input_disk_sha256), ("blockWriteWorkerSHA", worker_sha256))
+        writer = build_guest(tmp, env, "g0blockwrite", pins)
+        reader = build_guest(tmp, env, "g0blockread")
+    write_entries = {**base, "init": regular(writer, 0o555), "block-worker": regular(worker, 0o555)}
+    read_entries = {**base, "init": regular(reader, 0o555), "inspect": (stat.S_IFDIR | 0o555, b"", 0, 0)}
+    _, write = write_bundle(output, "block-write", write_entries)
+    _, read = write_bundle(output, "block-read", read_entries)
+    write.update(read_only=False, serial_frame_bytes=16384)
+    read.update(read_only=True, serial_frame_bytes=16384)
+    report = build_report(output, "offline-block-exhaustion-guest-inputs", {"block-write": write, "block-read": read})
+    report["binding"] = {"batch": batch, "input_disk_sha256": input_disk_sha256, "worker_sha256": worker_sha256}
+    (output / "build.json").write_text(json.dumps(report, sort_keys=True, indent=2) + "\n")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit("usage: build_inputs.py NEW_REPOSITORY_TMP_DIRECTORY")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path, metavar="NEW_REPOSITORY_TMP_DIRECTORY")
+    parser.add_argument("--block-batch", help="build the two block exhaustion roles for this batch")
+    parser.add_argument("--input-disk-sha256", help="bind the block-write guest to this formatted input digest")
+    args = parser.parse_args()
+    if (args.block_batch is None) != (args.input_disk_sha256 is None):
+        parser.error("--block-batch and --input-disk-sha256 must be provided together")
     os.umask(0o077)
-    build(Path(sys.argv[1]).absolute())
+    try:
+        if args.block_batch is None:
+            build(args.output.absolute())
+        else:
+            build_block(args.output.absolute(), args.block_batch, args.input_disk_sha256)
+    except ValueError as error:
+        parser.exit(1, f"{error}\n")
