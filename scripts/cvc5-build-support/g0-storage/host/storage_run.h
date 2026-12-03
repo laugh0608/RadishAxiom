@@ -11,6 +11,13 @@
 #else
 #define STORAGE_DISK "staging/work.raw"
 #endif
+#if STORAGE_BLOCK_WRITE
+#define STORAGE_WORK_SECONDS 100
+#define STORAGE_ALARM_SECONDS 125
+#else
+#define STORAGE_WORK_SECONDS 65
+#define STORAGE_ALARM_SECONDS 90
+#endif
 
 extern int processGroups(int, gid_t *) __asm("_getgroups");
 
@@ -64,7 +71,7 @@ static int runStorageVM(NSPipe *pipe, VZVirtualMachine *(^makeInstance)(void)) {
     signal(SIGINT, cancelStorage);
     signal(SIGALRM, storageDeadline);
     uint64_t start = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
-    alarm(90);
+    alarm(STORAGE_ALARM_SECONDS);
     __block BOOL started = NO, startFailed = NO;
     VZVirtualMachine *vm = makeInstance();
     StorageStop *stop = [StorageStop new];
@@ -78,13 +85,13 @@ static int runStorageVM(NSPipe *pipe, VZVirtualMachine *(^makeInstance)(void)) {
     BOOL stopped = NO, eof = NO, forced = NO;
     const char *failure = NULL;
     size_t length = 0;
-    while (clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) - start < 89ULL * NSEC_PER_SEC) {
+    while (clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) - start < (STORAGE_ALARM_SECONDS - 1ULL) * NSEC_PER_SEC) {
         @autoreleasepool {
             if (!eof) {
                 uint8_t data[4096];
                 ssize_t n = read(fd, data, sizeof(data));
                 if (n > 0) {
-                    size_t keep = MIN((size_t)n, 8192 - length);
+                    size_t keep = MIN((size_t)n, STORAGE_FRAME_BYTES - length);
                     if (keep && write(STDOUT_FILENO, data, keep) != (ssize_t)keep) failure = "frame-output";
                     length += keep;
                     if (keep != (size_t)n) failure = "frame-overflow";
@@ -93,7 +100,7 @@ static int runStorageVM(NSPipe *pipe, VZVirtualMachine *(^makeInstance)(void)) {
             }
             if (startFailed || stop.failed) failure = "virtualization";
             if (interrupted) failure = "cancelled";
-            if (clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) - start >= 65ULL * NSEC_PER_SEC)
+            if (clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) - start >= STORAGE_WORK_SECONDS * (uint64_t)NSEC_PER_SEC)
                 failure = failure ?: "work-deadline";
             if (vm && (stop.guestStopped || stop.failed || startFailed || forced) && vm.state == VZVirtualMachineStateStopped) {
                 stopped = YES;

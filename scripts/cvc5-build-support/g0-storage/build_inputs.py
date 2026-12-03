@@ -90,10 +90,12 @@ def archive(entries):
         out.extend(b"\x00" * (-len(out) % 4))
     return gzip.compress(bytes(out), mtime=0)
 
-def host_config(tmp, output, role, bundle, *, execution=False):
-    data = first_boot.identity(bundle)
+def host_config(tmp, output, role, bundle, *, execution=False, sign=True, block_root=None, archive_pin=None):
+    data = first_boot.identity(bundle) if archive_pin is None else archive_pin
     header = Path(tmp) / "storage-pins.h"
-    header.write_text(f'#define STORAGE_ROLE "{role}"\n#define STORAGE_RO {int(role == "read")}\n'
+    header.write_text(f'#define STORAGE_ROLE "{role}"\n#define STORAGE_RO {int(role in ("read", "block-read"))}\n'
+                      f'#define STORAGE_FRAME_BYTES {16384 if role in ("block-write", "block-read") else 8192}\n'
+                      f'#define STORAGE_BLOCK_WRITE {int(role == "block-write")}\n'
                       f'#define STORAGE_ARCHIVE "{bundle.name}"\n#define STORAGE_BYTES {data["bytes"]}\n'
                       f'#define STORAGE_SHA "{data["sha256"]}"\n#define KERNEL_SHA "{first_boot.IMAGE_SHA}"\n')
     kind = "vm" if execution else "config"
@@ -101,12 +103,15 @@ def host_config(tmp, output, role, bundle, *, execution=False):
     first_boot.capture([first_boot.TOOLS / "clang", "-isysroot", first_boot.SDK, "-target", "arm64-apple-macos27.0",
                         "-fobjc-arc", "-O2", "-Wall", "-Wextra", "-Werror", "-I", tmp,
                         *(["-DSTORAGE_EXECUTION=1"] if execution else []),
+                        *(["-include", block_root] if block_root else []),
+                        *(["-Wl,-no_adhoc_codesign"] if not sign else []),
                         "-framework", "Foundation", "-framework", "Virtualization",
                         HERE / "host/storage_config.m", "-o", target])
-    first_boot.capture(["/usr/bin/codesign", "--force", "--sign", "-", "--timestamp=none", "--options", "runtime",
-                        "--identifier", f"org.radishaxiom.ax-b01.g0-storage-{kind}-{role}",
-                        "--entitlements", first_boot.HERE / "entitlements.plist", target])
-    first_boot.capture(["/usr/bin/codesign", "--verify", "--strict", target])
+    if sign:
+        first_boot.capture(["/usr/bin/codesign", "--force", "--sign", "-", "--timestamp=none", "--options", "runtime",
+                            "--identifier", f"org.radishaxiom.ax-b01.g0-storage-{kind}-{role}",
+                            "--entitlements", first_boot.HERE / "entitlements.plist", target])
+        first_boot.capture(["/usr/bin/codesign", "--verify", "--strict", target])
     return first_boot.identity(target)
 
 def create_output(output):
