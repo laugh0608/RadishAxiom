@@ -83,11 +83,13 @@ v6.18 与 v7.2.12 的上游源码都将 mountinfo 登记为普通用户可读。
 | 数量 / 寿命 | 最多一个新容器、一次启动，无 restart policy、无自动重试；正常目标为数秒内完成，整个批次最多 90 s（含创建、读回、采集和清理请求） |
 | Linux 内存 / swap | `memory=128 MiB`，memory-swap 总额同为 128 MiB，即候选 swap 0；启动后读实际 cgroup 限值 / events。不能将 Docker 参数存在当作已强制 |
 | CPU / 进程 / FD | `cpus=0.5`，`pids-limit=16`，`nofile=64:64`；计入 PID 1 / shell / applet 的全部进程与线程。PID 1 自行计时，无额外 timeout 守护进程；采集器不派生后台任务、不并行扫描。超额 / OOM / 被拒绝即失败，不增限重跑 |
-| 文件写入 | rootfs 只读、无新卷 / 用户 tmpfs、采集器不写盘，默认 runtime tmpfs 等计入内存。Docker 仍创建容器元数据 / writable layer 对象，`read-only` 不等于零磁盘或零 inode；这部分没有已验收硬 quota。执行前须说明并接受该有限诊断新增状态的计量 / 停止边界，不能冒充构建硬磁盘资格 |
+| 文件写入 | rootfs 只读、无新卷 / 用户 tmpfs、采集器不写盘，默认 runtime tmpfs 等计入内存。Docker 仍创建可写快照和 daemon 状态。固定后端的 `SizeRw` 只报告可写快照的分配字节。daemon 元数据、inode 和峰值缺少单 CID 硬上限，执行前须接受这一范围。 [计量与停止条件](../records/linux-channel-l5-runtime-2026-12-05/storage-accounting.md) |
 | 镜像 / 数据 | 使用已在本机的固定候选，不复制 / pull 镜像；reported 14,468,568 bytes 不是实际独占磁盘占用。输出 stdout ≤2 MiB、stderr ≤64 KiB；Mac 新增记录总额 ≤8 MiB，超限保留已有字节与 overflow，不伪称完整 |
 | 内部 / 外部期限 | 启动器从首个 BOOTTIME 读数固定 20 s 总截止，18 s 工作 / 设置、末 2 s 收束；任何阶段不得续期。期限或时钟错误保留未确认回收，未来入口必须退出，不能继续服务。Mac 同一单调 90 s 截止、单次管理请求 8 s、启动 / 输出采集 20 s 均不续期，均不是当前资格保证 |
 | 清理预留 | 最迟在第 50 s 停止工作，后 40 s 留给精确 CID 的 kill / wait / remove / inspect，每项仍受剩余总期限约束。不承诺 daemon 无响应时能在 90 s 清空：届时必须报告未知残留、禁止新实例，不能重启 daemon 来“修复” |
 | Mac 端 | 一个有界编排 / 捕获进程，常驻缓存只保留上述流上限，不缓存整个镜像 / 宿主文件；自身 RSS / daemon 元数据占用尚未实测，不宣称端到端内存硬限已验收 |
+
+若另获单次执行授权，在创建后的配置读回中保存 `SizeRw` 基线。身份、状态或读数不明时不启动。确认停止后若时间允许，在移除前报告同 CID 的终值和净变化。终值缺失时记未知，保留清理时间。 [读回范围及反例](../records/linux-channel-l5-runtime-2026-12-05/storage-accounting.md#两次读数可能遗漏什么)
 
 本通道的收窄在于运行已审只读采集器，没有不可信构建负载，也不接受其输出为完整资格；它仍需明确接受镜像来源、诊断元数据计量和 daemon 故障下无法独立确认清理的限制。若要求执行前就具备与构建相同的块 / inode 硬限及独立终止，当前候选不能提供，保持不执行，不把该限制静默当豁免。
 
