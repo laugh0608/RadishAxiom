@@ -53,7 +53,7 @@
 
 ### 只读挂载和采集白名单
 
-宿主 source 由 daemon 解析；OrbStack 存在 Mac 路径共享，因此**不能只凭 source 字符串认定它来自 Linux**。下列均为候选固定 source；使用显式 `--mount type=bind,readonly`，禁止 `-v` 和自动创建 source。目录挂载要求 `rprivate`、显式递归只读；不支持或读回不符即停止，不用默认 best-effort 替代。
+宿主 source 由 daemon 解析；OrbStack 存在 Mac 路径共享，因此**不能只凭 source 字符串认定它来自 Linux**。下列均为候选固定 source；使用显式 `--mount type=bind,readonly`，禁止 `-v` 和自动创建 source。下表的 cgroup 目录要求 `rprivate` 和显式递归只读。Mac 交付目录挂到 `/mnt` 时要求只读、`rprivate` 和禁止递归子挂载（`bind-recursive=disabled`）。选项不受支持或读回不符时停止。 [Mac 交付源核对](../records/linux-channel-l5-runtime-2026-12-05/host-mounts.md#mac-交付源与本批独占)
 
 | Linux source → 诊断路径 | 只准读取的内容 / 大小上限 | 不能推出的结论 |
 | --- | --- | --- |
