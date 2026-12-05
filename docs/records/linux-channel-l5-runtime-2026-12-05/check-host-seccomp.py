@@ -35,7 +35,10 @@ def delivery_sources(directory):
     manifest = json.loads(checked_bytes(directory / inputs["path"], inputs["digest"].removeprefix("sha256:")))
     sources = {s["path"]: s["digest"].removeprefix("sha256:") for s in manifest["sources"]}
     collector = manifest["collector"]
-    body = checked_bytes(ROOT / collector["path"], collector["digest"].removeprefix("sha256:"))
+    retained, = (f for f in receipt["files"] if f["path"] == "records/collector.sh")
+    body = checked_bytes(directory / retained["path"], retained["digest"].removeprefix("sha256:"))
+    require(retained["digest"] == collector["digest"] and
+            len(body) == retained["bytes"] == collector["bytes"], "collector input binding")
     require(elf.count(body) == 1, "collector binding")
     for source in ("channel_init", "channel_io", "syscall", "syscall_channel"):
         path = f"crates/solver-bootstrap-linux/src/{source}.rs"
@@ -46,7 +49,7 @@ def delivery_sources(directory):
         text = checked_bytes(ROOT / path, sources[path]).decode()
         for name, value in re.findall(r"const (\w+): (?:i32|u64) = (\d+);", text):
             constants[name] = int(value)
-    return constants
+    return constants, body
 
 
 def review_calls(profile, rows, constants):
@@ -78,9 +81,9 @@ def review_calls(profile, rows, constants):
     return result
 
 
-def review_collector():
-    # Reuse the existing pure filter harness. It selects the body checked above.
-    filt = runpy.run_path(str(ROOT / "scripts/test-linux-channel.py"))["filt"]
+def review_collector(body):
+    harness = runpy.run_path(str(ROOT / "scripts/test-linux-channel.py"))
+    awk = harness["collector_awk"](body.decode())
     raw = b"Uid:\t65532\t65532\t65532\t65532\nGid:\t65532\t65532\t65532\t65532\nGroups:\t\nNoNewPrivs:\t1\n"
     raw += b"".join(k + b":\t0000000000000000\n" for k in (b"CapInh", b"CapPrm", b"CapEff", b"CapBnd", b"CapAmb"))
     cases = {"omitted": raw, "disabled": raw + b"Seccomp:\t0\nSeccomp_filters:\t0\n",
@@ -88,7 +91,7 @@ def review_collector():
              "no_new_privs_zero": raw.replace(b"NoNewPrivs:\t1", b"NoNewPrivs:\t0")}
     outputs = {}
     for case, data in cases.items():
-        r = filt("status", data)
+        r = harness["filt"]("status", data, awk=awk)
         expected = (125, b"") if case == "no_new_privs_zero" else (0, b"AXHC01\tstatus\tidentity-checked\n")
         require((r.returncode, r.stdout) == expected, f"status observation: {case}")
         outputs[case] = {"exit": r.returncode, "stdout": r.stdout.decode()}
@@ -103,8 +106,9 @@ def main():
     args = parser.parse_args()
     profile = json.loads(checked_bytes(args.profile, PROFILE))
     rows = csv.DictReader(io.StringIO(checked_bytes(args.syscalls_csv, SYSCALLS).decode()))
-    calls = review_calls(profile, rows, delivery_sources(args.delivery))
-    print(json.dumps({"calls": calls, "collector": review_collector()}, indent=2))
+    constants, body = delivery_sources(args.delivery)
+    calls = review_calls(profile, rows, constants)
+    print(json.dumps({"calls": calls, "collector": review_collector(body)}, indent=2))
 
 
 if __name__ == "__main__":

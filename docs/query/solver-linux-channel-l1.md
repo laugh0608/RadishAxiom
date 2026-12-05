@@ -16,7 +16,7 @@
 
 ## 采集正文
 
-正文原字节须为 UTF-8、无 BOM / NUL / CR、以 LF 结束、1..32,768 bytes；编译以 include_bytes 捕获，摘要包括末尾 LF、不包括未来 CString NUL，不 trim 或从运行参数载入。本批正文为 9,717 bytes，实际摘要见记录；后续任何改动都会改变输入绑定，旧导出不能按新源码通过。
+正文原字节须为 UTF-8、无 BOM / NUL / CR、以 LF 结束、1..32,768 bytes；编译以 include_bytes 捕获，摘要包括末尾 LF、不包括未来 CString NUL，不 trim 或从运行参数载入。11 月交付的正文为 9,717 bytes。12 月 5 日修改后的正文为 9,732 bytes，已重新导出 L1 输入。每次正文改动都会改变输入绑定。 [两个版本的摘要](../records/linux-channel-l5-runtime-2026-12-05/host-mounts.md#旧-l4-和新-l1-的离线对照)
 
 正文仅调用固定镜像 BusyBox 的 ash / awk / head / od / stat / readlink / uname 及 shell 内建。已有固定配方配置包含这些 applet，但配置声明不是本机 applet 行为验收。初始环境、启动器 / 镜像来源、只读挂载、权限与 L2 接线的实际运行资格仍是前置。
 
@@ -24,7 +24,8 @@
 - 只读取既定三份宿主 proc 绑定及 cgroup 根 controllers / subtree_control；type / events / memory / CPU / PID 限值只读取从自身 cgroup 行严格解析的非根路径，不读兄弟 / 其他工作负载内容、不枚举 cgroup。禁止 `..`、空段、非白名单字符与路径别名；要求 procfs / cgroup2 的文件系统身份及规定只读 / 私有绑定形状。
 - 每个文件最多 head(cap+1)，上游原字节经 od 转十进制后送到内嵌纯 AWK 过滤器。过滤器按字节计量、拒绝 NUL / CR / 非 ASCII / 未结束 LF / 超额与非法格式，避免不同 awk 的 NUL 文本语义掩盖输入；终端控制字节不得出现在数据内冒充完整输入。
 - 输出只有 `AXHC01` 制表符记录及固定字段。mountinfo 仅保留指定挂载的 ID / parent / dev / fs / 安全 root / ro；运行制品的任意 root 以 redacted 表示，绝不输出 source、super options、无关工作负载路径或原始失败行。未知格式、重复必要挂载、权限 / 读取 / 校验失败退出 125，只报固定错误类别。
-- 空 controllers / subtree_control 列表必须显式输出 empty；不把空观察变成缺失或假零。内存 / swap / PID / CPU、domain、populated / frozen 与事件读取是观测及拒绝依据，不是硬资源生效证明。内核字段变化或未支持挂载形式会拒绝，不自动扩大白名单。
+- 空 controllers / subtree_control 列表必须显式输出 empty；不把空观察变成缺失或假零。内存 / swap / PID / CPU、domain、populated / frozen 与事件读取是观测及拒绝依据，不是硬资源生效证明。未知内核字段或未支持挂载形式会拒绝。
+- 12 月 5 日经所有者确认，私有诊断的 `memory.events` 接受可选的 `sock_throttled`。原六项 `low`、`high`、`max`、`oom`、`oom_kill`、`oom_group_kill` 每项必需。每个出现的字段只允许一次，计数须为规范的零，按输入顺序逐项报告。六项输入维持原输出。
 
 全局内部 18 s / 20 s 控制已在 L2 PID 1 源码接通，仍未经 Linux 执行；正文没有独立守护进程或额外期限。只读路径 / stat / canonical 检查不是跨进程原子快照、无写别名或宿主来源认证；实际输入的内核 / daemon / Mac 关联仍待执行前收口。不得把合成过滤通过当作真实 Linux 读取成功。
 

@@ -8,7 +8,7 @@
 
 启动器初版为 `be8c620`。后续交付方案选择 Rust 1.97.1 / aarch64-unknown-linux-musl / bundled rust-lld 的静态非 PIE 候选、内嵌采集原字节、单文件 runtime 目录只读挂 `/mnt`，以及 PID 1 独占 stdout 的私有帧报告与 raw exit。L1 / L2 已形成正文、codec、管道与退出源码。20 s 配置窗口分为 18 s 工作、1.8 s 收束、0.2 s 最终导出，实际退出仍待合格宿主观测。 [构建及交付参数](solver-linux-channel-build-and-delivery-plan.md)
 
-11 月 22 日已完成独立 target 安装、真实 v0.2 输入审阅、有界 L3 构建和 L4 离线制品验收。L5 可复用既有固定单文件交付，真实采集仍待精确镜像、宿主和权限条件以及单独授权。 [L3 输入审阅](solver-linux-channel-l3.md) · [L4 交付回执](../records/2026-11-22-closeout.md#l3--l4-留存回执) · [L5 运行前复核](../records/2026-11-22-linux-channel-g0-l5-preflight.md)
+11 月 22 日已完成独立 target 安装、真实 v0.2 输入审阅、有界 L3 构建和 L4 离线制品验收。该交付遇到七项 `memory.events` 时会退出 125。修订后的私有采集器已通过 L1 离线验证，若用于 L5，须另行审阅新输入并完成 L3 构建和 L4 验收。实际采集仍待镜像、宿主、权限条件和单次授权。 [七项格式对照](../records/linux-channel-l5-runtime-2026-12-05/host-mounts.md#旧-l4-和新-l1-的离线对照) · [L3 输入审阅](solver-linux-channel-l3.md) · [L4 交付回执](../records/2026-11-22-closeout.md#l3--l4-留存回执) · [L5 运行前复核](../records/2026-11-22-linux-channel-g0-l5-preflight.md)
 
 ## 核定结论与选项
 
@@ -70,7 +70,7 @@
 
 内核 [proc 文档](https://www.kernel.org/doc/html/latest/filesystems/proc.html)明确区分自身与其他进程信息的权限要求。执行前须沿目标内核 / runtime 的固定路径核清这一单文件绑定的实际读取条件；目前未取得该依据，不能以文件 mode 或 bind 成功假定可读，也不安排一次预期会失败的试跑。若必需更改 UID / capability 或导入新的宿主采集服务，结束本候选的实施准备，另作精确权限 / 信任范围决定，不能在一次授权内自动提权。
 
-后续 v6.18 固定源码参考显示：mountinfo 是 `S_IRUGO` 文件，其 `mountinfo_open → mounts_open_common` 并无统一 ptrace 检查；进程目录的 hidepid / permission 与对已绑定单文件的 open 是不同环节。因此不能从通用文档直接断言需要 CAP_SYS_PTRACE。boot_id / filesystems 参考入口为只读，cgroup 文件权限按方法生成；精确 `7.2.12-orbstack` 的实现 / LSM、source 解析与真实挂载关联尚未取得，不把 v6.18 当成本机资格。
+v6.18 与 v7.2.12 的上游源码都将 mountinfo 登记为普通用户可读。打开操作选取目标任务的挂载命名空间和根目录，进程目录的 hidepid 检查发生在路径查找阶段。12 月 5 日已对照上游 v7.2.12、daemon 版本和本机签名内核资源。精确供应商源码、实际 bind 来源、UID 65532 的读取结果，以及启动器所需 `/proc/self/task/1/children` 的可用性仍待核对。 [四个绑定源和启动器的前置读取](../records/linux-channel-l5-runtime-2026-12-05/host-mounts.md#四个绑定源和启动器的前置读取)
 
 本步不挂 `/var/lib/docker` / 任意现有卷来猜测存储根，也不调用 quota 设置或挂载操作。它只能提供文件系统 / cgroup 拓扑线索；实际候选根的 statfs / hard quota / 防写及独立控制授权仍须在对象明确后收口。
 

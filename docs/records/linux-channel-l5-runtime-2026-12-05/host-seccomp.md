@@ -17,7 +17,7 @@
 
 ## 同一实例仍缺哪项观察
 
-固定采集正文通过 BusyBox `head` 打开 `/proc/self/status`，因此该文件描述实际打开它的读取进程。用已有纯 AWK 测试入口分别输入三组合成状态，省略 seccomp 字段、`Seccomp=0` 以及 `Seccomp=2` 都输出相同的 `identity-checked`。把 `NoNewPrivs` 从 1 改成 0 则退出 125，标准输出为空。由此可以区分该回执实际检查的身份字段和还缺的 seccomp 观察。 [固定采集正文](../../../scripts/cvc5-build-support/inspect_linux_host.sh) · [合成输入与分项结果](host-seccomp.json)
+固定采集正文通过 BusyBox `head` 打开 `/proc/self/status`，因此该文件描述实际打开它的读取进程。用已有纯 AWK 测试入口分别输入三组合成状态，省略 seccomp 字段、`Seccomp=0` 以及 `Seccomp=2` 都输出相同的 `identity-checked`。把 `NoNewPrivs` 从 1 改成 0 则退出 125，标准输出为空。由此可以区分该回执实际检查的身份字段和还缺的 seccomp 观察。 [L4 正文摘要与交付回执](../2026-11-22-closeout.md#l3--l4-留存回执) · [合成输入与分项结果](host-seccomp.json)
 
 恢复宿主验收还需能关联到同一 CID 及目标进程的策略配置和实际过滤模式。单个进程报告模式 2 只能确认启用了过滤，具体规则还需配置来源。普通 UID 对四个宿主观察源的可读性、共享源独占、daemon 元数据计量和单 CID 清理仍按原计划验收。 [宿主验收范围](../2026-12-05-linux-channel-l5-execution-review.md#单次执行需要哪些观察)
 

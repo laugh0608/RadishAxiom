@@ -140,16 +140,20 @@ class Reports(unittest.TestCase):
             self.assertEqual(decode(wire(g))['final']['main_exit']['status'], 0)
 
 
+def collector_awk(body):
+    return body.split('# AXIOM_FILTER_BEGIN\n', 1)[1].split('# AXIOM_FILTER_END', 1)[0]
+
+
 BODY = (ROOT / I['COLLECTOR']).read_text()
-AWK = BODY.split('# AXIOM_FILTER_BEGIN\n', 1)[1].split('# AXIOM_FILTER_END', 1)[0]
+AWK = collector_awk(BODY)
 
 
-def filt(mode, raw, cap=65536):
+def filt(mode, raw, cap=65536, *, awk=AWK):
     # Execute only the exact embedded pure AWK transformation on synthetic decimal
     # byte records. No collector shell, head/stat/proc/cgroup or host read occurs.
     data = raw+b'\x1c'
     encoded = '\n'.join(' '.join(str(b) for b in data[i:i+16]) for i in range(0, len(data), 16))+'\n'
-    return subprocess.run(['/usr/bin/awk', '-v', 'mode='+mode, '-v', 'cap='+str(cap), AWK],
+    return subprocess.run(['/usr/bin/awk', '-v', 'mode='+mode, '-v', 'cap='+str(cap), awk],
                           input=encoded.encode(), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                           timeout=3, env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C'})
 
@@ -174,6 +178,28 @@ class Collector(unittest.TestCase):
     def test_empty_controller_list_is_an_explicit_observation(self):
         self.assertEqual(self.good('subtree_control', b'\n'), b'AXHC01\tsubtree_control\tempty\n')
         self.bad('controllers', b'cpu\nmemory\n')
+
+    def test_memory_events_reports_each_present_zero_counter(self):
+        required = b'low high max oom oom_kill oom_group_kill'.split()
+        for keys in (required, required + [b'sock_throttled'], [b'sock_throttled'] + required):
+            with self.subTest(keys=keys):
+                raw = b''.join(key + b' 0\n' for key in keys)
+                expected = b''.join(b'AXHC01\tmemory_events\t' + key + b'\t0\n' for key in keys)
+                self.assertEqual(self.good('memory_events', raw), expected)
+
+    def test_memory_events_rejects_incomplete_or_unexpected_counters(self):
+        rows = b'low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\n'
+        optional = b'sock_throttled 0\n'
+        invalid = [rows + tail for tail in (b'sock_throttled 1\n', optional * 2, b'low 0\n',
+                   b'other 0\n', b'sock_throttled -1\n', b'sock_throttled 00\n',
+                   b'sock_throttled 0 0\n')]
+        for row in rows.splitlines(keepends=True):
+            invalid.extend([rows.replace(row, b'') + optional, rows.replace(row, row.replace(b'0', b'1'))])
+        for raw in invalid:
+            with self.subTest(raw=raw):
+                result = filt('memory_events', raw)
+                self.assertEqual((result.returncode, result.stdout), (125, b''))
+        self.bad('events', b'populated 1\nfrozen 0\n' + optional)
 
     def test_path_and_mapping(self):
         out = self.good('cgroup_path', b'0::/system.slice/docker-abc.scope\n')
