@@ -56,7 +56,7 @@ Mac 端按一个 64 位小写十六进制 run ID 生成名称、标签和创建�
 
 ## 固定 CLI 的有界捕获
 
-Mac 端在调用方持有的临时 Unix 监听 socket 上运行 `/usr/local/bin/docker`。每次调用使用空的临时客户端配置、HOME 和工作目录，固定端点、API 版本、PATH、LC_ALL 及 CLI 提示设置，标准输入接空设备。测试在父环境注入 HOSTNAME、DOCKER_HOST 和 DOCKER_CONTEXT，再比对实际创建请求。八次 CLI 调用覆盖创建、配置与大小读回、附着启动、等待、停止状态读回、移除及两次缺席检查。模拟端点按 Docker 附着协议发送带流编号的报告字节，固定 CLI 将它们交给原报告解码器。daemon 身份和 Engine 响应均由样例给定。 [捕获入口](../../../scripts/cvc5-build-support/inspect_linux_host.py) · [固定 CLI 重放](check-lifecycle.py)
+Mac 端在调用方持有的临时 Unix 监听 socket 上运行 `/usr/local/bin/docker`。每次调用使用空的临时客户端配置、HOME 和工作目录，固定端点、API 版本、PATH、LC_ALL 及 CLI 提示设置，标准输入接空设备。测试在父环境注入 HOSTNAME、DOCKER_HOST 和 DOCKER_CONTEXT，再比对实际创建请求。正常路径涵盖创建、配置与大小读回、附着启动、等待、停止状态读回、移除及两次缺席检查。预算允许时在停止和移除之间增加一次终值查询。模拟端点按 Docker 附着协议发送带流编号的报告字节，固定 CLI 将它们交给原报告解码器。daemon 身份和 Engine 响应均由样例给定。 [捕获入口](../../../scripts/cvc5-build-support/inspect_linux_host.py) · [固定 CLI 重放](check-lifecycle.py)
 
 | 核对项 | 已观察的结果 |
 | --- | --- |
@@ -95,4 +95,4 @@ Mac 端在调用方持有的临时 Unix 监听 socket 上运行 `/usr/local/bin/
 
 8 MiB 限额计入文件头字段、JSON 元数据、两路原字节和逐帧 SHA-256。派发前为本次回执和结束记录预留空间。精确边界用例写至 8,388,608 字节，下一帧被拒绝，文件大小保持原值。完整批次从磁盘恢复的每条回执均与内存原件相等。用 `python3 -B scripts/test-linux-host-lifecycle.py` 复核文件边界，用 `python3 -B docs/records/linux-channel-l5-runtime-2026-12-05/check-lifecycle.py` 重放独立进程竞争、中断和模拟端点请求。 [文件边界用例](../../../scripts/test-linux-host-lifecycle.py) · [跨进程重放](check-lifecycle.py)
 
-验证范围是同一受信任临时目录内的进程中断和记录文件逻辑长度。宿主断电、同 UID 并行改写交付源、文件系统实际分配量及真实 daemon 残留仍待核定。下一步在模拟端点验证确认停止后的同 CID 快照终值和净变化，终值缺失时保留清理期限。 [存储计量与清理顺序](storage-accounting.md#两次读数可能遗漏什么)
+验证范围是同一受信任临时目录内的进程中断和记录文件逻辑长度。宿主断电、同 UID 并行改写交付源、文件系统实际分配量及真实 daemon 残留仍待核定。终值查询现作为可选步骤登记，原八次调用的旧记录仍可读回，其终值与净变化均为未知。 [终值与清理顺序](storage-accounting.md#停止后的终值与清理预留)

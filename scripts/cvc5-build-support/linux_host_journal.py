@@ -59,9 +59,10 @@ class Journal:
         os.fsync(self.file.fileno())
         self.size += length
 
-    def begin(self, intent):
+    def begin(self, intent, *, reserve_bytes=0):
         # Reserve a full receipt header and closing record before dispatch.
         raw_room = LIMIT - self.size - HEADER.size - len(metadata(intent)) - DIGEST_SIZE - 2 * META_FRAME_LIMIT
+        raw_room -= reserve_bytes
         if raw_room <= 0:
             return 0
         self.append(intent)

@@ -15,13 +15,19 @@ PROFILE = runpy.run_path(str(Path(__file__).with_name("linux_host_config.py")))
 read_pipes = runpy.run_path(str(Path(__file__).with_name("linux_host_capture.py")))["read_pipes"]
 JOURNAL = runpy.run_path(str(Path(__file__).with_name("linux_host_journal.py")))
 Batch = PROFILE["Batch"]
+CLEANUP_AFTER_SAMPLE = ("remove", "inspect-removed", "list-removed")
 STEPS = ("create", "lookup", "created", "start", "kill", "wait", "stopped",
-         "remove", "inspect-removed", "list-removed")
+         "final-size", *CLEANUP_AFTER_SAMPLE)
 CID = re.compile(rb"[0-9a-f]{64}\n")
 WIRE_LIMIT = REPORT["BUDGETS"]["wire_bytes"]
 STDERR_LIMIT = REPORT["BUDGETS"]["stderr_bytes"]
 BATCH_BYTES = JOURNAL["LIMIT"]
 BATCH_MS = 90_000
+MANAGEMENT_MS = 8_000
+CLIENT_REAP_MS = 1_000
+FINAL_SIZE_END_MS = BATCH_MS - len(CLEANUP_AFTER_SAMPLE) * MANAGEMENT_MS - CLIENT_REAP_MS
+# Each remaining CLI may consume both streams and one intent/receipt pair.
+CLEANUP_BYTES = len(CLEANUP_AFTER_SAMPLE) * (WIRE_LIMIT + STDERR_LIMIT + 2 * JOURNAL["META_FRAME_LIMIT"])
 NS_PER_MS = 1_000_000
 DOCKER = "/usr/local/bin/docker"
 
@@ -60,6 +66,7 @@ class Review:
     created_seen: bool = False
     configuration_checked: bool = False
     size_baseline: tuple[int, int] | None = None  # SizeRw and SizeRootFs after configuration readback.
+    size_final: tuple[int, int] | None = None
     stopped_state: dict | None = None
     kill_ack: bool | None = None
     not_found_hint: bool = False
@@ -69,13 +76,19 @@ class Review:
     reviewed_steps: list[str] = field(default_factory=list)
     issues: list[tuple[str, str]] = field(default_factory=list)
 
+    @property
+    def size_rw_delta(self):
+        if self.size_final is None or self.size_baseline is None:
+            return None
+        return self.size_final[0] - self.size_baseline[0]
+
     def observe(self, call, view, status=None):
         self.view = view
         self.last_observation = (call.step, call.end_ms, view, status)
 
 
 def management_args(step, target):
-    if step == "created":
+    if step in ("created", "final-size"):
         return ("inspect", "--size", "--format", "{{json .}}", target)
     if step in ("lookup", "stopped", "inspect-removed"):
         return ("inspect", "--format", "{{json .}}", target)
@@ -92,11 +105,13 @@ def complete_eof(call):
 
 
 def phase_end_ms(step):
+    if step == "final-size":
+        return FINAL_SIZE_END_MS
     return 50_000 if step in ("create", "created", "start") else BATCH_MS
 
 
 def call_deadline_ms(step, begin_ms):
-    return min(phase_end_ms(step), begin_ms + (20_000 if step == "start" else 8_000))
+    return min(phase_end_ms(step), begin_ms + (20_000 if step == "start" else MANAGEMENT_MS))
 
 
 def registration(batch):
@@ -145,7 +160,7 @@ class ReplayCapture:
                 try:
                     # SIGKILL may still be pending at the batch deadline. Local reaping
                     # has its own bounded wait and cannot extend any request or receipt.
-                    self._child.wait(timeout=1)
+                    self._child.wait(timeout=CLIENT_REAP_MS / 1000)
                 except subprocess.TimeoutExpired:
                     return False
                 self._child = None
@@ -175,6 +190,7 @@ class ReplayCapture:
         result = transcript.result
         calls = []
         journal_ok = True
+        sample_omission = None
         for step in STEPS:
             target = self.batch.name if step in ("create", "lookup") else result.cid
             if target is None or not prerequisites_met(step, result):
@@ -185,16 +201,25 @@ class ReplayCapture:
                 continue
             if step == "list-removed" and not (result.not_found_hint or result.view == "present"):
                 continue
+            optional_sample = step == "final-size"
+            if optional_sample and self.elapsed_ms() >= FINAL_SIZE_END_MS:
+                sample_omission = "time-reserved-for-cleanup"
+                continue
             try:
-                room = journal.begin(request_intent(self.batch, step, target))
+                room = journal.begin(request_intent(self.batch, step, target),
+                                     reserve_bytes=CLEANUP_BYTES if optional_sample else 0)
             except (OSError, ValueError) as exc:
                 result.issues.append((step, "journal-intent:" + str(exc)))
                 journal_ok = False
                 break
-            self.remaining_bytes = min(self.remaining_bytes, room)
             if room == 0:
+                if optional_sample:
+                    sample_omission = "bytes-reserved-for-cleanup"
+                    continue
                 result.issues.append(("batch", "batch-byte-budget"))
                 break
+            # The journal accounts for all previous raw bytes on every call.
+            self.remaining_bytes = room
             try:
                 call = self._capture(step, target)
             except OSError as exc:
@@ -222,6 +247,9 @@ class ReplayCapture:
                 break
         elapsed = self.elapsed_ms()
         result = transcript.finish(elapsed)
+        if sample_omission:
+            # This is a dispatch decision recorded at close, after receipt faults.
+            result.issues.append(("final-size", sample_omission))
         if journal_ok:
             try:
                 journal.append(dict(kind="end", elapsed_ms=elapsed, issues=result.issues))
@@ -373,7 +401,7 @@ def record_reply(result, batch, call):
         if not CID.fullmatch(call.stdout):
             raise ValueError("invalid-create-cid")
         result.cid = call.stdout[:-1].decode("ascii")
-    elif op in ("lookup", "created", "stopped", "inspect-removed"):
+    elif op in ("lookup", "created", "stopped", "final-size", "inspect-removed"):
         item = snapshot(call.stdout, batch, result.cid)
         state = item["State"]
         if op == "lookup":
@@ -388,7 +416,7 @@ def record_reply(result, batch, call):
                 raise ValueError("unexpected-created-state")
             PROFILE["check_created"](item, batch)
             result.configuration_checked = True
-            result.size_baseline = PROFILE["size_baseline"](item)
+            result.size_baseline = PROFILE["snapshot_sizes"](item, "created")
         elif op == "stopped":
             expected_status = ("created", "exited") if "start" in result.reviewed_steps else ("created",)
             if state["Status"] not in expected_status or not inactive(state):
@@ -396,6 +424,13 @@ def record_reply(result, batch, call):
             result.stopped_state = state
             if "start" in result.reviewed_steps:
                 reconcile_exit(result, state)
+        elif op == "final-size":
+            stopped_fields = ("Status", "ExitCode", "Error", "OOMKilled")
+            if not inactive(state) or any(state[k] != result.stopped_state[k] for k in stopped_fields):
+                raise InvalidSnapshot("stopped-state-changed")
+            result.size_final = PROFILE["snapshot_sizes"](item, "final")
+            if result.size_rw_delta > 0:
+                raise ValueError("writable-snapshot-grew")
         elif result.remove_ack:
             result.view = "unknown"
             raise ValueError("present-after-remove-ack")
@@ -432,6 +467,8 @@ def prerequisites_met(op, result):
         return result.configuration_checked and result.size_baseline is not None
     if op in ("kill", "wait"):
         return "start" in result.reviewed_steps
+    if op == "final-size":
+        return result.stopped_state is not None and result.size_baseline is not None
     if op == "remove":
         return result.stopped_state is not None
     if op in ("inspect-removed", "list-removed"):

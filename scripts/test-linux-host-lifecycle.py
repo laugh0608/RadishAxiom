@@ -205,6 +205,50 @@ class Lifecycle(unittest.TestCase):
             self.assertIsNone(r.size_baseline)
             self.assertEqual(r.issues[-1], ("start", "missing-prerequisite"))
 
+    def test_final_size_is_signed_and_only_counts_the_writable_snapshot(self):
+        calls = trace()
+        for rw, total, delta in ((4096, 40000, 0), (0, 12000, -4096), (8192, 8192, 4096)):
+            item = inspected("exited") | {"SizeRw": rw, "SizeRootFs": total}
+            r = review(calls[:5] + [call("final-size", 110, wire_json(item))] + calls[5:])
+            self.assertEqual((r.size_baseline, r.size_final, r.size_rw_delta), ((4096, 16384), (rw, total), delta))
+            self.assertEqual(r.issues, [("final-size", "writable-snapshot-grew")] if delta > 0 else [])
+            self.assertTrue(r.remove_ack)
+        # The original transcript has no terminal measurement, even though the
+        # plain stopped fixture contains both fields.
+        old = review(calls)
+        self.assertEqual((old.size_final, old.size_rw_delta), (None, None))
+
+    def test_unusable_final_size_leaves_confirmed_cleanup_available(self):
+        calls = trace()
+        for sizes in ({}, {"SizeRw": True, "SizeRootFs": 1024}, {"SizeRw": 0, "SizeRootFs": 0},
+                      {"SizeRw": 4096, "SizeRootFs": 4095}, {"SizeRw": 1 << 63, "SizeRootFs": 1 << 63}):
+            item = inspected("exited")
+            del item["SizeRw"], item["SizeRootFs"]
+            item.update(sizes)
+            r = review(calls[:5] + [call("final-size", 110, wire_json(item))] + calls[5:])
+            self.assertTrue(r.issues[0][1].startswith("final-size:"))
+            self.assertEqual((r.size_final, r.size_rw_delta, r.remove_ack, r.view), (None, None, True, "not-listed"))
+
+    def test_terminal_deadline_reserves_remaining_cleanup_calls(self):
+        deadline = HOST["call_deadline_ms"]
+        self.assertEqual(deadline("final-size", 1000), 9000)
+        self.assertEqual(deadline("final-size", 64_500), 65_000)
+        end = 65_000 + HOST["CLIENT_REAP_MS"]
+        for step in ("remove", "inspect-removed", "list-removed"):
+            self.assertEqual(deadline(step, end), end + 8000)
+            end += 8000
+        self.assertEqual(end, HOST["BATCH_MS"])
+
+    def test_final_measurement_requires_bound_stopped_identity(self):
+        calls = trace()
+        for item in (inspected("exited") | {"Id": "b" * 64}, inspected("running", Running=True, Pid=70),
+                     inspected("exited", ExitCode=137)):
+            sample = call("final-size", 110, wire_json(item))
+            r = review(calls[:5] + [sample] + calls[5:])
+            self.assertEqual((r.size_final, r.remove_ack, r.view), (None, None, "unknown"))
+        r = review(calls[:4] + [sample])
+        self.assertEqual(r.issues, [("final-size", "missing-prerequisite")])
+
     def test_lost_create_and_read_by_name(self):
         calls = [call("create", 0, ACK, problem="lost-response"),
                  call("lookup", 20, wire_json(inspected("created")))]
@@ -400,6 +444,18 @@ class JournalRecovery(unittest.TestCase):
             HOST["recover_batch"](self.root, BATCH)
         with self.assertRaises(FileExistsError), self.claim():
             self.fail("replaced damaged registration")
+
+    def test_recover_pre_measurement_journal(self):
+        calls = tuple(replace(c, client_started=True, stdout_eof=True, stderr_eof=True) for c in trace())
+        with self.claim() as journal:
+            for c in calls:
+                journal.begin(HOST["request_intent"](BATCH, c.step, c.target))
+                journal.append(dict(kind="receipt", call=HOST["receipt_metadata"](c)), c.stdout, c.stderr)
+            journal.append(dict(kind="end", elapsed_ms=1000, issues=[]))
+        saved = HOST["recover_batch"](self.root, BATCH)
+        self.assertEqual(saved.calls, calls)
+        r = review(saved.calls)
+        self.assertEqual((r.size_final, r.size_rw_delta, r.remove_ack), (None, None, True))
 
     def test_wrong_batch_or_replaced_file_is_refused(self):
         with self.claim():

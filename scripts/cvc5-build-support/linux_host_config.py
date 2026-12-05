@@ -167,10 +167,10 @@ def check_created(item, batch):
         require(matches(resolved[target], point), "Mounts" + target)
 
 
-def size_baseline(item):
+def snapshot_sizes(item, phase):
     for key in ("SizeRw", "SizeRootFs"):
         if type(item.get(key)) is not int or not 0 <= item[key] < 2**63:
-            raise ValueError("created-size:" + key)
+            raise ValueError(f"{phase}-size:{key}")
     if item["SizeRootFs"] == 0 or item["SizeRootFs"] < item["SizeRw"]:
-        raise ValueError("created-size:inconsistent")
+        raise ValueError(f"{phase}-size:inconsistent")
     return item["SizeRw"], item["SizeRootFs"]

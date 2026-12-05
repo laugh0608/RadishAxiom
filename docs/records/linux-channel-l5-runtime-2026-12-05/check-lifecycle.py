@@ -491,21 +491,24 @@ class LifecycleReplay(unittest.TestCase):
         self.server.expect_disconnect = True
         self.server.replies.extend([(201, {"Id": CID}), (200, fixtures["inspected"]("created"))])
         self.attach_replies(fixtures, [(1, fixtures["report_stream"]())], hold=True)
+        missing = fixtures["inspected"]("exited", ExitCode=137)
+        del missing["SizeRw"]
         self.server.replies.extend([(204, None), (200, {"StatusCode": 137}),
-                                    (200, fixtures["inspected"]("exited", ExitCode=137)),
+                                    (200, fixtures["inspected"]("exited", ExitCode=137)), (200, missing),
                                     ("drop", None), (404, NOT_FOUND), (200, [])])
         calls, result = client.run_batch()
         self.server.release.set()
         self.assertEqual([c.step for c in calls], ["create", "created", "start", "kill", "wait", "stopped",
-                                                  "remove", "inspect-removed", "list-removed"])
-        self.assertEqual(result.issues, [("start", "deadline"), ("remove", "cli-error")])
+                                                  "final-size", "remove", "inspect-removed", "list-removed"])
+        self.assertEqual(result.issues, [("start", "deadline"), ("final-size", "final-size:SizeRw"), ("remove", "cli-error")])
+        self.assertIsNone(result.size_rw_delta)
         self.assertEqual((result.report, result.kill_ack, result.exit_code, result.remove_ack, result.view),
                          (None, True, 137, None, "not-listed"))
         path = f"{CONTAINERS}/{CID}"
         self.check_requests(("POST", CONTAINERS + "/create"), ("GET", path + "/json"),
                             ("GET", path + "/json"), ("POST", path + "/attach"), ("POST", path + "/wait"),
                             ("POST", path + "/start"), ("POST", path + "/kill"), ("POST", path + "/wait"),
-                            ("GET", path + "/json"), ("DELETE", path), ("GET", path + "/json"), ("GET", CONTAINERS + "/json"))
+                            ("GET", path + "/json"), ("GET", path + "/json"), ("DELETE", path), ("GET", path + "/json"), ("GET", CONTAINERS + "/json"))
 
     def journal_worker(self, cut):
         fd = self.server.socket.fileno()
@@ -605,13 +608,110 @@ class LifecycleReplay(unittest.TestCase):
         self.check_requests(("POST", CONTAINERS + "/create"), ("GET", path + "/json"),
                             ("GET", path + "/json"), ("DELETE", path))
 
+    def queue_stopped_run(self, fixtures, *, padding=0):
+        created = fixtures["inspected"]("created")
+        if padding:
+            created["GraphDriver"] = {"Name": "overlayfs", "Data": {"fixture": "x" * padding}}
+        self.server.replies.extend([(201, {"Id": CID, "Warnings": []}), (200, created)])
+        self.attach_replies(fixtures, [(1, fixtures["report_stream"]())])
+        self.server.replies.extend([(200, {"StatusCode": 0}), (200, fixtures["inspected"]("exited"))])
+
+    def run_near_cleanup_reserve(self, *, ms_left):
+        fixtures, client = self.capture_session()
+        self.queue_stopped_run(fixtures)
+        if ms_left > 0:
+            self.server.replies.append(("hold", None))
+        self.server.replies.extend([(204, None), (404, NOT_FOUND), (200, [])])
+        # Model elapsed time up to the stopped receipt. Pipe waits and CLI calls
+        # after that point use the real passage of time on the same batch clock.
+        real_ns = time.monotonic_ns
+        offset = 0
+        capture = client._capture
+        cutoff = fixtures["HOST"]["FINAL_SIZE_END_MS"]
+        def advance_at_stop(step, target):
+            nonlocal offset
+            call = capture(step, target)
+            if step == "stopped":
+                offset = client._origin_ns + (cutoff - ms_left) * 1_000_000 - real_ns()
+            return call
+
+        with patch.object(time, "monotonic_ns", lambda: real_ns() + offset), patch.object(client, "_capture", advance_at_stop):
+            calls, result = client.run_batch()
+        self.server.release.set()
+        saved = fixtures["HOST"]["recover_batch"](self.root, fixtures["BATCH"])
+        self.assertEqual(saved.calls, calls)
+        self.assertEqual(saved.end["issues"], [list(row) for row in result.issues])
+        self.assertEqual((result.size_final, result.size_rw_delta, result.remove_ack, result.view),
+                         (None, None, True, "not-listed"))
+        self.assertLess(calls[-1].end_ms, fixtures["HOST"]["BATCH_MS"])
+        self.assertEqual(self.server.replies, [])
+        self.assertEqual([c.step for c in calls[-3:]], ["remove", "inspect-removed", "list-removed"])
+        return calls, result
+
+    def test_slow_terminal_sample_ends_before_cleanup_reserve(self):
+        calls, result = self.run_near_cleanup_reserve(ms_left=750)
+        sample = calls[-4]
+        self.assertEqual((sample.step, sample.problem, sample.client_started), ("final-size", "deadline", True))
+        self.assertEqual(self.server.requests[-4][:3], ("GET", f"{CONTAINERS}/{CID}/json", {"size": ["1"]}))
+        self.assertEqual(result.issues, [("final-size", "deadline")])
+
+    def test_late_stop_skips_terminal_request(self):
+        calls, result = self.run_near_cleanup_reserve(ms_left=0)
+        self.assertNotIn("final-size", [c.step for c in calls])
+        self.assertEqual(sum(q.get("size") == ["1"] for _, _, q, _ in self.server.requests), 1)
+        self.assertEqual(result.issues, [("final-size", "time-reserved-for-cleanup")])
+
+    def test_log_space_reserved_for_cleanup(self):
+        fixtures, client = self.capture_session()
+        self.queue_stopped_run(fixtures, padding=1_950_000)
+        self.server.replies.extend([(204, None), (404, NOT_FOUND), (200, [])])
+        calls, result = client.run_batch()
+        self.assertGreater(len(calls[1].stdout), 1_950_000)
+        self.assertNotIn("final-size", [c.step for c in calls])
+        self.assertEqual(result.issues, [("final-size", "bytes-reserved-for-cleanup")])
+        self.assertEqual((result.size_final, result.remove_ack, result.view), (None, True, "not-listed"))
+        self.assertEqual(self.server.replies, [])
+
+    def test_terminal_growth_kept_in_replay_and_removal_proceeds(self):
+        fixtures, client = self.capture_session()
+        self.queue_stopped_run(fixtures)
+        final = fixtures["inspected"]("exited") | {"SizeRw": 8192, "SizeRootFs": 20480}
+        self.server.replies.extend([(200, final), (204, None), (404, NOT_FOUND), (200, [])])
+        calls, result = client.run_batch()
+        saved = fixtures["HOST"]["recover_batch"](self.root, fixtures["BATCH"])
+        self.assertEqual(saved.calls, calls)
+        replay = fixtures["HOST"]["review_lifecycle"](fixtures["BATCH"], saved.calls, elapsed_ms=saved.end["elapsed_ms"])
+        self.assertEqual(result, replay)
+        self.assertEqual((result.size_final, result.size_rw_delta, result.remove_ack), ((8192, 20480), 4096, True))
+        self.assertEqual(result.issues, [("final-size", "writable-snapshot-grew")])
+        self.assertEqual(self.server.replies, [])
+
+    def test_failed_terminal_query_still_removes_stopped_cid(self):
+        fixtures, client = self.capture_session()
+        self.queue_stopped_run(fixtures)
+        self.server.replies.extend([(500, {"message": "fixture measurement unavailable"}),
+                                    (204, None), (404, NOT_FOUND), (200, [])])
+        calls, result = client.run_batch()
+        self.assertEqual([c.step for c in calls[-4:]], ["final-size", "remove", "inspect-removed", "list-removed"])
+        self.assertEqual(result.issues, [("final-size", "cli-error")])
+        self.assertEqual((result.size_rw_delta, result.remove_ack, result.view), (None, True, "not-listed"))
+        self.assertEqual(self.server.replies, [])
+
+    def test_running_terminal_read_suppresses_delete(self):
+        fixtures, client = self.capture_session()
+        self.queue_stopped_run(fixtures)
+        self.server.replies.append((200, fixtures["inspected"]("running", Running=True, Pid=42)))
+        calls, result = client.run_batch()
+        self.assertEqual((calls[-1].step, result.size_final, result.remove_ack), ("final-size", None, None))
+        self.assertEqual(result.issues, [("final-size", "stopped-state-changed")])
+        self.assertFalse(any(method == "DELETE" for method, *_ in self.server.requests))
+        self.assertEqual(self.server.replies, [])
+
     def test_orchestrated_cli_captures_feed_mac_review(self):
         fixtures, client = self.capture_session()
         self.assertEqual(fixtures["CID"], CID)
-        self.server.replies.extend([(201, {"Id": CID, "Warnings": []}), (200, fixtures["inspected"]("created"))])
-        self.attach_replies(fixtures, [(1, fixtures["report_stream"]())])
-        self.server.replies.extend([(200, {"StatusCode": 0}), (200, fixtures["inspected"]("exited")),
-                                    (204, None), (404, NOT_FOUND), (200, [])])
+        self.queue_stopped_run(fixtures)
+        self.server.replies.extend([(200, fixtures["inspected"]("exited")), (204, None), (404, NOT_FOUND), (200, [])])
         with patch.dict(os.environ, {"HOSTNAME": "l5-parent-fixture", "DOCKER_CONTEXT": "unused-fixture",
                                      "DOCKER_HOST": "unix:///invalid-l5-fixture"}):
             calls, result = client.run_batch()
@@ -635,12 +735,15 @@ class LifecycleReplay(unittest.TestCase):
         self.assertEqual(actual, expected["body"])
         self.assertEqual(created_read[2].get("size"), ["1"])
         self.assertEqual(result.size_baseline, (4096, 16384))
+        self.assertEqual((result.size_final, result.size_rw_delta), ((4096, 16384), 0))
+        self.assertEqual(self.server.requests[-4][2].get("size"), ["1"])
+        self.assertNotIn("size", self.server.requests[-5][2])
         self.assertEqual((result.exit_code, result.remove_ack, result.view), (0, True, "not-listed"))
         path = f"{CONTAINERS}/{CID}"
         self.check_requests(("POST", CONTAINERS + "/create"), ("GET", path + "/json"),
                             ("GET", path + "/json"), ("POST", path + "/attach"), ("POST", path + "/wait"),
                             ("POST", path + "/start"), ("POST", path + "/wait"), ("GET", path + "/json"),
-                            ("DELETE", path), ("GET", path + "/json"), ("GET", CONTAINERS + "/json"))
+                            ("GET", path + "/json"), ("DELETE", path), ("GET", path + "/json"), ("GET", CONTAINERS + "/json"))
 
 
 if __name__ == "__main__":
