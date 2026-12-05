@@ -1,6 +1,6 @@
 # RadishAxiom 当前状态
 
-更新日期：2026-12-05（G0 逐块耗尽验收路径暂停，L5 已核对固定 OCI 摘要的签署记录，发布者身份待确认，镜像保留待接受）
+更新日期：2026-12-05（G0 逐块耗尽验收路径暂停，L5 已核对宿主版本及八项启动器调用的上游默认规则，实例策略与镜像接受待定）
 
 用途：供日常协作者读取现状、顺位、停止线和验证入口。整体目标见[开发计划](../development-plan.md)，归属与任务来源见[能力专题地图](../topics.md)；历史流水见[整理前快照](../records/status-before-planning-alignment-2026-11-01.md)与[早期归档](../records/status-through-2026-09-03.md)。
 
@@ -102,7 +102,7 @@ G0 以证据不足结束，真实接线仍未放行。L1 / L2 的源绑定、报
 #### G0 块耗尽验收与后续前置条件
 
 1. **`g0-block-timing-01` 单次计时诊断已完成，当前逐块耗尽验收路径暂停。** 8 个完整检查点确认至少 7,168 个成功步。最后一个检查点经过 59.248 秒，其中来宾 `fsync` 占 59.046 秒（99.66%）。工作进程触及 60 秒期限，终止时仍有 7,473 个可用块。两批写入登记均已消耗，诊断批次的暂存样盘和串行帧已保留。块耗尽与独立只读回查仍待验收。恢复需先审阅满足原容量、同步、逐步检查和期限的具体候选。任何边界变更须单独评审。G0 维持 `evidence-insufficient-stop-before-wiring`，C3 继续受阻。 [诊断结果与停止决定](../records/2026-12-03-ax-b01-g0-block-timing-review.md#单次计时-vm-结果2026-12-05) · [原始串行帧回执](../records/2026-12-05-ax-b01-g0-block-timing-01-write-receipt.json)
-2. **L5 单次诊断暂缓创建和启动。** L4 制品与交付回执一致，Alpine 3.23.5 镜像的 514 项相对树与固定源归档一致。已核对 Docker 发布登记、平台摘要并验证 Alpine 源归档签名。三个 Docker 发布索引均绑定固定平台 manifest。Rekor 的 51 条平台记录已核对收录，两把签署公钥的发布授权和对应声明正文仍缺。BusyBox、musl 加载器已对回签名 APK，61 个补丁已按固定配方和构建日志核对。已补核其余 13 个包的签名和载荷，固定镜像中的 514 条相对路径均已纳入比较。所有者的“保留待接受”决定继续生效。取得发布者授权身份及覆盖平台摘要或其父索引的签名材料后，再复审镜像。宿主有效 seccomp、proc 来源和普通 UID 权限、Mac 共享源独占、daemon 元数据计量及单 CID 清理仍待核定。solver 路线沿唯一无 Poly 候选推进。环境资格和执行授权齐备后，依 C3 至 E6 的现有顺位取得九项实际后端结果，再恢复 M1。提前登记 P7 所需 Node 目标制品、宿主和硬限制缺口，P6 继续关闭。 [OCI 发布者签署复核](../records/linux-channel-l5-runtime-2026-12-05/oci-signing.md) · [全量签名包与镜像路径](../records/linux-channel-l5-runtime-2026-12-05/README.md#全部安装包与镜像路径) · [执行文件与镜像输入决定](../records/linux-channel-l5-runtime-2026-12-05/README.md#镜像输入决定) · [发布者与包来源复核](../records/2026-12-05-linux-channel-l5-source-review.md) · [L5 单次执行决定](../records/2026-12-05-linux-channel-l5-execution-review.md) · [solver 批次与停止线](../query/solver-cvc5-build-candidate-plan.md#批次占用授权与停止线)
+2. **L5 单次诊断暂缓创建和启动。** L4 制品与交付回执一致，Alpine 3.23.5 镜像的 514 项相对树与固定源归档一致。已核对 Docker 发布登记、平台摘要并验证 Alpine 源归档签名。三个 Docker 发布索引均绑定固定平台 manifest。Rekor 的 51 条平台记录已核对收录，两把签署公钥的发布授权和对应声明正文仍缺。BusyBox、musl 加载器已对回签名 APK，61 个补丁已按固定配方和构建日志核对。已补核其余 13 个包的签名和载荷，固定镜像中的 514 条相对路径均已纳入比较。所有者的“保留待接受”决定继续生效。取得发布者授权身份及覆盖平台摘要或其父索引的签名材料后，再复审镜像。当前 OrbStack 版本对应的上游默认 seccomp 规则允许 L4 所查八项进程调用。现有采集回执未区分过滤模式。同一实例的有效策略、proc 来源和普通 UID 权限、Mac 共享源独占、daemon 元数据计量及单 CID 清理仍待核定。solver 路线沿唯一无 Poly 候选推进。环境资格和执行授权齐备后，依 C3 至 E6 的现有顺位取得九项实际后端结果，再恢复 M1。提前登记 P7 所需 Node 目标制品、宿主和硬限制缺口，P6 继续关闭。 [宿主与启动器 seccomp 核对](../records/linux-channel-l5-runtime-2026-12-05/host-seccomp.md) · [OCI 发布者签署复核](../records/linux-channel-l5-runtime-2026-12-05/oci-signing.md) · [全量签名包与镜像路径](../records/linux-channel-l5-runtime-2026-12-05/README.md#全部安装包与镜像路径) · [执行文件与镜像输入决定](../records/linux-channel-l5-runtime-2026-12-05/README.md#镜像输入决定) · [发布者与包来源复核](../records/2026-12-05-linux-channel-l5-source-review.md) · [L5 单次执行决定](../records/2026-12-05-linux-channel-l5-execution-review.md) · [solver 批次与停止线](../query/solver-cvc5-build-candidate-plan.md#批次占用授权与停止线)
 
 #### AX-B01 Evidence v0.2
 

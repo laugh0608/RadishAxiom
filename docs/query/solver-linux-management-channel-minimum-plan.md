@@ -4,7 +4,7 @@
 
 后续[离线核对](../records/2026-11-01-linux-channel-offline-review.md)已完成所选平台字节链、原 minirootfs 514 项相对树、16 包 / 10 配方的版本 / 许可声明及参考内核读取路径核对；APK shadow 校验差异和 SBOM 来源记录区分均保留。**仍未接受镜像或实际权限，且发现直接作为 PID 1 的 BusyBox timeout 不能提供原设想的内部强杀保证**；下文启动拓扑与根 cgroup 文件范围据此修正。没有创建或启动环境。
 
-随后完成 PID 1 启动器源码与静态验证。实现复用 Rust Linux syscall 边界，由 PID 1 自行计时、直接启动非 PID 1 采集子进程，并按精确 pidfd 回收被接管的子进程。固定普通 clone 路径所需的实际 seccomp 策略由 L5 核验。该批交付库内私有入口，后续 L2 和制品验收见下文。 [PID 1 实现记录](../records/2026-11-01-linux-channel-init-review.md)
+随后完成 PID 1 启动器源码与静态验证。实现复用 Rust Linux syscall 边界，由 PID 1 自行计时、直接启动非 PID 1 采集子进程，并按精确 pidfd 回收被接管的子进程。本次将固定普通 clone 及其余七项进程调用对回宿主版本对应的上游默认规则。具体实例的有效策略及过滤模式仍待核验。该批交付库内私有入口，后续 L2 和制品验收见下文。 [PID 1 实现记录](../records/2026-11-01-linux-channel-init-review.md)
 
 启动器初版为 `be8c620`。后续交付方案选择 Rust 1.97.1 / aarch64-unknown-linux-musl / bundled rust-lld 的静态非 PIE 候选、内嵌采集原字节、单文件 runtime 目录只读挂 `/mnt`，以及 PID 1 独占 stdout 的私有帧报告与 raw exit。L1 / L2 已形成正文、codec、管道与退出源码。20 s 配置窗口分为 18 s 工作、1.8 s 收束、0.2 s 最终导出，实际退出仍待合格宿主观测。 [构建及交付参数](solver-linux-channel-build-and-delivery-plan.md)
 
@@ -118,7 +118,7 @@
 
 ## 验收出口与下一步
 
-12 月 5 日离线复核后，L5 暂缓创建和启动。已核对 Docker 发布登记、平台摘要与构建输入，Alpine 原始 minirootfs 验签通过。BusyBox 与 musl 加载器已对回 Alpine 签名包，两份配方列出的 61 个补丁均已核对。后续全量检查将 16 个已安装包的签名载荷与 514 条相对路径对齐，记录了成像变换与安装状态文件。三个 Docker 发布索引已对回固定平台 manifest。已验 Rekor 对该平台 51 条记录的日志签名和收录，两把公钥仍缺发布授权及签署正文。所有者对本机一次只读诊断保留镜像待接受。宿主的实际 proc / seccomp / bind 观察、独占条件与单 CID 清理见[本次决定](../records/2026-12-05-linux-channel-l5-execution-review.md)。G0 专用宿主已单独完成计时诊断，当前逐块耗尽路径暂停。 [固定 OCI 摘要的发布者签署复核](../records/linux-channel-l5-runtime-2026-12-05/oci-signing.md) · [全量复核与镜像信任范围](../records/linux-channel-l5-runtime-2026-12-05/README.md#全部安装包与镜像路径) · [发布者与包来源复核](../records/2026-12-05-linux-channel-l5-source-review.md) · [G0 停止决定](../records/2026-12-03-ax-b01-g0-block-timing-review.md#停止决定与留存)
+12 月 5 日离线复核后，L5 暂缓创建和启动。已核对 Docker 发布登记、平台摘要与构建输入，Alpine 原始 minirootfs 验签通过。BusyBox 与 musl 加载器已对回 Alpine 签名包，两份配方列出的 61 个补丁均已核对。后续全量检查将 16 个已安装包的签名载荷与 514 条相对路径对齐，记录了成像变换与安装状态文件。三个 Docker 发布索引已对回固定平台 manifest。已验 Rekor 对该平台 51 条记录的日志签名和收录，两把公钥仍缺发布授权及签署正文。所有者对本机一次只读诊断保留镜像待接受。宿主的实际 proc / seccomp / bind 观察、独占条件与单 CID 清理见[本次决定](../records/2026-12-05-linux-channel-l5-execution-review.md)。G0 专用宿主已单独完成计时诊断，当前逐块耗尽路径暂停。 [宿主与进程调用复核](../records/linux-channel-l5-runtime-2026-12-05/host-seccomp.md) · [固定 OCI 摘要的发布者签署复核](../records/linux-channel-l5-runtime-2026-12-05/oci-signing.md) · [全量复核与镜像信任范围](../records/linux-channel-l5-runtime-2026-12-05/README.md#全部安装包与镜像路径) · [发布者与包来源复核](../records/2026-12-05-linux-channel-l5-source-review.md) · [G0 停止决定](../records/2026-12-03-ax-b01-g0-block-timing-review.md#停止决定与留存)
 
 真实执行如果另获授权，必须分别报告：创建 / 配置读回是否一致；采集是否真实完整；宿主 / namespace 来源是否可定位；资源 / 退出 / Docker 清理各自观察与缺失。身份 / 数据矛盾为失败，缺失为未取得，不合成为资格 success。只能用结果决定同宿主后续具体根 / quota / 控制权限的可行性，不能把本次读回写成 A3 / A4 / A7 / A8 或 C1 / E0 / E4 通过。
 
