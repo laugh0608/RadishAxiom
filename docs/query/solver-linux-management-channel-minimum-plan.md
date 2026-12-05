@@ -1,6 +1,6 @@
 # 本地 cvc5：新 Linux 管理通道的最小方案
 
-始于 2026-11-01，更新至 2026-12-05。**L3 / L4 已交付诊断启动器，OrbStack 诊断镜像仍待接受，L5 环境执行待单独评审。** 本文记录 OrbStack 一次性诊断候选的权限、资源、清理和停止条件。G0 优先沿 AX-B01 专用 Linux AArch64 虚拟机与单向 virtio 串行通道评审。该专用宿主已完成路径预检、无盘首启与第二批封盘样盘的单次只读启动。 [原方案记录](../records/2026-11-01-linux-channel-minimum-review.md) · [第二批样盘读回](../records/2026-11-29-ax-b01-g0-storage-02-read.md) · [当前状态](../status/current.md)
+始于 2026-11-01，更新至 2026-12-05。**L3 / L4 已交付诊断启动器，OrbStack 诊断镜像仍待接受，L5 环境执行待单独评审。** 本文记录 OrbStack 一次性诊断候选的权限、资源、清理和停止条件。G0 优先沿 AX-B01 专用 Linux AArch64 虚拟机与单向 virtio 串行通道评审。该专用宿主已完成路径预检、无盘首启、第二批封盘样盘的只读启动及两批逐块写入。计时批次在耗尽前达到 60 秒期限，逐块路径暂停。 [原方案记录](../records/2026-11-01-linux-channel-minimum-review.md) · [G0 计时结果](../records/2026-12-03-ax-b01-g0-block-timing-review.md#停止决定与留存) · [当前状态](../status/current.md)
 
 后续[离线核对](../records/2026-11-01-linux-channel-offline-review.md)已完成所选平台字节链、原 minirootfs 514 项相对树、16 包 / 10 配方的版本 / 许可声明及参考内核读取路径核对；APK shadow 校验差异和 SBOM 来源记录区分均保留。**仍未接受镜像或实际权限，且发现直接作为 PID 1 的 BusyBox timeout 不能提供原设想的内部强杀保证**；下文启动拓扑与根 cgroup 文件范围据此修正。没有创建或启动环境。
 
@@ -34,9 +34,9 @@
 
 实际离线链现已定位：原 Id 为多平台 index，arm64/v8 manifest 为 `d858bb5442632a31bd4bca6c5e601dbe6b536fd7942092ea6a08a0a95805693c`，config 为 `1087dfd14fa77fe3bd102f39d42ee9c7e183876bd1a65f38fe2c18198ae976b4`；[实际检查](../records/cvc5-control-plane-2026-11-01/image-offline-inspection.json)保留其余摘要、两份执行文件、初始 PATH 和库依赖。固定上游 rootfs 与镜像的相对树一致，但没有验证发布者签名或完整构建认证，不从数据核对直接转为 accepted。
 
-采集正文现置 `scripts/cvc5-build-support/inspect_linux_host.sh`，L1 仅静态审阅及合成过滤测试，未执行；实际 applet 行为仍待核定。Mac 端已有[离线回执判定](../../scripts/cvc5-build-support/inspect_linux_host.py)，使用 Python 标准库。固定创建参数、配置读回和有界 CLI 捕获已接入该入口，单批请求编排已在临时 Unix socket 上重放。L2 有界 pipe / 固定环境 / 报告 / 最终退出已有源码；执行前仍须目标验收，再接精确 CID 与失败留存。脚本、镜像、CLI 身份和完整参数全部绑定后再请求一次执行授权，不发含占位 digest 的可运行命令。
+采集正文由 L3 嵌入目标制品。当前私有 L1 源码已离线验证六项和七项全零的 `memory.events`，旧 L4 只接受六项。Mac 端已对面向旧 L4 的固定创建参数、配置读回和有界 CLI 捕获进行离线核对。单批请求、完整 CID 核对与失败回执留存在临时 Unix socket 上验证。目标 applet 的实际行为仍待 L5 实测。 [采集正文](../../scripts/cvc5-build-support/inspect_linux_host.sh) · [Mac 编排](../../scripts/cvc5-build-support/inspect_linux_host.py) · [批次登记与恢复](../records/linux-channel-l5-runtime-2026-12-05/lifecycle.md#批次登记与中断恢复)
 
-启动器源码为 [channel_init.rs](../../crates/solver-bootstrap-linux/src/channel_init.rs)，与 [channel_entry.rs](../../crates/solver-bootstrap-linux/src/channel_entry.rs)共同实现默认关闭的专用 leaf 入口，本批仅做库内审阅与显式脚本后端测试。它接受可信调用方已经绑定的有界采集正文，固定 exec `/bin/busybox sh -c <字面正文>`，不是对外开放任意命令的入口。L2 已接通有界传输，L3 将 native 输入改为编译期捕获并拒绝 source-only v0.1；完整输入机制已有源码，但真实工具 / 安装材料、入口启动、制品 / loader 来源与许可仍未接受；不能从本机类型检查追认工具或将代码自动挂入镜像。Mac 离线判定已复用报告解码器核对本批启动器输出，真实采集与宿主清理仍待验收。
+启动器使用默认关闭的专用入口，由可信调用方绑定有界采集正文，固定执行 `/bin/busybox sh -c <字面正文>`。L2 接通有界传输，L3 将 native 输入改为编译期捕获并拒绝 source-only v0.1。11 月 22 日的 L3 回执记录了工具与输入的限定接受和实际链接，L4 验收覆盖该静态 ELF、内嵌正文和交付材料。此后修改的采集源码尚待新的构建与制品验收。 [启动器](../../crates/solver-bootstrap-linux/src/channel_init.rs) · [入口](../../crates/solver-bootstrap-linux/src/channel_entry.rs) · [L3 / L4 回执](../records/2026-11-22-closeout.md#l3--l4-留存回执)
 
 ## 权限与输入的闭合范围
 
@@ -103,11 +103,11 @@ v6.18 与 v7.2.12 的上游源码都将 mountinfo 登记为普通用户可读。
 
 监督器保留真实主子进程退出与所有实际回收事件，清理用只读自身 children 清单定位已接管子进程，逐个取得 pidfd 后 SIGKILL，不用负 PID / kill(-1) 或进程组广播。在单一回收者、SIGCHLD 非 IGN / NOCLDWAIT 且不在清单与 pidfd_open 之间 reap 的前提下，已退出子进程仍为 zombie，不会在该区间复用 PID。清单依赖 CONFIG_PROC_CHILDREN，未冻结时可能遗漏项，不当作完整快照；再扫描处理后续接管，仅真实 waitid(P_ALL) 的 ECHILD 能标记无剩余子进程；ESRCH、空清单或客户端退出均不能代替。首错、信号结果、退出状态、关闭错误与观察超额分别保留；意外孤儿即失败，不将强杀后的主退出写成采集成功。
 
-上述路径已经本机类型检查与合成正负例覆盖，尚无 Linux 目标编译 / 链接、实际信号 / 回收和资源验收；L2 报告导出和最终 raw exit 已接源码，但尚无目标可执行制品。进程仍计入 16 PID / 128 MiB，不加入 `--init`、新依赖或 cap，不提供 daemon 失联时的独立管理能力。
+上述 PID 1 路径已作本机类型检查与合成正负例验证，11 月交付的 L4 已完成 Linux AArch64 编译与链接。L2 的报告导出和最终 raw exit 已进入该制品。实际信号、回收、资源占用与退出仍须在目标实例观察。预算沿用 16 PID / 128 MiB，daemon 失联时的独立终止仍待验收。 [制品回执](../records/2026-11-22-closeout.md#l3--l4-留存回执)
 
 ## 生命周期、清理与失败留存
 
-以下是未来可授权的顺序，**本批没有执行任何 create / start / kill / remove**。实施后须先导出确切结构化 argv / 参数和边界检查，再取得执行授权；不把此表转换成自动执行 runbook。
+以下顺序已用于固定 CLI 和模拟端点的回执重放。真实 L5 暂缓创建与启动。镜像与宿主条件闭合后，按对应制品复核结构化参数、资源预算与清理责任，再提交单次执行授权请求。
 
 1. **准备。** 接受精确镜像 / applet / 脚本，绑定当前 context / daemon / 规则和唯一批次标识；本机独占创建记录文件，确认容量、无相同任务实例。若镜像缺失、source 不明或目标已变，停止；无 pull 或配置补救。
 2. **创建后读回。** 只创建一个指定名称 / 本批 label 的容器并保留完整 CID；不用 `--rm`，以免失去失败状态。创建本身已是环境写入，必须另获授权。通过完整 CID 核对 image、原 argv、挂载、UID、cap / security、namespace、资源、日志与重启策略；任何漂移都不启动，只保留并走精确清理。
@@ -116,7 +116,7 @@ v6.18 与 v7.2.12 的上游源码都将 mountinfo 登记为普通用户可读。
 5. **精确移除。** 仅在该 CID / daemon / 本批 label / image 一致且已确认停止后，移除该单个容器，不带 volume 删除、不删镜像、不 prune、不批量按名称清理。移除后按 CID 读回不存在；原镜像、原输入和所有报告保留。Docker 侧 stopped / absent 只说明 runtime 观察，不能代替 A8 的 Linux 整树与回收资格。
 6. **未知残留。** daemon 请求无响应、身份不一致、CID 未留全、退出或移除未确认时，记录现存精确身份 / 最后观察和未知项，封锁下一次创建；不 force remove、不重启 OrbStack / daemon、不删全局路径。恢复后先只读重核同一 CID，再对精确对象请求清理授权；不能杀同名替代实例。
 
-固定 CLI 的九个离线样例已核对创建、等待与移除回执。创建回执丢失时，先保留批次身份并停止新建。单项超时后继续记录该 CID 在剩余期限内的只读观察。移除后的不存在提示须在同一 daemon 上与完整 CID、包含所有状态的成功空清单对照，未收到的移除回执仍记未知。Mac 离线判定已覆盖身份变化、期限耗尽和不完整回执。已对固定创建请求和合成配置读回逐项比较。配置通过且取得同 CID 大小基线后才继续判读启动。固定 CLI 已在模拟端点按同一批次时钟捕获两路输出，分别核对 EOF、退出码与每路及跨调用的原字节上限。模拟端点已核对请求序列，覆盖创建丢失、身份变化、配置或大小异常、启动超时和移除回执丢失。同一私有模拟目录已有跨进程独占登记，每次派发前同步意图，下次派发前同步已取得的回执。只读恢复保留完整前缀和待确认意图。帧、元数据和双流原字节合计最多 8 MiB。同 CID 的停止状态读回后可另取快照终值。模拟端点已核对可写层净变化、终值缺失与清理期限。当前 daemon 身份由样例提供，下一步验证固定 CLI 在创建前的身份读回与拒绝分支。 [离线重放与固定版本依据](../records/linux-channel-l5-runtime-2026-12-05/lifecycle.md)
+固定 CLI 的九个离线样例已核对创建、等待与移除回执。创建回执丢失时，先保留批次身份并停止新建。单项超时后继续记录该 CID 在剩余期限内的只读观察。移除后的不存在提示须在同一 daemon 上与完整 CID、包含所有状态的成功空清单对照，未收到的移除回执仍记未知。Mac 离线判定已覆盖身份变化、期限耗尽和不完整回执。已对固定创建请求和合成配置读回逐项比较。配置通过且取得同 CID 大小基线后才继续判读启动。固定 CLI 已在模拟端点按同一批次时钟捕获两路输出，分别核对 EOF、退出码与每路及跨调用的原字节上限。模拟端点已核对请求序列，覆盖创建丢失、身份变化、配置或大小异常、启动超时和移除回执丢失。同一私有模拟目录已有跨进程独占登记，每次派发前同步意图，下次派发前同步已取得的回执。只读恢复保留完整前缀和待确认意图。帧、元数据和双流原字节合计最多 8 MiB。同 CID 的停止状态读回后可另取快照终值。模拟端点已核对可写层净变化、终值缺失与清理期限。当前 daemon 身份由样例提供。创建前的身份读回与拒绝分支按[接下来的事项](../status/current.md#接下来的事项)验收。 [离线重放与固定版本依据](../records/linux-channel-l5-runtime-2026-12-05/lifecycle.md)
 
 采集端只读输入；若实际发现对 host source 的写入、意外网络 / FD / 挂载 / 执行、异常 namespace 或超出预算，则本候选失败。用前后摘要一致不能掩盖意外写入。Linux 内核、daemon 与管理者仍属 trusted，单一 daemon 自报的 inspect / wait / remove 不是三个独立信任源。
 

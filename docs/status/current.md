@@ -8,7 +8,7 @@
 
 项目处于设计到受控实现阶段，首域为有键有限表的确定性纯转换。核心能力与产品运行分别按[开发计划](../development-plan.md)验收；完整 `raxc` 管线、产品 runtime 与 Agent 收益尚未验收。
 
-11 月 29 日全天提交、源文件与回执复核见[日终回顾](../records/2026-11-29-closeout.md)。
+12 月 5 日按最近 19 笔提交复核了 G0 计时回执、L5 镜像与启动器版本，以及 Mac 模拟端点实际覆盖的请求。 [日终回顾](../records/2026-12-05-closeout.md)
 
 ## 能力与证据边界
 
@@ -17,7 +17,7 @@
 | 语义与 IR | P1 / P2 内部组件已有本机证据；不等于完整生产阶段或 Evidence v0.2 | [语义与义务来源](../topics.md#semantics-ir) |
 | 验证管线 | 限定 P3、P4-A / B 与紧凑表示已有组件证据，AX-B01 P5 已完成限定本机生产接受。真实 solver、P6 和完整 P0–P9 仍待验收 | [管线与反例来源](../topics.md#verification-pipeline) |
 | Evidence / Checker | v0.1 有受限离线消费。v0.2 已完成合成 AX-B01 的 P1 / P2、S1–S3、P4-A、五类 P4-B、attestation 历史与消费策略、结论聚合和三类结构化中止验收。真实结果的独立验收、M1 和公共读取待完成 | [独立复核来源](../topics.md#independent-checker) |
-| 运行交付 | 诊断启动器完成 L3 构建与 L4 离线制品验收。G0 无盘首启与单次样盘制备均取得来宾回执并确认实例正常退出。首批样盘在宿主分配量检查处停止，第二批的 256 MiB 封盘副本已由新实例只读挂载，读回前后身份与摘要一致。存储、冻结和失联终止资格仍待验收，L5 另待执行环境验收 | [运行与交付来源](../topics.md#runtime-delivery) |
+| 运行交付 | G0 两批逐块写入都在耗尽前触及期限，当前路径暂停。11 月交付的 L4 静态启动器已离线验收，兼容第七项内存事件的新版仅完成 L1 源码验证。L5 的 Mac 端已在模拟端点验证单批编排、中断恢复、终值计量和清理顺序，镜像与真实宿主仍待验收 | [运行与交付来源](../topics.md#runtime-delivery) · [本轮代码与回执](../records/2026-12-05-closeout.md) |
 | 实验评估 | 三表示、两模型、四任务、72 个 trial bundle 已预注册；execution lock、完整装置、正式模型与收益未验收 | [实验来源](../topics.md#evaluation) |
 
 独立 checker 的产品制品与动态基线沿用历史记录。M1 的旧包已完成源码级核验，独立证明数为 0。合成 AX-B01 v0.2 完整包的五类精确归因已有独立验收。旧 v0.1 与首题以外的一般归因仍待复核。跨仓交接见[开发计划](../development-plan.md#独立-checker-语义验收与跨仓交接)，group 义务版本边界见 [ADR 0009](../adr/0009-axiom-evidence-v0-drift-and-migration.md)。
@@ -31,7 +31,7 @@
 | 顺位 | 必须继续 | 必要阻塞 / 结束条件 |
 | --- | --- | --- |
 | 1 | 合成 AX-B01 独立结果支持已验收 | 五类精确重放、历史 / 信任 / 结论及具名三类中止均已复核。实际 Evidence 仍须按同一摘要逐义务独立核对。 [验收记录](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核) |
-| 2 | 唯一待审候选 `cvc5 1.3.4 / USE_POLY=OFF` 的 C1 固定输入已限定接受 | L3 / L4 已交付。G0 单次无盘首启通过。双 ext4 样盘的制备帧和原件已核对，首批封盘因原件分配量不足而失败。第二批已完成封盘与单次真实读回，留证分区在只读挂载时有 166.875 MiB 可用。存储硬限、冻结和失联终止仍待实测，L5 仍需镜像及实际权限验收。 [C1 接受](../records/2026-11-22-cvc5-no-poly-c1-acceptance.md) · [样盘读回结果](../records/2026-11-29-ax-b01-g0-storage-02-read.md) |
+| 2 | 唯一待审候选 `cvc5 1.3.4 / USE_POLY=OFF` 的 C1 固定输入已限定接受 | G0 封盘样盘已只读挂载，随后两批写入均未取得块耗尽回执。存储硬限、冻结、失联终止与 C3 仍受阻。L5 下一项离线工作为创建前读回 daemon 身份。真实诊断另待镜像、宿主及单次执行授权。 [C1 接受](../records/2026-11-22-cvc5-no-poly-c1-acceptance.md) · [G0 停止决定](../records/2026-12-03-ax-b01-g0-block-timing-review.md#停止决定与留存) · [接下来的事项](#接下来的事项) |
 | 3 | 实际受限校准，再取得 AX-B01 全部结果 | 保持原容量及 128 MiB / 6 s；按 E0、E4–E6 和具体授权取真实结果。九项后端结果与四项结构类义务支持齐备后装配，独立核对精确目标、信任与同一 Evidence 摘要 |
 | 4 | P6–P9 与首个真实纵向闭环 | 提前登记 Node P7 的来源、宿主和硬资源缺口；P4/P5 真结果不足时 P6 继续 closed。correct 全链、两个 wrong、invalid、真实 timeout 与篡改/门控拒绝按原契约验收 |
 
@@ -99,10 +99,17 @@ G0 以证据不足结束，真实接线仍未放行。L1 / L2 的源绑定、报
 
 ### 接下来的事项
 
+#### 下次先核对 L5 创建前的 daemon 身份
+
+当前 Mac 编排从测试调用方取得 daemon ID。下一步用固定 Docker CLI 29.8.2 通过同一批次的临时 Unix socket 执行只读的 `docker info` 查询（API 1.56），在创建前将完整 ID 与批次登记值逐字比较。沿用现有批次时钟、双流限额与回执记录。 [编排入口](../../scripts/cvc5-build-support/inspect_linux_host.py) · [模拟端点与现有覆盖](../records/linux-channel-l5-runtime-2026-12-05/lifecycle.md#模拟端点的单批请求编排)
+
+- **匹配。** 模拟端点应先收到身份查询，取得唯一、完整且相符的 ID 后，才收到本批唯一的创建请求。用端点请求顺序和 CLI 原始回执共同核对。
+- **缺失、不符或查询失败。** 覆盖空值、歧义、ID 不同、超时及 CLI 错误。保留具体原因与已取得的原始输出，逐例确认端点收到的 `POST /v1.56/containers/create` 请求数为零。
+
 #### G0 块耗尽验收与后续前置条件
 
 1. **`g0-block-timing-01` 单次计时诊断已完成，当前逐块耗尽验收路径暂停。** 8 个完整检查点确认至少 7,168 个成功步。最后一个检查点经过 59.248 秒，其中来宾 `fsync` 占 59.046 秒（99.66%）。工作进程触及 60 秒期限，终止时仍有 7,473 个可用块。两批写入登记均已消耗，诊断批次的暂存样盘和串行帧已保留。块耗尽与独立只读回查仍待验收。恢复需先审阅满足原容量、同步、逐步检查和期限的具体候选。任何边界变更须单独评审。G0 维持 `evidence-insufficient-stop-before-wiring`，C3 继续受阻。 [诊断结果与停止决定](../records/2026-12-03-ax-b01-g0-block-timing-review.md#单次计时-vm-结果2026-12-05) · [原始串行帧回执](../records/2026-12-05-ax-b01-g0-block-timing-01-write-receipt.json)
-2. **L5 单次诊断暂缓创建和启动。** L4 制品与交付回执一致，Alpine 3.23.5 镜像的 514 项相对树与固定源归档一致。已核对 Docker 发布登记、平台摘要并验证 Alpine 源归档签名。三个 Docker 发布索引均绑定固定平台 manifest。Rekor 的 51 条平台记录已核对收录，两把签署公钥的发布授权和对应声明正文仍缺。BusyBox、musl 加载器已对回签名 APK，61 个补丁已按固定配方和构建日志核对。已补核其余 13 个包的签名和载荷，固定镜像中的 514 条相对路径均已纳入比较。所有者的“保留待接受”决定继续生效。取得发布者授权身份及覆盖平台摘要或其父索引的签名材料后，再复审镜像。当前 OrbStack 版本对应的上游默认 seccomp 规则允许 L4 所查八项进程调用。现有采集回执未区分过滤模式。已核对四个宿主绑定源的上游实现，旧 L4 对七项全零的 `memory.events` 退出 125。私有 L1 源码已兼容六项和七项，修订版用于 L5 前须另行审阅输入并完成 L3 / L4。OrbStack 2.2.5 的签名 arm64 内核在线程目录登记了 `children`（普通文件，权限 `0444`）。启动器以 UID 65532 实际打开和读取该文件仍待实例验收。Mac 两次读回的旧 L4 源与回执一致，从 `Code` 到 `runtime` 的六个目录项具有同 UID 可写的父目录，单批独占仍待确认。固定 Engine 的 `SizeRw` 可报告单 CID 可写快照的分配字节。daemon 元数据、inode 和峰值仍缺可归属硬上限，本批尚未接受这部分未知占用。已用固定 Docker CLI 重放九个生命周期样例。创建回执丢失后可能已有对象，移除超时与随后查无对象须分开记录。Mac 离线判定已核对完整 CID、daemon、批次和镜像，保留超时前最后一次有效观察。已固定面向旧 L4 的创建参数，核对镜像索引和平台 manifest、入口与环境、五个挂载、权限、资源、日志及大小基线。固定 CLI 已在临时 Unix socket 上走通创建至移除读回，验证了隔离环境、双流与全批字节上限、绝对期限和 EOF。单批编排已在模拟端点按回执决定下一条请求。创建回执丢失后只按名称查询，配置或大小基线异常时封锁启动，确认同一完整 CID 已停止后才发普通移除。同一模拟目录的第二个进程在写入者退出前后均无法再次登记。只读恢复已区分请求意图、完整回执和残缺尾帧。模拟端点已验证停止后的同 CID 快照终值、带符号的可写层差额，以及计量超时或缺字段时的清理顺序。下一步在同一模拟端点用固定 CLI 读取 daemon ID，核对未取得登记身份时能否在创建前停止。同一实例的有效策略、绑定来源与权限仍待验收。solver 路线沿唯一无 Poly 候选推进。环境资格和执行授权齐备后，依 C3 至 E6 的现有顺位取得九项实际后端结果，再恢复 M1。提前登记 P7 所需 Node 目标制品、宿主和硬限制缺口，P6 继续关闭。 [停止后的终值与清理预留](../records/linux-channel-l5-runtime-2026-12-05/storage-accounting.md#停止后的终值与清理预留) · [批次登记与中断恢复](../records/linux-channel-l5-runtime-2026-12-05/lifecycle.md#批次登记与中断恢复) · [单批请求与失败分支](../records/linux-channel-l5-runtime-2026-12-05/lifecycle.md#模拟端点的单批请求编排) · [双流捕获与固定 CLI 重放](../records/linux-channel-l5-runtime-2026-12-05/lifecycle.md#固定-cli-的有界捕获) · [固定创建配置与离线读回](../records/linux-channel-l5-runtime-2026-12-05/lifecycle.md#固定创建配置与离线读回) · [单 CID 存储计量与停止条件](../records/linux-channel-l5-runtime-2026-12-05/storage-accounting.md) · [Mac 交付源与独占复核](../records/linux-channel-l5-runtime-2026-12-05/host-mounts.md#mac-交付源与本批独占) · [宿主绑定源、children 目录项及采集器版本对照](../records/linux-channel-l5-runtime-2026-12-05/host-mounts.md) · [宿主与启动器 seccomp 核对](../records/linux-channel-l5-runtime-2026-12-05/host-seccomp.md) · [OCI 发布者签署复核](../records/linux-channel-l5-runtime-2026-12-05/oci-signing.md) · [全量签名包与镜像路径](../records/linux-channel-l5-runtime-2026-12-05/README.md#全部安装包与镜像路径) · [执行文件与镜像输入决定](../records/linux-channel-l5-runtime-2026-12-05/README.md#镜像输入决定) · [发布者与包来源复核](../records/2026-12-05-linux-channel-l5-source-review.md) · [L5 单次执行决定](../records/2026-12-05-linux-channel-l5-execution-review.md) · [solver 批次与停止线](../query/solver-cvc5-build-candidate-plan.md#批次占用授权与停止线)
+2. **L5 真实诊断仍暂缓。** 16 个已签名 APK 和固定镜像的 514 条路径已比对。三个发布索引均绑定平台 manifest，仍缺能关联该摘要或其父索引的发布者授权与签署正文，镜像维持 `not-accepted`。旧 L4 遇到七项全零的 `memory.events` 退出 125，修订版用于 L5 前须重新审阅输入并完成 L3 / L4。真实实例的有效 seccomp、UID 65532 读取 `children`、宿主挂载来源及交付目录独占仍待核对。单 CID 可写快照的基线和终值不能覆盖 daemon 元数据、inode 和峰值。模拟端点完成清理顺序验证，真实清理仍待单次执行回执。 [镜像与宿主复核](../records/2026-12-05-linux-channel-l5-execution-review.md) · [采集器版本与交付源](../records/linux-channel-l5-runtime-2026-12-05/host-mounts.md) · [宿主 seccomp](../records/linux-channel-l5-runtime-2026-12-05/host-seccomp.md) · [存储计量边界](../records/linux-channel-l5-runtime-2026-12-05/storage-accounting.md)
 
 #### AX-B01 Evidence v0.2
 
@@ -164,7 +171,7 @@ Checker 语义线的目标归因、同域泛化与独立证明链仍待独立验
 
 ## 验证入口与本次审阅
 
-原逐批测试、失败和环境记录保留于[验证快照](../records/status-before-planning-alignment-2026-11-01.md#验证入口与本次审阅)。L3 实现验证见[实现记录](../records/2026-11-01-linux-channel-l3-implementation.md)，本次复跑范围见[11 月 7 日日终记录](../records/2026-11-07-closeout.md#验证与留存)。各批测试数按当时执行范围解释。
+原逐批测试、失败和环境记录保留于[验证快照](../records/status-before-planning-alignment-2026-11-01.md#验证入口与本次审阅)。L3 实现验证见[实现记录](../records/2026-11-01-linux-channel-l3-implementation.md)。12 月 5 日 G0 串行记录核对与 L5 离线重放范围见[日终回顾](../records/2026-12-05-closeout.md#交接复核)。各批测试数按当时执行范围解释。
 
 仓库级契约、生成一致性与文本检查：
 

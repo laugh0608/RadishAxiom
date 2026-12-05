@@ -1,12 +1,12 @@
 # 诊断通道 L1：采集正文、离线输入与报告纯组件
 
-日期：2026-11-01。状态：**L1 已实现并完成本机有限验证；build_ready=false / execution_ready=false**。用途：供实施者和审阅者理解[交付方案](solver-linux-channel-build-and-delivery-plan.md)的已实现部分与私有 v0.1 字节契约；实际命令、失败与观察见[本批记录](../records/2026-11-01-linux-channel-l1-review.md)。本文不接受镜像、工具 / 许可或真实运行资格，不授权采集 / Linux 执行；后续入口接线见 [L2](solver-linux-channel-l2.md)，历史 L1 验证数与材料不改写。当前 [L3](solver-linux-channel-l3.md)已提交为 `bb9d963`：保留的 v0.1 为 53 源，另有 v0.2 纯生成 / 独立复核与 native 捕获；本页 v0.1 契约不充作 native 构建输入。
+始于 2026-11-01，更新至 2026-12-05。状态：**L1 已实现并完成本机有限验证；build_ready=false / execution_ready=false**。用途：供实施者和审阅者理解[交付方案](solver-linux-channel-build-and-delivery-plan.md)的已实现部分与私有 v0.1 字节契约；实际命令、失败与观察见[本批记录](../records/2026-11-01-linux-channel-l1-review.md)。本文不接受镜像、工具 / 许可或真实运行资格，不授权采集 / Linux 执行；后续入口接线见 [L2](solver-linux-channel-l2.md)，历史 L1 验证数与材料不改写。当前 [L3](solver-linux-channel-l3.md)已提交为 `bb9d963`：保留的 v0.1 为 53 源，另有 v0.2 纯生成 / 独立复核与 native 捕获；本页 v0.1 契约不充作 native 构建输入。
 
 ## 已实现边界
 
 | 落点 | 责任 |
 | --- | --- |
-| [inspect_linux_host.sh](../../scripts/cvc5-build-support/inspect_linux_host.sh) | 固定只读采集正文，无参数、外部脚本加载、写盘、网络、目录递归或重试；仅静态 / 合成审阅，尚未运行 |
+| [inspect_linux_host.sh](../../scripts/cvc5-build-support/inspect_linux_host.sh) | 固定只读采集正文，无参数、外部脚本加载、写盘、网络、目录递归或重试。已对内存事件过滤逻辑作合成输入验证，目标实例采集待验 |
 | [channel_profile.rs](../../crates/solver-bootstrap-linux/src/channel_profile.rs) | 唯一类型化预算 / profile、内嵌正文原字节和读白名单；L1 仅归位同值常量；后续 L2 统一截止 / 控制流 |
 | [channel_inputs.rs](../../crates/solver-bootstrap-linux/src/channel_inputs.rs) / [显式宿主导出](../../crates/solver-bootstrap-linux/examples/export_linux_channel_inputs.rs) | 编译期捕获固定源家族（L1 为 45 份、L2 为 50 份；当前 L3 为 53 份），导出新任务目录；不创建原生 binary 或调用 Kernel |
 | [channel_report.rs](../../crates/solver-bootstrap-linux/src/channel_report.rs) / 私有 channel_json | 类型化控制值、有界 canonical ASCII JSON、Encoder / 增量 Decoder；无 OS / 文件 / 进程访问 |
