@@ -1,0 +1,15 @@
+host=26A434 arm64
+identity=_raxcg0 uid=850 gid=850 shell=/usr/bin/false admin=no
+manifest_sha256=96db89aa3be83bf4095940ec40e72d74a1cb36b2ef1e7b3fdd25f634b0ee9bc4 available_kib_before=112165004
+file=boot/Image bytes=36306944 sha256=a2cecb9b6fdbd83e87bd43c8040de67300d5b8dde1fc50c34714faa272888f17 mode=444 blocks512=70912
+file=boot/block-write.cpio.gz bytes=4721116 sha256=3c77f908282d2b8b67782c67fbb17de63e49a5af870413dbb888777ef9e9576a mode=444 blocks512=9224
+file=boot/vm-block-write bytes=78816 sha256=14a20161214a41cab0d39dbd383b9da0193ddef0eff47ee4acd0727f4d2371ee mode=555 blocks512=160
+signature=boot/vm-block-write cdhash=0b19685bf15e8f0c065c0bfc5096da7c07cf9e9f entitlement_role=vm
+file=entry/storage-once bytes=2689376 sha256=bbf6475a31e11b0231bffe46db78c3dbb11f83ddecacf54b57d74fb6a100fc2e mode=500 blocks512=5256
+signature=entry/storage-once cdhash=48dea22774c2d9cdfaa77ce28d8a418de23e4a11 entitlement_role=entry
+empty=staging owner=0:0 mode=711
+empty=sealed owner=0:0 mode=711
+empty=records owner=0:0 mode=711
+available_kib_after=112122212
+batch=/private/var/db/radishaxiom/ax-b01-g0/g0-block-timing-01 files=4 bytes=43796252 allocated_bytes=43802624 owner=0:0 acl=none signatures=2
+delivery=verified

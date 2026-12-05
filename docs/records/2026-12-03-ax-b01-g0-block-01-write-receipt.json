@@ -1,0 +1,55 @@
+{
+  "scope": "ax-b01-g0-block-01-single-block-write",
+  "baseline_commit": "a9c30d7",
+  "batch_root": "/private/var/db/radishaxiom/ax-b01-g0/g0-block-01",
+  "begin_utc": "2026-12-03T12:45:56Z",
+  "end_utc": "2026-12-03T12:46:59Z",
+  "entry_exit": 1,
+  "entry_diagnostic": "block-write: invalid guest role, disk, boot or failure frame",
+  "block_read_attempt": "absent",
+  "admitted_disk_sha256": "1ed03e771c031a66179cdf45099c88cdc9b240b1f7de551b0610ea04d10621fc",
+  "invocation_script_sha256": "d9cb01c3a0327c9469dcd6acb830f138abc402015da6c5ed764c36a21ab135ec",
+  "transport": {
+    "bytes": 2084,
+    "sha256": "fff3b00645667556501bf99e7bab3b7e4029b0fe4596ad453269421f57f93e76"
+  },
+  "images": {
+    "staging/work.raw": {
+      "device": 16777231,
+      "inode": 80712014,
+      "bytes": 268435456,
+      "allocated_bytes": 268435456,
+      "uid": 0,
+      "gid": 850,
+      "mode": "440",
+      "sha256": "ac32bdd41b71e54ddf6be5961265a0f937938aa337ce76ad6daf930e4693984e"
+    }
+  },
+  "records": {
+    "block-write.attempt": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "text": ""
+    },
+    "block-write.out": {
+      "bytes": 866,
+      "sha256": "a2f3215adaef7a5fcdb951683c81c1734c5203b5acd5352f5944142184fc2063",
+      "text": "{\"format\":\"radishaxiom-private-g0-storage-v1\",\"role\":\"block-write\",\"boot_id\":\"76638673-6e36-4047-bc88-d47fe7551f9e\",\"disk_id\":\"raxc-g0-sample-v1\",\"read_only\":false,\"result\":{\"worker_exit\":-1,\"worker_reaped\":true,\"records_control_seen\":true,\"write_alias_absent\":true,\"work\":{\"uuid\":\"a2b93e7a-8c40-5deb-9f88-bfc944091a04\",\"device\":\"253:1\",\"before\":{\"block_bytes\":4096,\"available_blocks\":14728,\"free_inodes\":4083},\"at_failure\":{\"block_bytes\":4096,\"available_blocks\":7345,\"free_inodes\":4083}},\"records\":{\"uuid\":\"c9d9c92d-5fd1-5179-94f1-560c4f2e5c91\",\"device\":\"253:2\",\"before\":{\"block_bytes\":4096,\"available_blocks\":42719,\"free_inodes\":12146},\"at_failure\":{\"block_bytes\":4096,\"available_blocks\":42719,\"free_inodes\":12146}},\"file_synced\":false,\"directory_synced\":false},\"error\":\"worker did not exit with the observation status\\ncontext deadline exceeded\\nsignal: killed\"}\n"
+    },
+    "block-write.log": {
+      "bytes": 106,
+      "sha256": "852ed9673ad9f448f84415bb2a639e701a6b4b15a36af9a55f919d33a6d5ca20",
+      "text": "role=block-write start_ok=1 guest_stop=1 stopped=1 eof=1 forced=0 frame_bytes=866 outcome=instance-exited\n"
+    },
+    "block-write.exit": {
+      "bytes": 28,
+      "sha256": "9d2c597bab0e8d38414e990b7d9458d6e4a21b7d86732b2bc96ea3788e2c4d85",
+      "text": "{\"pid\":67153,\"exit_code\":0}\n"
+    },
+    "block-write.failed": {
+      "bytes": 73,
+      "sha256": "4eeba525c11064757238bdcee683c5409544a71fb7239f47883699b152bfb794",
+      "text": "{\"error\":\"block-write: invalid guest role, disk, boot or failure frame\"}\n"
+    }
+  }
+}
