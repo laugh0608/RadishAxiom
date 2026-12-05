@@ -1,5 +1,5 @@
-"""Review one private L5 lifecycle transcript in memory. Live daemon execution is not exposed."""
-from dataclasses import dataclass, field, replace
+"""Capture and recover private L5 fixture batches and review their lifecycle receipts."""
+from dataclasses import dataclass, field, fields, replace
 import json
 from pathlib import Path
 import re
@@ -13,13 +13,14 @@ import time
 REPORT = runpy.run_path(str(Path(__file__).with_name("channel_report.py")))
 PROFILE = runpy.run_path(str(Path(__file__).with_name("linux_host_config.py")))
 read_pipes = runpy.run_path(str(Path(__file__).with_name("linux_host_capture.py")))["read_pipes"]
+JOURNAL = runpy.run_path(str(Path(__file__).with_name("linux_host_journal.py")))
 Batch = PROFILE["Batch"]
 STEPS = ("create", "lookup", "created", "start", "kill", "wait", "stopped",
          "remove", "inspect-removed", "list-removed")
 CID = re.compile(rb"[0-9a-f]{64}\n")
 WIRE_LIMIT = REPORT["BUDGETS"]["wire_bytes"]
 STDERR_LIMIT = REPORT["BUDGETS"]["stderr_bytes"]
-BATCH_BYTES = 8 * 1024 * 1024
+BATCH_BYTES = JOURNAL["LIMIT"]
 BATCH_MS = 90_000
 NS_PER_MS = 1_000_000
 DOCKER = "/usr/local/bin/docker"
@@ -98,6 +99,21 @@ def call_deadline_ms(step, begin_ms):
     return min(phase_end_ms(step), begin_ms + (20_000 if step == "start" else 8_000))
 
 
+def registration(batch):
+    return dict(kind="registration", version=1, daemon=batch.daemon, name=batch.name,
+                image=batch.image, manifest=PROFILE["MANIFEST"], binding=batch.report_binding,
+                create_args=list(batch.create_args))
+
+
+def request_intent(batch, step, target):
+    args = batch.create_args if step == "create" else management_args(step, target)
+    return dict(kind="intent", step=step, target=target, args=list(args))
+
+
+def receipt_metadata(call):
+    return {f.name: getattr(call, f.name) for f in fields(call) if f.name not in ("stdout", "stderr")}
+
+
 class ReplayCapture:
     """Run fixed CLI operations against a caller-owned, listening Unix test socket."""
 
@@ -150,9 +166,15 @@ class ReplayCapture:
                 raise ValueError("replay-session-already-used")
             self._mode = "batch"
 
+        directory = Path(self.listener.getsockname()).parent
+        with JOURNAL["claim"](directory, registration(self.batch)) as journal:
+            return self._run_claimed(journal)
+
+    def _run_claimed(self, journal):
         transcript = _Transcript(self.batch)
         result = transcript.result
         calls = []
+        journal_ok = True
         for step in STEPS:
             target = self.batch.name if step in ("create", "lookup") else result.cid
             if target is None or not prerequisites_met(step, result):
@@ -163,7 +185,14 @@ class ReplayCapture:
                 continue
             if step == "list-removed" and not (result.not_found_hint or result.view == "present"):
                 continue
-            if self.remaining_bytes == 0:
+            try:
+                room = journal.begin(request_intent(self.batch, step, target))
+            except (OSError, ValueError) as exc:
+                result.issues.append((step, "journal-intent:" + str(exc)))
+                journal_ok = False
+                break
+            self.remaining_bytes = min(self.remaining_bytes, room)
+            if room == 0:
                 result.issues.append(("batch", "batch-byte-budget"))
                 break
             try:
@@ -177,13 +206,28 @@ class ReplayCapture:
                     result.issues.append((step, "local-client-unreaped"))
                 break
             calls.append(call)
+            receipt_error = None
+            try:
+                journal.append(dict(kind="receipt", call=receipt_metadata(call)), call.stdout, call.stderr)
+            except (OSError, ValueError) as exc:
+                receipt_error = "journal-receipt:" + str(exc)
+                journal_ok = False
             can_continue = transcript.record(call, self.elapsed_ms())
+            if receipt_error:
+                result.issues.append((step, receipt_error))
             if not self.reap():
                 result.issues.append((step, "local-client-unreaped"))
                 break
-            if not can_continue or self.elapsed_ms() >= BATCH_MS:
+            if not journal_ok or not can_continue or self.elapsed_ms() >= BATCH_MS:
                 break
-        return tuple(calls), transcript.finish(self.elapsed_ms())
+        elapsed = self.elapsed_ms()
+        result = transcript.finish(elapsed)
+        if journal_ok:
+            try:
+                journal.append(dict(kind="end", elapsed_ms=elapsed, issues=result.issues))
+            except (OSError, ValueError) as exc:
+                result.issues.append(("batch", "journal-end:" + str(exc)))
+        return tuple(calls), result
 
     def _capture(self, step, target):
         with self._lock:
@@ -507,6 +551,83 @@ def review_lifecycle(batch, calls, *, elapsed_ms):
         if not transcript.record(call, elapsed_ms):
             break
     return transcript.finish(elapsed_ms)
+
+
+@dataclass(frozen=True)
+class RecoveredBatch:
+    registered: bool
+    calls: tuple[Call, ...]
+    pending: dict | None   # Registered intent with no fully recorded receipt.
+    end: dict | None       # Writer's closing observation, independent of any pending intent.
+    partial_tail: bool
+
+
+def decode_receipt(data, stdout, stderr, pending, last_end):
+    keys = {f.name for f in fields(Call)} - {"stdout", "stderr"}
+    if (set(data) != keys or any(data[k] != pending[k] for k in ("step", "target", "args"))
+            or not isinstance(data["daemon"], str)
+            or not all(type(data[k]) is bool for k in ("stdout_eof", "stderr_eof", "client_started"))
+            or not all(type(data[k]) is int for k in ("begin_ms", "end_ms"))
+            or not 0 <= data["begin_ms"] <= data["end_ms"] or data["begin_ms"] < last_end
+            or data["returncode"] is not None and type(data["returncode"]) is not int
+            or any(data[k] is not None and not isinstance(data[k], str)
+                   for k in ("problem", "cleanup_problem", "home_cleanup_problem"))
+            or len(stdout) > WIRE_LIMIT or len(stderr) > STDERR_LIMIT):
+        raise ValueError("unbound-journal-receipt")
+    return Call(**(data | {"args": tuple(data["args"])}), stdout=stdout, stderr=stderr)
+
+
+def recover_batch(directory, batch):
+    """Read one fixed journal prefix. No transport, lock acquisition or writable open."""
+    transcript = _Transcript(batch)
+    registered = False
+    pending = end = None
+    can_continue = True
+    partial_tail = False
+    calls = []
+    try:
+        for entry, stdout, stderr in JOURNAL["frames"](directory):
+            kind = entry.get("kind")
+            if end is not None or (kind != "receipt" and (stdout or stderr)):
+                raise ValueError("unexpected-journal-frame")
+            if not registered:
+                if entry != registration(batch) or type(entry["version"]) is not int:
+                    raise ValueError("unbound-journal")
+                registered = True
+            elif kind == "intent":
+                step = entry.get("step")
+                if (not can_continue or pending or step not in STEPS
+                        or STEPS.index(step) <= transcript.last_index or not prerequisites_met(step, transcript.result)):
+                    raise ValueError("unexpected-journal-intent")
+                target = batch.name if step in ("create", "lookup") else transcript.result.cid
+                if target is None or entry != request_intent(batch, step, target):
+                    raise ValueError("unbound-journal-intent")
+                pending = entry
+            elif kind == "receipt":
+                if not pending or set(entry) != {"kind", "call"} or not isinstance(entry["call"], dict):
+                    raise ValueError("unexpected-journal-receipt")
+                call = decode_receipt(entry["call"], stdout, stderr, pending, transcript.last_end)
+                can_continue = transcript.record(call, call.end_ms)
+                calls.append(call)
+                pending = None
+            elif kind == "end":
+                if (set(entry) != {"kind", "elapsed_ms", "issues"} or type(entry["elapsed_ms"]) is not int
+                        or entry["elapsed_ms"] < max(0, transcript.last_end) or not isinstance(entry["issues"], list)
+                        or not all(isinstance(row, list) and len(row) == 2 and all(isinstance(x, str) for x in row)
+                                   for row in entry["issues"])):
+                    raise ValueError("invalid-journal-end")
+                prior = [list(issue) for issue in transcript.result.issues]
+                if (entry["issues"][:len(prior)] != prior
+                        or pending and not any(row[0] == pending["step"] for row in entry["issues"])):
+                    raise ValueError("inconsistent-journal-end")
+                end = entry
+            else:
+                raise ValueError("unexpected-journal-frame")
+    except JOURNAL["PartialFrame"]:
+        if end is not None:
+            raise ValueError("data-after-journal-end") from None
+        partial_tail = True
+    return RecoveredBatch(registered, tuple(calls), pending, end, partial_tail or not registered)
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ import runpy
 import socketserver
 import struct
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -88,6 +89,41 @@ class EngineReply(BaseHTTPRequestHandler):
 class ReplayServer(socketserver.ThreadingUnixStreamServer):
     def handle_error(self, request, client_address):
         self.errors.append(traceback.format_exc())
+
+
+def run_journal_worker(sock_fd, cut):
+    """A separate test process using only the inherited private fixture socket."""
+    import socket
+
+    scripts = Path(__file__).resolve().parents[3] / "scripts"
+    fixtures = runpy.run_path(str(scripts / "test-linux-host-lifecycle.py"))
+    host, batch = fixtures["HOST"], fixtures["BATCH"]
+    with socket.socket(fileno=sock_fd) as listener:
+        client = host["ReplayCapture"](batch, listener, batch.daemon)
+        capture = client._capture
+
+        def interrupted(step, target):
+            if cut == "before-create" and step == "create":
+                os._exit(23)
+            call = capture(step, target)
+            if cut == "after-" + step:
+                os._exit(23)  # CLI has returned, writer has not yet recorded its reply.
+            return call
+
+        journal_type = host["JOURNAL"]["Journal"]
+        append = journal_type.append
+
+        def after_sync(journal, value, *streams):
+            append(journal, value, *streams)
+            if cut == "synced-create" and value["kind"] == "receipt":
+                os._exit(23)
+
+        with patch.object(client, "_capture", interrupted), patch.object(journal_type, "append", after_sync):
+            try:
+                client.run_batch()
+            except FileExistsError:
+                return 17
+    return 0
 
 
 class LifecycleReplay(unittest.TestCase):
@@ -471,6 +507,104 @@ class LifecycleReplay(unittest.TestCase):
                             ("POST", path + "/start"), ("POST", path + "/kill"), ("POST", path + "/wait"),
                             ("GET", path + "/json"), ("DELETE", path), ("GET", path + "/json"), ("GET", CONTAINERS + "/json"))
 
+    def journal_worker(self, cut):
+        fd = self.server.socket.fileno()
+        child = subprocess.Popen([sys.executable, "-I", "-B", __file__, "--journal-worker", str(fd), cut],
+                                 stdin=subprocess.DEVNULL, pass_fds=(fd,))
+        def finish():
+            if child.poll() is None:
+                child.kill()
+            child.wait(timeout=5)
+        self.addCleanup(finish)
+        return child
+
+    def test_intent_synced_before_any_request(self):
+        fixtures, _ = self.capture_session()
+        self.assertEqual(self.journal_worker("before-create").wait(timeout=5), 23)
+        saved = fixtures["HOST"]["recover_batch"](self.root, fixtures["BATCH"])
+        self.assertTrue(saved.registered)
+        self.assertEqual((saved.calls, saved.pending["step"], saved.end, saved.partial_tail), ((), "create", None, False))
+        self.assertEqual(self.journal_worker("run").wait(timeout=5), 17)
+        self.check_requests()
+
+    def test_second_process_refused_during_create_and_after_writer_exit(self):
+        fixtures, _ = self.capture_session()
+        self.server.replies.append(("hold", None))
+        writer = self.journal_worker("after-create")
+        self.assertTrue(self.server.received.wait(4))
+        read = fixtures["HOST"]["recover_batch"]
+        batch = fixtures["BATCH"]
+        during = read(self.root, batch)
+        self.assertEqual(during.pending, fixtures["HOST"]["request_intent"](batch, "create", batch.name))
+        self.assertEqual(self.journal_worker("run").wait(timeout=4), 17)
+        self.server.release.set()
+        self.assertEqual(writer.wait(timeout=4), 23)
+        self.assertEqual(read(self.root, batch), during)
+        self.assertEqual(self.journal_worker("run").wait(timeout=4), 17)
+        self.assertEqual((during.calls, during.end), ((), None))
+        self.check_requests(("POST", CONTAINERS + "/create"))
+
+    def test_exit_after_synced_create_receipt_before_next_intent(self):
+        fixtures, _ = self.capture_session()
+        self.server.replies.append((201, {"Id": CID}))
+        self.assertEqual(self.journal_worker("synced-create").wait(timeout=5), 23)
+        saved = fixtures["HOST"]["recover_batch"](self.root, fixtures["BATCH"])
+        self.assertEqual([c.step for c in saved.calls], ["create"])
+        self.assertEqual(saved.calls[-1].stdout, (CID + "\n").encode())
+        self.assertEqual((saved.pending, saved.end, saved.partial_tail), (None, None, False))
+        self.check_requests(("POST", CONTAINERS + "/create"))
+
+    def test_intent_sync_failure_sends_no_request(self):
+        fixtures, client = self.capture_session()
+        journal_type = fixtures["HOST"]["JOURNAL"]["Journal"]
+        append = journal_type.append
+        def fail_intent(journal, value, *streams):
+            if value["kind"] == "intent":
+                with patch.object(os, "fsync", side_effect=OSError(errno.EIO, "fixture")):
+                    return append(journal, value, *streams)
+            return append(journal, value, *streams)
+        with patch.object(journal_type, "append", fail_intent):
+            calls, result = client.run_batch()
+        self.assertEqual(calls, ())
+        self.assertTrue(result.issues[0][1].startswith("journal-intent:"))
+        saved = fixtures["HOST"]["recover_batch"](self.root, fixtures["BATCH"])
+        self.assertEqual((saved.pending["step"], saved.calls, saved.end), ("create", (), None))
+        self.check_requests()
+
+    def test_incomplete_receipt_stops_further_dispatch(self):
+        fixtures, client = self.capture_session()
+        self.server.replies.append((201, {"Id": CID}))
+        journal_type = fixtures["HOST"]["JOURNAL"]["Journal"]
+        append = journal_type.append
+        def short_receipt(journal, value, *streams):
+            if value["kind"] == "receipt":
+                journal.file.write(b"\x00\x00")
+                raise OSError(errno.ENOSPC, "fixture")
+            return append(journal, value, *streams)
+        with patch.object(journal_type, "append", short_receipt):
+            calls, result = client.run_batch()
+        self.assertEqual(calls[0].stdout, (CID + "\n").encode())
+        self.assertTrue(result.issues[0][1].startswith("journal-receipt:"))
+        saved = fixtures["HOST"]["recover_batch"](self.root, fixtures["BATCH"])
+        self.assertEqual((saved.calls, saved.pending["step"], saved.partial_tail), ((), "create", True))
+        self.check_requests(("POST", CONTAINERS + "/create"))
+
+    def test_interrupted_remove_retains_stopped_but_no_removal_receipt(self):
+        fixtures, _ = self.capture_session()
+        item = fixtures["inspected"]("created")
+        item["HostConfig"]["Privileged"] = True
+        self.server.replies.extend([(201, {"Id": CID}), (200, item), (200, item), (204, None)])
+        self.assertEqual(self.journal_worker("after-remove").wait(timeout=5), 23)
+        host = fixtures["HOST"]
+        saved = host["recover_batch"](self.root, fixtures["BATCH"])
+        self.assertEqual([c.step for c in saved.calls], ["create", "created", "stopped"])
+        self.assertEqual(saved.calls[0].stdout, (CID + "\n").encode())
+        self.assertEqual(saved.pending, host["request_intent"](fixtures["BATCH"], "remove", CID))
+        self.assertIsNone(saved.end)
+        path = f"{CONTAINERS}/{CID}"
+        self.check_requests(("POST", CONTAINERS + "/create"), ("GET", path + "/json"),
+                            ("GET", path + "/json"), ("DELETE", path))
+
     def test_orchestrated_cli_captures_feed_mac_review(self):
         fixtures, client = self.capture_session()
         self.assertEqual(fixtures["CID"], CID)
@@ -483,6 +617,12 @@ class LifecycleReplay(unittest.TestCase):
             calls, result = client.run_batch()
         self.assertEqual(result, fixtures["HOST"]["review_lifecycle"](fixtures["BATCH"], calls, elapsed_ms=client.elapsed_ms()))
         self.assertEqual(result.issues, [])
+        path = self.root / fixtures["HOST"]["JOURNAL"]["NAME"]
+        before = path.read_bytes()
+        saved = fixtures["HOST"]["recover_batch"](self.root, fixtures["BATCH"])
+        self.assertEqual(saved.calls, calls)
+        self.assertEqual((saved.pending, saved.partial_tail, saved.end["issues"]), (None, False, []))
+        self.assertEqual(path.read_bytes(), before)
         self.assertEqual(calls[2].stdout, fixtures["report_stream"]())
         self.assertTrue(all(c.stdout_eof and c.stderr_eof and c.returncode == 0 for c in calls if c.step != "inspect-removed"))
         expected = fixtures["create_request"]()
@@ -504,4 +644,6 @@ class LifecycleReplay(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 4 and sys.argv[1] == "--journal-worker":
+        sys.exit(run_journal_worker(int(sys.argv[2]), sys.argv[3]))
     unittest.main(verbosity=2)

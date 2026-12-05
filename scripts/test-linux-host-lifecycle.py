@@ -6,6 +6,7 @@ from pathlib import Path
 import runpy
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 
@@ -366,6 +367,69 @@ class Lifecycle(unittest.TestCase):
             r = review(calls)
             self.assertIsNone(r.report)
             self.assertEqual(r.issues[0], ("start", "incomplete-or-oversize-capture"))
+
+
+@unittest.skipUnless(os.name == "posix", "requires POSIX exclusive files")
+class JournalRecovery(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.store = HOST["JOURNAL"]
+        self.path = self.root / self.store["NAME"]
+
+    def claim(self):
+        return self.store["claim"](self.root, HOST["registration"](BATCH))
+
+    def test_partial_header_body_and_checksum_leave_intent_pending(self):
+        intent = HOST["request_intent"](BATCH, "create", BATCH.name)
+        call = replace(trace()[0], client_started=True, stdout_eof=True, stderr_eof=True)
+        with self.claim() as journal:
+            journal.begin(intent)
+            start = journal.size
+            journal.append(dict(kind="receipt", call=HOST["receipt_metadata"](call)), call.stdout)
+        whole = self.path.read_bytes()
+        for cut in (1, self.store["HEADER"].size, len(whole) - start - 1):
+            self.path.write_bytes(whole[:start + cut])
+            saved = HOST["recover_batch"](self.root, BATCH)
+            self.assertEqual((saved.calls, saved.pending, saved.partial_tail), ((), intent, True))
+        self.path.write_bytes(whole)
+        self.assertEqual(HOST["recover_batch"](self.root, BATCH).calls, (call,))
+        self.path.write_bytes(whole[:-1] + bytes([whole[-1] ^ 1]))
+        with self.assertRaisesRegex(ValueError, "journal-checksum"):
+            HOST["recover_batch"](self.root, BATCH)
+        with self.assertRaises(FileExistsError), self.claim():
+            self.fail("replaced damaged registration")
+
+    def test_wrong_batch_or_replaced_file_is_refused(self):
+        with self.claim():
+            pass
+        with self.assertRaisesRegex(ValueError, "unbound-journal"):
+            HOST["recover_batch"](self.root, HOST["Batch"]("b" * 64))
+        saved = self.path.rename(self.root / "original")
+        self.path.symlink_to(saved)
+        with self.assertRaises(OSError):
+            HOST["recover_batch"](self.root, BATCH)
+        with self.assertRaises(FileExistsError), self.claim():
+            self.fail("followed existing link")
+
+    def test_frames_and_raw_output_share_exact_file_limit(self):
+        maximum = self.store["META_LIMIT"]
+        padded = {"padding": ""}
+        padded["padding"] = "x" * (maximum - len(self.store["metadata"](padded)))
+        with self.claim() as journal:
+            for _ in range(3):
+                journal.append({"kind": "fixture"}, b"a" * HOST["WIRE_LIMIT"])
+            room = journal.begin(HOST["request_intent"](BATCH, "create", BATCH.name))
+            self.assertGreater(room, 0)
+            self.assertLess(room, HOST["WIRE_LIMIT"])
+            journal.append(padded, b"b" * room)
+            self.assertEqual(journal.begin({"kind": "intent"}), 0)
+            journal.append(padded)
+            self.assertEqual(self.path.stat().st_size, HOST["BATCH_BYTES"])
+            with self.assertRaisesRegex(ValueError, "journal-byte-budget"):
+                journal.append({"kind": "extra"})
+            self.assertEqual(journal.size, self.path.stat().st_size)
 
 
 @unittest.skipUnless(os.name == "posix", "requires selectable POSIX pipes")
