@@ -34,7 +34,7 @@
 
 实际离线链现已定位：原 Id 为多平台 index，arm64/v8 manifest 为 `d858bb5442632a31bd4bca6c5e601dbe6b536fd7942092ea6a08a0a95805693c`，config 为 `1087dfd14fa77fe3bd102f39d42ee9c7e183876bd1a65f38fe2c18198ae976b4`；[实际检查](../records/cvc5-control-plane-2026-11-01/image-offline-inspection.json)保留其余摘要、两份执行文件、初始 PATH 和库依赖。固定上游 rootfs 与镜像的相对树一致，但没有验证发布者签名或完整构建认证，不从数据核对直接转为 accepted。
 
-采集正文现置 `scripts/cvc5-build-support/inspect_linux_host.sh`，L1 仅静态审阅及合成过滤测试，未执行；实际 applet 行为仍待核定。Mac 端已有[离线回执判定](../../scripts/cvc5-build-support/inspect_linux_host.py)，使用 Python 标准库。固定创建参数、配置读回和临时 Unix socket 上的有界 CLI 捕获已接入该入口。L2 有界 pipe / 固定环境 / 报告 / 最终退出已有源码；执行前仍须目标验收，再接精确 CID 与失败留存。脚本、镜像、CLI 身份和完整参数全部绑定后再请求一次执行授权，不发含占位 digest 的可运行命令。
+采集正文现置 `scripts/cvc5-build-support/inspect_linux_host.sh`，L1 仅静态审阅及合成过滤测试，未执行；实际 applet 行为仍待核定。Mac 端已有[离线回执判定](../../scripts/cvc5-build-support/inspect_linux_host.py)，使用 Python 标准库。固定创建参数、配置读回和有界 CLI 捕获已接入该入口，单批请求编排已在临时 Unix socket 上重放。L2 有界 pipe / 固定环境 / 报告 / 最终退出已有源码；执行前仍须目标验收，再接精确 CID 与失败留存。脚本、镜像、CLI 身份和完整参数全部绑定后再请求一次执行授权，不发含占位 digest 的可运行命令。
 
 启动器源码为 [channel_init.rs](../../crates/solver-bootstrap-linux/src/channel_init.rs)，与 [channel_entry.rs](../../crates/solver-bootstrap-linux/src/channel_entry.rs)共同实现默认关闭的专用 leaf 入口，本批仅做库内审阅与显式脚本后端测试。它接受可信调用方已经绑定的有界采集正文，固定 exec `/bin/busybox sh -c <字面正文>`，不是对外开放任意命令的入口。L2 已接通有界传输，L3 将 native 输入改为编译期捕获并拒绝 source-only v0.1；完整输入机制已有源码，但真实工具 / 安装材料、入口启动、制品 / loader 来源与许可仍未接受；不能从本机类型检查追认工具或将代码自动挂入镜像。Mac 离线判定已复用报告解码器核对本批启动器输出，真实采集与宿主清理仍待验收。
 
@@ -116,7 +116,7 @@ v6.18 与 v7.2.12 的上游源码都将 mountinfo 登记为普通用户可读。
 5. **精确移除。** 仅在该 CID / daemon / 本批 label / image 一致且已确认停止后，移除该单个容器，不带 volume 删除、不删镜像、不 prune、不批量按名称清理。移除后按 CID 读回不存在；原镜像、原输入和所有报告保留。Docker 侧 stopped / absent 只说明 runtime 观察，不能代替 A8 的 Linux 整树与回收资格。
 6. **未知残留。** daemon 请求无响应、身份不一致、CID 未留全、退出或移除未确认时，记录现存精确身份 / 最后观察和未知项，封锁下一次创建；不 force remove、不重启 OrbStack / daemon、不删全局路径。恢复后先只读重核同一 CID，再对精确对象请求清理授权；不能杀同名替代实例。
 
-固定 CLI 的九个离线样例已核对创建、等待与移除回执。创建回执丢失时，先保留批次身份并停止新建。单项超时后继续记录该 CID 在剩余期限内的只读观察。移除后的不存在提示须在同一 daemon 上与完整 CID、包含所有状态的成功空清单对照，未收到的移除回执仍记未知。Mac 离线判定已覆盖身份变化、期限耗尽和不完整回执。已对固定创建请求和合成配置读回逐项比较。配置通过且取得同 CID 大小基线后才继续判读启动。固定 CLI 已在模拟端点按同一批次时钟捕获两路输出，分别核对 EOF、退出码与每路及跨调用的原字节上限。下一步在该端点编排单批请求，按已取得的回执决定是否可以发出下一条请求。 [离线重放与固定版本依据](../records/linux-channel-l5-runtime-2026-12-05/lifecycle.md)
+固定 CLI 的九个离线样例已核对创建、等待与移除回执。创建回执丢失时，先保留批次身份并停止新建。单项超时后继续记录该 CID 在剩余期限内的只读观察。移除后的不存在提示须在同一 daemon 上与完整 CID、包含所有状态的成功空清单对照，未收到的移除回执仍记未知。Mac 离线判定已覆盖身份变化、期限耗尽和不完整回执。已对固定创建请求和合成配置读回逐项比较。配置通过且取得同 CID 大小基线后才继续判读启动。固定 CLI 已在模拟端点按同一批次时钟捕获两路输出，分别核对 EOF、退出码与每路及跨调用的原字节上限。模拟端点已核对请求序列，覆盖创建丢失、身份变化、配置或大小异常、启动超时和移除回执丢失。当前独占范围是一个进程内的同一捕获会话。下一步在临时目录验证两个进程竞争同一批次登记，以及中断后从留存记录只读重建最后一次请求。 [离线重放与固定版本依据](../records/linux-channel-l5-runtime-2026-12-05/lifecycle.md)
 
 采集端只读输入；若实际发现对 host source 的写入、意外网络 / FD / 挂载 / 执行、异常 namespace 或超出预算，则本候选失败。用前后摘要一致不能掩盖意外写入。Linux 内核、daemon 与管理者仍属 trusted，单一 daemon 自报的 inspect / wait / remove 不是三个独立信任源。
 

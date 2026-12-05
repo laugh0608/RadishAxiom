@@ -110,6 +110,16 @@ class Lifecycle(unittest.TestCase):
             with self.assertRaises(ValueError):
                 HOST["Batch"](invalid)
 
+    def test_created_with_runtime_failure_cannot_start(self):
+        for change in ({"Error": "fixture error"}, {"ExitCode": 1}, {"OOMKilled": True}):
+            with self.subTest(change=change):
+                calls = trace()
+                calls[1] = replace(calls[1], stdout=wire_json(inspected("created", **change)))
+                result = review(calls)
+                self.assertEqual(result.issues, [("created", "unexpected-created-state"),
+                                                 ("start", "missing-prerequisite")])
+                self.assertIsNone(result.report)
+
     def test_execution_identity_and_resource_drift(self):
         for group, key, value in (
             (None, "Path", "/bin/sh"), (None, "Args", []), (None, "Platform", "darwin"),
