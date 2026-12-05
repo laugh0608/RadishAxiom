@@ -30,7 +30,7 @@
 
 ## Mac 端离线判定
 
-私有入口 `review_lifecycle` 接受预先登记的批次和串行调用记录。每条记录包含 daemon、请求目标、参数、同一批次时钟下的起止毫秒、CLI 退出码、双流原字节与捕获故障。调用方负责核实 daemon、如实记录参数和 EOF、留存原始输入。本入口只在内存中判读。创建参数与批次给定的元组逐项比较，创建配置的内容验收仍待实现。 [实现](../../../scripts/cvc5-build-support/inspect_linux_host.py)
+私有入口 `review_lifecycle` 接受预先登记的批次和串行调用记录。每条记录包含 daemon、请求目标、参数、同一批次时钟下的起止毫秒、CLI 退出码、双流原字节与捕获故障。调用方负责核实 daemon、如实记录参数和 EOF、留存原始输入。本入口只在内存中判读。创建参数按本批 run ID 和固定 L4 生成，创建回执与配置读回分别判定。 [实现](../../../scripts/cvc5-build-support/inspect_linux_host.py)
 
 | 观察 | 判定 |
 | --- | --- |
@@ -39,4 +39,17 @@
 | 移除回执和最后一次对象观察 | 只有目标已确认停止、普通单 CID 移除成功并返回完整 CID，才记为已收到移除回执。不存在提示与成功的全状态精确空清单共同形成 `not-listed`。失去移除回执仍可记该时点的清单观察 |
 | 身份漂移、输出不完整、期限耗尽 | 保留首错、后续问题及最后一次有效对象观察。使用同一单调时钟，工作在第 50 秒切换清理，整个批次到第 90 秒截止，管理调用最多 8 秒、附着采集最多 20 秒。到达截止点的答复按超时处理。离线时间检查使用调用方记录的时刻 |
 
-运行 `python3 -B scripts/test-linux-host-lifecycle.py` 可复核 14 个合成测试。另运行 `python3 -B docs/records/linux-channel-l5-runtime-2026-12-05/check-lifecycle.py`，其中新增的接入测试把固定 CLI 经临时 Unix socket 取得的七次管理调用结果交给同一入口，附着输出沿用现有合成报告帧。两组测试均未访问真实 daemon。下一步按固定创建参数和实际 inspect 的字段形状验证配置，覆盖入口、挂载、身份与资源发生漂移的情形。 [离线用例](../../../scripts/test-linux-host-lifecycle.py) · [固定 CLI 重放](check-lifecycle.py)
+运行 `python3 -B scripts/test-linux-host-lifecycle.py` 可复核生命周期和创建配置的合成测试。另运行 `python3 -B docs/records/linux-channel-l5-runtime-2026-12-05/check-lifecycle.py`，其中新增的接入测试把固定 CLI 经临时 Unix socket 取得的七次管理调用结果交给同一入口，附着输出沿用现有合成报告帧。两组测试均未访问真实 daemon。创建配置的新增验证见下节。 [离线用例](../../../scripts/test-linux-host-lifecycle.py) · [固定 CLI 重放](check-lifecycle.py)
+
+## 固定创建配置与离线读回
+
+Mac 端按一个 64 位小写十六进制 run ID 生成名称、标签和创建参数。当前实现绑定已留存的 OrbStack daemon、旧 L4 交付目录、编译输入和采集正文摘要。固定 CLI 29.8.2 向临时 Unix socket 发出请求，测试对照完整查询参数与 JSON 请求体。样例仅替换与工作区位置有关的 runtime 源路径，环境条目按字符串排序后保留全部元素。inspect 成功响应由测试构造。 [配置实现](../../../scripts/cvc5-build-support/linux_host_config.py) · [创建请求样例](create-request.fixture.json) · [固定 CLI 重放](check-lifecycle.py)
+
+| 创建后核对 | 通过条件 |
+| --- | --- |
+| 镜像、入口与身份 | 创建使用本地索引摘要并禁止 pull，指定 `linux/arm64/v8`。按完整 CID 核对 `Image` 与 `Config.Image`，另核对 `ImageManifestDescriptor` 中的平台 manifest、类型、长度和平台。启动路径、参数、标签、工作目录及 UID/GID 与本批一致 |
+| 初始环境 | 对 PATH、LANG、LC_ALL、TZ 逐项核值，另须有一条不含等号的 `HOSTNAME`。固定 Engine 在 Linux 上会先加入 PATH 和 HOSTNAME，再合并容器环境。裸键指示移除默认值。隔离 CLI 的合成反例加入 `HOSTNAME=l5-host-fixture` 后，实际请求体带上该值，配置读回被拒绝。真实捕获端须在启动 CLI 前构造固定环境。 [默认环境](https://github.com/moby/moby/blob/8af9fe3a36bab3e039862a2ab1cef1880c9b4d03/daemon/container/container.go#L802) · [环境合并规则](https://github.com/moby/moby/blob/8af9fe3a36bab3e039862a2ab1cef1880c9b4d03/daemon/container/env.go#L8) |
+| 挂载与隔离 | `HostConfig.Mounts` 和解析后的 `Mounts` 各恰有五个不同目的地。两处的源、目的、只读和传播属性须一致。请求层还须记录 cgroup 目录强制递归只读，三个 proc 文件及单文件 runtime 目录禁止递归。另核对只读 rootfs、无网络及宿主 PID/UTS 共享、无附加组与设备、丢弃全部 capability、禁止提权，以及默认屏蔽和只读路径。具体实例的权限和挂载来源仍待观察 |
+| 资源、日志与清理 | 核对 128 MiB 内存、内存加 swap 总额 128 MiB、0.5 CPU、16 PID、64 个 FD，固定日志、重启与移除策略。通过配置比对后另外读取同次 `inspect --size` 的 `SizeRw` 与 `SizeRootFs`。固定镜像有非空父层，总值为零或小于可写层时停止。配置漂移或大小基线不明均封锁启动判定，已核实身份且确认停止的对象仍可判读精确清理回执 |
+
+该 containerd 后端以索引摘要登记镜像 ID，另保存选中的平台 manifest 描述符。两处均已对回固定材料。源码与模拟端点覆盖配置层，实际 OCI 进程环境、资源强制、挂载及宿主独占仍待实例验收。下一步是在同一模拟端点接入有界 CLI 捕获，验证清空继承环境、超时、EOF 与双流截断。 [Engine 镜像选择](https://github.com/moby/moby/blob/8af9fe3a36bab3e039862a2ab1cef1880c9b4d03/daemon/containerd/image.go#L39) · [镜像离线材料](../cvc5-control-plane-2026-11-01/image-offline-inspection.json) · [存储计量与停止条件](storage-accounting.md)

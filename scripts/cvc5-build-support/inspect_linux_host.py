@@ -6,21 +6,13 @@ import re
 import runpy
 
 REPORT = runpy.run_path(str(Path(__file__).with_name("channel_report.py")))
+PROFILE = runpy.run_path(str(Path(__file__).with_name("linux_host_config.py")))
+Batch = PROFILE["Batch"]
 STEPS = ("create", "lookup", "created", "start", "kill", "wait", "stopped",
          "remove", "inspect-removed", "list-removed")
 CID = re.compile(rb"[0-9a-f]{64}\n")
 WIRE_LIMIT = REPORT["BUDGETS"]["wire_bytes"]
 STDERR_LIMIT = REPORT["BUDGETS"]["stderr_bytes"]
-
-
-@dataclass(frozen=True)
-class Batch:
-    daemon: str
-    name: str
-    image: str
-    label_key: str
-    report_binding: dict
-    create_args: tuple[str, ...]   # Pre-registered argv; profile validation belongs to the preparation step.
 
 
 @dataclass(frozen=True)
@@ -50,6 +42,8 @@ class Review:
     wait_code: int | None = None
     exit_code: int | None = None       # Requires matching wait and inspected exit.
     created_seen: bool = False
+    configuration_checked: bool = False
+    size_baseline: tuple[int, int] | None = None  # SizeRw and SizeRootFs after configuration readback.
     stopped_state: dict | None = None
     kill_ack: bool | None = None
     not_found_hint: bool = False
@@ -65,7 +59,9 @@ class Review:
 
 
 def management_args(step, target):
-    if step in ("lookup", "created", "stopped", "inspect-removed"):
+    if step == "created":
+        return ("inspect", "--size", "--format", "{{json .}}", target)
+    if step in ("lookup", "stopped", "inspect-removed"):
         return ("inspect", "--format", "{{json .}}", target)
     if step == "list-removed":
         return ("ls", "--all", "--no-trunc", "--filter", "id=" + target, "--format", "{{.ID}}")
@@ -105,7 +101,7 @@ def snapshot(raw, batch, cid):
                 or any(type(state[k]) is not bool for k in ("Running", "Paused", "Restarting", "Dead", "OOMKilled"))
                 or type(state["Pid"]) is not int or type(state["ExitCode"]) is not int):
             raise InvalidSnapshot("inspect-state")
-        return actual, state
+        return item
     except InvalidSnapshot:
         raise
     except (TypeError, KeyError, ValueError, RecursionError) as exc:
@@ -145,15 +141,19 @@ def record_reply(result, batch, call):
             raise ValueError("invalid-create-cid")
         result.cid = call.stdout[:-1].decode("ascii")
     elif op in ("lookup", "created", "stopped", "inspect-removed"):
-        actual, state = snapshot(call.stdout, batch, result.cid)
+        item = snapshot(call.stdout, batch, result.cid)
+        state = item["State"]
         if op == "lookup":
-            result.candidate_cid = actual
+            result.candidate_cid = item["Id"]
             return
         result.observe(call, "present", state["Status"])
         if op == "created":
             result.created_seen = state["Status"] == "created" and inactive(state)
             if not result.created_seen:
                 raise ValueError("expected-created")
+            PROFILE["check_created"](item, batch)
+            result.configuration_checked = True
+            result.size_baseline = PROFILE["size_baseline"](item)
         elif op == "stopped":
             expected_status = ("created", "exited") if "start" in result.reviewed_steps else ("created",)
             if state["Status"] not in expected_status or not inactive(state):
@@ -192,11 +192,9 @@ def record_reply(result, batch, call):
 
 def review_lifecycle(batch, calls, *, elapsed_ms):
     """Review ordered, serialized calls; the caller retains original captures."""
-    REPORT["binding"](batch.report_binding)
-    if not (all(isinstance(s, str) and s for s in (batch.daemon, batch.name, batch.label_key, batch.image))
-            and re.fullmatch("sha256:[0-9a-f]{64}", batch.image)
-            and isinstance(batch.create_args, tuple) and batch.create_args[:1] == ("create",)):
+    if type(batch) is not Batch:
         raise ValueError("invalid-batch")
+    REPORT["binding"](batch.report_binding)
     if type(elapsed_ms) is not int or elapsed_ms < 0:
         raise ValueError("invalid-elapsed-time")
 
@@ -228,7 +226,7 @@ def review_lifecycle(batch, calls, *, elapsed_ms):
             result.view = "unknown"
             break
         if (op == "lookup" and ("create" not in result.reviewed_steps or result.cid is not None)
-                or op == "start" and not result.created_seen
+                or op == "start" and (not result.configuration_checked or result.size_baseline is None)
                 or op in ("kill", "wait") and "start" not in result.reviewed_steps
                 or op == "remove" and result.stopped_state is None
                 or op in ("inspect-removed", "list-removed") and "remove" not in result.reviewed_steps):

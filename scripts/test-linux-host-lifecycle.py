@@ -8,21 +8,47 @@ import unittest
 SCRIPTS = Path(__file__).resolve().parent
 HOST = runpy.run_path(str(SCRIPTS / "cvc5-build-support/inspect_linux_host.py"))
 FRAMES = runpy.run_path(str(SCRIPTS / "test-linux-channel.py"))
-IMAGE = "sha256:" + "b" * 64
-CREATE_ARGS = ("create", "--pull=never", "--name", "l5-fixture", "--label", "batch=" + FRAMES["B"]["run_id"],
-               IMAGE, "/fixture")
-BATCH = HOST["Batch"]("fixture-daemon", "l5-fixture", IMAGE, "batch", FRAMES["B"], CREATE_ARGS)
+PROFILE = HOST["PROFILE"]
+BATCH = HOST["Batch"](FRAMES["B"]["run_id"])
+CREATE_ARGS = BATCH.create_args
+RECORDS = SCRIPTS.parent / "docs/records/linux-channel-l5-runtime-2026-12-05"
 CID = "a" * 64
 ACK = (CID + "\n").encode()
 MISSING = f"Error response from daemon: No such container: {CID}\n".encode()
 
 
+def create_request():
+    saved = json.loads((RECORDS / "create-request.fixture.json").read_bytes())
+    for mount in saved["body"]["HostConfig"]["Mounts"]:
+        if mount["Source"] == "<L4 runtime directory>":
+            mount["Source"] = PROFILE["RUNTIME"]
+    return saved
+
+
 def inspected(status, **state):
+    config = create_request()["body"]
+    host = config.pop("HostConfig")
+    config.pop("NetworkingConfig")
+    config["Hostname"] = CID[:12]
+    host["MaskedPaths"] = sorted(PROFILE["MASKED"])
+    host["ReadonlyPaths"] = sorted(PROFILE["READONLY"])
+    mounts = [dict(Type="bind", Source=m["Source"], Destination=m["Target"], Mode="", RW=False,
+                   Propagation="rprivate") for m in host["Mounts"]]
     return {"Id": CID, "Name": "/" + BATCH.name, "Image": BATCH.image,
-            "Config": {"Labels": {BATCH.label_key: BATCH.report_binding["run_id"]}},
-            "State": dict({"Status": status, "Running": False, "Paused": False,
-                           "Restarting": False, "Dead": False, "Pid": 0, "ExitCode": 0,
-                           "OOMKilled": False, "Error": ""}, **state)}
+            "Path": config["Entrypoint"][0], "Args": config["Cmd"], "Platform": "linux", "RestartCount": 0,
+            "ImageManifestDescriptor": {"digest": PROFILE["MANIFEST"], "size": 1025, "mediaType": "application/vnd.oci.image.manifest.v1+json",
+                                        "platform": {"os": "linux", "architecture": "arm64", "variant": "v8"}},
+            "Config": config, "HostConfig": host, "Mounts": mounts, "NetworkSettings": {"Ports": {}, "Networks": {}},
+            "SizeRw": 4096, "SizeRootFs": 16384,
+            "State": dict({"Status": status, "Running": False, "Paused": False, "Restarting": False,
+                           "Dead": False, "Pid": 0, "ExitCode": 0, "OOMKilled": False, "Error": ""}, **state)}
+
+
+def report_stream():
+    start, final = FRAMES["fixture"]()
+    start["binding"] = final["binding"] = BATCH.report_binding
+    frame, canonical = FRAMES["frame"], FRAMES["canonical"]
+    return frame(0, 1, 0, canonical(start)) + frame(1, 2, 1, b"abc") + frame(2, 3, 0, canonical(final))
 
 
 def wire_json(item):
@@ -37,7 +63,7 @@ def call(op, ms, stdout=b"", **changes):
 
 def trace():
     return [call("create", 0, ACK), call("created", 20, wire_json(inspected("created"))),
-            call("start", 40, FRAMES["wire"]()), call("wait", 80, b"0\n"),
+            call("start", 40, report_stream()), call("wait", 80, b"0\n"),
             call("stopped", 100, wire_json(inspected("exited"))), call("remove", 120, ACK),
             call("inspect-removed", 140, b"\n", returncode=1, stderr=MISSING),
             call("list-removed", 160)]
@@ -53,9 +79,116 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(r.issues, [])
         self.assertEqual((r.cid, r.wait_code, r.exit_code, r.remove_ack, r.view),
                          (CID, 0, 0, True, "not-listed"))
+        self.assertEqual(r.size_baseline, (4096, 16384))
         self.assertTrue(r.report["collection_succeeded"])
         self.assertFalse(r.report["runtime_exit_confirmed"])
         self.assertEqual(r.report["qualification"], "not-established")
+
+    def assert_config_refused(self, item):
+        calls = trace()
+        calls[1] = replace(calls[1], stdout=wire_json(item))
+        r = review(calls)
+        self.assertTrue(r.created_seen)
+        self.assertFalse(r.configuration_checked)
+        self.assertIsNone(r.size_baseline)
+        self.assertEqual(r.issues[0][0], "created")
+        self.assertEqual(r.issues[-1], ("start", "missing-prerequisite"))
+        self.assertIsNone(r.report)
+
+    def test_creation_uses_only_registered_run_id(self):
+        second = HOST["Batch"]("c" * 64)
+        self.assertNotEqual(second.name, BATCH.name)
+        self.assertEqual(second.create_args[-4:], ("--entrypoint=/mnt/axiom-linux-channel-init",
+                                                  BATCH.image, "--run-id", second.run_id))
+        self.assertEqual(BATCH.report_binding["collector_digest"],
+                         "sha256:e1f884bc7762c5cd64a456b93785860810cd16ba21bb1a67a9bb5607a71f54ae")
+        for invalid in ("x" * 64, BATCH.run_id + "\n", None):
+            with self.assertRaises(ValueError):
+                HOST["Batch"](invalid)
+
+    def test_execution_identity_and_resource_drift(self):
+        for group, key, value in (
+            (None, "Path", "/bin/sh"), (None, "Args", []), (None, "Platform", "darwin"),
+            ("ImageManifestDescriptor", "digest", BATCH.image), ("ImageManifestDescriptor", "size", 1),
+            ("ImageManifestDescriptor", "platform", {"os": "linux", "architecture": "arm64"}),
+            ("Config", "Entrypoint", ["/bin/sh"]), ("Config", "Cmd", []),
+            ("Config", "Hostname", "other"), ("Config", "User", "0"), ("Config", "WorkingDir", "/mnt"), ("Config", "Tty", True),
+            ("Config", "OpenStdin", True), ("Config", "Image", "alpine:3.23.5"),
+            ("Config", "Healthcheck", {"Test": ["CMD", "true"]}), ("Config", "Volumes", {"/extra": {}}),
+            ("HostConfig", "Privileged", True), ("HostConfig", "GroupAdd", ["0"]), ("HostConfig", "CapDrop", []),
+            ("HostConfig", "CapAdd", ["CHOWN"]), ("HostConfig", "SecurityOpt", []), ("HostConfig", "Init", True),
+            ("HostConfig", "NetworkMode", "bridge"), ("HostConfig", "IpcMode", "host"),
+            ("HostConfig", "PidMode", "host"), ("HostConfig", "UTSMode", "host"), ("HostConfig", "UsernsMode", "host"),
+            ("HostConfig", "CgroupnsMode", "private"), ("HostConfig", "Runtime", "other"),
+            ("HostConfig", "LogConfig", {"Type": "json-file", "Config": {}}), ("HostConfig", "AutoRemove", True),
+            ("HostConfig", "RestartPolicy", {"Name": "always", "MaximumRetryCount": 0}),
+            ("HostConfig", "ReadonlyRootfs", False), ("HostConfig", "PidsLimit", True),
+            ("HostConfig", "Memory", 0), ("HostConfig", "MemorySwap", -1), ("HostConfig", "NanoCpus", 0),
+            ("HostConfig", "Ulimits", [{"Name": "nofile", "Hard": 64, "Soft": 128}]),
+            ("HostConfig", "Tmpfs", {"/extra": ""}), ("HostConfig", "Binds", ["/unexpected:/mnt"]),
+            ("HostConfig", "Devices", [{}]), ("HostConfig", "MaskedPaths", []),
+            ("HostConfig", "ReadonlyPaths", []), ("NetworkSettings", "Networks", {"bridge": {}}),
+        ):
+            with self.subTest(group=group, key=key):
+                item = inspected("created")
+                (item if group is None else item[group])[key] = value
+                self.assert_config_refused(item)
+
+    def test_environ_is_order_independent_and_requires_hostname_unset(self):
+        item = inspected("created")
+        env = item["Config"]["Env"]
+        env.reverse()
+        HOST["PROFILE"]["check_created"](item, BATCH)
+        for replacement in (env + ["LANG=C"], env + ["OTHER=value"], [v for v in env if v != "HOSTNAME"],
+                            ["HOSTNAME=l5-fixture" if v == "HOSTNAME" else v for v in env]):
+            item["Config"]["Env"] = replacement
+            self.assert_config_refused(item)
+
+    def test_requested_and_resolved_mounts(self):
+        for layer, key, value in (("requested", "Source", "/other"), ("requested", "ReadOnly", 1),
+                                  ("requested", "BindOptions", {"Propagation": "rprivate"}),
+                                  ("requested", "VolumeOptions", {}), ("resolved", "Destination", "/other"),
+                                  ("resolved", "Source", "/other"), ("resolved", "RW", True),
+                                  ("resolved", "Propagation", "shared")):
+            item = inspected("created")
+            rows = item["HostConfig"]["Mounts"] if layer == "requested" else item["Mounts"]
+            rows[-1][key] = value
+            self.assert_config_refused(item)
+        for scope in ("HostConfig", None):
+            item = inspected("created")
+            rows = (item[scope] if scope else item)["Mounts"]
+            rows[0] = rows[-1]
+            self.assert_config_refused(item)
+        item = inspected("created")
+        item["Mounts"].reverse()
+        item["HostConfig"]["Mounts"].reverse()
+        PROFILE["check_created"](item, BATCH)
+
+    def test_missing_config_blocks_start_and_preserves_cleanup(self):
+        calls = trace()
+        item = inspected("created")
+        del item["HostConfig"]["MemorySwap"]
+        self.assert_config_refused(item)
+        calls[1] = replace(calls[1], stdout=wire_json(item))
+        calls[4] = replace(calls[4], stdout=wire_json(inspected("created")))
+        r = review(calls[:2] + calls[4:])
+        self.assertTrue(r.remove_ack)
+        self.assertEqual(r.view, "not-listed")
+        self.assertEqual(r.issues, [("created", "created-config:HostConfig.MemorySwap:missing")])
+
+    def test_size_baseline_is_independent_of_config(self):
+        for bad in ({"SizeRw": False}, {"SizeRootFs": -1}, {"SizeRootFs": 0, "SizeRw": 0},
+                    {"SizeRw": 100, "SizeRootFs": 50}, {"SizeRw": None}):
+            calls = trace()
+            item = inspected("created")
+            item.update(bad)
+            if item["SizeRw"] is None:
+                del item["SizeRw"]
+            calls[1] = replace(calls[1], stdout=wire_json(item))
+            r = review(calls)
+            self.assertTrue(r.configuration_checked)
+            self.assertIsNone(r.size_baseline)
+            self.assertEqual(r.issues[-1], ("start", "missing-prerequisite"))
 
     def test_lost_create_and_read_by_name(self):
         calls = [call("create", 0, ACK, problem="lost-response"),
@@ -81,7 +214,7 @@ class Lifecycle(unittest.TestCase):
 
     def test_changed_identity_does_not_replace_the_last_observation(self):
         for key, value in (("Id", "c" * 64), ("Image", "sha256:" + "d" * 64),
-                           ("Config", {"Labels": {"batch": "other"}}), ("Name", "/replacement")):
+                           ("Config", {"Labels": {BATCH.label_key: "other"}}), ("Name", "/replacement")):
             calls = trace()
             body = inspected("exited")
             body[key] = value

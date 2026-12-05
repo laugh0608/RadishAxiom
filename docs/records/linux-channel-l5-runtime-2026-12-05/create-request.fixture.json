@@ -1,0 +1,186 @@
+{
+  "query": {
+    "name": [
+      "axiom-l5-0101010101010101010101010101010101010101010101010101010101010101"
+    ],
+    "platform": [
+      "linux/arm64/v8"
+    ]
+  },
+  "body": {
+    "Hostname": "",
+    "Domainname": "",
+    "User": "65532:65532",
+    "AttachStdin": false,
+    "AttachStdout": true,
+    "AttachStderr": true,
+    "Tty": false,
+    "OpenStdin": false,
+    "StdinOnce": false,
+    "Env": [
+      "HOSTNAME",
+      "LANG=C",
+      "LC_ALL=C",
+      "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+      "TZ=UTC"
+    ],
+    "Cmd": [
+      "--run-id",
+      "0101010101010101010101010101010101010101010101010101010101010101"
+    ],
+    "Healthcheck": {
+      "Test": [
+        "NONE"
+      ]
+    },
+    "Image": "sha256:fd791d74b68913cbb027c6546007b3f0d3bc45125f797758156952bc2d6daf40",
+    "Volumes": {},
+    "WorkingDir": "/",
+    "Entrypoint": [
+      "/mnt/axiom-linux-channel-init"
+    ],
+    "Labels": {
+      "org.radishaxiom.l5.run-id": "0101010101010101010101010101010101010101010101010101010101010101"
+    },
+    "HostConfig": {
+      "Binds": null,
+      "ContainerIDFile": "",
+      "LogConfig": {
+        "Type": "none",
+        "Config": {}
+      },
+      "NetworkMode": "none",
+      "PortBindings": {},
+      "RestartPolicy": {
+        "Name": "no",
+        "MaximumRetryCount": 0
+      },
+      "AutoRemove": false,
+      "VolumeDriver": "",
+      "VolumesFrom": null,
+      "ConsoleSize": [
+        0,
+        0
+      ],
+      "CapAdd": null,
+      "CapDrop": [
+        "ALL"
+      ],
+      "CgroupnsMode": "host",
+      "Dns": null,
+      "DnsOptions": [],
+      "DnsSearch": [],
+      "ExtraHosts": null,
+      "GroupAdd": null,
+      "IpcMode": "none",
+      "Cgroup": "",
+      "Links": null,
+      "OomScoreAdj": 0,
+      "PidMode": "",
+      "Privileged": false,
+      "PublishAllPorts": false,
+      "ReadonlyRootfs": true,
+      "SecurityOpt": [
+        "no-new-privileges=true"
+      ],
+      "UTSMode": "",
+      "UsernsMode": "",
+      "ShmSize": 0,
+      "Runtime": "runc",
+      "Isolation": "",
+      "CpuShares": 0,
+      "Memory": 134217728,
+      "NanoCpus": 500000000,
+      "CgroupParent": "",
+      "BlkioWeight": 0,
+      "BlkioWeightDevice": [],
+      "BlkioDeviceReadBps": [],
+      "BlkioDeviceWriteBps": [],
+      "BlkioDeviceReadIOps": [],
+      "BlkioDeviceWriteIOps": [],
+      "CpuPeriod": 0,
+      "CpuQuota": 0,
+      "CpuRealtimePeriod": 0,
+      "CpuRealtimeRuntime": 0,
+      "CpusetCpus": "",
+      "CpusetMems": "",
+      "Devices": [],
+      "DeviceCgroupRules": null,
+      "DeviceRequests": null,
+      "MemoryReservation": 0,
+      "MemorySwap": 134217728,
+      "MemorySwappiness": -1,
+      "OomKillDisable": false,
+      "PidsLimit": 16,
+      "Ulimits": [
+        {
+          "Name": "nofile",
+          "Hard": 64,
+          "Soft": 64
+        }
+      ],
+      "CpuCount": 0,
+      "CpuPercent": 0,
+      "IOMaximumIOps": 0,
+      "IOMaximumBandwidth": 0,
+      "Mounts": [
+        {
+          "Type": "bind",
+          "Source": "/proc/sys/kernel/random/boot_id",
+          "Target": "/host-observe/boot-id",
+          "ReadOnly": true,
+          "BindOptions": {
+            "Propagation": "rprivate",
+            "NonRecursive": true
+          }
+        },
+        {
+          "Type": "bind",
+          "Source": "/proc/filesystems",
+          "Target": "/host-observe/filesystems",
+          "ReadOnly": true,
+          "BindOptions": {
+            "Propagation": "rprivate",
+            "NonRecursive": true
+          }
+        },
+        {
+          "Type": "bind",
+          "Source": "/proc/1/mountinfo",
+          "Target": "/host-observe/init-mountinfo",
+          "ReadOnly": true,
+          "BindOptions": {
+            "Propagation": "rprivate",
+            "NonRecursive": true
+          }
+        },
+        {
+          "Type": "bind",
+          "Source": "/sys/fs/cgroup",
+          "Target": "/host-observe/cgroup",
+          "ReadOnly": true,
+          "BindOptions": {
+            "Propagation": "rprivate",
+            "ReadOnlyForceRecursive": true
+          }
+        },
+        {
+          "Type": "bind",
+          "Source": "<L4 runtime directory>",
+          "Target": "/mnt",
+          "ReadOnly": true,
+          "BindOptions": {
+            "Propagation": "rprivate",
+            "NonRecursive": true
+          }
+        }
+      ],
+      "MaskedPaths": null,
+      "ReadonlyPaths": null,
+      "Init": false
+    },
+    "NetworkingConfig": {
+      "EndpointsConfig": {}
+    }
+  }
+}

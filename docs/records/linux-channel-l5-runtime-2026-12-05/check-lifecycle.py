@@ -191,6 +191,24 @@ class LifecycleReplay(unittest.TestCase):
     def test_remove_ack_then_absent(self):
         self.removal(False, 404)
 
+    def test_inherited_hostname_prevents_config_acceptance(self):
+        scripts = Path(__file__).resolve().parents[3] / "scripts"
+        fixtures = runpy.run_path(str(scripts / "test-linux-host-lifecycle.py"))
+        self.env["HOSTNAME"] = "l5-host-fixture"
+        self.server.replies.append((201, {"Id": CID, "Warnings": []}))
+        cli = self.run_cli(*fixtures["BATCH"].create_args)
+        self.assertEqual(cli.returncode, 0)
+        env = json.loads(self.server.requests[0][3])["Env"]
+        self.assertIn("HOSTNAME=l5-host-fixture", env)
+        item = fixtures["inspected"]("created")
+        item["Config"]["Env"] = env
+        calls = fixtures["trace"]()
+        calls[1] = replace(calls[1], stdout=fixtures["wire_json"](item))
+        result = fixtures["review"](calls)
+        self.assertFalse(result.configuration_checked)
+        self.assertEqual(result.issues[0], ("created", "created-config:Config.Env"))
+        self.check_requests(("POST", CONTAINERS + "/create"))
+
     def test_cli_captures_feed_mac_review(self):
         scripts = Path(__file__).resolve().parents[3] / "scripts"
         fixtures = runpy.run_path(str(scripts / "test-linux-host-lifecycle.py"))
@@ -209,6 +227,16 @@ class LifecycleReplay(unittest.TestCase):
                                    returncode=cli.returncode)
         result = fixtures["review"](calls)
         self.assertEqual(result.issues, [])
+        expected = fixtures["create_request"]()
+        create, created_read = self.server.requests[:2]
+        self.assertEqual(create[2], expected["query"])
+        actual = json.loads(create[3])
+        # The pinned CLI rebuilds Env from a Go map. Keep duplicates observable.
+        actual["Env"].sort()
+        expected["body"]["Env"].sort()
+        self.assertEqual(actual, expected["body"])
+        self.assertEqual(created_read[2].get("size"), ["1"])
+        self.assertEqual(result.size_baseline, (4096, 16384))
         self.assertEqual((result.exit_code, result.remove_ack, result.view), (0, True, "not-listed"))
         self.check_requests(("POST", CONTAINERS + "/create"), ("GET", f"{CONTAINERS}/{CID}/json"),
                             ("POST", f"{CONTAINERS}/{CID}/wait"), ("GET", f"{CONTAINERS}/{CID}/json"),
