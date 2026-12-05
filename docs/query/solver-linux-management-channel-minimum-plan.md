@@ -118,7 +118,7 @@
 
 ## 验收出口与下一步
 
-12 月 5 日离线复核后，L5 暂缓创建和启动。已核对 Docker 发布登记、平台摘要与构建输入，Alpine 原始 minirootfs 验签通过。OCI 签署身份仍待确认，包来源与许可已按 10 份配方列出缺项。宿主的实际 proc / seccomp / bind 观察、独占条件与单 CID 清理见[本次决定](../records/2026-12-05-linux-channel-l5-execution-review.md)。G0 专用宿主已单独完成计时诊断，当前逐块耗尽路径暂停。 [发布者与包来源复核](../records/2026-12-05-linux-channel-l5-source-review.md) · [G0 停止决定](../records/2026-12-03-ax-b01-g0-block-timing-review.md#停止决定与留存)
+12 月 5 日离线复核后，L5 暂缓创建和启动。已核对 Docker 发布登记、平台摘要与构建输入，Alpine 原始 minirootfs 验签通过。BusyBox 与 musl 加载器已对回 Alpine 签名包，两份配方列出的 61 个补丁均已核对。OCI 签署身份仍待确认，所有者已就本机一次只读诊断选择“保留待接受”。宿主的实际 proc / seccomp / bind 观察、独占条件与单 CID 清理见[本次决定](../records/2026-12-05-linux-channel-l5-execution-review.md)。G0 专用宿主已单独完成计时诊断，当前逐块耗尽路径暂停。 [执行文件与镜像信任范围](../records/linux-channel-l5-runtime-2026-12-05/README.md) · [发布者与包来源复核](../records/2026-12-05-linux-channel-l5-source-review.md) · [G0 停止决定](../records/2026-12-03-ax-b01-g0-block-timing-review.md#停止决定与留存)
 
 真实执行如果另获授权，必须分别报告：创建 / 配置读回是否一致；采集是否真实完整；宿主 / namespace 来源是否可定位；资源 / 退出 / Docker 清理各自观察与缺失。身份 / 数据矛盾为失败，缺失为未取得，不合成为资格 success。只能用结果决定同宿主后续具体根 / quota / 控制权限的可行性，不能把本次读回写成 A3 / A4 / A7 / A8 或 C1 / E0 / E4 通过。
 

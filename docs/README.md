@@ -159,7 +159,7 @@ ADR 定义决策和重评条件，不表示相关生产能力已完成；实现�
 | 2026-12-03 G0 首案新样盘与实际启动包 | [单次制备、启动包、制品交付和初始样盘发布](records/2026-12-03-ax-b01-g0-block-01-prepare.md) · [制备回执](records/2026-12-03-ax-b01-g0-block-01-prepare-receipt.json) · [制品交付回执](records/2026-12-03-ax-b01-g0-block-01-delivery.txt) · [样盘复制回执](records/2026-12-03-ax-b01-g0-block-01-initial-copy.json) |
 | 2026-12-03 G0 首案单次块耗尽写入 | [工作进程期限失败与保留现场](records/2026-12-03-ax-b01-g0-block-01-write.md) · [写入回执](records/2026-12-03-ax-b01-g0-block-01-write-receipt.json) |
 | 2026-12-03 G0 块耗尽首案期限复核 | [隔离探针、样盘制备、诊断交付与计时结果](records/2026-12-03-ax-b01-g0-block-timing-review.md) · [诊断制备交付回执](records/2026-12-03-ax-b01-g0-block-timing-01-prepare-delivery.txt) · [诊断样盘制备回执](records/2026-12-03-ax-b01-g0-block-timing-01-prepare-receipt.json) · [四件诊断制品交付回执](records/2026-12-03-ax-b01-g0-block-timing-01-delivery.txt) · [12 月 5 日初始样盘复制回执](records/2026-12-05-ax-b01-g0-block-timing-01-initial-copy.json) · [单次计时 VM 原始回执](records/2026-12-05-ax-b01-g0-block-timing-01-write-receipt.json) |
-| 2026-12-05 L5 单次诊断运行前决定与来源复核 | [固定镜像与宿主执行条件](records/2026-12-05-linux-channel-l5-execution-review.md) · [发布登记、源归档验签及包来源缺项](records/2026-12-05-linux-channel-l5-source-review.md) |
+| 2026-12-05 L5 单次诊断运行前决定与来源复核 | [固定镜像与宿主执行条件](records/2026-12-05-linux-channel-l5-execution-review.md) · [发布登记、源归档验签及包来源缺项](records/2026-12-05-linux-channel-l5-source-review.md) · [BusyBox 与 musl 执行文件、补丁及镜像输入决定](records/linux-channel-l5-runtime-2026-12-05/README.md) |
 | Rust Linux 与静态目标输入 | [签名 / 归档盘点、安装候选与 kernel 许可审阅](records/rust-linux-input-review/README.md) |
 | 2026-10-17 日终回顾 | [紧凑查询、监督组件与 C0 全天提交、代码 / 文档复核及接续事项](records/2026-10-17-closeout.md) |
 | 2026-10-08 日终回顾 | [P3-B–F 全天提交、代码与文档核对及明日交接](records/2026-10-08-closeout.md) |
