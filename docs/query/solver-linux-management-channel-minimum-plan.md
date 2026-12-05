@@ -70,7 +70,7 @@
 
 内核 [proc 文档](https://www.kernel.org/doc/html/latest/filesystems/proc.html)明确区分自身与其他进程信息的权限要求。执行前须沿目标内核 / runtime 的固定路径核清这一单文件绑定的实际读取条件；目前未取得该依据，不能以文件 mode 或 bind 成功假定可读，也不安排一次预期会失败的试跑。若必需更改 UID / capability 或导入新的宿主采集服务，结束本候选的实施准备，另作精确权限 / 信任范围决定，不能在一次授权内自动提权。
 
-v6.18 与 v7.2.12 的上游源码都将 mountinfo 登记为普通用户可读。打开操作选取目标任务的挂载命名空间和根目录，进程目录的 hidepid 检查发生在路径查找阶段。12 月 5 日已对照上游 v7.2.12、daemon 版本和本机签名内核资源。精确供应商源码、实际 bind 来源、UID 65532 的读取结果，以及启动器所需 `/proc/self/task/1/children` 的可用性仍待核对。 [四个绑定源和启动器的前置读取](../records/linux-channel-l5-runtime-2026-12-05/host-mounts.md#四个绑定源和启动器的前置读取)
+v6.18 与 v7.2.12 的上游源码都将 mountinfo 登记为普通用户可读。打开操作选取目标任务的挂载命名空间和根目录，进程目录的 hidepid 检查发生在路径查找阶段。12 月 5 日已对照上游 v7.2.12、daemon 版本和本机签名内核资源。供应商签名内核的线程目录确有 `children`，文件权限为 `0444`。精确供应商源码、同一实例的 bind 来源及 UID 65532 对各文件的实际读取结果仍待核对。 [四个绑定源和启动器的前置读取](../records/linux-channel-l5-runtime-2026-12-05/host-mounts.md#四个绑定源和启动器的前置读取) · [线程目录登记](../records/linux-channel-l5-runtime-2026-12-05/host-mounts.md#线程目录中的-children)
 
 本步不挂 `/var/lib/docker` / 任意现有卷来猜测存储根，也不调用 quota 设置或挂载操作。它只能提供文件系统 / cgroup 拓扑线索；实际候选根的 statfs / hard quota / 防写及独立控制授权仍须在对象明确后收口。
 

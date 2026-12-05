@@ -15,7 +15,26 @@ Linux v7.2.12 在非根 cgroup 的 `memory.events` 中列出 `sock_throttled`，
 
 本机 OrbStack 2.2.5（21124）的应用签名通过 `codesign --verify --strict`。其中 arm64 内核资源共 32,700,424 字节，SHA-256 为 `e81637c1d33b70a6fb058daff73dbe1d3220e28cc17551ead0bca2da7febfa89`，与签名资源清单一致。资源中有 daemon 自报的版本串和一处以 NUL 结束的 `sock_throttled %lu\n` 格式串。公开供应商仓库按该版本后缀查询提交返回 HTTP 422，本批采用上游 v7.2.12 作源码参照。运行中内核的字节身份及实例的实际输出仍待确认。 [供应商提交查询](https://api.github.com/repos/orbstack/linux-macvirt/commits/becdd6130068) · [上游固定提交](https://github.com/gregkh/linux/commit/cc9de5d4b5ab6459f5774946aa3195ad51236fa8)
 
-启动器在创建采集子进程前还会打开 `/proc/self/task/1/children`。上游只在 `CONFIG_PROC_CHILDREN` 启用时登记该文件。内核资源内嵌的 455 行配置列出 `CONFIG_PROC_FS=y`、`CONFIG_CGROUPS=y` 和 `CONFIG_MEMCG=y`，未列出 `CONFIG_PROC_CHILDREN`。该配置的解压正文 SHA-256 为 `e55e32b0f532b370a26d6e1847e8e4f3d6067721327bb4dc2690324584efef7c`。启动器能否打开此文件仍是运行前缺项。 [启动器读取路径](../../../crates/solver-bootstrap-linux/src/channel_init.rs) · [内核登记条件](https://github.com/gregkh/linux/blob/cc9de5d4b5ab6459f5774946aa3195ad51236fa8/fs/proc/base.c#L3664)
+## 线程目录中的 children
+
+**本机签名的 arm64 内核已编入 `children`。** 上游按 `CONFIG_PROC_CHILDREN` 登记此项，线程目录的查找和枚举都使用 `tid_base_stuff`。上一轮读取的 455 行内嵌配置未列出该选项（解压正文 SHA-256 为 `e55e32b0f532b370a26d6e1847e8e4f3d6067721327bb4dc2690324584efef7c`）。本轮直接核对同一内核的已编译目录表。 [上游线程目录表](https://github.com/gregkh/linux/blob/cc9de5d4b5ab6459f5774946aa3195ad51236fa8/fs/proc/base.c#L3641) · [目录查找与枚举](https://github.com/gregkh/linux/blob/cc9de5d4b5ab6459f5774946aa3195ad51236fa8/fs/proc/base.c#L3741)
+
+内核内嵌类型信息（BTF）给出 40 字节的 `struct pid_entry`。名字指针、长度、模式、inode 操作、文件操作和操作联合体在该结构内的字节偏移依次为 0、8、12、16、24、32。按此布局对照两张表，逐项核对指针所指的名字及长度。 [上游结构定义](https://github.com/gregkh/linux/blob/cc9de5d4b5ab6459f5774946aa3195ad51236fa8/fs/proc/base.c#L155)
+
+| 签名内核中的表 | 起始项 | 同一组相邻项 |
+| --- | --- | --- |
+| 线程目录 | `fd, fdinfo, ns` | `statm, maps, children, mem`。第 17 项名字长 8，模式 `0100444`（普通文件、权限 `0444`），文件操作指针非空。 |
+| 进程目录（对照） | `task, fd, map_files, fdinfo, ns` | `statm, maps, mem`。这张表中两个相邻项之间没有 `children`。 |
+
+北京时间 2026-12-05 19:53，向既有 `orbstack` daemon 只读查询，ID、内核发行号、AArch64 和 cgroup v2 与前次记录一致。启动器以 PID/TID 1 打开 `/proc/self/task/1/children`，核对 procfs 和普通文件类型，在首次创建子进程前要求读到空清单。实例实际加载的内核、proc 挂载和 UID 65532 的打开、读取结果仍待同一实例验收。本轮没有创建或启动容器。 [启动器实现](../../../crates/solver-bootstrap-linux/src/channel_init.rs) · [宿主身份回执](host-seccomp.json)
+
+在仓库根执行下列命令可重放签名与目录项检查。脚本限定内核大小和 SHA-256，核对两张表和目标行，输出范围为 `installed-image-only`。 [离线重放程序](check-proc-children.py)
+
+```sh
+codesign --verify --strict /Applications/OrbStack.app
+python3 -B docs/records/linux-channel-l5-runtime-2026-12-05/check-proc-children.py \
+  /Applications/OrbStack.app/Contents/Resources/assets/release/arm64/kernel
+```
 
 ## 旧 L4 和新 L1 的离线对照
 
