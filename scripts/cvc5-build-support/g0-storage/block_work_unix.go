@@ -53,7 +53,7 @@ func (fd blockWorkFD) allocation() (int64, int64, error) {
 	return st.Size, st.Blocks, err
 }
 
-func observeBlockWork(ctx context.Context, file blockWorkFile) (blockWorkObservation, error) {
+func observeBlockWork(ctx context.Context, file blockWorkFile, completed func(int) error) (blockWorkObservation, error) {
 	var observed blockWorkObservation
 	data := bytes.Repeat([]byte{0xa5}, blockWorkBytes)
 	limit := int64(partitions[0].sectors) * sectorSize
@@ -83,6 +83,11 @@ func observeBlockWork(ctx context.Context, file blockWorkFile) (blockWorkObserva
 		}
 		observed.CompletedBlocks++
 		observed.AllocatedSectors = sectors
+		if completed != nil {
+			if err := completed(observed.CompletedBlocks); err != nil {
+				return observed, err
+			}
+		}
 	}
 	return observed, fmt.Errorf("work partition write bound reached without a failed allocation operation")
 }

@@ -450,7 +450,7 @@ func matchSealed(want imageID) (imageID, error) {
 
 func checkStorageRegistration(role, root string) error {
 	if prepareForBlockBatch == "" {
-		return checkBlockRegistration(role)
+		return checkBlockRegistration(role, root)
 	}
 	if role != "prepare" || blockBatch != "" || !blockBatchPattern.MatchString(prepareForBlockBatch) ||
 		filepath.Base(root) != prepareForBlockBatch+"-prepare" || !blockSHA.MatchString(prepareVM) {

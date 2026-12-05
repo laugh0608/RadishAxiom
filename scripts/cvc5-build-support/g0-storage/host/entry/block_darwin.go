@@ -27,6 +27,7 @@ const (
 	blockWorkerID     = 1000
 	blockWorkUUID     = "a2b93e7a-8c40-5deb-9f88-bfc944091a04"
 	blockRecordsUUID  = "c9d9c92d-5fd1-5179-94f1-560c4f2e5c91"
+	blockTimingBatch  = "g0-block-timing-01"
 )
 
 var (
@@ -37,15 +38,23 @@ var (
 
 func blockRole(role string) bool { return role == "block-write" || role == "block-read" }
 
-func checkBlockRegistration(role string) error {
+func checkBlockRegistration(role, root string) error {
 	if !blockRole(role) && blockBatch == "" {
 		return nil
 	}
-	if !blockRole(role) || !blockBatchPattern.MatchString(blockBatch) || filepath.Base(base) != blockBatch ||
+	if !blockRole(role) || !blockBatchPattern.MatchString(blockBatch) || filepath.Base(root) != blockBatch ||
 		blockBatch == "storage-01" || blockBatch == "storage-02" {
 		return fmt.Errorf("role unavailable in this storage batch")
 	}
-	for _, pin := range []string{blockInputSHA, blockWriteArchive, blockReadArchive, blockWriteVM, blockReadVM} {
+	pins := []string{blockInputSHA, blockWriteArchive, blockWriteVM}
+	if blockBatch == blockTimingBatch {
+		if role != "block-write" || blockReadArchive != "" || blockReadVM != "" {
+			return fmt.Errorf("block timing batch requires a writer-only registration")
+		}
+	} else {
+		pins = append(pins, blockReadArchive, blockReadVM)
+	}
+	for _, pin := range pins {
 		if !blockSHA.MatchString(pin) {
 			return fmt.Errorf("block batch requires complete input and worker pins")
 		}
@@ -261,6 +270,9 @@ func writeBlock(ctx context.Context, ticket *os.File) error {
 	exit, err := blockExit("block-write")
 	if err != nil {
 		return err
+	}
+	if blockBatch == blockTimingBatch {
+		return fmt.Errorf("block timing instance exited; collect its diagnostic serial frame")
 	}
 	raw, err := blockFrame("block-write")
 	if err != nil {

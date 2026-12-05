@@ -98,25 +98,25 @@ def build(bundle, output):
     (output / "build.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
 
 
-def build_block_preparation(bundle, output):
+def build_block_preparation(bundle, output, batch=FIRST_BLOCK_BATCH):
     check_xcode()
     expected = storage_pins(("prepare",))
     check_inputs(bundle, expected)
     build_inputs.create_output(output)
-    root = str(Path(BATCH).with_name(FIRST_BLOCK_BATCH + "-prepare"))
+    root = str(Path(BATCH).with_name(batch + "-prepare"))
     with tempfile.TemporaryDirectory(dir=output) as scratch:
         header = Path(scratch) / "storage-prepare-root.h"
         header.write_text(f'#define STORAGE_ROOT "{root}"\n')
         name = "prepare.cpio.gz"
         worker = build_inputs.host_config(scratch, output, "prepare", bundle / name, execution=True,
                                          sign=False, block_root=header, archive_pin=expected[name])
-        pins = {"prepareForBlockBatch": FIRST_BLOCK_BATCH, "prepareVM": worker["sha256"]}
+        pins = {"prepareForBlockBatch": batch, "prepareVM": worker["sha256"]}
         target = output / "storage-once"
         build_supervisor(scratch, target, pins, block_root=header)
         check_inputs(bundle, expected)
         artifacts = {"vm-prepare": worker, target.name: first.identity(target)}
     report = {"scope": "offline-unsigned-block-preparation-entry", "batch_root": root,
-              "block_batch": FIRST_BLOCK_BATCH, "xcode": "27B52", "go": "1.26.7",
+              "block_batch": batch, "xcode": "27B52", "go": "1.26.7",
               "inputs_receipt_sha256": RECEIPT_SHA, "supervisor_pins": pins,
               "boot_inputs": expected, "artifacts": artifacts, "sources": source_pins()}
     (output / "build.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
@@ -128,12 +128,15 @@ def build_block(bundle, output, receipt_sha):
     binding = inputs["binding"]
     batch, input_sha = binding["batch"], binding["input_disk_sha256"]
     roles = inputs["roles"]
-    if (inputs["scope"] != "offline-block-exhaustion-guest-inputs" or set(roles) != set(BLOCK_ROLES)
+    timing_review = batch == build_inputs.BLOCK_TIMING_BATCH
+    scope = build_inputs.BLOCK_TIMING_SCOPE if timing_review else build_inputs.BLOCK_GUEST_SCOPE
+    role_names = ("block-write",) if timing_review else BLOCK_ROLES
+    if (inputs["scope"] != scope or set(roles) != set(role_names)
             or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,47}", batch) or batch in ("storage-01", "storage-02")
             or not re.fullmatch(r"[0-9a-f]{64}", input_sha)):
         raise ValueError("unexpected block guest build binding")
     expected = {"Image": {"bytes": 36306944, "sha256": first.IMAGE_SHA}}
-    for role in BLOCK_ROLES:
+    for role in role_names:
         row = roles[role]
         if row["read_only"] is not (role == "block-read") or row["serial_frame_bytes"] != 16384:
             raise ValueError(f"unexpected guest role: {role}")
@@ -146,7 +149,8 @@ def build_block(bundle, output, receipt_sha):
     with tempfile.TemporaryDirectory(dir=output) as scratch:
         header = Path(scratch) / "storage-block-root.h"
         header.write_text(f'#define STORAGE_ROOT "{root}"\n')
-        for role, prefix in (("block-write", "blockWrite"), ("block-read", "blockRead")):
+        for role in role_names:
+            prefix = {"block-write": "blockWrite", "block-read": "blockRead"}[role]
             name = f"{role}.cpio.gz"
             artifacts[f"vm-{role}"] = build_inputs.host_config(scratch, output, role, bundle / name, execution=True,
                                                               sign=False, block_root=header, archive_pin=expected[name])
@@ -156,7 +160,8 @@ def build_block(bundle, output, receipt_sha):
         target = output / "storage-once"
         build_supervisor(scratch, target, pins, block_root=header)
         artifacts[target.name] = first.identity(target)
-    report = {"scope": "offline-unsigned-block-storage-entry", "batch_root": root, "guest_binding": binding,
+    host_scope = "offline-unsigned-block-timing-entry" if timing_review else "offline-unsigned-block-storage-entry"
+    report = {"scope": host_scope, "batch_root": root, "guest_binding": binding,
               "xcode": "27B52", "go": "1.26.7", "inputs_receipt_sha256": receipt_sha, "supervisor_pins": pins,
               "boot_inputs": expected, "artifacts": artifacts, "sources": source_pins()}
     (output / "build.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
@@ -169,10 +174,13 @@ if __name__ == "__main__":
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument("--block-inputs-sha256", help="compile unsigned block host artifacts using this guest build.json SHA-256")
     scope.add_argument("--prepare-block", action="store_true", help="compile the unsigned preparation-only entry for the first block case")
+    scope.add_argument("--prepare-block-timing", action="store_true", help="compile the unsigned preparation-only entry for the timing batch")
     args = parser.parse_args()
     os.umask(0o077)
     if args.prepare_block:
         build_block_preparation(args.bundle.resolve(), args.output.absolute())
+    elif args.prepare_block_timing:
+        build_block_preparation(args.bundle.resolve(), args.output.absolute(), build_inputs.BLOCK_TIMING_BATCH)
     elif args.block_inputs_sha256 is None:
         build(args.bundle.resolve(), args.output.absolute())
     else:

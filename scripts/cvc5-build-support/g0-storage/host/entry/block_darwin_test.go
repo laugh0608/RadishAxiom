@@ -46,9 +46,37 @@ func TestBlockReservationRequiresFinishedWrite(t *testing.T) {
 
 func TestLegacyRegistrationRejectsBlockRoles(t *testing.T) {
 	for _, role := range []string{"block-write", "block-read"} {
-		if err := checkBlockRegistration(role); err == nil {
+		if err := checkBlockRegistration(role, base); err == nil {
 			t.Fatalf("legacy build accepted %s", role)
 		}
+	}
+}
+
+func TestBlockTimingRegistrationAllowsOnlyItsWriter(t *testing.T) {
+	oldBatch, oldInput, oldWriteArchive, oldWriteVM := blockBatch, blockInputSHA, blockWriteArchive, blockWriteVM
+	oldReadArchive, oldReadVM := blockReadArchive, blockReadVM
+	t.Cleanup(func() {
+		blockBatch, blockInputSHA, blockWriteArchive, blockWriteVM = oldBatch, oldInput, oldWriteArchive, oldWriteVM
+		blockReadArchive, blockReadVM = oldReadArchive, oldReadVM
+	})
+	pin := strings.Repeat("a", 64)
+	blockBatch, blockInputSHA, blockWriteArchive, blockWriteVM = blockTimingBatch, pin, pin, pin
+	blockReadArchive, blockReadVM = "", ""
+	root := filepath.Join(filepath.Dir(base), blockTimingBatch)
+	if err := checkBlockRegistration("block-write", root); err != nil {
+		t.Fatal(err)
+	}
+	for _, role := range []string{"prepare", "read", "block-read"} {
+		if err := checkBlockRegistration(role, root); err == nil {
+			t.Fatalf("timing storage entry accepted %s", role)
+		}
+	}
+	if err := checkBlockRegistration("block-write", filepath.Join(filepath.Dir(base), "g0-block-01")); err == nil {
+		t.Fatal("timing storage entry accepted another batch root")
+	}
+	blockReadArchive, blockReadVM = pin, pin
+	if err := checkBlockRegistration("block-write", root); err == nil {
+		t.Fatal("timing storage entry accepted read artifacts")
 	}
 }
 

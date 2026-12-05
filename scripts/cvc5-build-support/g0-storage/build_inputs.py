@@ -19,6 +19,9 @@ sys.path.insert(0, str(HERE.parent / "g0-first-boot"))
 import build as first_boot
 
 SOURCE = first_boot.REPO / ".tmp/ax-b01-g0-host-review-20261122"
+BLOCK_GUEST_SCOPE = "offline-block-exhaustion-guest-inputs"
+BLOCK_TIMING_SCOPE = "offline-block-timing-guest-inputs"
+BLOCK_TIMING_BATCH = "g0-block-timing-01"
 MODULE_ROOT = "usr/lib/modules/6.18.60-0-virt/kernel/"
 MODULES = {
     "virtio_blk": ("drivers/block/virtio_blk.ko", "281fdaf8f4538d1a2ac6caf8db28a43e055febfba63c62c411deed23b03d4791"),
@@ -202,27 +205,33 @@ def build(output):
     (output / "build.json").write_text(json.dumps(report, sort_keys=True, indent=2) + "\n")
 
 
-def build_block(output, batch, input_disk_sha256):
+def build_block(output, batch, input_disk_sha256, *, timing_review=False):
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,47}", batch) or not re.fullmatch(r"[0-9a-f]{64}", input_disk_sha256):
         raise ValueError("invalid block batch or lowercase input disk SHA-256")
+    if timing_review != (batch == BLOCK_TIMING_BATCH):
+        raise ValueError(f"the timing review requires its reserved batch {BLOCK_TIMING_BATCH}")
     create_output(output)
     kernel, _, base, modules = storage_inputs()
     (output / "Image").write_bytes(kernel)
     base.update(modules)
     with tempfile.TemporaryDirectory(dir=output) as tmp:
         env = guest_env(tmp)
-        worker = build_guest(tmp, env, "g0blockworker")
+        worker_tag = "g0blockworker,g0blocktiming" if timing_review else "g0blockworker"
+        worker = build_guest(tmp, env, worker_tag)
         worker_sha256 = first_boot.sha(worker)
         pins = (("blockWriteBatch", batch), ("blockWriteInputSHA", input_disk_sha256), ("blockWriteWorkerSHA", worker_sha256))
         writer = build_guest(tmp, env, "g0blockwrite", pins)
-        reader = build_guest(tmp, env, "g0blockread")
+        reader = None if timing_review else build_guest(tmp, env, "g0blockread")
     write_entries = {**base, "init": regular(writer, 0o555), "block-worker": regular(worker, 0o555)}
-    read_entries = {**base, "init": regular(reader, 0o555), "inspect": (stat.S_IFDIR | 0o555, b"", 0, 0)}
     _, write = write_bundle(output, "block-write", write_entries)
-    _, read = write_bundle(output, "block-read", read_entries)
     write.update(read_only=False, serial_frame_bytes=16384)
-    read.update(read_only=True, serial_frame_bytes=16384)
-    report = build_report(output, "offline-block-exhaustion-guest-inputs", {"block-write": write, "block-read": read})
+    roles = {"block-write": write}
+    if reader is not None:
+        read_entries = {**base, "init": regular(reader, 0o555), "inspect": (stat.S_IFDIR | 0o555, b"", 0, 0)}
+        _, read = write_bundle(output, "block-read", read_entries)
+        read.update(read_only=True, serial_frame_bytes=16384)
+        roles["block-read"] = read
+    report = build_report(output, BLOCK_TIMING_SCOPE if timing_review else BLOCK_GUEST_SCOPE, roles)
     report["binding"] = {"batch": batch, "input_disk_sha256": input_disk_sha256, "worker_sha256": worker_sha256}
     (output / "build.json").write_text(json.dumps(report, sort_keys=True, indent=2) + "\n")
 
@@ -232,14 +241,17 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path, metavar="NEW_REPOSITORY_TMP_DIRECTORY")
     parser.add_argument("--block-batch", help="build the two block exhaustion roles for this batch")
     parser.add_argument("--input-disk-sha256", help="bind the block-write guest to this formatted input digest")
+    parser.add_argument("--block-timing-review", action="store_true", help="build only the diagnostic writer for the reserved timing batch")
     args = parser.parse_args()
     if (args.block_batch is None) != (args.input_disk_sha256 is None):
         parser.error("--block-batch and --input-disk-sha256 must be provided together")
+    if args.block_timing_review and args.block_batch is None:
+        parser.error("--block-timing-review requires a block batch and input disk SHA-256")
     os.umask(0o077)
     try:
         if args.block_batch is None:
             build(args.output.absolute())
         else:
-            build_block(args.output.absolute(), args.block_batch, args.input_disk_sha256)
+            build_block(args.output.absolute(), args.block_batch, args.input_disk_sha256, timing_review=args.block_timing_review)
     except ValueError as error:
         parser.exit(1, f"{error}\n")

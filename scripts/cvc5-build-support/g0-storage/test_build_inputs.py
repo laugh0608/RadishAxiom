@@ -62,6 +62,31 @@ class BlockInputBuildTest(unittest.TestCase):
                             build_inputs.build_block(output, batch, sha)
                         self.assertFalse(output.exists())
 
+    def test_timing_batch_builds_only_a_diagnostic_writer(self):
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory)
+            output = repo / ".tmp" / "timing-bundle"
+            output.parent.mkdir()
+            batch, digest = build_inputs.BLOCK_TIMING_BATCH, "b" * 64
+            with (
+                mock.patch.object(build_inputs.first_boot, "REPO", repo),
+                mock.patch.object(build_inputs, "storage_inputs", return_value=(b"kernel", b"", {}, {})),
+                mock.patch.object(build_inputs, "build_guest", side_effect=(b"timed worker", b"writer")) as compile_guest,
+            ):
+                with self.assertRaisesRegex(ValueError, "reserved batch"):
+                    build_inputs.build_block(output, batch, digest)
+                with self.assertRaisesRegex(ValueError, "reserved batch"):
+                    build_inputs.build_block(output, "g0-test", digest, timing_review=True)
+                self.assertFalse(output.exists())
+                build_inputs.build_block(output, batch, digest, timing_review=True)
+            self.assertEqual([call.args[2] for call in compile_guest.call_args_list],
+                             ["g0blockworker,g0blocktiming", "g0blockwrite"])
+            manifest = json.loads((output / "build.json").read_bytes())
+            self.assertEqual(manifest["scope"], build_inputs.BLOCK_TIMING_SCOPE)
+            self.assertEqual(manifest["binding"]["batch"], batch)
+            self.assertEqual(set(manifest["roles"]), {"block-write"})
+            self.assertEqual({p.name for p in output.iterdir()}, {"Image", "build.json", "block-write.cpio.gz"})
+
     def test_block_arguments_cannot_select_the_legacy_builder_individually(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "incomplete-binding"

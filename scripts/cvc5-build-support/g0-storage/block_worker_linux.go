@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"syscall"
+	"time"
 )
 
 func validateBlockWorker(args []string, fd int) (syscall.Stat_t, error) {
@@ -122,6 +123,7 @@ func probeBlockWorkerAccess() (int, error) {
 }
 
 func runBlockWorker() int {
+	started := time.Now()
 	for _, fd := range []int{int(os.Stdout.Fd()), int(os.Stderr.Fd())} {
 		var st syscall.Stat_t
 		if err := syscall.Fstat(fd, &st); err != nil || st.Mode&syscall.S_IFMT != syscall.S_IFIFO {
@@ -139,7 +141,7 @@ func runBlockWorker() int {
 		return 1
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), blockWorkerDuration)
-	observation, workErr := observeBlockWork(ctx, blockWorkFD(blockWorkerFD))
+	observation, workErr := observeWorkerBlocks(ctx, blockWorkFD(blockWorkerFD), started)
 	cancel()
 	report := blockWorkerReport{
 		Format: blockWorkerFormat, Device: id.Dev, Inode: id.Ino, Observation: observation,
