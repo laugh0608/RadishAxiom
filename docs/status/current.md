@@ -1,6 +1,6 @@
 # RadishAxiom 当前状态
 
-更新日期：2026-12-05（G0 逐块耗尽验收路径暂停，L5 固定镜像离线复核完成，暂缓实测）
+更新日期：2026-12-05（G0 逐块耗尽验收路径暂停，L5 已核对发布登记并验证源归档签名，镜像仍待接受）
 
 用途：供日常协作者读取现状、顺位、停止线和验证入口。整体目标见[开发计划](../development-plan.md)，归属与任务来源见[能力专题地图](../topics.md)；历史流水见[整理前快照](../records/status-before-planning-alignment-2026-11-01.md)与[早期归档](../records/status-through-2026-09-03.md)。
 
@@ -102,7 +102,7 @@ G0 以证据不足结束，真实接线仍未放行。L1 / L2 的源绑定、报
 #### G0 块耗尽验收与后续前置条件
 
 1. **`g0-block-timing-01` 单次计时诊断已完成，当前逐块耗尽验收路径暂停。** 8 个完整检查点确认至少 7,168 个成功步。最后一个检查点经过 59.248 秒，其中来宾 `fsync` 占 59.046 秒（99.66%）。工作进程触及 60 秒期限，终止时仍有 7,473 个可用块。两批写入登记均已消耗，诊断批次的暂存样盘和串行帧已保留。块耗尽与独立只读回查仍待验收。恢复需先审阅满足原容量、同步、逐步检查和期限的具体候选。任何边界变更须单独评审。G0 维持 `evidence-insufficient-stop-before-wiring`，C3 继续受阻。 [诊断结果与停止决定](../records/2026-12-03-ax-b01-g0-block-timing-review.md#单次计时-vm-结果2026-12-05) · [原始串行帧回执](../records/2026-12-05-ax-b01-g0-block-timing-01-write-receipt.json)
-2. **L5 单次诊断暂缓创建和启动。** L4 制品与交付回执一致，Alpine 3.23.5 镜像的 514 项相对树与固定源归档一致。下一步针对固定 arm64/v8 manifest 补发布者与构建关联依据，收口本地诊断用途涉及的包来源与许可缺项。宿主有效 seccomp、proc 来源和普通 UID 权限、Mac 共享源独占、daemon 元数据计量及单 CID 清理仍待核定。solver 路线沿唯一无 Poly 候选推进。环境资格和执行授权齐备后，依 C3 至 E6 的现有顺位取得九项实际后端结果，再恢复 M1。提前登记 P7 所需 Node 目标制品、宿主和硬限制缺口，P6 继续关闭。 [L5 单次执行决定](../records/2026-12-05-linux-channel-l5-execution-review.md) · [solver 批次与停止线](../query/solver-cvc5-build-candidate-plan.md#批次占用授权与停止线)
+2. **L5 单次诊断暂缓创建和启动。** L4 制品与交付回执一致，Alpine 3.23.5 镜像的 514 项相对树与固定源归档一致。已核对 Docker 发布登记、平台摘要并验证 Alpine 源归档签名。固定 OCI manifest 及构建声明的签署身份仍待确认。下一步按实际执行的 BusyBox 与 musl loader 核对所用补丁、来源和归属，再评审本地诊断是否可采用限定信任。宿主有效 seccomp、proc 来源和普通 UID 权限、Mac 共享源独占、daemon 元数据计量及单 CID 清理仍待核定。solver 路线沿唯一无 Poly 候选推进。环境资格和执行授权齐备后，依 C3 至 E6 的现有顺位取得九项实际后端结果，再恢复 M1。提前登记 P7 所需 Node 目标制品、宿主和硬限制缺口，P6 继续关闭。 [发布者与包来源复核](../records/2026-12-05-linux-channel-l5-source-review.md) · [L5 单次执行决定](../records/2026-12-05-linux-channel-l5-execution-review.md) · [solver 批次与停止线](../query/solver-cvc5-build-candidate-plan.md#批次占用授权与停止线)
 
 #### AX-B01 Evidence v0.2
 
@@ -121,7 +121,7 @@ G0 以证据不足结束，真实接线仍未放行。L1 / L2 的源绑定、报
 
    AX-B01 专用 Linux AArch64 虚拟机的首启配置对象已通过离线校验。`_raxcg0`、同名组（UID/GID `850`）、受保护路径和三个固定制品已部署。在 macOS `26A434` 上，一次性入口将进程组降至 `[850]`，四个额外组的样本读打开均被拒绝，原签名启动器的 `--preflight-paths` 退出 0。同日的一次无盘首启返回 `boot-report-confirmed`，同一实例已停止且串行通道读到 EOF。随后第二批样盘完成制备，新的读回实例只读挂载了两个 ext4 分区，宿主核对封盘副本后生成 `read.ok`。G0 维持 `evidence-insufficient-stop-before-wiring`，块与 inode 硬限、写别名和独立终止仍待验收。 [G0 宿主决定](../records/2026-11-22-ax-b01-g0-linux-host-decision.md) · [Alpine 发布验签](../records/2026-11-22-ax-b01-g0-alpine-release-signatures.md) · [无盘首启制品与离线复核](../records/2026-11-22-ax-b01-g0-diskless-first-boot.md) · [宿主验收结果](../records/2026-11-29-ax-b01-g0-credential-preflight.md#宿主验收结果) · [单次首启结果](../records/2026-11-29-ax-b01-g0-first-boot-result.md) · [样盘读回结果](../records/2026-11-29-ax-b01-g0-storage-02-read.md)
 
-   L5 已对固定镜像的 514 项源树、16 包与 10 份配方声明、L4 的 83 项绑定文件完成离线复核。镜像仍为 `not-accepted`，单次执行决定列明镜像与宿主恢复条件。 [L5 单次执行决定](../records/2026-12-05-linux-channel-l5-execution-review.md)
+   L5 已复核 514 项相对路径、16 个包和 L4 的 83 项绑定文件。10 份配方的 139 项 SHA-512 输入中，38 项可在留存材料中按字节匹配。镜像仍为 `not-accepted`。 [包来源缺项](../records/2026-12-05-linux-channel-l5-source-review.md#16-个安装包的来源与许可缺项) · [L5 单次执行决定](../records/2026-12-05-linux-channel-l5-execution-review.md)
 3. **F2 按实际依赖复用已有静态清单。** AArch64 调用约定和 FD 所有权交接已完成本轮有限静态复核。后续待核对目标工具链、outer setup policy、精确实例读回和 Mac adapter 接线，出口为具体问题修正或有限待验清单。Linux 目标构建、实际 syscall 与真实负向矩阵在工具 / 制品条件具备并获准后分别验证。 [F2 本轮范围](../records/2026-11-07-linux-channel-l3-input-acceptance-review.md#f2-小范围静态审阅)
 4. **条件闭合后按原顺序进入实际路径。** C1 与构建环境资格闭合后，按[C3–C5](../query/solver-cvc5-build-candidate-plan.md#批次占用授权与停止线)先构建依赖、审阅实际 ABI / Editline 有序闭包和 manifest，再配置 / 构建主目标；C4 决定 E0，实际 E4 通过后才进入 E5 的最多八份校准，随后单独评审 E6 的一次精确 wrong-add guarantee 尝试。保持原容量、128 MiB / 6 s 和旧四版字节 / 拒绝，不因不足增限或绕过门禁；这仍不等于完整 P0–P9 / Evidence / 独立 checker 验收。
 
