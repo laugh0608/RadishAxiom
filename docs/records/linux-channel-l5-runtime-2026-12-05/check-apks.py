@@ -1,4 +1,4 @@
-"""Offline replay for three exact Alpine APK v2 files and the signed 3.23.5 rootfs."""
+"""Offline replay for Alpine 3.23.5 APK v2 packages and the fixed signed rootfs."""
 import argparse
 import base64
 import hashlib
@@ -12,6 +12,7 @@ import zlib
 
 
 ROOTFS = "d9a77cb31f715c56afa4f0a5aa42c04cfde813b70ad74a64725902b09c29a6cc"
+INDEX_SHA256 = "cd2c47656f60578a8b7bdbbbe46a6d2b76b5d7299b5c7560261c29d36715189f"
 KEY = "alpine-devel@lists.alpinelinux.org-616ae350.rsa.pub"
 KEY_SHA256 = "d11f6b21c61b4274e182eb888883a8ba8acdbf820dcc7a6d82a7d9fc2fd2836d"
 PACKAGES = {
@@ -41,11 +42,11 @@ def pinned(path, digest, limit):
     return data
 
 
-def segments(raw, count):
+def segments(raw, count, data_limit=4 * 1024 * 1024):
     result = []
-    for _ in range(count):
+    for i in range(count):
         decoder = zlib.decompressobj(31)
-        content = decoder.decompress(raw, 4 * 1024 * 1024)
+        content = decoder.decompress(raw, data_limit if i == count - 1 else 4 * 1024 * 1024)
         require(decoder.eof, "gzip member truncated or too large")
         end = len(raw) - len(decoder.unused_data)
         result.append((raw[:end], content))
@@ -84,19 +85,21 @@ def check_signature(sig_tar, signed, tmp, label):
 
 
 def check_index(path, tmp):
-    digest = "cd2c47656f60578a8b7bdbbbe46a6d2b76b5d7299b5c7560261c29d36715189f"
-    (_, signature), (signed, index_tar) = segments(pinned(path, digest, 65536), 2)
+    (_, signature), (signed, index_tar) = segments(pinned(path, INDEX_SHA256, 65536), 2)
     check_signature(signature, signed, tmp, path.name)
     with tarfile.open(fileobj=io.BytesIO(index_tar), mode="r:") as index:
         return index.extractfile("APKINDEX").read().decode()
 
 
-def check_package(path, digest, names, root, database, index, tmp):
-    package = pinned(path, digest, 1024 * 1024)
-    (_, sig_tar), (control, ctl_tar), (data, data_tar) = segments(package, 3)
-    check_signature(sig_tar, control, tmp, path.name)
+def signed_package(package, label, tmp, data_limit=4 * 1024 * 1024):
+    (_, sig_tar), (control, ctl_tar), (data, data_tar) = segments(package, 3, data_limit)
+    check_signature(sig_tar, control, tmp, label)
     with tarfile.open(fileobj=io.BytesIO(ctl_tar), mode="r:") as ctl:
+        members = ctl.getmembers()
+        require(all(m.isfile() for m in members) and len({m.name for m in members}) == len(members),
+                "duplicate or non-file in signed package control")
         lines = ctl.extractfile(".PKGINFO").read().decode().splitlines()
+        hooks = {m.name: sha256(ctl.extractfile(m).read()) for m in members if m.name != ".PKGINFO"}
     meta = {}
     for key in ["pkgname", "pkgver", "arch", "license", "origin", "commit", "datahash"]:
         prefix = key + " = "
@@ -104,9 +107,15 @@ def check_package(path, digest, names, root, database, index, tmp):
     require(sha256(data) == meta["datahash"], "compressed data digest mismatch")
     altered_data = bytes([data[0] ^ 1]) + data[1:]
     require(sha256(altered_data) != meta["datahash"], "altered data digest matched")
+    identity = "Q1" + base64.b64encode(hashlib.sha1(control).digest()).decode()
+    return meta, identity, data_tar, hooks, lines
+
+
+def check_package(path, digest, names, root, database, index, tmp):
+    package = pinned(path, digest, 1024 * 1024)
+    meta, identity, data_tar, _, _ = signed_package(package, path.name, tmp)
     record, = [block.splitlines() for block in database.split("\n\n")
                if "P:" + meta["pkgname"] in block.splitlines()]
-    identity = "Q1" + base64.b64encode(hashlib.sha1(control).digest()).decode()
     require("C:" + identity in record, "installed APK identity mismatch")
     for field, label in [("pkgver", "V:"), ("origin", "o:"), ("license", "L:"), ("commit", "c:")]:
         require(label + meta[field] in record, f"installed field mismatch: {field}")
@@ -132,6 +141,7 @@ def main():
     parser.add_argument("minirootfs", type=Path)
     parser.add_argument("apk_directory", type=Path)
     parser.add_argument("release_index", type=Path)
+    parser.add_argument("--remaining-apks", type=Path, help="Also compare the other 13 installed packages")
     args = parser.parse_args()
     raw = pinned(args.minirootfs, ROOTFS, 5 * 1024 * 1024)
     with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as root, tempfile.TemporaryDirectory() as tmp:
@@ -141,6 +151,15 @@ def main():
         (tmp / "release.pub").write_bytes(key)
         database = root.extractfile("./lib/apk/db/installed").read().decode()
         index = check_index(args.release_index, tmp)
+        if args.remaining_apks is not None:
+            from installed_payloads import inventory
+
+            review = inventory(root, database, index, args.apk_directory, args.remaining_apks,
+                               PACKAGES, signed_package, tmp)
+            print(json.dumps({"scope": "fixed signed APK payloads and release rootfs",
+                              "rootfs_sha256": ROOTFS, "release_index_sha256": INDEX_SHA256,
+                              "apk_key_sha256": KEY_SHA256, "inventory": review}, indent=2))
+            return
         rows = {name: check_package(args.apk_directory / name, digest, members, root, database, index, tmp)
                 for name, (digest, members) in PACKAGES.items()}
     print(json.dumps({"rootfs_sha256": ROOTFS, "apk_key_sha256": KEY_SHA256, "packages": rows,

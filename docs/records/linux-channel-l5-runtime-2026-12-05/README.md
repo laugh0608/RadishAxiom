@@ -48,3 +48,31 @@ python3 -B docs/records/linux-channel-l5-runtime-2026-12-05/check-apks.py \
 ```
 
 原包重放结果与回执一致，补丁清单可逐字节重算。替换成错误根归档时，重放入口在读取 APK 前拒绝。镜像检查的 20 项测试、诊断通道的 16 项测试及仓库基线检查均通过。
+
+## 全部安装包与镜像路径
+
+在 `28e45e5` 基线上，复用已验签的 3.23.5 发布索引和三个原包，从同版 aarch64 标准 ISO 分段取得其余 13 个 APK（共 3,095,489 字节）。逐段检查 HTTP 206、Content-Range、固定 ETag 和索引声明的包大小。16 个包均通过同一根归档公钥的控制段签名及数据段 SHA-256 校验。每个包的控制段标识、包名、版本、来源、许可声明和 aports 提交均对回已签索引与安装数据库。5 个包的控制段声明为 `noarch`，同一标识在发布索引及安装数据库中均记为 `aarch64`。每包详情、ISO 区段与摘要见[全量回执](installed-packages.json)。 [Alpine 官方发布目录](https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/aarch64/) · [APK v2 格式](https://man.archlinux.org/man/apk-v2.5.en)
+
+16 个数据段合并后有 207 条不同路径，其中 109 项是普通文件或符号链接。逐包对回安装数据库的文件归属与校验和后，又将每条路径与已签 minirootfs 作比较。对固定 OCI 层重放原树比较，仍为 514 项相对路径一致。下表按根归档内实际存在的路径计数。 [镜像层比较回执](../cvc5-control-plane-2026-11-01/image-source-comparison.json)
+
+| 路径数 | 核对结果 |
+| ---: | --- |
+| 204 | 类型、权限、UID、GID 以及普通文件内容或符号链接目标与签名包直接相同。其中 96 个目录，108 个文件或链接。 |
+| 1 | 对 `etc/shadow` 的签名包原文仅执行一次发布脚本所列的账户锁定变换，即与镜像字节相同。权限均为 `0640`，GID 从 0 变为 42。回执仅保留摘要及 GID。 |
+| 303 | 数据段之外的 BusyBox 链接逐项与已签包的 applet 路径清单一致，字面目标均为 `/bin/busybox`。清单中的第 304 项 `bin/sh` 已由 `busybox-binsh` 直接交付，计入第一行。发布脚本在安装时指定 `--no-script`，随后单独创建缺少的链接。 |
+| 6 | APK 状态文件。核对了架构、仓库列表、world 中的 6 个已安装包名，以及安装数据库中的包身份与文件归属。脚本库内的 7 个安装钩子均与已签控制段逐字节匹配，唯一一条 trigger 登记与 BusyBox 控制段一致。 |
+| **514** | 根归档与固定镜像层的全部相对路径均已纳入比较。 |
+
+包中另有 `dev/pts` 和 `dev/shm` 两个目录，同版成像脚本的 `dev/*` 排除规则与它们在发布归档中缺席一致。此次从原包正向比较，也解释了历史检查保留的 `etc/shadow` 差异。历史检查的退出码及原回执继续保留。 [固定版本成像脚本](https://raw.githubusercontent.com/alpinelinux/aports/v3.23.5/scripts/genrootfs.sh)
+
+新增材料补足了其余 13 个二进制包与镜像的关系。已签 APK 的许可字段属于包方声明，源码输入的 100 / 139 项匹配以及链接成员和补丁归属仍按前批范围。OCI 发布者及构建声明的签署身份仍待确认，所有者的“保留待接受”决定继续生效。宿主资格和 L5 实际运行未验收。
+
+从仓库根目录重放，标准输出与全量回执中的 `replay` 对照。原三包命令的输出逐字节一致。对新增包分别篡改控制段和数据段，以及替换 applet 链接目标、安装钩子摘要或 trigger 登记，五个负例均被拒绝。整个复核仅读包，未执行其中的脚本或程序。
+
+```sh
+python3 -B docs/records/linux-channel-l5-runtime-2026-12-05/check-apks.py \
+  .tmp/linux-channel-image-audit-2026-11-01/sources/original-minirootfs.tar.gz \
+  .tmp/linux-channel-l5-runtime-sources-20261205/apk \
+  .tmp/linux-channel-l5-runtime-sources-20261205/APKINDEX.tar.gz \
+  --remaining-apks .tmp/linux-channel-l5-installed-20261205/apk
+```
