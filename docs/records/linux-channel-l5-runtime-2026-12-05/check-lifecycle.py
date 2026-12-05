@@ -1,5 +1,7 @@
 """Replay the pinned Docker CLI against scripted replies on a private Unix socket."""
+from dataclasses import replace
 import json
+import runpy
 import socketserver
 import subprocess
 import tempfile
@@ -82,9 +84,9 @@ class LifecycleReplay(unittest.TestCase):
         self.env = {"HOME": str(self.root), "PATH": "/usr/bin:/bin", "LC_ALL": "C",
                     "DOCKER_API_VERSION": "1.56", "DOCKER_CLI_HINTS": "false"}
 
-    def run_cli(self, *args):
+    def run_cli(self, *args, text=True):
         return subprocess.run(self.argv + list(args), cwd=self.root, env=self.env,
-                              capture_output=True, text=True, timeout=5)
+                              capture_output=True, text=text, timeout=5)
 
     def check_requests(self, *expected):
         seen = [(method, path) for method, path, _, _ in self.server.requests]
@@ -188,6 +190,30 @@ class LifecycleReplay(unittest.TestCase):
 
     def test_remove_ack_then_absent(self):
         self.removal(False, 404)
+
+    def test_cli_captures_feed_mac_review(self):
+        scripts = Path(__file__).resolve().parents[3] / "scripts"
+        fixtures = runpy.run_path(str(scripts / "test-linux-host-lifecycle.py"))
+        calls = fixtures["trace"]()
+        self.assertEqual(fixtures["CID"], CID)
+        self.server.replies.extend([
+            (201, {"Id": CID, "Warnings": []}), (200, fixtures["inspected"]("created")),
+            (200, {"StatusCode": 0}), (200, fixtures["inspected"]("exited")),
+            (204, None), (404, NOT_FOUND), (200, []),
+        ])
+        for index, call in enumerate(calls):
+            if call.step == "start":
+                continue  # Retain the existing synthetic AXCHN001 stream.
+            cli = self.run_cli(*call.args, text=False)
+            calls[index] = replace(call, stdout=cli.stdout, stderr=cli.stderr,
+                                   returncode=cli.returncode)
+        result = fixtures["review"](calls)
+        self.assertEqual(result.issues, [])
+        self.assertEqual((result.exit_code, result.remove_ack, result.view), (0, True, "not-listed"))
+        self.check_requests(("POST", CONTAINERS + "/create"), ("GET", f"{CONTAINERS}/{CID}/json"),
+                            ("POST", f"{CONTAINERS}/{CID}/wait"), ("GET", f"{CONTAINERS}/{CID}/json"),
+                            ("DELETE", f"{CONTAINERS}/{CID}"), ("GET", f"{CONTAINERS}/{CID}/json"),
+                            ("GET", CONTAINERS + "/json"))
 
 
 if __name__ == "__main__":

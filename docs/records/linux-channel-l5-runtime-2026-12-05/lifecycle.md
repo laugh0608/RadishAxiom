@@ -26,4 +26,17 @@
 - **停止。** Linux 默认 SIGKILL 路径脱离请求取消后可等待 10 秒，必要时再等待 2 秒，已超过本批单项 8 秒。客户端超时只结束本地等待。`wait` 默认条件为 `not-running`，未启动的 `created` 也满足；只有已绑定到本次启动的观察才能解释为这次运行的退出。CLI 仅读取返回对象里的状态码。 [信号与等待](https://github.com/moby/moby/blob/8af9fe3a36bab3e039862a2ab1cef1880c9b4d03/daemon/kill.go#L172) · [等待条件](https://github.com/moby/moby/blob/8af9fe3a36bab3e039862a2ab1cef1880c9b4d03/daemon/container/state.go#L201) · [Engine 等待响应](https://github.com/moby/moby/blob/8af9fe3a36bab3e039862a2ab1cef1880c9b4d03/daemon/server/router/container/container_routes.go#L463) · [CLI 输出](https://github.com/docker/cli/blob/7fc2dff9bceb96b266a3b2c3117c0955a0d9e616/cli/command/container/wait.go#L42)
 - **移除。** 只对已核定身份且已确认停止的单一 CID 请求普通移除。运行中的对象会被 Engine 拒绝。Engine 在后端处理后返回 204，CLI 成功时打印传入的标识。读回时核对同一 daemon 和完整 CID；只接受完整、无错误且无截断的输出。以限定该 CID、包含所有状态的清单复核不存在提示，过滤项为 `id=<完整 CID>`，输出仅取未截短的 ID。清单来自同一 daemon 的索引视图，能够确认该时点是否列出对象。身份变化、结果矛盾、通道故障或没有足够读回时间均保留未知。 [Engine 移除](https://github.com/moby/moby/blob/8af9fe3a36bab3e039862a2ab1cef1880c9b4d03/daemon/delete.go#L92) · [204 响应](https://github.com/moby/moby/blob/8af9fe3a36bab3e039862a2ab1cef1880c9b4d03/daemon/server/router/container/container_routes.go#L1091) · [清单过滤实现](https://github.com/moby/moby/blob/8af9fe3a36bab3e039862a2ab1cef1880c9b4d03/daemon/list.go) · [清单参数](https://docs.docker.com/reference/cli/docker/container/ls/)
 
-沿用 90 秒总期限、最迟第 50 秒转入清理和单项最多 8 秒。超时后不重发变更请求。未取得退出或移除确认时，保留首错和最后读回，封锁新建。下一步把这些观察接到 Mac 编排的离线回执判定，覆盖不同 daemon、批次、镜像或 CID，以及清理预算耗尽。真实诊断仍待镜像接受、宿主核定与单次授权。 [生命周期与清理](../../query/solver-linux-management-channel-minimum-plan.md#生命周期清理与失败留存) · [存储计量范围](storage-accounting.md)
+沿用 90 秒总期限、最迟第 50 秒转入清理和单项最多 8 秒。超时后不重发变更请求。未取得退出或移除确认时，保留首错和最后读回，封锁新建。Mac 端的离线判定和对应回归见下节。真实诊断仍待镜像接受、宿主核定与单次授权。 [生命周期与清理](../../query/solver-linux-management-channel-minimum-plan.md#生命周期清理与失败留存) · [存储计量范围](storage-accounting.md)
+
+## Mac 端离线判定
+
+私有入口 `review_lifecycle` 接受预先登记的批次和串行调用记录。每条记录包含 daemon、请求目标、参数、同一批次时钟下的起止毫秒、CLI 退出码、双流原字节与捕获故障。调用方负责核实 daemon、如实记录参数和 EOF、留存原始输入。本入口只在内存中判读。创建参数与批次给定的元组逐项比较，创建配置的内容验收仍待实现。 [实现](../../../scripts/cvc5-build-support/inspect_linux_host.py)
+
+| 观察 | 判定 |
+| --- | --- |
+| 创建丢失，随后按名称查到对象 | 核对名称、镜像、批次标签和完整 CID 后只记录候选 ID。创建回执仍缺，后续针对候选的变更不予认定 |
+| 完整的启动器报告、等待回执和停止读回 | 复用原报告解码器。分别保留报告选定值、wait 数字及 inspect 状态。在本批启动后，只有退出状态、进程标记、错误、OOM 和 wait 的核对通过，才记录宿主确认的退出码。报告与该码矛盾时另记错误 |
+| 移除回执和最后一次对象观察 | 只有目标已确认停止、普通单 CID 移除成功并返回完整 CID，才记为已收到移除回执。不存在提示与成功的全状态精确空清单共同形成 `not-listed`。失去移除回执仍可记该时点的清单观察 |
+| 身份漂移、输出不完整、期限耗尽 | 保留首错、后续问题及最后一次有效对象观察。使用同一单调时钟，工作在第 50 秒切换清理，整个批次到第 90 秒截止，管理调用最多 8 秒、附着采集最多 20 秒。到达截止点的答复按超时处理。离线时间检查使用调用方记录的时刻 |
+
+运行 `python3 -B scripts/test-linux-host-lifecycle.py` 可复核 14 个合成测试。另运行 `python3 -B docs/records/linux-channel-l5-runtime-2026-12-05/check-lifecycle.py`，其中新增的接入测试把固定 CLI 经临时 Unix socket 取得的七次管理调用结果交给同一入口，附着输出沿用现有合成报告帧。两组测试均未访问真实 daemon。下一步按固定创建参数和实际 inspect 的字段形状验证配置，覆盖入口、挂载、身份与资源发生漂移的情形。 [离线用例](../../../scripts/test-linux-host-lifecycle.py) · [固定 CLI 重放](check-lifecycle.py)
