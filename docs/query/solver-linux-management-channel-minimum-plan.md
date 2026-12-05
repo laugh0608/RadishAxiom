@@ -116,6 +116,8 @@ v6.18 与 v7.2.12 的上游源码都将 mountinfo 登记为普通用户可读。
 5. **精确移除。** 仅在该 CID / daemon / 本批 label / image 一致且已确认停止后，移除该单个容器，不带 volume 删除、不删镜像、不 prune、不批量按名称清理。移除后按 CID 读回不存在；原镜像、原输入和所有报告保留。Docker 侧 stopped / absent 只说明 runtime 观察，不能代替 A8 的 Linux 整树与回收资格。
 6. **未知残留。** daemon 请求无响应、身份不一致、CID 未留全、退出或移除未确认时，记录现存精确身份 / 最后观察和未知项，封锁下一次创建；不 force remove、不重启 OrbStack / daemon、不删全局路径。恢复后先只读重核同一 CID，再对精确对象请求清理授权；不能杀同名替代实例。
 
+固定 CLI 的九个离线样例已核对创建、等待与移除回执。创建回执丢失时，先保留批次身份并停止新建。单项超时后继续记录该 CID 在剩余期限内的只读观察。移除后的不存在提示须在同一 daemon 上与完整 CID、包含所有状态的成功空清单对照，未收到的移除回执仍记未知。Mac 端下一步先实现离线回执判定，覆盖身份变化和期限耗尽。 [离线重放与固定版本依据](../records/linux-channel-l5-runtime-2026-12-05/lifecycle.md)
+
 采集端只读输入；若实际发现对 host source 的写入、意外网络 / FD / 挂载 / 执行、异常 namespace 或超出预算，则本候选失败。用前后摘要一致不能掩盖意外写入。Linux 内核、daemon 与管理者仍属 trusted，单一 daemon 自报的 inspect / wait / remove 不是三个独立信任源。
 
 ## 验收出口与下一步
