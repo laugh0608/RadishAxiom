@@ -1,8 +1,12 @@
 """Offline tests for the Mac L5 single-batch receipt review."""
 from dataclasses import replace
 import json
+import os
 from pathlib import Path
 import runpy
+import subprocess
+import sys
+import time
 import unittest
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -343,6 +347,55 @@ class Lifecycle(unittest.TestCase):
             r = review(seq)
             self.assertTrue(r.issues)
             self.assertIsNone(r.remove_ack)
+
+
+    def test_incomplete_eof_cannot_accept_a_complete_payload(self):
+        for out, err in ((True, False), (False, True), (None, None), (1, True)):
+            calls = trace()
+            calls[2] = replace(calls[2], client_started=True, stdout_eof=out, stderr_eof=err)
+            r = review(calls)
+            self.assertIsNone(r.report)
+            self.assertEqual(r.issues[0], ("start", "incomplete-or-oversize-capture"))
+
+
+@unittest.skipUnless(os.name == "posix", "requires selectable POSIX pipes")
+class PipeCapture(unittest.TestCase):
+    def child(self, program, *, stdout=subprocess.PIPE):
+        proc = subprocess.Popen([sys.executable, "-I", "-S", "-c", program],
+                                stdin=subprocess.DEVNULL, stdout=stdout, stderr=subprocess.PIPE)
+        def finish():
+            if proc.poll() is None:
+                proc.kill()
+            proc.wait(timeout=2)
+            proc.stdout.close()
+            proc.stderr.close()
+        self.addCleanup(finish)
+        return proc
+
+    def test_batch_prefix_and_stream_limit_are_independent(self):
+        for budget, expected, issue in ((4, b"abcd", "batch-byte-budget"), (0, b"", "batch-byte-budget"),
+                                        (5, b"abcde", None)):
+            proc = self.child("import os; os.write(1, b'abcde')")
+            pipes = HOST["read_pipes"](proc, time.monotonic_ns() + 2_000_000_000, 10, 10, budget)
+            self.assertEqual((pipes.stdout, pipes.problem, pipes.stdout_eof), (expected, issue, issue is None))
+
+    def test_eof_on_both_pipes_does_not_establish_exit(self):
+        proc = self.child("import os,time; os.close(1); os.close(2); time.sleep(5)")
+        pipes = HOST["read_pipes"](proc, time.monotonic_ns() + 500_000_000, 10, 10, 20)
+        self.assertEqual((pipes.stdout_eof, pipes.stderr_eof, pipes.problem), (True, True, "deadline"))
+        self.assertIsNone(proc.poll())
+
+    def test_exited_client_does_not_establish_pipe_eof(self):
+        # The test owns an extra stdout writer without spawning an orphan process.
+        read_fd, write_fd = os.pipe()
+        with os.fdopen(write_fd, "wb") as writer:
+            proc = self.child("import os; os.write(1, b'prefix')", stdout=writer)
+            proc.stdout = os.fdopen(read_fd, "rb")
+            self.assertEqual(proc.wait(timeout=2), 0)
+            pipes = HOST["read_pipes"](proc, time.monotonic_ns() + 40_000_000, 10, 10, 20)
+        self.assertEqual((pipes.stdout, pipes.stdout_eof, pipes.stderr_eof, pipes.problem),
+                         (b"prefix", False, True, "deadline"))
+
 
 
 if __name__ == "__main__":

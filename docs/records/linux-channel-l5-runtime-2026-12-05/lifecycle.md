@@ -39,7 +39,7 @@
 | 移除回执和最后一次对象观察 | 只有目标已确认停止、普通单 CID 移除成功并返回完整 CID，才记为已收到移除回执。不存在提示与成功的全状态精确空清单共同形成 `not-listed`。失去移除回执仍可记该时点的清单观察 |
 | 身份漂移、输出不完整、期限耗尽 | 保留首错、后续问题及最后一次有效对象观察。使用同一单调时钟，工作在第 50 秒切换清理，整个批次到第 90 秒截止，管理调用最多 8 秒、附着采集最多 20 秒。到达截止点的答复按超时处理。离线时间检查使用调用方记录的时刻 |
 
-运行 `python3 -B scripts/test-linux-host-lifecycle.py` 可复核生命周期和创建配置的合成测试。另运行 `python3 -B docs/records/linux-channel-l5-runtime-2026-12-05/check-lifecycle.py`，其中新增的接入测试把固定 CLI 经临时 Unix socket 取得的七次管理调用结果交给同一入口，附着输出沿用现有合成报告帧。两组测试均未访问真实 daemon。创建配置的新增验证见下节。 [离线用例](../../../scripts/test-linux-host-lifecycle.py) · [固定 CLI 重放](check-lifecycle.py)
+运行 `python3 -B scripts/test-linux-host-lifecycle.py` 可复核生命周期和创建配置的合成测试。运行 `python3 -B docs/records/linux-channel-l5-runtime-2026-12-05/check-lifecycle.py` 可复核固定 CLI 与模拟端点之间的请求、输出和回执。两组测试均在本机离线运行。 [离线用例](../../../scripts/test-linux-host-lifecycle.py) · [固定 CLI 重放](check-lifecycle.py)
 
 ## 固定创建配置与离线读回
 
@@ -52,4 +52,16 @@ Mac 端按一个 64 位小写十六进制 run ID 生成名称、标签和创建�
 | 挂载与隔离 | `HostConfig.Mounts` 和解析后的 `Mounts` 各恰有五个不同目的地。两处的源、目的、只读和传播属性须一致。请求层还须记录 cgroup 目录强制递归只读，三个 proc 文件及单文件 runtime 目录禁止递归。另核对只读 rootfs、无网络及宿主 PID/UTS 共享、无附加组与设备、丢弃全部 capability、禁止提权，以及默认屏蔽和只读路径。具体实例的权限和挂载来源仍待观察 |
 | 资源、日志与清理 | 核对 128 MiB 内存、内存加 swap 总额 128 MiB、0.5 CPU、16 PID、64 个 FD，固定日志、重启与移除策略。通过配置比对后另外读取同次 `inspect --size` 的 `SizeRw` 与 `SizeRootFs`。固定镜像有非空父层，总值为零或小于可写层时停止。配置漂移或大小基线不明均封锁启动判定，已核实身份且确认停止的对象仍可判读精确清理回执 |
 
-该 containerd 后端以索引摘要登记镜像 ID，另保存选中的平台 manifest 描述符。两处均已对回固定材料。源码与模拟端点覆盖配置层，实际 OCI 进程环境、资源强制、挂载及宿主独占仍待实例验收。下一步是在同一模拟端点接入有界 CLI 捕获，验证清空继承环境、超时、EOF 与双流截断。 [Engine 镜像选择](https://github.com/moby/moby/blob/8af9fe3a36bab3e039862a2ab1cef1880c9b4d03/daemon/containerd/image.go#L39) · [镜像离线材料](../cvc5-control-plane-2026-11-01/image-offline-inspection.json) · [存储计量与停止条件](storage-accounting.md)
+该 containerd 后端以索引摘要登记镜像 ID，另保存选中的平台 manifest 描述符。两处均已对回固定材料。源码与模拟端点覆盖配置层，实际 OCI 进程环境、资源强制、挂载及宿主独占仍待实例验收。 [Engine 镜像选择](https://github.com/moby/moby/blob/8af9fe3a36bab3e039862a2ab1cef1880c9b4d03/daemon/containerd/image.go#L39) · [镜像离线材料](../cvc5-control-plane-2026-11-01/image-offline-inspection.json) · [存储计量与停止条件](storage-accounting.md)
+
+## 固定 CLI 的有界捕获
+
+Mac 端在调用方持有的临时 Unix 监听 socket 上运行 `/usr/local/bin/docker`。每次调用使用空的临时客户端配置、HOME 和工作目录，固定端点、API 版本、PATH、LC_ALL 及 CLI 提示设置，标准输入接空设备。测试在父环境注入 HOSTNAME、DOCKER_HOST 和 DOCKER_CONTEXT，再比对实际创建请求。八次 CLI 调用覆盖创建、配置与大小读回、附着启动、等待、停止状态读回、移除及两次缺席检查。模拟端点按 Docker 附着协议发送带流编号的报告字节，固定 CLI 将它们交给原报告解码器。daemon 身份和 Engine 响应均由样例给定。 [捕获入口](../../../scripts/cvc5-build-support/inspect_linux_host.py) · [固定 CLI 重放](check-lifecycle.py)
+
+| 核对项 | 已观察的结果 |
+| --- | --- |
+| 双流和批次字节 | stdout 每次最多保留 2 MiB，stderr 为 64 KiB，整个批次的双流原字节合计最多 8 MiB。恰到上限后读到 EOF 可接受。再读到一个字节即记录超额，并保留此前已读的前缀。连续五次只读查询覆盖跨调用耗尽预算。 |
+| 期限、EOF 和退出 | 各调用共用批次单调时钟。取单项截止（管理 8 秒、附着 20 秒）和阶段截止（工作 50 秒、整批 90 秒）中较早者。分别记录两路 EOF 与本地 CLI 退出码。即使已读到完整报告，只要连接持续到截止，报告仍未确认。到期后再次调用，模拟端点收到的请求数保持不变。 |
+| 本地回收 | 捕获故障后只向本次尚存的 CLI 发 SIGKILL。回执保留首错、已读字节和实际观察到的 EOF。仍待回收的客户端会阻止后续调用。独立的 `reap()` 可在回执结束后最多再等待 1 秒收取本地退出状态，超时返回失败。该等待可以跨过第 90 秒，期间不会向 Engine 发请求或变更回执。 |
+
+这些字节限额针对管道留存的原始输出。进程调度、Mac 端 RSS 和 daemon 侧资源释放仍待实测。下一步在同一模拟端点根据每次回执决定下一条请求，核对完整 CID、配置与大小基线齐备才启动，创建回执丢失时仅只读定位，配置失败时须先确认同一实例已停止才能移除。用端点收到的请求验证失败后未重发变更。 [双流读取实现](../../../scripts/cvc5-build-support/linux_host_capture.py) · [EOF 与退出的独立用例](../../../scripts/test-linux-host-lifecycle.py)

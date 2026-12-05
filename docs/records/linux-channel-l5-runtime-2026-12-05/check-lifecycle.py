@@ -1,12 +1,16 @@
 """Replay the pinned Docker CLI against scripted replies on a private Unix socket."""
 from dataclasses import replace
 import json
+import os
 import runpy
 import socketserver
+import struct
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
+from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -25,6 +29,13 @@ class EngineReply(BaseHTTPRequestHandler):
         pass
 
     def reply(self):
+        try:
+            self.send_reply()
+        except (BrokenPipeError, ConnectionResetError):
+            if not self.server.expect_disconnect:
+                raise
+
+    def send_reply(self):
         target = urlsplit(self.path)
         if self.command == "HEAD" and target.path == "/_ping":
             self.send_response(200)
@@ -39,6 +50,21 @@ class EngineReply(BaseHTTPRequestHandler):
             self.send_error(500, "unexpected fixture request")
             return
         status, data = self.server.replies.pop(0)
+        if status in ("attach", "attach-hold"):
+            self.send_response_only(101, "UPGRADED")
+            self.send_header("Connection", "Upgrade")
+            self.send_header("Upgrade", "tcp")
+            self.send_header("Content-Type", "application/vnd.docker.multiplexed-stream")
+            self.end_headers()
+            if not self.server.started.wait(4):
+                return
+            for stream, payload in data:
+                self.wfile.write(struct.pack(">BxxxI", stream, len(payload)) + payload)
+            if status == "attach-hold":
+                self.server.release.wait(4)
+            return
+        if self.command == "POST" and target.path.endswith("/start"):
+            self.server.started.set()
         if status == "hold":
             self.server.received.set()
             self.server.release.wait(5)
@@ -69,17 +95,20 @@ class LifecycleReplay(unittest.TestCase):
         config = self.root / "config"
         config.mkdir()
         address = str(self.root / "engine.sock")
-        self.server = socketserver.UnixStreamServer(address, EngineReply)
+        self.server = socketserver.ThreadingUnixStreamServer(address, EngineReply)
+        self.server.expect_disconnect = False
         self.server.requests = []
         self.server.replies = []
         self.server.received = threading.Event()
         self.server.release = threading.Event()
+        self.server.started = threading.Event()
         thread = threading.Thread(target=self.server.serve_forever, args=(0.02,))
         thread.start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(thread.join)
         self.addCleanup(self.server.shutdown)
         self.addCleanup(self.server.release.set)
+        self.addCleanup(self.server.started.set)
         self.argv = [DOCKER, "--config", str(config), "--host", "unix://" + address, "container"]
         self.env = {"HOME": str(self.root), "PATH": "/usr/bin:/bin", "LC_ALL": "C",
                     "DOCKER_API_VERSION": "1.56", "DOCKER_CLI_HINTS": "false"}
@@ -209,24 +238,116 @@ class LifecycleReplay(unittest.TestCase):
         self.assertEqual(result.issues[0], ("created", "created-config:Config.Env"))
         self.check_requests(("POST", CONTAINERS + "/create"))
 
-    def test_cli_captures_feed_mac_review(self):
+    def capture_session(self, *, batch_age_ms=0):
         scripts = Path(__file__).resolve().parents[3] / "scripts"
         fixtures = runpy.run_path(str(scripts / "test-linux-host-lifecycle.py"))
-        calls = fixtures["trace"]()
+        batch = fixtures["BATCH"]
+        # The endpoint is our synthetic Engine; this ID is fixture input.
+        origin = time.monotonic_ns() - batch_age_ms * 1_000_000
+        client = fixtures["HOST"]["ReplayCapture"](batch, self.server.socket, batch.daemon, origin_ns=origin)
+        self.addCleanup(lambda: self.assertTrue(client.reap()))
+        return fixtures, client
+
+    def attach_replies(self, fixtures, frames, *, hold=False):
+        self.server.started.clear()
+        self.server.replies.extend([(200, fixtures["inspected"]("created")), ("attach-hold" if hold else "attach", frames),
+                                    (200, {"StatusCode": 0}), (204, None)])
+
+    def test_capture_exact_stream_limits_and_eof(self):
+        fixtures, client = self.capture_session()
+        stdout = b"A" * fixtures["HOST"]["WIRE_LIMIT"]
+        stderr = b"B" * fixtures["HOST"]["STDERR_LIMIT"]
+        self.attach_replies(fixtures, [(2, stderr[:40000]), (1, stdout), (2, stderr[40000:])])
+        call = client.capture("start", CID)
+        self.assertEqual((call.stdout, call.stderr), (stdout, stderr))
+        self.assertEqual((call.problem, call.returncode, call.stdout_eof, call.stderr_eof), (None, 0, True, True))
+        self.assertEqual(client.remaining_bytes, fixtures["HOST"]["BATCH_BYTES"] - len(stdout) - len(stderr))
+
+    def test_capture_preserves_both_prefixes_on_overflow(self):
+        self.server.expect_disconnect = True
+        for stream, key, issue in ((1, "WIRE_LIMIT", "stdout-overflow"), (2, "STDERR_LIMIT", "stderr-overflow")):
+            with self.subTest(stream=stream):
+                fixtures, client = self.capture_session()
+                limit = fixtures["HOST"][key]
+                self.attach_replies(fixtures, [(3 - stream, b"other"), (stream, b"X" * limit + b"!")])
+                call = client.capture("start", CID)
+                self.assertEqual(call.problem, issue)
+                self.assertEqual((call.stdout, call.stderr)[stream - 1], b"X" * limit)
+                self.assertFalse((call.stdout_eof, call.stderr_eof)[stream - 1])
+                # Only bytes actually read before the first fault are evidence.
+                self.assertTrue(b"other".startswith((call.stderr, call.stdout)[stream - 1]))
+                self.assertTrue(client.reap())
+
+    def test_same_capture_budget_across_read_only_calls(self):
+        fixtures, client = self.capture_session()
+        payload = {"Id": CID, "Name": "x" * (fixtures["HOST"]["WIRE_LIMIT"] - 65536)}
+        self.server.replies.extend([(200, payload)] * 5)
+        for _ in range(4):
+            call = client.capture("stopped", CID)
+            self.assertIsNone(call.problem)
+            self.assertTrue(call.stdout_eof)
+        room = client.remaining_bytes
+        self.assertGreater(room, 0)
+        self.assertLess(room, len(call.stdout))
+        last = client.capture("stopped", CID)
+        self.assertEqual(last.problem, "batch-byte-budget")
+        self.assertEqual(last.stdout, call.stdout[:room])
+        self.assertEqual(client.remaining_bytes, 0)
+        self.assertTrue(client.reap())
+
+    def test_capture_uses_remaining_batch_deadline(self):
+        fixtures, client = self.capture_session(batch_age_ms=89_300)
+        self.server.replies.append(("hold", None))
+        call = client.capture("wait", CID)
+        self.assertTrue(self.server.received.is_set())
+        self.assertEqual(call.problem, "deadline")
+        self.assertTrue(call.client_started)
+        self.assertFalse(call.stdout_eof)
+        self.assertLess(call.end_ms - call.begin_ms, 2000)
+        self.server.release.set()
+        self.assertTrue(client.reap())
+        late = client.capture("wait", CID)
+        self.assertFalse(late.client_started)
+        self.assertEqual(late.problem, "deadline-before-spawn")
+        self.check_requests(("POST", f"{CONTAINERS}/{CID}/wait"))
+
+    def test_complete_report_prefix_without_eof_at_work_deadline(self):
+        fixtures, client = self.capture_session(batch_age_ms=49_200)
+        report = fixtures["report_stream"]()
+        self.server.expect_disconnect = True
+        self.attach_replies(fixtures, [(1, report)], hold=True)
+        call = client.capture("start", CID)
+        self.server.release.set()
+        self.assertEqual((call.stdout, call.problem, call.stdout_eof), (report, "deadline", False))
+        calls = fixtures["trace"]()[:2] + [call]
+        result = fixtures["HOST"]["review_lifecycle"](fixtures["BATCH"], calls, elapsed_ms=client.elapsed_ms())
+        self.assertIsNone(result.report)
+        self.assertIn(("start", "deadline"), result.issues)
+        self.assertTrue(client.reap())
+
+    def test_capture_expired_work_does_not_spawn(self):
+        fixtures, client = self.capture_session(batch_age_ms=50_001)
+        call = client.capture("create", fixtures["BATCH"].name)
+        self.assertEqual((call.client_started, call.problem, call.returncode), (False, "deadline-before-spawn", None))
+        result = fixtures["HOST"]["review_lifecycle"](fixtures["BATCH"], [call], elapsed_ms=client.elapsed_ms())
+        self.assertEqual(result.reviewed_steps, [])
+        self.assertEqual(result.issues, [("create", "deadline-before-spawn")])
+        self.check_requests()
+
+    def test_cli_captures_feed_mac_review(self):
+        fixtures, client = self.capture_session()
         self.assertEqual(fixtures["CID"], CID)
-        self.server.replies.extend([
-            (201, {"Id": CID, "Warnings": []}), (200, fixtures["inspected"]("created")),
-            (200, {"StatusCode": 0}), (200, fixtures["inspected"]("exited")),
-            (204, None), (404, NOT_FOUND), (200, []),
-        ])
-        for index, call in enumerate(calls):
-            if call.step == "start":
-                continue  # Retain the existing synthetic AXCHN001 stream.
-            cli = self.run_cli(*call.args, text=False)
-            calls[index] = replace(call, stdout=cli.stdout, stderr=cli.stderr,
-                                   returncode=cli.returncode)
-        result = fixtures["review"](calls)
+        self.server.replies.extend([(201, {"Id": CID, "Warnings": []}), (200, fixtures["inspected"]("created"))])
+        self.attach_replies(fixtures, [(1, fixtures["report_stream"]())])
+        self.server.replies.extend([(200, {"StatusCode": 0}), (200, fixtures["inspected"]("exited")),
+                                    (204, None), (404, NOT_FOUND), (200, [])])
+        with patch.dict(os.environ, {"HOSTNAME": "l5-parent-fixture", "DOCKER_CONTEXT": "unused-fixture",
+                                     "DOCKER_HOST": "unix:///invalid-l5-fixture"}):
+            calls = [client.capture(step.step, step.target) for step in fixtures["trace"]()]
+        result = fixtures["HOST"]["review_lifecycle"](fixtures["BATCH"], calls, elapsed_ms=client.elapsed_ms())
         self.assertEqual(result.issues, [])
+        self.assertEqual(calls[2].stdout, fixtures["report_stream"]())
+        self.assertTrue(all(c.stdout_eof and c.stderr_eof and c.returncode == 0 for c in calls if c.step != "inspect-removed"))
         expected = fixtures["create_request"]()
         create, created_read = self.server.requests[:2]
         self.assertEqual(create[2], expected["query"])
@@ -238,10 +359,11 @@ class LifecycleReplay(unittest.TestCase):
         self.assertEqual(created_read[2].get("size"), ["1"])
         self.assertEqual(result.size_baseline, (4096, 16384))
         self.assertEqual((result.exit_code, result.remove_ack, result.view), (0, True, "not-listed"))
-        self.check_requests(("POST", CONTAINERS + "/create"), ("GET", f"{CONTAINERS}/{CID}/json"),
-                            ("POST", f"{CONTAINERS}/{CID}/wait"), ("GET", f"{CONTAINERS}/{CID}/json"),
-                            ("DELETE", f"{CONTAINERS}/{CID}"), ("GET", f"{CONTAINERS}/{CID}/json"),
-                            ("GET", CONTAINERS + "/json"))
+        path = f"{CONTAINERS}/{CID}"
+        self.check_requests(("POST", CONTAINERS + "/create"), ("GET", path + "/json"),
+                            ("GET", path + "/json"), ("POST", path + "/attach"), ("POST", path + "/wait"),
+                            ("POST", path + "/start"), ("POST", path + "/wait"), ("GET", path + "/json"),
+                            ("DELETE", path), ("GET", path + "/json"), ("GET", CONTAINERS + "/json"))
 
 
 if __name__ == "__main__":

@@ -1,18 +1,28 @@
-"""Review one private L5 lifecycle transcript in memory. No Docker transport."""
+"""Review one private L5 lifecycle transcript in memory. Live daemon execution is not exposed."""
 from dataclasses import dataclass, field
 import json
 from pathlib import Path
 import re
 import runpy
+import socket
+import subprocess
+import tempfile
+import threading
+import time
 
 REPORT = runpy.run_path(str(Path(__file__).with_name("channel_report.py")))
 PROFILE = runpy.run_path(str(Path(__file__).with_name("linux_host_config.py")))
+read_pipes = runpy.run_path(str(Path(__file__).with_name("linux_host_capture.py")))["read_pipes"]
 Batch = PROFILE["Batch"]
 STEPS = ("create", "lookup", "created", "start", "kill", "wait", "stopped",
          "remove", "inspect-removed", "list-removed")
 CID = re.compile(rb"[0-9a-f]{64}\n")
 WIRE_LIMIT = REPORT["BUDGETS"]["wire_bytes"]
 STDERR_LIMIT = REPORT["BUDGETS"]["stderr_bytes"]
+BATCH_BYTES = 8 * 1024 * 1024
+BATCH_MS = 90_000
+NS_PER_MS = 1_000_000
+DOCKER = "/usr/local/bin/docker"
 
 
 @dataclass(frozen=True)
@@ -32,6 +42,10 @@ class Call:
     stderr: bytes = b""
     problem: str | None = None
     args: tuple[str, ...] = ()       # Captured container subcommand and arguments.
+    stdout_eof: bool | None = None   # Older synthetic transcripts use problem for incomplete capture.
+    stderr_eof: bool | None = None
+    client_started: bool | None = None
+    cleanup_problem: str | None = None
 
 
 @dataclass
@@ -67,6 +81,111 @@ def management_args(step, target):
         return ("ls", "--all", "--no-trunc", "--filter", "id=" + target, "--format", "{{.ID}}")
     prefixes = {"start": ("start", "--attach"), "kill": ("kill",), "wait": ("wait",), "remove": ("rm",)}
     return prefixes[step] + (target,)
+
+
+def complete_eof(call):
+    if call.client_started is None and call.stdout_eof is None and call.stderr_eof is None:
+        return True  # Legacy synthetic observations marked partial captures via problem.
+    return call.stdout_eof is True and call.stderr_eof is True
+
+
+def phase_end_ms(step):
+    return 50_000 if step in ("create", "created", "start") else BATCH_MS
+
+
+def call_deadline_ms(step, begin_ms):
+    return min(phase_end_ms(step), begin_ms + (20_000 if step == "start" else 8_000))
+
+
+class ReplayCapture:
+    """Run fixed CLI operations against a caller-owned, listening Unix test socket."""
+
+    def __init__(self, batch, listener, observed_daemon, *, origin_ns=None):
+        if (listener.family != socket.AF_UNIX or listener.type != socket.SOCK_STREAM
+                or not Path(listener.getsockname()).is_absolute()):
+            raise ValueError("expected-bound-unix-fixture")
+        if type(batch) is not Batch or observed_daemon != batch.daemon:
+            raise ValueError("unbound-replay-daemon")
+        self.batch = batch
+        self.listener = listener
+        self.daemon = observed_daemon
+        now = time.monotonic_ns()
+        self._origin_ns = now if origin_ns is None else origin_ns
+        if type(self._origin_ns) is not int or not 0 <= self._origin_ns <= now:
+            raise ValueError("invalid-batch-clock")
+        self.remaining_bytes = BATCH_BYTES
+        self._lock = threading.Lock()
+        self._child = None
+
+    def elapsed_ms(self):
+        return (time.monotonic_ns() - self._origin_ns) // NS_PER_MS
+
+    def reap(self):
+        """Teardown only: reap the local child, without changing any completed Call."""
+        with self._lock:
+            if self._child is not None:
+                try:
+                    # SIGKILL may still be pending at the batch deadline. Local reaping
+                    # has its own bounded wait and cannot extend any request or receipt.
+                    self._child.wait(timeout=1)
+                except subprocess.TimeoutExpired:
+                    return False
+                self._child = None
+            return True
+
+    def capture(self, step, target):
+        with self._lock:
+            if step not in STEPS:
+                raise ValueError("unknown-step")
+            if step in ("create", "lookup"):
+                valid_target = target == self.batch.name
+            else:
+                valid_target = isinstance(target, str) and re.fullmatch("[0-9a-f]{64}", target)
+            if not valid_target:
+                raise ValueError("unbound-replay-target")
+            if self._child is not None and self._child.poll() is None:
+                raise ValueError("previous-client-unreaped")
+            self._child = None
+            args = self.batch.create_args if step == "create" else management_args(step, target)
+            begin = self.elapsed_ms()
+            deadline_ns = self._origin_ns + call_deadline_ms(step, begin) * NS_PER_MS
+            call = dict(step=step, daemon=self.daemon, target=target, begin_ms=begin, args=args)
+            with tempfile.TemporaryDirectory(prefix="ax-l5-cli-") as home:
+                argv = (DOCKER, "--config", home, "--host", "unix://" + self.listener.getsockname(), "container", *args)
+                env = {"HOME": home, "PATH": "/usr/bin:/bin", "LC_ALL": "C",
+                       "DOCKER_API_VERSION": "1.56", "DOCKER_CLI_HINTS": "false"}
+                if time.monotonic_ns() >= deadline_ns:
+                    return Call(**call, end_ms=self.elapsed_ms(), returncode=None, problem="deadline-before-spawn",
+                                stdout_eof=False, stderr_eof=False, client_started=False)
+                try:
+                    child = subprocess.Popen(argv, cwd=home, env=env, stdin=subprocess.DEVNULL,
+                                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                             close_fds=True, start_new_session=True)
+                except OSError as exc:
+                    return Call(**call, end_ms=self.elapsed_ms(), returncode=None, problem=f"spawn-os-error:{exc.errno}",
+                                stdout_eof=False, stderr_eof=False, client_started=False)
+                self._child = child
+                cleanup_problem = None
+                with child.stdout, child.stderr:
+                    try:
+                        pipes = read_pipes(child, deadline_ns, WIRE_LIMIT, STDERR_LIMIT, self.remaining_bytes)
+                    finally:
+                        # Signal only the owned CLI, before closing a pipe it might still write.
+                        try:
+                            if child.poll() is None:
+                                child.kill()
+                        except OSError as exc:
+                            cleanup_problem = f"client-kill-os-error:{exc.errno}"
+                        if child.poll() is not None:
+                            self._child = None
+                self.remaining_bytes -= len(pipes.stdout) + len(pipes.stderr)
+            end = self.elapsed_ms()
+            problem = pipes.problem
+            if problem is None and end >= call_deadline_ms(step, begin):
+                problem = "deadline"
+            return Call(**call, end_ms=end, returncode=child.returncode, stdout=pipes.stdout, stderr=pipes.stderr,
+                        problem=problem, stdout_eof=pipes.stdout_eof, stderr_eof=pipes.stderr_eof,
+                        client_started=True, cleanup_problem=cleanup_problem)
 
 
 class InvalidSnapshot(ValueError):
@@ -203,7 +322,12 @@ def review_lifecycle(batch, calls, *, elapsed_ms):
     total = 0
     for call in calls:
         op = call.step
-        result.reviewed_steps.append(op)
+        if call.client_started is not None and type(call.client_started) is not bool:
+            result.issues.append((op, "invalid-client-start-state"))
+            result.view = "unknown"
+            break
+        if call.client_started is not False:
+            result.reviewed_steps.append(op)
         if op not in STEPS or STEPS.index(op) <= last_index:
             result.issues.append((op, "unknown-repeated-or-out-of-order-step"))
             result.view = "unknown"
@@ -233,28 +357,37 @@ def review_lifecycle(batch, calls, *, elapsed_ms):
             result.issues.append((op, "missing-prerequisite"))
             result.view = "unknown"
             break
+        if call.client_started is False:
+            if (call.returncode is not None or call.stdout != b"" or call.stderr != b""
+                    or call.stdout_eof is not False or call.stderr_eof is not False):
+                result.issues.append((op, "inconsistent-unstarted-client"))
+                result.view = "unknown"
+                break
+            result.issues.append((op, call.problem or "client-not-started"))
+            continue
         # A mutation may have taken effect even if its response never arrives.
         if op in ("start", "kill", "stopped", "remove", "inspect-removed", "list-removed"):
             result.view = "unknown"
-        deadline = 50000 if op in ("create", "created", "start") else 90000
-        limit = 20000 if op == "start" else 8000
-        if call.begin_ms >= deadline:
+        if call.begin_ms >= phase_end_ms(op):
             result.issues.append((op, "dispatched-after-deadline"))
             break
         if type(call.stdout) is not bytes or type(call.stderr) is not bytes:
             result.issues.append((op, "invalid-capture"))
             break
         total += len(call.stdout) + len(call.stderr)
-        if total > 8 * 1024 * 1024:
+        if total > BATCH_BYTES:
             result.view = "unknown"
             result.issues.append((op, "batch-byte-budget"))
             break
-        if call.end_ms >= min(deadline, call.begin_ms + limit):
-            result.issues.append((op, "deadline"))
+        transport_issues = [issue for issue in (call.problem, call.cleanup_problem) if issue]
+        if call.end_ms >= call_deadline_ms(op, call.begin_ms) and "deadline" not in transport_issues:
+            transport_issues.append("deadline")
+        if transport_issues:
+            result.issues.extend((op, issue) for issue in transport_issues)
             continue
         if (len(call.stdout) > WIRE_LIMIT or len(call.stderr) > STDERR_LIMIT
-                or call.problem is not None or type(call.returncode) is not int):
-            result.issues.append((op, call.problem or "incomplete-or-oversize-capture"))
+                or type(call.returncode) is not int or not complete_eof(call)):
+            result.issues.append((op, "incomplete-or-oversize-capture"))
             continue
         try:
             record_reply(result, batch, call)
@@ -265,7 +398,7 @@ def review_lifecycle(batch, calls, *, elapsed_ms):
         except ValueError as exc:
             result.issues.append((op, str(exc)))
 
-    if elapsed_ms >= 90000 and not (result.remove_ack and result.view == "not-listed"):
+    if elapsed_ms >= BATCH_MS and not (result.remove_ack and result.view == "not-listed"):
         result.issues.append(("batch", "deadline"))
     return result
 
