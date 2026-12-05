@@ -1,6 +1,6 @@
 # 本地 cvc5：新 Linux 管理通道的最小方案
 
-始于 2026-11-01，更新至 2026-11-29。**L3 / L4 已交付诊断启动器，OrbStack 诊断镜像仍待接受，L5 环境执行待单独评审。** 本文记录 OrbStack 一次性诊断候选的权限、资源、清理和停止条件。G0 优先沿 AX-B01 专用 Linux AArch64 虚拟机与单向 virtio 串行通道评审。该专用宿主已完成路径预检、无盘首启与第二批封盘样盘的单次只读启动。 [原方案记录](../records/2026-11-01-linux-channel-minimum-review.md) · [第二批样盘读回](../records/2026-11-29-ax-b01-g0-storage-02-read.md) · [当前状态](../status/current.md)
+始于 2026-11-01，更新至 2026-12-05。**L3 / L4 已交付诊断启动器，OrbStack 诊断镜像仍待接受，L5 环境执行待单独评审。** 本文记录 OrbStack 一次性诊断候选的权限、资源、清理和停止条件。G0 优先沿 AX-B01 专用 Linux AArch64 虚拟机与单向 virtio 串行通道评审。该专用宿主已完成路径预检、无盘首启与第二批封盘样盘的单次只读启动。 [原方案记录](../records/2026-11-01-linux-channel-minimum-review.md) · [第二批样盘读回](../records/2026-11-29-ax-b01-g0-storage-02-read.md) · [当前状态](../status/current.md)
 
 后续[离线核对](../records/2026-11-01-linux-channel-offline-review.md)已完成所选平台字节链、原 minirootfs 514 项相对树、16 包 / 10 配方的版本 / 许可声明及参考内核读取路径核对；APK shadow 校验差异和 SBOM 来源记录区分均保留。**仍未接受镜像或实际权限，且发现直接作为 PID 1 的 BusyBox timeout 不能提供原设想的内部强杀保证**；下文启动拓扑与根 cgroup 文件范围据此修正。没有创建或启动环境。
 
@@ -118,7 +118,7 @@
 
 ## 验收出口与下一步
 
-L5 的剩余出口为固定 OCI 镜像的独立接受、精确宿主权限、proc / seccomp / bind 的实际读回、一次诊断参数及清理范围。交付挂载与诊断分别授权。G0 专用宿主的第二批读回实例已只读挂载两个分区并主动退出。下一项是离线评审工作分区耗尽时外围记录器的写入条件。下述 Docker 观测适用于本页的 OrbStack 诊断候选。 [L5 运行前复核](../records/2026-11-22-linux-channel-g0-l5-preflight.md) · [第二批样盘读回](../records/2026-11-29-ax-b01-g0-storage-02-read.md)
+12 月 5 日离线复核后，L5 暂缓创建和启动。固定镜像的字节与包声明已复核，仍需面向该平台 manifest 的发布者、构建关联与本地诊断用途的来源许可依据。宿主的实际 proc / seccomp / bind 观察、独占条件与单 CID 清理见[本次决定](../records/2026-12-05-linux-channel-l5-execution-review.md)。G0 专用宿主已单独完成计时诊断，当前逐块耗尽路径暂停。 [G0 停止决定](../records/2026-12-03-ax-b01-g0-block-timing-review.md#停止决定与留存)
 
 真实执行如果另获授权，必须分别报告：创建 / 配置读回是否一致；采集是否真实完整；宿主 / namespace 来源是否可定位；资源 / 退出 / Docker 清理各自观察与缺失。身份 / 数据矛盾为失败，缺失为未取得，不合成为资格 success。只能用结果决定同宿主后续具体根 / quota / 控制权限的可行性，不能把本次读回写成 A3 / A4 / A7 / A8 或 C1 / E0 / E4 通过。
 
