@@ -35,7 +35,14 @@ python3 -O scripts/prepare-cvc5-no-poly.py check-manifest --material-root <已�
 
 这三组关系供 C3 对照实际链接命令和 map，特别是核对链接器是否抽取了引用 `libmd.a` 符号的 `libbsd.a` 成员。实际 pkgconf、归档成员选择、符号优先级、链接顺序和 `libmd.a` 是否进入闭包均留待 C3。维持 `build_ready=false`、`execution_ready=false`。
 
-本次工具 SHA-256 为 `06cf29c8e3d60ab11959e6d75618d43e2c43f618b79fc56abd3749c0a43ad587`，报告 SHA-256 为 `d7caefaa06805c31a7a6cfed9575ed76b4f1bb5faf7ee05c4027c03703924a2b`。
+[本地核对脚本](../../scripts/review-cvc5-no-poly-editline-symbols.py)重核固定配方并输出包、归档、工具摘要及每项符号的引用和定义成员。本次工具 SHA-256 为 `06cf29c8e3d60ab11959e6d75618d43e2c43f618b79fc56abd3749c0a43ad587`，报告 SHA-256 为 `d7caefaa06805c31a7a6cfed9575ed76b4f1bb5faf7ee05c4027c03703924a2b`。在已留存 SDK 原包的仓库根目录复跑。
+
+~~~sh
+audit_dir=$(mktemp -d "$PWD/.tmp/cvc5-no-poly-editline-symbols-XXXXXX")
+python3 -I -B scripts/review-cvc5-no-poly-editline-symbols.py \
+  --recipe-sha256 b2ed7ba533c030099fb4c965ac3268ac36aaddb0cb422ecc97020f5fd9ea09e0 \
+  --nm "$(/usr/bin/xcrun --find llvm-nm)" --output "$audit_dir/review.json"
+~~~
 
 ## 停止线
 
