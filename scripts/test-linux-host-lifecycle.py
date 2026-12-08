@@ -1,5 +1,6 @@
 """Offline tests for the Mac L5 single-batch receipt review."""
 from dataclasses import replace
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -465,6 +466,45 @@ class JournalRecovery(unittest.TestCase):
         self.assertIsNone(r.daemon_id)
         self.assertEqual((r.size_final, r.size_rw_delta, r.remove_ack), (None, None, True))
 
+    def test_recovery_recomputes_batch_deadline_from_receipts(self):
+        deadline = HOST["BATCH_MS"]
+        marker = ["batch", "deadline"]
+        for version in (1, 2):
+            for case, confirmed, elapsed, issues, valid in (
+                ("before-deadline", False, deadline - 1, [], True),
+                ("spurious-early", False, deadline - 1, [marker], False),
+                ("omitted-at-deadline", False, deadline, [], False),
+                ("unconfirmed-at-deadline", False, deadline, [marker], True),
+                ("duplicate-deadline", False, deadline, [marker, marker], False),
+                ("confirmed-at-deadline", True, deadline, [], True),
+                ("spurious-after-confirmation", True, deadline, [marker], False),
+            ):
+                with self.subTest(version=version, case=case):
+                    directory = self.root / f"v{version}-{case}"
+                    directory.mkdir(mode=0o700)
+                    calls = trace() if confirmed else trace()[:6]  # Receipt from rm alone.
+                    if version == 2:
+                        daemon = HOST["Call"]("daemon-info", None, BATCH.daemon, 0, 10, 0,
+                                              (BATCH.daemon + "\n").encode(),
+                                              args=HOST["management_args"]("daemon-info", BATCH.daemon))
+                        calls = [daemon] + [replace(c, begin_ms=c.begin_ms + 20, end_ms=c.end_ms + 20)
+                                            for c in calls]
+                    if confirmed:
+                        calls[-1] = replace(calls[-1], begin_ms=deadline - 2, end_ms=deadline - 1)
+                    calls = tuple(replace(c, client_started=True, stdout_eof=True, stderr_eof=True)
+                                  for c in calls)
+                    with self.store["claim"](directory, HOST["registration"](BATCH, version=version)) as journal:
+                        for c in calls:
+                            journal.begin(HOST["request_intent"](BATCH, c.step, c.target))
+                            journal.append(dict(kind="receipt", call=HOST["receipt_metadata"](c)), c.stdout, c.stderr)
+                        journal.append(dict(kind="end", elapsed_ms=elapsed, issues=issues))
+                    if valid:
+                        saved = HOST["recover_batch"](directory, BATCH)
+                        self.assertEqual((saved.calls, saved.end["issues"]), (calls, issues))
+                    else:
+                        with self.assertRaisesRegex(ValueError, "inconsistent-journal-end"):
+                            HOST["recover_batch"](directory, BATCH)
+
     def test_current_journal_rejects_create_intent_without_daemon_receipt(self):
         with self.claim(version=2) as journal:
             journal.begin(HOST["request_intent"](BATCH, "create", BATCH.name))
@@ -512,6 +552,80 @@ class JournalRecovery(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "journal-byte-budget"):
                 journal.append({"kind": "extra"})
             self.assertEqual(journal.size, self.path.stat().st_size)
+
+
+@unittest.skipUnless(sys.platform == "darwin", "requires Darwin bind source metadata")
+class BindSourceReview(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name).resolve()
+        self.source_check = runpy.run_path(str(RECORDS / "check-bind-source.py"))
+        raw = b"synthetic L4 ELF for source observation"
+        self.elf = hashlib.sha256(raw).hexdigest()
+        self.delivery = self.root / self.source_check["DELIVERIES"] / self.elf
+        self.runtime = self.delivery / "runtime"
+        self.runtime.mkdir(parents=True)
+        self.artifact = self.runtime / self.source_check["ENTRY"]
+        self.artifact.write_bytes(raw)
+        self.artifact.chmod(0o555)
+        self.addCleanup(self.runtime.chmod, 0o755)
+        self.runtime.chmod(0o555)
+        self.receipt = {
+            "format": "radishaxiom-private-linux-channel-l4-artifact-review",
+            "scope": "offline-artifact-acceptance",
+            "decision": "accepted-for-offline-delivery",
+            "artifact": {"path": "runtime/" + self.artifact.name, "bytes": len(raw),
+                         "digest": "sha256:" + self.elf, "mode": "0555"},
+            "runtime_directory_mode": "0555",
+        }
+
+    def write_receipt(self):
+        path = self.delivery / "records/l4-acceptance.json"
+        path.parent.mkdir(exist_ok=True)
+        raw = json.dumps(self.receipt).encode()
+        path.write_bytes(raw)
+        return hashlib.sha256(raw).hexdigest()
+
+    def review(self, receipt_sha256):
+        return self.source_check["review"](self.root, elf_sha256=self.elf, receipt_sha256=receipt_sha256)
+
+    def test_caller_pins_select_an_independent_delivery(self):
+        receipt_sha256 = self.write_receipt()
+        result = self.review(receipt_sha256)
+        self.assertEqual((result["file"]["sha256"], result["receipt_sha256"], result["matching_observations"]),
+                         (self.elf, receipt_sha256, 2))
+        self.assertEqual((result["scope"], result["batch_exclusivity"], result["daemon_source_checked"]),
+                         ("mac-source-observation-only", "not-established", False))
+        with self.assertRaisesRegex(ValueError, "unexpected L4 receipt$"):
+            self.review("0" * 64)
+
+    def test_receipt_must_name_the_pinned_artifact_and_accept_offline_delivery(self):
+        self.receipt["artifact"]["digest"] = "sha256:" + "0" * 64
+        with self.assertRaisesRegex(ValueError, "unexpected L4 artifact"):
+            self.review(self.write_receipt())
+        self.receipt["artifact"]["digest"] = "sha256:" + self.elf
+        self.receipt["decision"] = "not-accepted"
+        with self.assertRaisesRegex(ValueError, "unexpected L4 receipt decision"):
+            self.review(self.write_receipt())
+
+    def test_bound_source_must_keep_the_single_readonly_artifact(self):
+        receipt_sha256 = self.write_receipt()
+        self.runtime.chmod(0o755)
+        extra = self.runtime / "extra"
+        extra.write_bytes(b"extra")
+        self.runtime.chmod(0o555)
+        with self.assertRaisesRegex(ValueError, "unexpected runtime contents"):
+            self.review(receipt_sha256)
+        self.runtime.chmod(0o755)
+        extra.unlink()
+        self.runtime.chmod(0o555)
+        self.artifact.chmod(0o755)
+        raw = self.artifact.read_bytes()
+        self.artifact.write_bytes(b"X" + raw[1:])
+        self.artifact.chmod(0o555)
+        with self.assertRaisesRegex(ValueError, "L4 ELF bytes"):
+            self.review(receipt_sha256)
 
 
 @unittest.skipUnless(os.name == "posix", "requires selectable POSIX pipes")

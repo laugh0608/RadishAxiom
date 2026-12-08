@@ -26,6 +26,7 @@ WIRE_LIMIT = REPORT["BUDGETS"]["wire_bytes"]
 STDERR_LIMIT = REPORT["BUDGETS"]["stderr_bytes"]
 BATCH_BYTES = JOURNAL["LIMIT"]
 BATCH_MS = 90_000
+BATCH_DEADLINE_ISSUE = ("batch", "deadline")
 MANAGEMENT_MS = 8_000
 CLIENT_REAP_MS = 1_000
 FINAL_SIZE_END_MS = BATCH_MS - len(CLEANUP_AFTER_SAMPLE) * MANAGEMENT_MS - CLIENT_REAP_MS
@@ -610,11 +611,14 @@ class _Transcript:
             result.issues.append((op, str(exc)))
         return True
 
-    def finish(self, elapsed_ms):
+    def batch_deadline_missed(self, elapsed_ms):
         result = self.result
-        if elapsed_ms >= BATCH_MS and not (result.remove_ack and result.view == "not-listed"):
-            result.issues.append(("batch", "deadline"))
-        return result
+        return elapsed_ms >= BATCH_MS and not (result.remove_ack and result.view == "not-listed")
+
+    def finish(self, elapsed_ms):
+        if self.batch_deadline_missed(elapsed_ms):
+            self.result.issues.append(BATCH_DEADLINE_ISSUE)
+        return self.result
 
 
 def review_lifecycle(batch, calls, *, elapsed_ms, version=LIFECYCLE_VERSION):
@@ -697,7 +701,9 @@ def recover_batch(directory, batch):
                                    for row in entry["issues"])):
                     raise ValueError("invalid-journal-end")
                 prior = [list(issue) for issue in transcript.result.issues]
+                expected_deadline_count = int(transcript.batch_deadline_missed(entry["elapsed_ms"]))
                 if (entry["issues"][:len(prior)] != prior
+                        or entry["issues"].count(list(BATCH_DEADLINE_ISSUE)) != expected_deadline_count
                         or pending and not any(row[0] == pending["step"] for row in entry["issues"])):
                     raise ValueError("inconsistent-journal-end")
                 end = entry
