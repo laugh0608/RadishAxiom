@@ -61,7 +61,7 @@ python3 -I -B scripts/check-evidence-exchange-result.py \
   --result result.jcs --request request.jcs --evidence evidence.jcs
 ```
 
-Evidence 原件确实缺失时省略 `--evidence`。退出码 0 表示回执与所给原件绑定一致，输出保留回执原有四态。该命令的验收范围为本机合成交接回执的字节、身份和诊断一致性。真实 M1 仍按上述恢复顺序取得逐义务独立结果。 [命令回归](../../scripts/test-evidence-exchange-result.py)
+Evidence 原件确实缺失时省略 `--evidence`。退出码 0 表示回执与所给原件绑定一致，输出保留回执原有四态。单件模式只读所提供的 request 和 Evidence，其他制品是否实际缺失须用下述整包模式检查。真实 M1 仍按上述恢复顺序取得逐义务独立结果。 [命令回归](../../scripts/test-evidence-exchange-result.py)
 
 交接目录齐备时使用包外登记的 request 原始摘要。后端包另传包外登记的 `--batch-pin`。入口先核对摘要与 manifest，逐件读回长度和 SHA-256，再将观察到的缺件与回执清单逐项比对。原件字节错配或出现未登记制品时，整包读回失败。
 

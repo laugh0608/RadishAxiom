@@ -1,6 +1,6 @@
 # RadishAxiom 当前状态
 
-更新日期：2026-12-08（真实 L5 等待镜像签署依据，P7 在现行硬资源契约下仍无可进入验收的宿主）
+更新日期：2026-12-08（已完成日终复核，AX-B01 真实路径按各自条件恢复）
 
 用途：供日常协作者读取现状、顺位、停止线和验证入口。整体目标见[开发计划](../development-plan.md)，归属与任务来源见[能力专题地图](../topics.md)；历史流水见[整理前快照](../records/status-before-planning-alignment-2026-11-01.md)与[早期归档](../records/status-through-2026-09-03.md)。
 
@@ -8,7 +8,7 @@
 
 项目处于设计到受控实现阶段，首域为有键有限表的确定性纯转换。核心能力与产品运行分别按[开发计划](../development-plan.md)验收；完整 `raxc` 管线、产品 runtime 与 Agent 收益尚未验收。
 
-12 月 5 日按最近 19 笔提交复核了 G0 计时回执、L5 镜像与启动器版本，以及 Mac 模拟端点实际覆盖的请求。 [日终回顾](../records/2026-12-05-closeout.md)
+12 月 8 日复核了 PR #8 合并与回流、F2、L5、P7 和 Evidence 整包读回的 10 笔提交，并对齐了架构进度和下一次恢复顺位。 [日终回顾](../records/2026-12-08-closeout.md)
 
 ## 能力与证据边界
 
@@ -101,6 +101,12 @@ G0 以证据不足结束，真实接线仍未放行。L1 / L2 的源绑定、报
 
 ### 接下来的事项
 
+#### 下次开发顺位
+
+1. **先收尾 C2 离线核对。** 审阅并单独提交本机 Editline 符号核对脚本，将三组符号关系作为 C3 的链接对账输入，重点保留 `libbsd.a` 的引用成员与 `libmd.a` 的候选定义。固定输入、候选配方与容量继续沿用。 [静态归档核对](../query/solver-cvc5-no-poly-offline.md#editline-静态归档符号核对)
+2. **下一项阻塞决策是 G0。** 有具体候选时，先做一次只读准入评审，记录具名宿主、块和 inode 硬限、写别名、冻结与独立终止，以及如何在原容量、60 秒期限、同步和逐步检查条件下取得独立只读回执。候选缺失或无法说明这些条件时维持暂停，保留两批现场。通过准入且取得单次执行授权后，再考虑实际验收。 [现有停止决定](../records/2026-12-03-ax-b01-g0-block-timing-review.md#停止决定与留存)
+3. **资格闭合后回到实际结果主线。** G0 通过后，按 C3–C5、E0、E4–E6 的既定顺序和各自授权取证。九项后端实际结果齐备后，按原契约装配 13 项核心义务并交独立 Checker 复核同一份 Evidence。L5 和 P7 分别在下述镜像与宿主条件变化时恢复审阅，P7 实际执行仍受 P6 门控。
+
 #### L5 身份读回和日志恢复
 
 固定 Docker CLI 29.8.2 在同一批次的临时 Unix socket 上只读查询 daemon ID。匹配的完整 CLI 回执同步后，模拟端点收到本批唯一一次创建。缺失、歧义、截短、不符、超时、CLI 错误和身份回执未完整写入时均观察到零次创建。新版登记可只读恢复完整身份回执，旧版继续按原范围读回。 [模拟端点验收](../records/linux-channel-l5-runtime-2026-12-05/lifecycle.md#创建前的端点身份读回)
@@ -131,6 +137,8 @@ Node.js `24.19.0` 官方摘要清单已按版本公布的发布密钥验签，�
 共用证据基线：**500 / 500 文件、691,605,464 bytes** 已取得并独立复核。172 包内容、copyright 路径及 101 `.dsc` 关联已核对。历史三角色签名与五负例按有限信任范围通过，旧失败保留。20 个短时验签容器均已退出并删除，验签宿主的限定接受仅适用于该验签批次。C2 已交付离线配方、布局与事件检查，`build_ready=false`。原启用 Poly 候选的 C1 仍为 `not-accepted`。 [SDK 输入审阅](../records/2026-10-23-cvc5-c1-input-review.md) · [LibPoly 剩余许可缺口](../records/2026-10-23-libpoly-upstream-clarification-draft.md)
 
 唯一待审路线为固定版本 cvc5 `1.3.4`、Linux AArch64 glibc Production 静态 CLI、`USE_POLY=OFF`。固定输入及其许可范围已获 C1 限定接受，用于本地诊断。诊断启动器已完成 L3 构建与 L4 离线验收。solver 的 C3 构建仍等待 G0 的存储硬限、冻结与独立终止资格，以及该批执行授权。E0/E4/E5/E6 继续按序。 [C1 接受记录](../records/2026-11-22-cvc5-no-poly-c1-acceptance.md) · [候选离线入口](../query/solver-cvc5-no-poly-offline.md)
+
+已从固定 SDK 原包核对四个 Editline 相关静态归档的 141 个对象，记录 `libedit.a` 对 tinfo、libbsd 以及 `libbsd.a` 对 libmd 的跨归档符号关系。C3 仍须核对实际 pkgconf、链接顺序与成员抽取。 [静态归档核对](../query/solver-cvc5-no-poly-offline.md#editline-静态归档符号核对)
 
 1. **原启用 Poly 的候选保留暂停。** 若未来重新审议该候选，须取得 LibPoly 固定版本的许可澄清后再作 C1 接受审阅。 [历史核对](../records/2026-10-23-libpoly-license-history.md)已收敛为整体许可冲突、Polyxx 覆盖与旧 `open_memstream.c` 来源授权三项；[issue #113](https://github.com/SRI-CSL/libpoly/issues/113)已按 10 月 27 日明确授权发送。后续依据须适用固定提交并覆盖这些缺口；不重复查同一历史、下载已匹配材料或把风险接受写成许可事实。未安排自动轮询，不自动追加消息。
 2. **L3 构建与 L4 离线制品验收完成。** `cf49e07` 的真实 v0.2 root、五份 sidecar 和外部摘要通过独立复核。单次包装器退出 0，快照前后两次通过 `xcrun` 守卫，四个编译单元及链接完成，观测峰值 120,829,772 bytes。ELF 为 6,263,080 bytes，SHA-256 `a888541af00efe30f85ef4222f2914266d864d156045fc28dde90b45caaccbcc`。两轮失败回执和日志保留于本机忽略的 `.tmp/linux-channel-build-l3-01/records/` 和 `.tmp/linux-channel-build-l3-02/records/`。 [输入限定信任](../records/2026-11-22-linux-channel-l3-limited-trust.md)
@@ -182,7 +190,7 @@ Checker 语义线的目标归因、同域泛化与独立证明链仍待独立验
 
 ## 验证入口与本次审阅
 
-原逐批测试、失败和环境记录保留于[验证快照](../records/status-before-planning-alignment-2026-11-01.md#验证入口与本次审阅)。L3 实现验证见[实现记录](../records/2026-11-01-linux-channel-l3-implementation.md)。12 月 5 日 G0 串行记录核对与 L5 离线重放范围见[日终回顾](../records/2026-12-05-closeout.md#交接复核)。各批测试数按当时执行范围解释。
+原逐批测试、失败和环境记录保留于[验证快照](../records/status-before-planning-alignment-2026-11-01.md#验证入口与本次审阅)。L3 实现验证见[实现记录](../records/2026-11-01-linux-channel-l3-implementation.md)。各批测试数按当时执行范围解释。 [12 月 5 日 G0 与 L5](../records/2026-12-05-closeout.md#交接复核) · [12 月 8 日日终复核](../records/2026-12-08-closeout.md#代码与文档复核)
 
 仓库级契约、生成一致性与文本检查：
 
@@ -190,7 +198,7 @@ Checker 语义线的目标归因、同域泛化与独立证明链仍待独立验
 ./scripts/check-repo.sh
 ```
 
-日常 PR 的 Rust 命令在标准 Linux amd64 runner 上使用显式工具链。PR #8 首跑有三项 Darwin Store 用例在 Linux 失败，`Candidate Quality` 随之失败。`7477af5` 修正平台断言后，四个 job 全部通过，Linux Rust 测试 job 用时 18 分 25 秒。 [失败传播](https://github.com/laugh0608/RadishAxiom/actions/runs/48045162345) · [通过记录](https://github.com/laugh0608/RadishAxiom/actions/runs/48045967594)
+日常 PR 的 Rust 命令在标准 Linux amd64 runner 上使用显式工具链。PR #8 首跑有三项 Darwin Store 用例在 Linux 失败，`Candidate Quality` 随之失败。`7477af5` 修正平台断言后，四个 job 全部通过，Linux Rust 测试 job 用时 18 分 25 秒。PR 已用 `50d4703` 合入 `master`，该合并提交已快进回流至 `dev`。 [失败传播](https://github.com/laugh0608/RadishAxiom/actions/runs/48045162345) · [通过记录](https://github.com/laugh0608/RadishAxiom/actions/runs/48045967594) · [PR #8](https://github.com/laugh0608/RadishAxiom/pull/8)
 
 ```bash
 cargo +1.97.1-x86_64-unknown-linux-gnu fmt --all --check

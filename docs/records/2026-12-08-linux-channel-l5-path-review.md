@@ -17,6 +17,8 @@ Docker 官方页仍将 Official Images 的构建与发布归于 Docker 团队。
 | `scripts/cvc5-build-support/inspect_linux_host.sh` | 9,717 → 9,732 | `a8c2f127c8f068f5d309c2da4c47ade3e62b944588e76b4117de6f795f870ed0` |
 | `scripts/test-linux-channel.py` | 15,770 → 17,194 | `9c0e2407b9bbd1605294f4f42684883e20ecd005c006d586393a821ee7ccd827` |
 
+日终以 `3ba93d1` 重算同一旧输入根绑定的 53 项 Git blob。除上述两项外，F2 两笔修复引入了八项 `solver-bootstrap-linux` 源码与测试差异，合计十项。Mac 端的日志恢复与交付源修复后仍为十项。L5 恢复时须以届时的干净提交重核精确输入。 [F2 差异与回归](2026-11-07-linux-channel-l3-input-acceptance-review.md#f2-暂存描述符的失败记录)
+
 `c9c428e` 有 3,237 个受跟踪普通文件，共 100,322,359 字节，低于既有快照上限 4,096 文件 / 128 MiB。本机版本查询见到 macOS `27.0.1`（`26A434`）、Apple Git-157、Python `3.14.5`、Rust / Cargo `1.97.1` 和已安装的 `aarch64-unknown-linux-musl` target。重建前仍需按精确候选复核工具字节和 `xcrun` 选择链。旧批次有两次失败和一次成功，成功包装器约 156 秒，任务峰值观测 120,829,772 字节。以下人时按现有材料可复用估算，历史人时与剩余预算仍待核实。 [旧回执与实测](2026-11-22-closeout.md#l3--l4-留存回执) · [构建边界](../query/solver-linux-channel-l3.md#来源许可和验收出口)
 
 | 剩余工作 | 估算与退出条件 |

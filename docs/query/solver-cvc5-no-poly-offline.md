@@ -23,6 +23,20 @@ python3 -O scripts/prepare-cvc5-no-poly.py check-manifest --material-root <已�
 
 旧 [v0.1 配方](../records/solver-cvc5-c2-2026-10-23/offline-build-recipe.json)、[v0.2 配方](../records/solver-cvc5-phases-2026-10-27/offline-build-recipe.json)和旧入口继续使用原私有格式、原字节和原门禁，两个候选的配方不能交叉消费。新配置或材料发生变化时须重新裁定候选并审阅差分。
 
+## Editline 静态归档符号核对
+
+2026-12-08，从四个固定 SDK 原包读取归档，逐一匹配 C1 包摘要与候选归档摘要。现有归档检查器复核了 `libedit.a`、`libtinfo.a`、`libbsd.a`、`libmd.a` 中的 26、53、48、14 个 AArch64 可重定位对象。宿主的 Apple LLVM `llvm-nm` 21.0.0 读取每个对象的外部符号。以下列出各归档的强未定义符号中，扣除本归档已有定义后，可在其余三个归档中找到定义的部分。
+
+| 引用归档 | 提供定义的归档 | 符号 |
+| --- | --- | --- |
+| `libedit.a` | `libtinfo.a` | `tgetent`、`tgetflag`、`tgetnum`、`tgetstr`、`tgoto`、`tputs` |
+| `libedit.a` | `libbsd.a` | `strlcpy`、`strunvis`、`strvis`、`vis` |
+| `libbsd.a` | `libmd.a` | `MD5Data`、`MD5End`、`MD5File`、`MD5FileChunk`、`MD5Final`、`MD5Init`、`MD5Pad`、`MD5Transform`、`MD5Update`、`SHA512Final`、`SHA512Init`、`SHA512Update` |
+
+这三组关系供 C3 对照实际链接命令和 map，特别是核对链接器是否抽取了引用 `libmd.a` 符号的 `libbsd.a` 成员。实际 pkgconf、归档成员选择、符号优先级、链接顺序和 `libmd.a` 是否进入闭包均留待 C3。维持 `build_ready=false`、`execution_ready=false`。
+
+本次工具 SHA-256 为 `06cf29c8e3d60ab11959e6d75618d43e2c43f618b79fc56abd3749c0a43ad587`，报告 SHA-256 为 `d7caefaa06805c31a7a6cfed9575ed76b4f1bb5faf7ee05c4027c03703924a2b`。
+
 ## 停止线
 
 1. 按已登记的 C1 范围复用固定 SDK、来源和许可材料。L3 构建与 L4 离线验收覆盖本地诊断启动器。solver 构建仍须核对实际宿主、工具及输入封闭，并取得 G0 所要求的冻结、独立终止、块和 inode 硬限等资格。专用身份已通过宿主路径预检和一次无盘首启。第二批 256 MiB 样盘已成功封盘，新的读回实例只读挂载了两个 ext4 分区。读回前后封盘身份与整盘摘要一致，工作区耗尽后的外围留证待验。 [单次首启结果](../records/2026-11-29-ax-b01-g0-first-boot-result.md) · [第二批样盘读回](../records/2026-11-29-ax-b01-g0-storage-02-read.md) · [接下来的事项](../status/current.md#接下来的事项)
