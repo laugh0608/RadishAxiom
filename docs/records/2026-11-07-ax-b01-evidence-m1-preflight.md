@@ -52,6 +52,28 @@ Go checker 工作树为干净的 `15001af778204b1a4fdc379eceeb0e26d02f7bd7`，�
 2. 九项后端义务具备查询及离线请求，均无目标的合格执行、响应或可用结果。现有 solver 的制品与执行环境资格未闭合。即使 ADR 0028 的校准获准，其一次原容量诊断也限于 wrong-add 的 guarantee，产出仍为后端观察。AX-B01 correct 九项的真实执行范围、逐结果支持和可接受信任政策须按验证线门禁单独验收。 [当前恢复顺序](../status/current.md#接下来的事项) · [ADR 0028](../adr/0028-bounded-solver-calibration-entry.md)
 3. 目标的实际 trust、Evidence、request、manifest 和独立结果均未形成。M1 保留未完成状态，九项记录为缺执行。等目标材料齐备后，按 ADR 0009 进行完整读回和独立复核，再核对公共版本切换所需的拒绝矩阵。P6 保持关闭。
 
+## 合成交接回执读回
+
+2026-12-08 接续。用交接原件读回 `scope: simulation` 的规范回执时，从仓库根使用以下入口。命令核对请求和 Evidence 的原始与文档域摘要，并核对 `missing_artifacts` 等于全部 `identity / incomplete / artifact-missing` 检查所引用的制品摘要集合。每条缺件诊断至少引用一份制品。缺件与拒绝并存时，回执仍须报告缺件，聚合结果为 `rejected`。
+
+```sh
+python3 -I -B scripts/check-evidence-exchange-result.py \
+  --result result.jcs --request request.jcs --evidence evidence.jcs
+```
+
+Evidence 原件确实缺失时省略 `--evidence`。退出码 0 表示回执与所给原件绑定一致，输出保留回执原有四态。该命令的验收范围为本机合成交接回执的字节、身份和诊断一致性。真实 M1 仍按上述恢复顺序取得逐义务独立结果。 [命令回归](../../scripts/test-evidence-exchange-result.py)
+
+交接目录齐备时使用包外登记的 request 原始摘要。后端包另传包外登记的 `--batch-pin`。入口先核对摘要与 manifest，逐件读回长度和 SHA-256，再将观察到的缺件与回执清单逐项比对。原件字节错配或出现未登记制品时，整包读回失败。
+
+```sh
+python3 -I -B scripts/check-evidence-exchange-result.py \
+  --result result.jcs --bundle-root bundle --request-pin "$request_pin"
+```
+
+用 Checker `e4ff16fc6d82592932fd6a34294ff9ee5cfefaac` 的干净源码快照在本机以 Go `1.26.7` 离线构建，源码清单核对通过。以包外固定摘要复跑 14 个 AX-B01 原包及 1 个 `input-only` 包。15 份新回执均通过整包读回，分别为 8 个 `accepted-with-trust`、5 个 `incomplete` 和 2 个 `rejected`。另用 `input-only` 副本移除 Evidence 和一项其他制品，Checker 报告两项缺件。恢复其中一项后复读原回执，返回 `reported-missing-mismatch`。 [固定包范围](2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核)
+
+本机测试制品的 SHA-256 为 `e5682402aef1ad1f2ac7ad8e61e212d000244c5806e770fe0245c654a3531421`。15 份回执的索引 SHA-256 为 `ef236da8ebb2c0f033105ade6ea079de12ece0578630101415bede9f03762637`，保存在忽略目录 `.tmp/ax-b01-companion-interoperability-20261208.5nc5YX/results/`。本轮观察限于合成交接，实际 solver、产品 Checker 制品和 M1 仍待验收。
+
 ## 重跑
 
 在主仓根执行以下离线检查。Go 源码核验单独在 checker 仓使用临时 overlay，通过上述两个既有入口读取主仓场景目录，以 `expected-result.jcs` 核对四态、剩余信任与缺失制品。保留了两个负向观察。原摘要路径下替换等长 IR 原字节返回 `digest-mismatch`。用旧 Evidence parser 读取完整合成 v0.2 向量返回 `unsupported-version`。

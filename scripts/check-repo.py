@@ -665,6 +665,7 @@ def check_independent_check_contracts(errors: list[str]) -> None:
     for name, arguments in [
         ("generate-evidence-exchange-review.py", ["--check"]),
         ("test-evidence-exchange-review.py", []),
+        ("test-evidence-exchange-result.py", []),
     ]:
         result = subprocess.run(
             [sys.executable, "-I", "-B", str(REPO_ROOT / "scripts" / name), *arguments],

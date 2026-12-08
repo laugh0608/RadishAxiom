@@ -114,6 +114,8 @@ G0 以证据不足结束，真实接线仍未放行。L1 / L2 的源绑定、报
 
 #### AX-B01 Evidence v0.2
 
+本仓离线入口可按包外 request 和 batch 摘要读回交接包及回执，逐件核对摘要和实际缺件。Checker 本机生成的 15 份固定合成回执均通过整包读回。带两项缺件的副本恢复一项后，旧回执被拒绝。 [合成回执读回](../records/2026-11-07-ax-b01-evidence-m1-preflight.md#合成交接回执读回)
+
 **资格和实际结果齐备后恢复 M1。** AX-B01 correct 九项后端实际执行须覆盖相应制品、宿主和目标。以实际结果和 trust 装配全部 13 项核心义务，取得绑定新 Evidence 原始与文档域摘要的独立结果。再按 ADR 0009 补 M2 group 与 M3 旧历史的迁移、版本拒绝矩阵，进入公共读取审阅。P6 保持 `closed / p6-not-evaluated`。 [M1 阻断与恢复](../records/2026-11-07-ax-b01-evidence-m1-preflight.md#阻断与恢复顺序) · [ADR 0009](../adr/0009-axiom-evidence-v0-drift-and-migration.md)
 
 #### P7 的发布元数据与宿主前置
