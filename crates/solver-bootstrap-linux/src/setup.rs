@@ -69,6 +69,10 @@ pub(crate) struct Deadline {
     pub until: u64,
     last: u64,
 }
+pub(crate) enum DeadlineViolation {
+    Expired,
+    ClockRollback,
+}
 impl Deadline {
     pub fn from_entry(entry: u64, window: u64) -> Result<Self, SetupError> {
         Ok(Self {
@@ -82,14 +86,21 @@ impl Deadline {
     }
     pub fn check<K: Kernel>(&mut self, linux: &mut Linux<K>) -> Result<u64, SetupError> {
         let now = linux.boottime_ns()?;
+        self.observe(now).map_err(|violation| match violation {
+            DeadlineViolation::Expired => SetupError::Deadline,
+            DeadlineViolation::ClockRollback => SetupError::ClockRollback,
+        })?;
+        Ok(now)
+    }
+    pub fn observe(&mut self, now: u64) -> Result<(), DeadlineViolation> {
         if now < self.last {
-            return Err(SetupError::ClockRollback);
+            return Err(DeadlineViolation::ClockRollback);
         }
         self.last = now;
         if now >= self.until {
-            return Err(SetupError::Deadline);
+            return Err(DeadlineViolation::Expired);
         }
-        Ok(now)
+        Ok(())
     }
     pub fn narrow(&mut self, now: u64, deadline: u64) -> Result<(), SetupError> {
         if deadline > self.until || deadline <= now {
@@ -312,7 +323,7 @@ pub(crate) fn prepare<K: Kernel>(
                 linux,
                 &cgroup,
                 configuration.cgroup,
-                until,
+                &mut deadline,
                 &mut child_fact,
                 None,
             )

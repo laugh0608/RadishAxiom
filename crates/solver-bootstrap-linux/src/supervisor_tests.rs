@@ -602,6 +602,29 @@ fn every_postquery_byte_is_protocol_failure_even_when_frame_is_incomplete() {
     linux.kernel.done();
 }
 #[test]
+fn cgroup_read_cannot_move_back_from_the_supervision_clock() {
+    let mut p = fixture();
+    let files = crate::observation::tests::files("1\n2\n", "2\n");
+    let mut steps = vec![Step::Clock(100), Step::Wait(None), Step::Clock(90)];
+    steps.extend(crate::observation::tests::reads(&files));
+    steps.push(Step::Wait(None));
+    let mut script = Script::new(steps).supervised();
+    script.auto_clock = 101;
+    let mut linux = Linux::new(script);
+    let mut child = ChildFact::Running(2);
+
+    assert!(matches!(
+        capture(&mut linux, &mut p, &mut child, 14),
+        Err(SupervisorError::Observation(
+            crate::observation::ObservationError::ClockRollback
+        ))
+    ));
+    assert_eq!(p.observations.reads.len(), 1);
+    assert!(p.observations.reads[0].files.iter().all(Vec::is_empty));
+    assert!(!linux.kernel.calls.contains(&abi::NR_LSEEK));
+}
+
+#[test]
 fn failed_run_retains_primary_partial_diagnostic_cleanup_and_original_reads() {
     let mut p = fixture();
     let mut steps =
@@ -631,7 +654,7 @@ fn failed_run_retains_primary_partial_diagnostic_cleanup_and_original_reads() {
             &mut linux,
             &p.cgroup,
             p.configuration.cgroup,
-            p.deadline.until,
+            &mut p.deadline,
             &mut child,
             None,
         )

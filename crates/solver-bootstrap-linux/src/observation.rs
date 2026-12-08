@@ -1,5 +1,8 @@
 //! Native read intervals and child facts, deliberately unrelated to Synthetic*.
-use crate::syscall::{Error, Kernel, Linux};
+use crate::{
+    setup::{Deadline, DeadlineViolation},
+    syscall::{Error, Kernel, Linux},
+};
 use radishaxiom_solver_supervision_core::cgroup::{
     CgroupError, CgroupFiles, CgroupLimits, CgroupStage, ParsedCgroup,
 };
@@ -54,6 +57,14 @@ impl From<Error> for ObservationError {
         Self::System(e)
     }
 }
+impl From<DeadlineViolation> for ObservationError {
+    fn from(error: DeadlineViolation) -> Self {
+        match error {
+            DeadlineViolation::Expired => Self::Deadline,
+            DeadlineViolation::ClockRollback => Self::ClockRollback,
+        }
+    }
+}
 
 #[derive(Debug)]
 pub(crate) struct ObservationLog {
@@ -74,7 +85,7 @@ impl ObservationLog {
         linux: &mut Linux<K>,
         fds: &[i32; 12],
         limits: CgroupLimits,
-        deadline: u64,
+        deadline: &mut Deadline,
         child: &mut ChildFact,
         pidfd: Option<i32>,
     ) -> Result<Option<ParsedCgroup>, ObservationError> {
@@ -93,20 +104,9 @@ impl ObservationLog {
             before,
             after: before,
         });
-        let mut last = if slot > 0 {
-            self.reads[slot - 1].intervals[11].end_ns
-        } else {
-            0
-        };
         for (i, fd) in fds.iter().enumerate() {
             let start = linux.boottime_ns()?;
-            if start < last {
-                return Err(ObservationError::ClockRollback);
-            }
-            if start >= deadline {
-                return Err(ObservationError::Deadline);
-            }
-            last = start;
+            deadline.observe(start)?;
             self.reads[slot].intervals[i].start_ns = start;
             linux.rewind(*fd)?;
             let mut scratch = vec![0; limits.file_bytes + 1];
@@ -115,14 +115,12 @@ impl ObservationLog {
                 let n = linux.read(*fd, &mut scratch[..limits.file_bytes + 1 - used])?;
                 self.reads[slot].files[i].extend_from_slice(&scratch[..n]);
                 let now = linux.boottime_ns()?;
-                if now < last {
-                    return Err(ObservationError::ClockRollback);
+                let timing = deadline.observe(now);
+                // Keep the read's end on expiry. A rollback cannot end its interval.
+                if !matches!(timing, Err(DeadlineViolation::ClockRollback)) {
+                    self.reads[slot].intervals[i].end_ns = now;
                 }
-                last = now;
-                self.reads[slot].intervals[i].end_ns = now;
-                if now >= deadline {
-                    return Err(ObservationError::Deadline);
-                }
+                timing?;
                 if self.reads[slot].files[i].len() > limits.file_bytes {
                     return Err(ObservationError::FileLimit(i));
                 }
@@ -132,17 +130,12 @@ impl ObservationLog {
                 }
             }
             let end = linux.boottime_ns()?;
-            if end < last {
-                return Err(ObservationError::ClockRollback);
-            }
-            if end >= deadline {
-                return Err(ObservationError::Deadline);
-            }
-            last = end;
+            deadline.observe(end)?;
             self.reads[slot].intervals[i].end_ns = end;
         }
         let after = observe_child(linux, child, pidfd)?;
         self.reads[slot].after = after;
+        deadline.observe(linux.boottime_ns()?)?;
         let sample = self.reads.last().expect("just stored native read");
         // Check all non-lifecycle values before considering an exit race.
         let values =

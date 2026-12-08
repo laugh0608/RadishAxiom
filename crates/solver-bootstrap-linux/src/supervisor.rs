@@ -759,17 +759,14 @@ fn capture<K: Kernel>(
     pidfd: i32,
 ) -> Result<radishaxiom_solver_supervision_core::cgroup::ParsedCgroup, SupervisorError> {
     for _ in 0..2 {
-        let now = p.deadline.check(linux)?;
-        if now >= p.deadline.until {
-            return Err(SetupError::Deadline.into());
-        }
+        p.deadline.check(linux)?;
         if let Some(sample) = p
             .observations
             .capture(
                 linux,
                 &p.cgroup,
                 p.configuration.cgroup,
-                p.deadline.until,
+                &mut p.deadline,
                 child,
                 Some(pidfd),
             )

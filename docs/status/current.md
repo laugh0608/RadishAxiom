@@ -105,7 +105,7 @@ G0 以证据不足结束，真实接线仍未放行。L1 / L2 的源绑定、报
 
 固定 Docker CLI 29.8.2 在同一批次的临时 Unix socket 上只读查询 daemon ID。匹配的完整 CLI 回执同步后，模拟端点收到本批唯一一次创建。缺失、歧义、截短、不符、超时、CLI 错误和身份回执未完整写入时均观察到零次创建。新版登记可只读恢复完整身份回执，旧版继续按原范围读回。 [模拟端点验收](../records/linux-channel-l5-runtime-2026-12-05/lifecycle.md#创建前的端点身份读回)
 
-真实诊断路径复核结论为**等待**。本次公开资料复核未取得覆盖固定镜像摘要的新增发布者授权或签署正文，镜像继续待接受。已重核六份旧制品回执和文件的摘要，并确定 53 项旧绑定中两项发生变化。收到可核定的新材料后先复审镜像，再按精确输入重建及验收新版启动器，复核宿主资格与单次执行授权。 [路径裁决与剩余工作](../records/2026-12-08-linux-channel-l5-path-review.md)
+真实诊断路径复核结论为**等待**。固定镜像仍缺发布者授权与签署正文。六份旧制品回执和文件的摘要已重核。F2 时钟修复后，53 项旧来源绑定中有七项字节变化。收到可核定的新材料后先复审镜像，再按精确输入重建及验收新版启动器，复核宿主资格与单次执行授权。 [路径裁决与剩余工作](../records/2026-12-08-linux-channel-l5-path-review.md)
 
 #### G0 块耗尽验收与后续前置条件
 
@@ -136,7 +136,7 @@ Node.js `24.19.0` 官方摘要清单已按版本公布的发布密钥验签，�
    AX-B01 专用 Linux AArch64 虚拟机的首启配置对象已通过离线校验。`_raxcg0`、同名组（UID/GID `850`）、受保护路径和三个固定制品已部署。在 macOS `26A434` 上，一次性入口将进程组降至 `[850]`，四个额外组的样本读打开均被拒绝，原签名启动器的 `--preflight-paths` 退出 0。同日的一次无盘首启返回 `boot-report-confirmed`，同一实例已停止且串行通道读到 EOF。随后第二批样盘完成制备，新的读回实例只读挂载了两个 ext4 分区，宿主核对封盘副本后生成 `read.ok`。G0 维持 `evidence-insufficient-stop-before-wiring`，块与 inode 硬限、写别名和独立终止仍待验收。 [G0 宿主决定](../records/2026-11-22-ax-b01-g0-linux-host-decision.md) · [Alpine 发布验签](../records/2026-11-22-ax-b01-g0-alpine-release-signatures.md) · [无盘首启制品与离线复核](../records/2026-11-22-ax-b01-g0-diskless-first-boot.md) · [宿主验收结果](../records/2026-11-29-ax-b01-g0-credential-preflight.md#宿主验收结果) · [单次首启结果](../records/2026-11-29-ax-b01-g0-first-boot-result.md) · [样盘读回结果](../records/2026-11-29-ax-b01-g0-storage-02-read.md)
 
    L5 已复核 514 项相对路径、16 个包和 L4 的 83 项绑定文件。10 份配方的 139 项 SHA-512 输入已有 100 项按字节匹配，上一批为 38 项。全部 16 个 APK 与同版发布索引已验签，包载荷、成像变换和安装状态文件已对回固定镜像，固定摘要的 OCI 发布者签署身份仍未建立，镜像为 `not-accepted`。 [OCI 签署回执](../records/linux-channel-l5-runtime-2026-12-05/oci-signing.json) · [执行文件复核](../records/linux-channel-l5-runtime-2026-12-05/README.md) · [包来源缺项](../records/2026-12-05-linux-channel-l5-source-review.md#16-个安装包的来源与许可缺项) · [L5 单次执行决定](../records/2026-12-05-linux-channel-l5-execution-review.md)
-3. **F2 按实际依赖复用已有静态清单。** AArch64 调用约定和 FD 所有权交接已完成本轮有限静态复核。后续待核对目标工具链、outer setup policy、精确实例读回和 Mac adapter 接线，出口为具体问题修正或有限待验清单。Linux 目标构建、实际 syscall 与真实负向矩阵在工具 / 制品条件具备并获准后分别验证。 [F2 本轮范围](../records/2026-11-07-linux-channel-l3-input-acceptance-review.md#f2-小范围静态审阅)
+3. **F2 已完成时钟跨阶段修复及本机回归。** 准备、监督和 cgroup 采样共用绝对期限与时钟基线，覆盖采样前倒退、回收后恰好到期和原观察保留。AArch64 调用约定和 FD 交接已完成有限静态复核，目标工具链、outer setup policy、精确实例读回和 Mac adapter 接线仍待核对。Linux 目标构建、实际 syscall 与真实负向矩阵按各自资格及授权验收。 [跨阶段回归](../records/2026-11-07-linux-channel-l3-input-acceptance-review.md#f2-时钟跨阶段复核)
 4. **条件闭合后按原顺序进入实际路径。** C1 与构建环境资格闭合后，按[C3–C5](../query/solver-cvc5-build-candidate-plan.md#批次占用授权与停止线)先构建依赖、审阅实际 ABI / Editline 有序闭包和 manifest，再配置 / 构建主目标；C4 决定 E0，实际 E4 通过后才进入 E5 的最多八份校准，随后单独评审 E6 的一次精确 wrong-add guarantee 尝试。保持原容量、128 MiB / 6 s 和旧四版字节 / 拒绝，不因不足增限或绕过门禁；这仍不等于完整 P0–P9 / Evidence / 独立 checker 验收。
 
 ### 当前接续（2026-10-17）
