@@ -17,7 +17,7 @@ concurrency:
 jobs:
   repo-hygiene:
     name: Repo Hygiene
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout
@@ -51,7 +51,7 @@ jobs:
 
   candidate-quality:
     name: Candidate Quality
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     if: always()
     needs:
       - repo-hygiene
@@ -72,8 +72,8 @@ jobs:
             echo "| Check | Result |"
             echo "| --- | --- |"
             echo "| Repo Hygiene | ${REPO_HYGIENE_RESULT} |"
-            echo "| Rust Quality (macOS arm64) | ${RUST_QUALITY_RESULT} |"
-            echo "| Rust Tests (macOS arm64) | ${RUST_TESTS_RESULT} |"
+            echo "| Rust Quality (Linux amd64) | ${RUST_QUALITY_RESULT} |"
+            echo "| Rust Tests (Linux amd64) | ${RUST_TESTS_RESULT} |"
           } >> "${GITHUB_STEP_SUMMARY}"
 
           if [[ "${REPO_HYGIENE_RESULT}" != "success" ||
@@ -86,8 +86,8 @@ jobs:
           echo "All candidate quality components succeeded."
 
   rust-quality:
-    name: Rust Quality (macOS arm64)
-    runs-on: macos-26
+    name: Rust Quality (Linux amd64)
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
 
     steps:
@@ -101,15 +101,15 @@ jobs:
 
       - name: Check Rust formatting
         shell: bash
-        run: cargo +1.97.1-aarch64-apple-darwin fmt --all --check
+        run: cargo +1.97.1-x86_64-unknown-linux-gnu fmt --all --check
 
       - name: Check Rust with Clippy
         shell: bash
-        run: cargo +1.97.1-aarch64-apple-darwin clippy --workspace --all-targets --all-features --locked --offline -- -D warnings
+        run: cargo +1.97.1-x86_64-unknown-linux-gnu clippy --workspace --all-targets --all-features --locked --offline -- -D warnings
 
   rust-tests:
-    name: Rust Tests (macOS arm64)
-    runs-on: macos-26
+    name: Rust Tests (Linux amd64)
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
 
     steps:
@@ -121,6 +121,6 @@ jobs:
       - name: Set up accepted Rust toolchain
         uses: ./.github/actions/setup-rust
 
-      - name: Test Rust workspace including Darwin store
+      - name: Test Rust workspace on Linux
         shell: bash
-        run: cargo +1.97.1-aarch64-apple-darwin test --workspace --all-targets --locked --offline
+        run: cargo +1.97.1-x86_64-unknown-linux-gnu test --workspace --all-targets --locked --offline

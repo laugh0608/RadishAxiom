@@ -85,7 +85,7 @@ function line(s) {
     else if(mode=="events" || mode=="memory_events") {
         if(NF!=2 || seen[$1]++ || !num($2,4294967295)) bad();
         if(mode=="events") {if(($1!="populated" && $1!="frozen") || $2!=($1=="populated"?1:0)) bad()}
-        else if($1!~/^(low|high|max|oom|oom_kill|oom_group_kill)$/ || $2!=0) bad(); emit($1 "\t" $2)
+        else if($1!~/^(low|high|max|oom|oom_kill|oom_group_kill|sock_throttled)$/ || $2!=0) bad(); emit($1 "\t" $2)
     } else if(mode=="namespace") {
         if($0!~/^(pid|mnt|cgroup|user|ipc|uts):\[[1-9][0-9]*\]$/ || length($0)>32) bad(); emit($0)
     } else if(mode=="uname") {

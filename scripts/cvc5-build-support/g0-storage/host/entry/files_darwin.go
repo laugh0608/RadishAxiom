@@ -145,6 +145,15 @@ func image(f *os.File, dst io.Writer, size int64, rule allocationRule) (imageID,
 	return imageID{after.Dev, after.Ino, size, after.Blocks * 512, hex.EncodeToString(h.Sum(nil))}, nil
 }
 
+func readDisk(path string, rule allocationRule) (imageID, error) {
+	f, err := protected(path, 0440, dedicated)
+	if err != nil {
+		return imageID{}, err
+	}
+	defer f.Close()
+	return image(f, nil, diskBytes, rule)
+}
+
 // Consume the pending file's only write descriptor, including on failure.
 func writePending(src, dst *os.File, size int64) (imageID, error) {
 	original, err := image(src, dst, size, postExitAllocation)

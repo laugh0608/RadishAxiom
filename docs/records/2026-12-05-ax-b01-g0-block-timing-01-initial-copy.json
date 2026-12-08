@@ -1,0 +1,45 @@
+{
+  "begin_utc": "2026-12-05T06:58:53Z",
+  "copy_script_sha256": "b123fac1a0ec146b69dda6b873e6fc8a0656e90ed519cefc57831ee86a7816ba",
+  "delivery_receipt_sha256": "838b33f5fb0fc11f66843f0bb7539a0bbf47e0b3fb39d5606c5edef2ab7c2b75",
+  "directory_synced": true,
+  "end_utc": "2026-12-05T06:58:56Z",
+  "file_synced": true,
+  "host_build": "26A434",
+  "independent_path_metadata_readback": true,
+  "prepare_receipt_sha256": "f7af7f14f7712f8c55febb55d4af92a13841744c08d0181613db6ba1a6564f7b",
+  "published_exclusively": true,
+  "scope": "g0-block-timing-01-initial-disk-copy",
+  "sealed_and_records_empty": true,
+  "signed_manifest_sha256": "96db89aa3be83bf4095940ec40e72d74a1cb36b2ef1e7b3fdd25f634b0ee9bc4",
+  "source": {
+    "allocated_bytes": 268435456,
+    "bytes": 268435456,
+    "device": 16777231,
+    "gid": 850,
+    "inode": 80783961,
+    "links": 1,
+    "mode": "0440",
+    "path": "/private/var/db/radishaxiom/ax-b01-g0/g0-block-timing-01-prepare/sealed/work.raw",
+    "sha256": "3fa2dec5384aa8601e53eb6fda91b26d2c36e41293a486138b5ed70ef3d8960b",
+    "uid": 0
+  },
+  "staged": {
+    "allocated_bytes": 268435456,
+    "bytes": 268435456,
+    "device": 16777231,
+    "gid": 850,
+    "inode": 81216053,
+    "links": 1,
+    "mode": "0440",
+    "path": "/private/var/db/radishaxiom/ax-b01-g0/g0-block-timing-01/staging/work.raw",
+    "sha256": "3fa2dec5384aa8601e53eb6fda91b26d2c36e41293a486138b5ed70ef3d8960b",
+    "uid": 0
+  },
+  "transport": {
+    "bytes": 877,
+    "exit_code": 0,
+    "sha256": "c9876f0755987b95bf663fe0a0a58fa7a5923b04936cd3d3b7220f02739a2cc7"
+  },
+  "volume_available_kib_before": 352311088
+}

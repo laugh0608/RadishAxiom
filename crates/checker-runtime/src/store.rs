@@ -998,6 +998,7 @@ impl FilesystemStore {
     }
 }
 
+#[cfg(target_os = "macos")]
 fn split_parent(relative: &str) -> Result<(&str, &str), StoreError> {
     validate_staging_relative_path(relative)?;
     Ok(relative.rsplit_once('/').unwrap_or(("", relative)))
@@ -1722,13 +1723,15 @@ fn raw_digest(bytes: &[u8]) -> String {
 #[cfg(all(test, unix))]
 mod tests {
     use std::fs;
+    #[cfg(target_os = "macos")]
     use std::io::{BufRead, BufReader, Write as _};
     use std::os::unix::fs::symlink;
     use std::path::{Path, PathBuf};
+    #[cfg(target_os = "macos")]
     use std::process::{Command, Output, Stdio};
     use std::sync::atomic::{AtomicU64, Ordering};
-    use std::thread;
-    use std::time::Duration;
+    #[cfg(target_os = "macos")]
+    use std::{thread, time::Duration};
 
     use super::{
         FilesystemStore, SlotPublishAction, StagingRecovery, StoreTransactionIdentity, raw_digest,
@@ -2579,6 +2582,39 @@ mod tests {
         assert!(outside.is_dir());
     }
 
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn qualification_and_attempt_persistence_require_darwin() {
+        let root = TemporaryRoot::new();
+        let store = FilesystemStore::open(root.path()).unwrap();
+        let (_, record, _) = fixture();
+        let (_, _, qualification) = synthetic_qualification_fixture(&record);
+        let attempt = observation(
+            AttemptStage::Invocation,
+            AttemptClassification::ProcessFailure,
+            "process-exit",
+        );
+
+        assert_eq!(
+            store
+                .create_qualification_exclusive(&record, &qualification)
+                .unwrap_err()
+                .code(),
+            "unsupported-store-capability"
+        );
+        assert_eq!(
+            store.append_attempt(&record, &attempt).unwrap_err().code(),
+            "unsupported-store-capability"
+        );
+        assert_eq!(fs::read_dir(root.path()).unwrap().count(), 2);
+        assert_eq!(fs::read_dir(root.path().join(".locks")).unwrap().count(), 0);
+        assert_eq!(
+            fs::read_dir(root.path().join(".staging")).unwrap().count(),
+            0
+        );
+    }
+
+    #[cfg(target_os = "macos")]
     #[test]
     fn qualification_is_exclusive_and_attempts_are_append_only() {
         let root = TemporaryRoot::new();
@@ -2723,6 +2759,7 @@ mod tests {
         );
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn qualification_and_attempt_inventory_tampering_fail_closed() {
         let root = TemporaryRoot::new();
@@ -2778,6 +2815,7 @@ mod tests {
         assert_eq!(fs::read_dir(attempts_parent).unwrap().count(), 1);
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn attempt_inventory_gap_and_document_drift_fail_closed() {
         let root = TemporaryRoot::new();

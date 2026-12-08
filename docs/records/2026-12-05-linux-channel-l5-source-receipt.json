@@ -1,0 +1,283 @@
+{
+  "observation_date": "2026-12-05",
+  "scope": "L5 local diagnostic candidate source review",
+  "baseline": "f522a3b",
+  "image": "docker.io/library/alpine:3.23.5",
+  "platform": "linux/arm64/v8",
+  "image_digests": {
+    "index_digest": "sha256:fd791d74b68913cbb027c6546007b3f0d3bc45125f797758156952bc2d6daf40",
+    "platform_digest": "sha256:d858bb5442632a31bd4bca6c5e601dbe6b536fd7942092ea6a08a0a95805693c",
+    "config_digest": "sha256:1087dfd14fa77fe3bd102f39d42ee9c7e183876bd1a65f38fe2c18198ae976b4",
+    "compressed_layer_digest": "sha256:14a4754c352fba4c6c0da8e4f01bb990463c19f7ff63e090073c385bd2bc5046"
+  },
+  "official_images": {
+    "commit": "fe29341ed3ad4b1ee75e63a74e3b629aee4502c0",
+    "github_verification": "valid",
+    "root_tree": "39fbf2e5311584fbffcf774fcaa16c6a43146dd6",
+    "library_tree": "709598cda9c3ca6dcc3e2f2573952febf98c86ff",
+    "recipe_blob": "6b0a264cd52ba69b39cb9437d42a4524f546c546"
+  },
+  "docker_alpine": {
+    "commit": "4ad948cca27e7a605aa63ae1c59c22081a2c6d13",
+    "github_verification": "unsigned",
+    "root_tree": "ebecf9bf2ca1086b7efe565e4683027481122538",
+    "aarch64_tree": "f1c7074e80d5c641f31cef1861237aeba25384b6",
+    "dockerfile_blob": "16bc3635da2df97504a85897b71ef6d1d218f95b",
+    "minirootfs_blob": "5d1dae18a0c27a6af3afaad29f0864b56a31085f"
+  },
+  "repo_info": {
+    "commit": "f5d45a2849a028bf1713441aca5ba9362558c25a",
+    "github_verification": "unsigned"
+  },
+  "release_verification": {
+    "build_ready": false,
+    "execution_ready": false,
+    "negative_cases": [
+      "alpine-minirootfs-3.23.5-aarch64.tar.gz: one altered byte rejected",
+      "alpine-minirootfs-3.23.5-aarch64.tar.gz: other release signature rejected"
+    ],
+    "publisher_key_sha256": "75a9a7e0cc35bfa946ce40c26133b3ed29a204fbd98a3b33331b659d927b3027",
+    "publisher_primary_fingerprint": "0482D84022F52DF1C4E7CD43293ACD0907D9495A",
+    "revocation_scope": "retained publisher key only",
+    "scope": "fixed-release-archive-detached-openpgp-verification",
+    "verified_at": "2026-12-05T07:23:42.358979Z",
+    "verified_signatures": [
+      {
+        "name": "alpine-minirootfs-3.23.5-aarch64.tar.gz",
+        "bytes": 4021949,
+        "sha256": "d9a77cb31f715c56afa4f0a5aa42c04cfde813b70ad74a64725902b09c29a6cc",
+        "signature_sha256": "58e62ed69b6f34e2728c957178bb5bc9aa51ecaae72360bd862ab533afb6dc9c",
+        "signed_at": "2026-06-22T08:56:46Z",
+        "signing_fingerprint": "0482D84022F52DF1C4E7CD43293ACD0907D9495A",
+        "signing_subkey": false,
+        "signature_hash": "SHA-512",
+        "rsa_bits": 4096,
+        "key_binding_hash": "SHA-256"
+      }
+    ]
+  },
+  "verifier_source_sha256": "b98ae8806655efad3be493717de49bd59113bfaf17fd1a14b96fd311517ed397",
+  "registry": [
+    {
+      "target": "sha256:fd791d74b68913cbb027c6546007b3f0d3bc45125f797758156952bc2d6daf40",
+      "lookup": "referrers",
+      "status": 200,
+      "body_sha256": "3d60eec733f106e03a571223c6adb85a3dabd53590ae0d8339e8ea2de2d32c56",
+      "media_type": "application/vnd.oci.image.index.v1+json",
+      "descriptors": []
+    },
+    {
+      "target": "sha256:fd791d74b68913cbb027c6546007b3f0d3bc45125f797758156952bc2d6daf40",
+      "lookup": "cosign-tag",
+      "status": 404
+    },
+    {
+      "target": "sha256:d858bb5442632a31bd4bca6c5e601dbe6b536fd7942092ea6a08a0a95805693c",
+      "lookup": "referrers",
+      "status": 200,
+      "body_sha256": "3d60eec733f106e03a571223c6adb85a3dabd53590ae0d8339e8ea2de2d32c56",
+      "media_type": "application/vnd.oci.image.index.v1+json",
+      "descriptors": []
+    },
+    {
+      "target": "sha256:d858bb5442632a31bd4bca6c5e601dbe6b536fd7942092ea6a08a0a95805693c",
+      "lookup": "cosign-tag",
+      "status": 404
+    }
+  ],
+  "recipe_inputs": [
+    {
+      "origin": "alpine-base",
+      "sha512_entries": 0,
+      "retained_source_matches": [],
+      "signed_rootfs_matches": [],
+      "unmatched_entries": 0,
+      "unmatched_dot_patch_entries": 0
+    },
+    {
+      "origin": "alpine-baselayout",
+      "sha512_entries": 14,
+      "retained_source_matches": [],
+      "signed_rootfs_matches": [
+        "crontab",
+        "color_prompt.sh.disabled",
+        "20locale.sh",
+        "aliases.conf",
+        "blacklist.conf",
+        "i386.conf",
+        "group",
+        "inittab",
+        "passwd",
+        "profile",
+        "protocols-6.4",
+        "services-6.4"
+      ],
+      "unmatched_entries": 2,
+      "unmatched_dot_patch_entries": 0
+    },
+    {
+      "origin": "alpine-keys",
+      "sha512_entries": 18,
+      "retained_source_matches": [],
+      "signed_rootfs_matches": [
+        "alpine-devel@lists.alpinelinux.org-58199dcc.rsa.pub",
+        "alpine-devel@lists.alpinelinux.org-616ae350.rsa.pub",
+        "alpine-devel@lists.alpinelinux.org-524d27bb.rsa.pub",
+        "alpine-devel@lists.alpinelinux.org-616adfeb.rsa.pub",
+        "alpine-devel@lists.alpinelinux.org-616a9724.rsa.pub",
+        "alpine-devel@lists.alpinelinux.org-5243ef4b.rsa.pub",
+        "alpine-devel@lists.alpinelinux.org-61666e3f.rsa.pub",
+        "alpine-devel@lists.alpinelinux.org-4a6a0840.rsa.pub",
+        "alpine-devel@lists.alpinelinux.org-5261cecb.rsa.pub",
+        "alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub",
+        "alpine-devel@lists.alpinelinux.org-58cbb476.rsa.pub",
+        "alpine-devel@lists.alpinelinux.org-616abc23.rsa.pub",
+        "alpine-devel@lists.alpinelinux.org-58e4f17d.rsa.pub",
+        "alpine-devel@lists.alpinelinux.org-616ac3bc.rsa.pub",
+        "alpine-devel@lists.alpinelinux.org-5e69ca50.rsa.pub",
+        "alpine-devel@lists.alpinelinux.org-60ac2099.rsa.pub",
+        "alpine-devel@lists.alpinelinux.org-616db30d.rsa.pub",
+        "alpine-devel@lists.alpinelinux.org-66ba20fe.rsa.pub"
+      ],
+      "unmatched_entries": 0,
+      "unmatched_dot_patch_entries": 0
+    },
+    {
+      "origin": "apk-tools",
+      "sha512_entries": 3,
+      "retained_source_matches": [],
+      "signed_rootfs_matches": [],
+      "unmatched_entries": 3,
+      "unmatched_dot_patch_entries": 1
+    },
+    {
+      "origin": "busybox",
+      "sha512_entries": 75,
+      "retained_source_matches": [
+        "busybox-1.37.0.tar.bz2",
+        "busyboxconfig"
+      ],
+      "signed_rootfs_matches": [
+        "acpid.logrotate",
+        "dad.if-up",
+        "default.script",
+        "udhcpc.conf",
+        "securetty"
+      ],
+      "unmatched_entries": 68,
+      "unmatched_dot_patch_entries": 44
+    },
+    {
+      "origin": "ca-certificates",
+      "sha512_entries": 1,
+      "retained_source_matches": [],
+      "signed_rootfs_matches": [],
+      "unmatched_entries": 1,
+      "unmatched_dot_patch_entries": 0
+    },
+    {
+      "origin": "musl",
+      "sha512_entries": 23,
+      "retained_source_matches": [],
+      "signed_rootfs_matches": [
+        "ldconfig"
+      ],
+      "unmatched_entries": 22,
+      "unmatched_dot_patch_entries": 17
+    },
+    {
+      "origin": "openssl",
+      "sha512_entries": 2,
+      "retained_source_matches": [],
+      "signed_rootfs_matches": [],
+      "unmatched_entries": 2,
+      "unmatched_dot_patch_entries": 1
+    },
+    {
+      "origin": "pax-utils",
+      "sha512_entries": 2,
+      "retained_source_matches": [],
+      "signed_rootfs_matches": [],
+      "unmatched_entries": 2,
+      "unmatched_dot_patch_entries": 1
+    },
+    {
+      "origin": "zlib",
+      "sha512_entries": 1,
+      "retained_source_matches": [],
+      "signed_rootfs_matches": [],
+      "unmatched_entries": 1,
+      "unmatched_dot_patch_entries": 0
+    }
+  ],
+  "retained_http_bodies": [
+    {
+      "name": "alpine.sig",
+      "bytes": 833,
+      "sha256": "58e62ed69b6f34e2728c957178bb5bc9aa51ecaae72360bd862ab533afb6dc9c"
+    },
+    {
+      "name": "hub-tag.json",
+      "bytes": 5498,
+      "sha256": "6bf956f42b9effd3d2d35b52c21a22387f0af8df79db3d051f38bbff0560a232"
+    },
+    {
+      "name": "doi-commits.json",
+      "bytes": 4977,
+      "sha256": "edb72384ff815a34b0b3307860e0f90e44dae8ac10e1496b9ec29810ae26886c"
+    },
+    {
+      "name": "info-commits.json",
+      "bytes": 3579,
+      "sha256": "d078cd6fd0a64c3a5c2dfd9178d25286d1cd5da0cdc0062566f853e4e334d552"
+    },
+    {
+      "name": "doi-git.json",
+      "bytes": 2855,
+      "sha256": "a9db3a2483675a4fd1654ce538e38fc0c246d68e02c93237f6dfe1f6c0f7eeca"
+    },
+    {
+      "name": "doi-root.json",
+      "bytes": 5769,
+      "sha256": "22c9196890db28cc173bdb8d3c8e838c3d0a74d68a13a5cb35eaa8cf31cd9a2a"
+    },
+    {
+      "name": "doi-library.json",
+      "bytes": 32716,
+      "sha256": "ca4b8c9a48e8e6ccf57622517176031252d2a7851ddb464ee24a44bd4adb0160"
+    },
+    {
+      "name": "doi-recipe.txt",
+      "bytes": 2050,
+      "sha256": "f07298e98290faa6d803777e07cf6d755dc992f1c0101a44e422039751c3cedc"
+    },
+    {
+      "name": "source-commit.json",
+      "bytes": 880,
+      "sha256": "3251c20bd0aff2b4cc75cda6dc397dfac9a34a0f6c7f3eab98e51c262d23d4c5"
+    },
+    {
+      "name": "info-git.json",
+      "bytes": 1183,
+      "sha256": "4630dcfc971f89db678e54234d66d51506aa5bc85f06162db3554ebb242956aa"
+    },
+    {
+      "name": "info-platform.md",
+      "bytes": 13352,
+      "sha256": "3080dc72f47260dff673f6217ed1ea4583fb2357999f6709ce856aa2cdd0ecf7"
+    },
+    {
+      "name": "index_digest-referrers.json",
+      "bytes": 89,
+      "sha256": "3d60eec733f106e03a571223c6adb85a3dabd53590ae0d8339e8ea2de2d32c56"
+    },
+    {
+      "name": "platform_digest-referrers.json",
+      "bytes": 89,
+      "sha256": "3d60eec733f106e03a571223c6adb85a3dabd53590ae0d8339e8ea2de2d32c56"
+    }
+  ],
+  "image_acceptance": "not-accepted",
+  "oci_publisher_authentication": "not-established",
+  "execution_ready": false
+}

@@ -1,0 +1,489 @@
+{
+  "date": "2026-12-05",
+  "baseline": "ce98655",
+  "image": "docker.io/library/alpine:3.23.5",
+  "platform": "linux/arm64/v8",
+  "image_acceptance": "not-accepted",
+  "publisher_signature": "not-established",
+  "export_sha256": "b235aa410b8cf689f2ebfb340eac1f6ebe0d569b300f667809a59ca097787adb",
+  "descriptors": {
+    "index": "sha256:fd791d74b68913cbb027c6546007b3f0d3bc45125f797758156952bc2d6daf40",
+    "arch_index": "sha256:a1ca79b43f3bb4ea33276c47c38522dfe3a31aed2df415a794ed5f32f10cb6ee",
+    "staging_index": "sha256:f2c4e5881c021d4eb88f19595e255464759739e91810d6daed61399fb5170e12",
+    "platform": "sha256:d858bb5442632a31bd4bca6c5e601dbe6b536fd7942092ea6a08a0a95805693c",
+    "attestation_manifest": "sha256:3484adf23529cad9b2d981b2f27e41f7b77111df9315fa570f8233f1d07e55e6"
+  },
+  "index_bytes": {
+    "index": 9218,
+    "arch_index": 1412,
+    "staging_index": 1462
+  },
+  "platform_bytes": 1025,
+  "attestation_manifest_bytes": 838,
+  "statements": [
+    {
+      "digest": "sha256:61a2246fa5b8fe5704242ae2e4de52194e6c9c062505785db7426c14d0b783ce",
+      "size": 78473,
+      "predicate_type": "https://spdx.dev/Document",
+      "subject_names": [
+        "pkg:docker/alpine@3.23.5?platform=linux%2Farm64%2Fv8",
+        "pkg:docker/alpine@3.23?platform=linux%2Farm64%2Fv8",
+        "pkg:docker/arm64v8/alpine@3.23.5?platform=linux%2Farm64%2Fv8",
+        "pkg:docker/arm64v8/alpine@3.23?platform=linux%2Farm64%2Fv8",
+        "pkg:docker/oisupport/staging-arm64v8@ae104aba14ff9e69b4c43d0df28641625cd3db785dc65b7435cacacd30d6a0e8?platform=linux%2Farm64%2Fv8"
+      ],
+      "subject_digest": "sha256:d858bb5442632a31bd4bca6c5e601dbe6b536fd7942092ea6a08a0a95805693c"
+    },
+    {
+      "digest": "sha256:91dc314ba1f9a21793224168933c36d4b2c483f0894d6856f7f548f209ed9236",
+      "size": 5095,
+      "predicate_type": "https://slsa.dev/provenance/v0.2",
+      "subject_names": [
+        "pkg:docker/alpine@3.23.5?platform=linux%2Farm64%2Fv8",
+        "pkg:docker/alpine@3.23?platform=linux%2Farm64%2Fv8",
+        "pkg:docker/arm64v8/alpine@3.23.5?platform=linux%2Farm64%2Fv8",
+        "pkg:docker/arm64v8/alpine@3.23?platform=linux%2Farm64%2Fv8",
+        "pkg:docker/oisupport/staging-arm64v8@ae104aba14ff9e69b4c43d0df28641625cd3db785dc65b7435cacacd30d6a0e8?platform=linux%2Farm64%2Fv8"
+      ],
+      "subject_digest": "sha256:d858bb5442632a31bd4bca6c5e601dbe6b536fd7942092ea6a08a0a95805693c"
+    }
+  ],
+  "registry": [
+    {
+      "repository": "library/alpine",
+      "subject": "sha256:fd791d74b68913cbb027c6546007b3f0d3bc45125f797758156952bc2d6daf40",
+      "referrers_status": 200,
+      "referrers_count": 0,
+      "fallback_tag_http": {
+        "digest_tag": 404,
+        "sig": 404,
+        "att": 404
+      },
+      "utc": "2026-12-05T11:18:38+00:00"
+    },
+    {
+      "repository": "library/alpine",
+      "subject": "sha256:d858bb5442632a31bd4bca6c5e601dbe6b536fd7942092ea6a08a0a95805693c",
+      "referrers_status": 200,
+      "referrers_count": 0,
+      "fallback_tag_http": {
+        "digest_tag": 404,
+        "sig": 404,
+        "att": 404
+      },
+      "utc": "2026-12-05T11:18:41+00:00"
+    },
+    {
+      "repository": "library/alpine",
+      "subject": "sha256:3484adf23529cad9b2d981b2f27e41f7b77111df9315fa570f8233f1d07e55e6",
+      "referrers_status": 200,
+      "referrers_count": 0,
+      "fallback_tag_http": {
+        "digest_tag": 404,
+        "sig": 404,
+        "att": 404
+      },
+      "utc": "2026-12-05T11:18:43+00:00"
+    },
+    {
+      "repository": "arm64v8/alpine",
+      "subject": "sha256:a1ca79b43f3bb4ea33276c47c38522dfe3a31aed2df415a794ed5f32f10cb6ee",
+      "referrers_status": 200,
+      "referrers_count": 0,
+      "fallback_tag_http": {
+        "digest_tag": 404,
+        "sig": 404,
+        "att": 404
+      },
+      "utc": "2026-12-05T11:18:47+00:00"
+    },
+    {
+      "repository": "arm64v8/alpine",
+      "subject": "sha256:d858bb5442632a31bd4bca6c5e601dbe6b536fd7942092ea6a08a0a95805693c",
+      "referrers_status": 200,
+      "referrers_count": 0,
+      "fallback_tag_http": {
+        "digest_tag": 404,
+        "sig": 404,
+        "att": 404
+      },
+      "utc": "2026-12-05T11:17:32+00:00"
+    },
+    {
+      "repository": "arm64v8/alpine",
+      "subject": "sha256:3484adf23529cad9b2d981b2f27e41f7b77111df9315fa570f8233f1d07e55e6",
+      "referrers_status": 200,
+      "referrers_count": 0,
+      "fallback_tag_http": {
+        "digest_tag": 404,
+        "sig": 404,
+        "att": 404
+      },
+      "utc": "2026-12-05T11:18:50+00:00"
+    },
+    {
+      "repository": "oisupport/staging-arm64v8",
+      "subject": "sha256:f2c4e5881c021d4eb88f19595e255464759739e91810d6daed61399fb5170e12",
+      "referrers_status": 200,
+      "referrers_count": 0,
+      "fallback_tag_http": {
+        "digest_tag": 404,
+        "sig": 404,
+        "att": 404
+      },
+      "utc": "2026-12-05T11:24:53+00:00"
+    },
+    {
+      "repository": "oisupport/staging-arm64v8",
+      "subject": "sha256:d858bb5442632a31bd4bca6c5e601dbe6b536fd7942092ea6a08a0a95805693c",
+      "referrers_status": 200,
+      "referrers_count": 0,
+      "fallback_tag_http": {
+        "digest_tag": 404,
+        "sig": 404,
+        "att": 404
+      },
+      "utc": "2026-12-05T11:24:56+00:00"
+    },
+    {
+      "repository": "oisupport/staging-arm64v8",
+      "subject": "sha256:3484adf23529cad9b2d981b2f27e41f7b77111df9315fa570f8233f1d07e55e6",
+      "referrers_status": 200,
+      "referrers_count": 0,
+      "fallback_tag_http": {
+        "digest_tag": 404,
+        "sig": 404,
+        "att": 404
+      },
+      "utc": "2026-12-05T11:25:00+00:00"
+    }
+  ],
+  "scout": {
+    "utc": "2026-12-05T11:24:33+00:00",
+    "token_endpoint_anonymous_http": 401,
+    "endpoints": [
+      {
+        "url": "https://registry.scout.docker.com/v2/library/alpine/referrers/sha256:fd791d74b68913cbb027c6546007b3f0d3bc45125f797758156952bc2d6daf40",
+        "status": 401
+      },
+      {
+        "url": "https://registry.scout.docker.com/v2/library/alpine/referrers/sha256:d858bb5442632a31bd4bca6c5e601dbe6b536fd7942092ea6a08a0a95805693c",
+        "status": 401
+      },
+      {
+        "url": "https://registry.scout.docker.com/v2/library/alpine/referrers/sha256:3484adf23529cad9b2d981b2f27e41f7b77111df9315fa570f8233f1d07e55e6",
+        "status": 401
+      }
+    ]
+  },
+  "dhi_key_comparison": {
+    "url": "https://registry.scout.docker.com/keyring/dhi/latest.pub",
+    "spki_sha256": "118ba556dd52f4aec67018efd316c285c783cd3e54cc0f4527605715c643887c",
+    "present_among_entry_verifiers": false,
+    "authorized_scope_in_docker_docs": "Docker Hardened Images and charts"
+  },
+  "notary": {
+    "http": [
+      {
+        "url": "https://notary.docker.io/v2/docker.io/library/alpine/_trust/tuf/root.json",
+        "utc": "2026-12-05T11:18:37+00:00",
+        "status": 200,
+        "sha256": "a96f146b3162048a86be9815ffd515392aebefb02323cbfd61ca37f115c74242"
+      },
+      {
+        "url": "https://notary.docker.io/v2/docker.io/library/alpine/_trust/tuf/timestamp.json",
+        "utc": "2026-12-05T11:18:38+00:00",
+        "status": 500,
+        "sha256": "252ab58e2b49a072b285c5f698cca3dfbeadb6e72780411d63c18d6535b79d9f",
+        "errors": [
+          "UNKNOWN"
+        ]
+      },
+      {
+        "url": "https://notary.docker.io/v2/docker.io/library/alpine/_trust/tuf/snapshot.json",
+        "utc": "2026-12-05T11:18:37+00:00",
+        "status": 500,
+        "sha256": "252ab58e2b49a072b285c5f698cca3dfbeadb6e72780411d63c18d6535b79d9f",
+        "errors": [
+          "UNKNOWN"
+        ]
+      },
+      {
+        "url": "https://notary.docker.io/v2/docker.io/library/alpine/_trust/tuf/targets.json",
+        "utc": "2026-12-05T11:18:42+00:00",
+        "status": 200,
+        "sha256": "9847b48ff8a4e1fa52f69e8e8c5e1b8042cce825480d90f56aab107e448ba2f3"
+      },
+      {
+        "url": "https://notary.docker.io/v2/docker.io/library/alpine/_trust/tuf/targets/releases.json",
+        "utc": "2026-12-05T11:18:43+00:00",
+        "status": 500,
+        "sha256": "fd418bdc7cd29833f836202eaec4a5dff8c69427f6fa64934dc003c68a06e4cc",
+        "errors": [
+          "UNKNOWN"
+        ]
+      },
+      {
+        "url": "https://notary.docker.io/v2/docker.io/arm64v8/alpine/_trust/tuf/root.json",
+        "utc": "2026-12-05T11:18:44+00:00",
+        "status": 404,
+        "sha256": "776a166a7d6620548a0d84c835984c6aa52c3a69799f86ea7464ad817031ed4d",
+        "errors": [
+          "METADATA_NOT_FOUND"
+        ]
+      },
+      {
+        "url": "https://notary.docker.io/v2/docker.io/arm64v8/alpine/_trust/tuf/timestamp.json",
+        "utc": "2026-12-05T11:18:49+00:00",
+        "status": 404,
+        "sha256": "776a166a7d6620548a0d84c835984c6aa52c3a69799f86ea7464ad817031ed4d",
+        "errors": [
+          "METADATA_NOT_FOUND"
+        ]
+      },
+      {
+        "url": "https://notary.docker.io/v2/docker.io/arm64v8/alpine/_trust/tuf/snapshot.json",
+        "utc": "2026-12-05T11:18:50+00:00",
+        "status": 404,
+        "sha256": "776a166a7d6620548a0d84c835984c6aa52c3a69799f86ea7464ad817031ed4d",
+        "errors": [
+          "METADATA_NOT_FOUND"
+        ]
+      },
+      {
+        "url": "https://notary.docker.io/v2/docker.io/arm64v8/alpine/_trust/tuf/targets.json",
+        "utc": "2026-12-05T11:18:51+00:00",
+        "status": 404,
+        "sha256": "776a166a7d6620548a0d84c835984c6aa52c3a69799f86ea7464ad817031ed4d",
+        "errors": [
+          "METADATA_NOT_FOUND"
+        ]
+      },
+      {
+        "url": "https://notary.docker.io/v2/docker.io/arm64v8/alpine/_trust/tuf/targets/releases.json",
+        "utc": "2026-12-05T11:18:58+00:00",
+        "status": 404,
+        "sha256": "776a166a7d6620548a0d84c835984c6aa52c3a69799f86ea7464ad817031ed4d",
+        "errors": [
+          "METADATA_NOT_FOUND"
+        ]
+      }
+    ],
+    "root_version": 2,
+    "targets_version": 1540,
+    "same_service_root_and_targets_signatures_checked": true,
+    "role_key_spki_sha256": {
+      "root": "7be6c365d561c15732aada602ca2a42221f3d414e2822b97800ca0bd41d77abe",
+      "targets": "b9c527311ebb66d69d4c4c5e9524b03ea533a49db8934f7d631c9aff3612dfa7"
+    },
+    "target_count": 198,
+    "matches": [],
+    "delegated_roles": [],
+    "latest_three_part_release_tag": "3.22.1"
+  },
+  "rekor_v1": {
+    "queries": {
+      "platform": {
+        "examples_by_platform_key": [
+          {
+            "uuid": "108e9186e8c5677a071150871c5912696c2a84a48b5c43fb1ed8a7a7da82f2ed90662554d6f298c5",
+            "verifier_spki_sha256": "4896aceaab7da2fc06ca88e0e938434f605f97b9df0f8381aa296e683ed15200",
+            "payload_sha256": "16a8472d60113e2dca16a91656d7727017985d6eb4fa2fc7e147f4481f08669b",
+            "envelope_sha256": "aab677b5cb6b8de9f79791b584c7bba08af27bc2eab60b355c7cc759a70ca940"
+          },
+          {
+            "uuid": "108e9186e8c5677a0f5d4756915f64c2ab6d94790f914e7d95c04e173c584b768a074c1e7f33ebdc",
+            "verifier_spki_sha256": "7cfbaea4ed03b7f67278f6cc1fa4ae7b9744d35c4acbd18d3e3c658c9ae706b5",
+            "payload_sha256": "64a6d62358b48b38bd37b0465ca6b942cb6a7d890a3729c1fe61a3cbdf11961c",
+            "envelope_sha256": "4ceb6cca09970679e241bba95a488f8d40bf3b5d1a0cbda2e37e80bc2fe7923d"
+          }
+        ],
+        "search_hash": "sha256:d858bb5442632a31bd4bca6c5e601dbe6b536fd7942092ea6a08a0a95805693c",
+        "utc": "2026-12-05T11:17:23+00:00",
+        "http_status": 200,
+        "hits": 51,
+        "sorted_uuids_sha256": "2c3da26a23ba228ffc4bec3ca3409b453e2a1334d533b306ba91c474bbfc6400",
+        "distinct_verifiers": 2,
+        "example_uuids": [
+          "108e9186e8c5677a071150871c5912696c2a84a48b5c43fb1ed8a7a7da82f2ed90662554d6f298c5"
+        ],
+        "spki_sha256_counts": {
+          "4896aceaab7da2fc06ca88e0e938434f605f97b9df0f8381aa296e683ed15200": 26,
+          "7cfbaea4ed03b7f67278f6cc1fa4ae7b9744d35c4acbd18d3e3c658c9ae706b5": 25
+        }
+      },
+      "index": {
+        "search_hash": "sha256:fd791d74b68913cbb027c6546007b3f0d3bc45125f797758156952bc2d6daf40",
+        "utc": "2026-12-05T11:17:23+00:00",
+        "http_status": 200,
+        "hits": 668,
+        "sorted_uuids_sha256": "ddb1adc163ba307861af58bd0420f68d2f09907541f1f3490779fef5488346d3",
+        "distinct_verifiers": 57,
+        "example_uuids": [
+          "108e9186e8c5677a003b3abb3b0953ca61ada3bc040a748968e218d5f440d794d1f3aae6361eafe0"
+        ]
+      },
+      "provenance": {
+        "search_hash": "sha256:91dc314ba1f9a21793224168933c36d4b2c483f0894d6856f7f548f209ed9236",
+        "utc": "2026-12-05T11:17:23+00:00",
+        "http_status": 200,
+        "hits": 0,
+        "sorted_uuids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "distinct_verifiers": 0,
+        "example_uuids": []
+      },
+      "arch-index": {
+        "search_hash": "sha256:a1ca79b43f3bb4ea33276c47c38522dfe3a31aed2df415a794ed5f32f10cb6ee",
+        "utc": "2026-12-05T11:18:34+00:00",
+        "http_status": 200,
+        "hits": 0,
+        "sorted_uuids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "distinct_verifiers": 0,
+        "example_uuids": []
+      },
+      "attestation-manifest": {
+        "search_hash": "sha256:3484adf23529cad9b2d981b2f27e41f7b77111df9315fa570f8233f1d07e55e6",
+        "utc": "2026-12-05T11:18:34+00:00",
+        "http_status": 200,
+        "hits": 51,
+        "sorted_uuids_sha256": "d62edbd29795707805eeea1bbd026e668d8e43af81b047f876fb4d5c18f699ba",
+        "distinct_verifiers": 2,
+        "example_uuids": [
+          "108e9186e8c5677a035c2331995c3f6e5a678645311299c7c7d0ef15b60e3cf064fd2793ec802dfc"
+        ],
+        "spki_sha256_counts": {
+          "4896aceaab7da2fc06ca88e0e938434f605f97b9df0f8381aa296e683ed15200": 26,
+          "7cfbaea4ed03b7f67278f6cc1fa4ae7b9744d35c4acbd18d3e3c658c9ae706b5": 25
+        }
+      },
+      "staging-index": {
+        "search_hash": "sha256:f2c4e5881c021d4eb88f19595e255464759739e91810d6daed61399fb5170e12",
+        "utc": "2026-12-05T11:24:51+00:00",
+        "http_status": 200,
+        "hits": 0,
+        "sorted_uuids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "distinct_verifiers": 0,
+        "example_uuids": []
+      },
+      "sbom": {
+        "search_hash": "sha256:61a2246fa5b8fe5704242ae2e4de52194e6c9c062505785db7426c14d0b783ce",
+        "utc": "2026-12-05T11:24:51+00:00",
+        "http_status": 200,
+        "hits": 0,
+        "sorted_uuids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "distinct_verifiers": 0,
+        "example_uuids": []
+      }
+    },
+    "unique_entries": 770,
+    "kinds": {
+      "dsse": 770
+    },
+    "distinct_verifiers": 57,
+    "verifier_formats": {
+      "-----BEGIN PUBLIC KEY-----": 764,
+      "-----BEGIN CERTIFICATE-----": 6
+    },
+    "certificate_san_hosts": {
+      "github.com": 5,
+      "circleci.com": 1
+    },
+    "matches_to_local_payloads": [],
+    "log_ids": [
+      "c0d23d6ad406973f9559f3ba2d1ca01f84147d8ffc5b8445c224f98b9591801d"
+    ],
+    "set_and_inclusion_proofs_checked": 770,
+    "verified_checkpoints": 770,
+    "log_key_source": "https://raw.githubusercontent.com/sigstore/root-signing/c704a1a4b08a35e3c5d6d6a15af8117e4d8daa43/targets/trusted_root.json",
+    "log_key_source_sha256": "6494e21ea73fa7ee769f85f57d5a3e6a08725eae1e38c755fc3517c9e6bc0b66"
+  },
+  "github": {
+    "anonymous_http_status": [
+      401
+    ],
+    "authenticated_requests": [
+      {
+        "url": "https://api.github.com/orgs/docker-library/attestations/sha256:d858bb5442632a31bd4bca6c5e601dbe6b536fd7942092ea6a08a0a95805693c",
+        "utc": "2026-12-05T11:20:49+00:00",
+        "status": 404,
+        "message": "Not Found"
+      },
+      {
+        "url": "https://api.github.com/orgs/docker-library/attestations/sha256:fd791d74b68913cbb027c6546007b3f0d3bc45125f797758156952bc2d6daf40",
+        "utc": "2026-12-05T11:20:50+00:00",
+        "status": 404,
+        "message": "Not Found"
+      },
+      {
+        "url": "https://api.github.com/orgs/docker-library/attestations/sha256:a1ca79b43f3bb4ea33276c47c38522dfe3a31aed2df415a794ed5f32f10cb6ee",
+        "utc": "2026-12-05T11:20:49+00:00",
+        "status": 404,
+        "message": "Not Found"
+      },
+      {
+        "url": "https://api.github.com/orgs/docker-library/attestations/sha256:3484adf23529cad9b2d981b2f27e41f7b77111df9315fa570f8233f1d07e55e6",
+        "utc": "2026-12-05T11:20:52+00:00",
+        "status": 404,
+        "message": "Not Found"
+      },
+      {
+        "url": "https://api.github.com/orgs/docker/attestations/sha256:d858bb5442632a31bd4bca6c5e601dbe6b536fd7942092ea6a08a0a95805693c",
+        "utc": "2026-12-05T11:20:51+00:00",
+        "status": 404,
+        "message": "Not Found"
+      },
+      {
+        "url": "https://api.github.com/orgs/docker/attestations/sha256:fd791d74b68913cbb027c6546007b3f0d3bc45125f797758156952bc2d6daf40",
+        "utc": "2026-12-05T11:20:51+00:00",
+        "status": 404,
+        "message": "Not Found"
+      },
+      {
+        "url": "https://api.github.com/orgs/docker/attestations/sha256:a1ca79b43f3bb4ea33276c47c38522dfe3a31aed2df415a794ed5f32f10cb6ee",
+        "utc": "2026-12-05T11:20:54+00:00",
+        "status": 404,
+        "message": "Not Found"
+      },
+      {
+        "url": "https://api.github.com/orgs/docker/attestations/sha256:3484adf23529cad9b2d981b2f27e41f7b77111df9315fa570f8233f1d07e55e6",
+        "utc": "2026-12-05T11:20:53+00:00",
+        "status": 404,
+        "message": "Not Found"
+      },
+      {
+        "url": "https://api.github.com/orgs/alpinelinux/attestations/sha256:d858bb5442632a31bd4bca6c5e601dbe6b536fd7942092ea6a08a0a95805693c",
+        "utc": "2026-12-05T11:20:53+00:00",
+        "status": 404,
+        "message": "Not Found"
+      },
+      {
+        "url": "https://api.github.com/orgs/alpinelinux/attestations/sha256:fd791d74b68913cbb027c6546007b3f0d3bc45125f797758156952bc2d6daf40",
+        "utc": "2026-12-05T11:20:54+00:00",
+        "status": 404,
+        "message": "Not Found"
+      },
+      {
+        "url": "https://api.github.com/orgs/alpinelinux/attestations/sha256:a1ca79b43f3bb4ea33276c47c38522dfe3a31aed2df415a794ed5f32f10cb6ee",
+        "utc": "2026-12-05T11:20:55+00:00",
+        "status": 404,
+        "message": "Not Found"
+      },
+      {
+        "url": "https://api.github.com/orgs/alpinelinux/attestations/sha256:3484adf23529cad9b2d981b2f27e41f7b77111df9315fa570f8233f1d07e55e6",
+        "utc": "2026-12-05T11:20:56+00:00",
+        "status": 404,
+        "message": "Not Found"
+      },
+      {
+        "url": "https://api.github.com/orgs/cli/attestations/sha256:b661012cb007e5bb27ddc95946c1a4280d266f93af0c99cae7623b7480b72024",
+        "utc": "2026-12-05T11:20:56+00:00",
+        "status": 200,
+        "count": 2,
+        "ids": [
+          212613049,
+          212613049
+        ]
+      }
+    ]
+  }
+}

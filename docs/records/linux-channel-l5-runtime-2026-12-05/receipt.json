@@ -1,0 +1,348 @@
+{
+  "date": "2026-12-05",
+  "review_base": "69f3847",
+  "image": "docker.io/library/alpine:3.23.5",
+  "platform_digest": "sha256:d858bb5442632a31bd4bca6c5e601dbe6b536fd7942092ea6a08a0a95805693c",
+  "launcher_sha256": "a888541af00efe30f85ef4222f2914266d864d156045fc28dde90b45caaccbcc",
+  "collector_sha256": "e1f884bc7762c5cd64a456b93785860810cd16ba21bb1a67a9bb5607a71f54ae",
+  "collector_applets": [
+    "sh",
+    "awk",
+    "head",
+    "od",
+    "readlink",
+    "stat",
+    "uname"
+  ],
+  "busybox_dynamic_config_sha256": "65b29f6085cd79ab5f032d7e4299534a86c3efad240e78c16186a19bf847fcca",
+  "image_executables": [
+    {
+      "bytes": 919304,
+      "elf": {
+        "interpreter": [
+          "/lib/ld-musl-aarch64.so.1"
+        ],
+        "machine": "AArch64",
+        "needed": [
+          "libc.musl-aarch64.so.1"
+        ],
+        "rpath_or_runpath": [],
+        "scope": "program-header-and-dynamic-layout-only",
+        "type": "ET_DYN"
+      },
+      "path": "bin/busybox",
+      "sha256": "dd10691d81c84f0182f5af5f1583d566ddc0b9d0d9fc46b41b99b83c398306dd"
+    },
+    {
+      "bytes": 723480,
+      "elf": {
+        "interpreter": [],
+        "machine": "AArch64",
+        "needed": [],
+        "rpath_or_runpath": [],
+        "scope": "program-header-and-dynamic-layout-only",
+        "type": "ET_DYN"
+      },
+      "path": "lib/ld-musl-aarch64.so.1",
+      "sha256": "fc61b6e11fd8c6bfee3235865249cd78eea34aa36d88277e6008038031160993"
+    }
+  ],
+  "apk_review": {
+    "rootfs_sha256": "d9a77cb31f715c56afa4f0a5aa42c04cfde813b70ad74a64725902b09c29a6cc",
+    "apk_key_sha256": "d11f6b21c61b4274e182eb888883a8ba8acdbf820dcc7a6d82a7d9fc2fd2836d",
+    "packages": {
+      "busybox-1.37.0-r30.apk": {
+        "apk_sha256": "d3c919f1f142e41ba83c7dbcc392388f23f840dda6867719e660ebb9cc681254",
+        "control_identity": "Q1ikqlwHVQiBbHyd5Y5R6TMlf4pN8=",
+        "signed_metadata": {
+          "pkgname": "busybox",
+          "pkgver": "1.37.0-r30",
+          "arch": "aarch64",
+          "license": "GPL-2.0-only",
+          "origin": "busybox",
+          "commit": "1e823a60eb85606954b3a5af5f8e5bbd1ea680cf",
+          "datahash": "e7a403a510f921d7452dd570d2bd6058e0f096f14349e4b738d39009ea832dd8"
+        },
+        "installed_and_index_arch": "aarch64",
+        "matched_rootfs_entries": {
+          "bin/busybox": {
+            "bytes": 919304,
+            "sha256": "dd10691d81c84f0182f5af5f1583d566ddc0b9d0d9fc46b41b99b83c398306dd"
+          }
+        }
+      },
+      "busybox-binsh-1.37.0-r30.apk": {
+        "apk_sha256": "311c832f7b05a545b8d18dbddff23b1d6d0c6085970735398064f91ed55cd575",
+        "control_identity": "Q1/YFiyYlIXezr4VKV5b+L7sCjd1o=",
+        "signed_metadata": {
+          "pkgname": "busybox-binsh",
+          "pkgver": "1.37.0-r30",
+          "arch": "noarch",
+          "license": "GPL-2.0-only",
+          "origin": "busybox",
+          "commit": "1e823a60eb85606954b3a5af5f8e5bbd1ea680cf",
+          "datahash": "78dd2a2d92572cc513acee21a680b7f096761ca12d8610835f23b664ee6b3e0e"
+        },
+        "installed_and_index_arch": "aarch64",
+        "matched_rootfs_entries": {
+          "bin/sh": {
+            "link": "/bin/busybox"
+          }
+        }
+      },
+      "musl-1.2.5-r23.apk": {
+        "apk_sha256": "6a3edd924ead1fad88a69e28c5775809af3026b322f58428001cd02fedc5299e",
+        "control_identity": "Q1htKIaEsBKo1P1SXDlnR87oYkBzM=",
+        "signed_metadata": {
+          "pkgname": "musl",
+          "pkgver": "1.2.5-r23",
+          "arch": "aarch64",
+          "license": "MIT",
+          "origin": "musl",
+          "commit": "8aef0c37b0ad23dc4137f0e4755b97a59dc698b8",
+          "datahash": "5979f6d33c418d12ee3db28c0384dc5f21cd1025e729c00a5a5e35dce81cb23d"
+        },
+        "installed_and_index_arch": "aarch64",
+        "matched_rootfs_entries": {
+          "lib/ld-musl-aarch64.so.1": {
+            "bytes": 723480,
+            "sha256": "fc61b6e11fd8c6bfee3235865249cd78eea34aa36d88277e6008038031160993"
+          },
+          "lib/libc.musl-aarch64.so.1": {
+            "link": "ld-musl-aarch64.so.1"
+          }
+        }
+      }
+    },
+    "signature": "RSA PKCS#1 v1.5 / SHA-1 on each compressed control stream",
+    "release_index": "signature verified, altered index rejected, three installed records matched",
+    "negative_cases_per_apk": [
+      "one altered control byte rejected by OpenSSL",
+      "one altered data byte rejected by signed SHA-256"
+    ]
+  },
+  "musl_apk_initial_query": [
+    {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.23/main/aarch64/musl-1.2.5-r23.apk",
+      "error": "HTTP Error 404: Not Found"
+    }
+  ],
+  "musl_apk_iso_ranges": {
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/aarch64/alpine-standard-3.23.5-aarch64.iso",
+    "etag": "\"6a383329-174ef000\"",
+    "path": "apks/aarch64/musl-1.2.5-r23.apk",
+    "reads": [
+      {
+        "offset": 32768,
+        "bytes": 2048,
+        "sha256": "e23ab9ca3f12a7b2de69088910efe7991c4aa2953315de7f3d3af8f2b5110e35"
+      },
+      {
+        "offset": 40960,
+        "bytes": 2048,
+        "sha256": "afb35c1f124fd01dbc7878622c11b6ba88934f89d851d09679bd9c6c203ef8fe"
+      },
+      {
+        "offset": 45056,
+        "bytes": 2048,
+        "sha256": "32668227c6318f4864e6846403aa3a52dee7d590a0d9325cde29b12d19007a98"
+      },
+      {
+        "offset": 47104,
+        "bytes": 16384,
+        "sha256": "3a3df8921e76ace08d34ea5366dd8fc837a2877e81d4cf9f75c381ce5b8f05d9"
+      },
+      {
+        "offset": 8876032,
+        "bytes": 416104,
+        "sha256": "6a3edd924ead1fad88a69e28c5775809af3026b322f58428001cd02fedc5299e"
+      }
+    ]
+  },
+  "release_index_iso_ranges": {
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/aarch64/alpine-standard-3.23.5-aarch64.iso",
+    "etag": "\"6a383329-174ef000\"",
+    "path": "apks/aarch64/APKINDEX.tar.gz",
+    "reads": [
+      {
+        "offset": 32768,
+        "bytes": 2048,
+        "sha256": "e23ab9ca3f12a7b2de69088910efe7991c4aa2953315de7f3d3af8f2b5110e35"
+      },
+      {
+        "offset": 40960,
+        "bytes": 2048,
+        "sha256": "afb35c1f124fd01dbc7878622c11b6ba88934f89d851d09679bd9c6c203ef8fe"
+      },
+      {
+        "offset": 45056,
+        "bytes": 2048,
+        "sha256": "32668227c6318f4864e6846403aa3a52dee7d590a0d9325cde29b12d19007a98"
+      },
+      {
+        "offset": 47104,
+        "bytes": 16384,
+        "sha256": "3a3df8921e76ace08d34ea5366dd8fc837a2877e81d4cf9f75c381ce5b8f05d9"
+      },
+      {
+        "offset": 3104768,
+        "bytes": 13037,
+        "sha256": "cd2c47656f60578a8b7bdbbbe46a6d2b76b5d7299b5c7560261c29d36715189f"
+      }
+    ]
+  },
+  "package_sources": {
+    "busybox": {
+      "recipe_commit": "1e823a60eb85606954b3a5af5f8e5bbd1ea680cf",
+      "recipe_sha256": "fb2323ac3121c6cd1122c42cabbd19ec28a29a1cf434a4c0759792c63a1c63a8",
+      "version": "1.37.0-r30",
+      "archive_name": "busybox-1.37.0.tar.bz2",
+      "archive_sha256": "3311dff32e746499f4df0d5df04d7eb396382d7e108bb9250e7b519b837043a4",
+      "selected_source_member_sha256": {
+        "LICENSE": "bbfc9843646d483c334664f651c208b9839626891d8f17604db2146962f43548",
+        "AUTHORS": "384fc3a9cfc7c435bdd9d169e5ec60a7d898d9ef9557ec859394d7f97b4b6f07",
+        "shell/ash.c": "e8090e5dd0f79097b6b29399a8f14572049f011f86b6c6e4de66dfb75b58cfcd",
+        "editors/awk.c": "82b8473de1900c8e394cc88361f4db969421e40de06f1a30047b98c8e8fcc6e5",
+        "coreutils/head.c": "e8e13cb78ce3fa2d5367b6168fab06c146da26d881f38d8c813ff82ab1923ea1",
+        "coreutils/od.c": "cf9e4de8b9e5de8c462c00fc143447007cf75c9d1bdf1bc47b409c362f809b22",
+        "coreutils/readlink.c": "117eac7e984915fbb49c74d7dd3e136c003869a4aca0722dc4464d47e1ef1bba",
+        "coreutils/stat.c": "024f72ba3e6a613b7f073b75e527c4127a8694e1a2246e638d4973200d1cdc19",
+        "coreutils/uname.c": "44b7735f4429881cb7574ea866b599b19b90856c010a45a6dad2d11387807365"
+      },
+      "build_log_url": "https://build.alpinelinux.org/buildlogs/build-3-23-aarch64/main/busybox/busybox-1.37.0-r30.log",
+      "build_log_sha256": "3908c079fc7a726505d4a6a42bbd45c47f59db772f444dc32372a1356d423a0a",
+      "patch_count": 44,
+      "patches_without_mail_from": {
+        "0001-netstat-sanitize-process-names.patch": {
+          "aports_path_commit": "ef0db1342d2fcc0bf481839a36724a0d007af14c",
+          "commit_author": "Kevin Daudt"
+        },
+        "0001-tar-fix-16018-masking-of-potentially-malicious-tar-cpio-content.patch": {
+          "aports_path_commit": "fc2e46bc2b48807886eac9c7f96217f70fe839bf",
+          "commit_author": "Kevin Daudt"
+        }
+      }
+    },
+    "musl": {
+      "recipe_commit": "8aef0c37b0ad23dc4137f0e4755b97a59dc698b8",
+      "recipe_sha256": "e8425e24c5c3c6d8f74b4412b11c6990fda6dbf7648c79ec6e2efa082fc5adcf",
+      "version": "1.2.5-r23",
+      "archive_name": "musl-1.2.5.tar.gz",
+      "archive_sha256": "a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4",
+      "selected_source_member_sha256": {
+        "COPYRIGHT": "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af",
+        "ldso/dlstart.c": "89c13c034fd7e7d2c85b249af04a0c922a658ade2295949dad441e059d8c3d6b",
+        "ldso/dynlink.c": "7d6d6bfd3aafc7eb3331c37752a37fcf1e568452d2ca5be9009669386571cbbb",
+        "src/env/__init_tls.c": "6cb2c2f1ce53b87b9c7f2452010925ddf3356c4ae40d5e8a77f7bee3960febd6",
+        "src/regex/regcomp.c": "56b0a765e084a5cd3ed7113a893b50d259265ba76b6bea98889c45d7aec302a0",
+        "src/string/aarch64/memcpy.S": "1ead3716276e8a58e2e015e89fd565d9f33c10b2bc482c303b68b90c9d0f7cef",
+        "src/string/aarch64/memset.S": "4eacce5e57f178a284fd5a48925f4398d593df6cb2b6f727bb495a78fd3cbabf"
+      },
+      "build_log_url": "https://build.alpinelinux.org/buildlogs/build-3-23-aarch64/main/musl/musl-1.2.5-r23.log",
+      "build_log_sha256": "09bda7652747ad59d199deb0d4a27f151c3b8d12f3c1a83e2198ec8778bd27dd",
+      "patch_count": 17,
+      "patches_without_mail_from": {
+        "handle-aux-at_base.patch": {
+          "aports_path_commit": "5aa6400bad3ff86c7d866adf5f8ce3d3157a2625",
+          "commit_author": "Ariadne Conill"
+        },
+        "isatty-glibc-align.patch": {
+          "aports_path_commit": "f2036bfe000ab05e1f300c6fce57be3da9db426e",
+          "commit_author": "Ariadne Conill"
+        },
+        "fix-loongarch64-zero-len-extcontext.patch": {
+          "aports_path_commit": "a30706be92f63495eade6d0d3ce68dc6ed45e803",
+          "commit_author": "DWwanghao"
+        }
+      }
+    }
+  },
+  "busybox_link_inputs": {
+    "utmps": {
+      "version": "0.1.3.1-r0",
+      "recipe_snapshot_commit": "1e823a60eb85606954b3a5af5f8e5bbd1ea680cf",
+      "recipe_sha256": "daa2faf7b07cc8e9d8cf3f5f4adf265d99951fb7082c50f6f46c8c0d667958aa",
+      "archive_url": "https://skarnet.org/software/utmps/utmps-0.1.3.1.tar.gz",
+      "archive_sha256": "1c4c137ab366f6dc6b81d3a572c997514b64d784bd52e7f9514e6f6f3f1c85b9",
+      "declared_license": "ISC",
+      "members": {
+        "AUTHORS": "e9aa044a07a5c91b380ef3656062759705c435c085c5a43940d1c0785d3bc865",
+        "COPYING": "0f415da77eb45ab52dad82f23c1f46e827bacb0b68d6f42c919ae8f3d254fb97"
+      }
+    },
+    "skalibs": {
+      "version": "2.14.4.0-r0",
+      "recipe_snapshot_commit": "1e823a60eb85606954b3a5af5f8e5bbd1ea680cf",
+      "recipe_sha256": "a500ea39717caebfdffb608d24cb25f0d26082ed918c1e21ab0d57341bcd6aba",
+      "archive_url": "https://skarnet.org/software/skalibs/skalibs-2.14.4.0.tar.gz",
+      "archive_sha256": "0e626261848cc920738f92fd50a24c14b21e30306dfed97b8435369f4bae00a5",
+      "declared_license": "ISC",
+      "members": {
+        "AUTHORS": "ca5281c534127ac5e042b606a2630b81a41092b3bf9073802a1e23c8501ae9b5",
+        "COPYING": "cadf2c7d05a2c425250211c01db2ff33fa2bc31e293c8c040227b046ce1cb77f"
+      }
+    }
+  },
+  "recipe_input_coverage": {
+    "alpine-base": {
+      "entries": 0,
+      "previous": 0,
+      "now": 0
+    },
+    "alpine-baselayout": {
+      "entries": 14,
+      "previous": 12,
+      "now": 12
+    },
+    "alpine-keys": {
+      "entries": 18,
+      "previous": 18,
+      "now": 18
+    },
+    "apk-tools": {
+      "entries": 3,
+      "previous": 0,
+      "now": 0
+    },
+    "busybox": {
+      "entries": 75,
+      "previous": 7,
+      "now": 51
+    },
+    "ca-certificates": {
+      "entries": 1,
+      "previous": 0,
+      "now": 0
+    },
+    "musl": {
+      "entries": 23,
+      "previous": 1,
+      "now": 19
+    },
+    "openssl": {
+      "entries": 2,
+      "previous": 0,
+      "now": 0
+    },
+    "pax-utils": {
+      "entries": 2,
+      "previous": 0,
+      "now": 0
+    },
+    "zlib": {
+      "entries": 1,
+      "previous": 0,
+      "now": 0
+    }
+  },
+  "patch_inventory_sha256": "8188ed209de928296569c1e2eb081f4fe13743102b73312d89f46e39d5def754",
+  "oci_authentication": "not-established",
+  "image_acceptance": "not-accepted",
+  "owner_decision": {
+    "date": "2026-12-05",
+    "scope": "one local read-only L5 diagnostic",
+    "selection": "保留待接受"
+  },
+  "execution_ready": false,
+  "runtime_qualification": false
+}

@@ -1,0 +1,58 @@
+{
+  "scope": "ax-b01-g0-block-timing-01-single-block-write",
+  "baseline_commit": "a9c30d7",
+  "batch_root": "/private/var/db/radishaxiom/ax-b01-g0/g0-block-timing-01",
+  "begin_utc": "2026-12-05T07:07:02Z",
+  "end_utc": "2026-12-05T07:08:04Z",
+  "entry_exit": 1,
+  "entry_diagnostic": "block timing instance exited; collect its diagnostic serial frame",
+  "block_read_attempt": "absent",
+  "admitted_disk_sha256": "3fa2dec5384aa8601e53eb6fda91b26d2c36e41293a486138b5ed70ef3d8960b",
+  "invocation_script_sha256": "76966fc97fcadb0ae3eaaad35e0e9ae1e8e868a616cbf23c43dbeb60c2c7b33d",
+  "transport": {
+    "bytes": 2889,
+    "sha256": "6ef8d714ce6324376577131b53633888a36cc8996be10bd6ed2267386b3f955a",
+    "exit_code": 0
+  },
+  "images": {
+    "staging/work.raw": {
+      "device": 16777231,
+      "inode": 81216053,
+      "bytes": 268435456,
+      "allocated_bytes": 268435456,
+      "uid": 0,
+      "gid": 850,
+      "mode": "440",
+      "sha256": "5c1197fc321a2f49a8f35089fac9ccd80d7306ccc1bbe8fb7059d57ebe7c052d"
+    }
+  },
+  "records": {
+    "block-write.attempt": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "text": ""
+    },
+    "block-write.out": {
+      "bytes": 1460,
+      "sha256": "3ec86b8d05f187f68a00a5248f45986edb4aeb533ce8100081c7199c3efbce31",
+      "text": "{\"format\":\"radishaxiom-private-g0-storage-v1\",\"role\":\"block-write\",\"boot_id\":\"7fd24026-765c-4958-91cd-486bf3f7efa9\",\"disk_id\":\"raxc-g0-sample-v1\",\"read_only\":false,\"result\":{\"worker_stderr_base64\":\"bj0wMDAwMDAgdz0wMDAwMDAwMCBzPTAwMDAwMDAwIGE9MDAwMDAwMDAgZT0wMDAwMDE3OApuPTAwMTAyNCB3PTAwMDI4NDkxIHM9MDgzNTc3ODMgYT0wMDAwMzgxMiBlPTA4MzkxNzcyCm49MDAyMDQ4IHc9MDAwNDc5MzMgcz0xNjU5OTYyOSBhPTAwMDA3MDY2IGU9MTY2NTc2MzUKbj0wMDMwNzIgdz0wMDA2OTA5NiBzPTI1MDg2ODcxIGE9MDAwMTAyMTcgZT0yNTE3MDczMQpuPTAwNDA5NiB3PTAwMDkyODY4IHM9MzM1MjI3ODIgYT0wMDAxMzgyNiBlPTMzNjM1NzE3Cm49MDA1MTIwIHc9MDAxMTgxNjIgcz00MjAxNDk4MCBhPTAwMDE3NjAwIGU9NDIxNTg3NTMKbj0wMDYxNDQgdz0wMDE0NDIzMCBzPTUwNjcxMzI5IGE9MDAwMjE0MzEgZT01MDg0Njc4NQpuPTAwNzE2OCB3PTAwMTY2MzM1IHM9NTkwNDU1MTAgYT0wMDAyNDUxNCBlPTU5MjQ3NzA5Cg==\",\"worker_exit\":-1,\"worker_reaped\":true,\"records_control_seen\":true,\"write_alias_absent\":true,\"work\":{\"uuid\":\"a2b93e7a-8c40-5deb-9f88-bfc944091a04\",\"device\":\"253:1\",\"before\":{\"block_bytes\":4096,\"available_blocks\":14728,\"free_inodes\":4083},\"at_failure\":{\"block_bytes\":4096,\"available_blocks\":7473,\"free_inodes\":4083}},\"records\":{\"uuid\":\"c9d9c92d-5fd1-5179-94f1-560c4f2e5c91\",\"device\":\"253:2\",\"before\":{\"block_bytes\":4096,\"available_blocks\":42719,\"free_inodes\":12146},\"at_failure\":{\"block_bytes\":4096,\"available_blocks\":42719,\"free_inodes\":12146}},\"file_synced\":false,\"directory_synced\":false},\"error\":\"worker did not exit with the observation status\\ncontext deadline exceeded\\nsignal: killed\"}\n"
+    },
+    "block-write.log": {
+      "bytes": 107,
+      "sha256": "e39c7e7788467d22486f0d2186282088e5cf23554344444b7624ee1db4b58071",
+      "text": "role=block-write start_ok=1 guest_stop=1 stopped=1 eof=1 forced=0 frame_bytes=1460 outcome=instance-exited\n"
+    },
+    "block-write.exit": {
+      "bytes": 28,
+      "sha256": "f1a3412eff623b9c5d7c992ad4aa6f920542f4c094f57c9dcca832639b8b9502",
+      "text": "{\"pid\":22784,\"exit_code\":0}\n"
+    },
+    "block-write.failed": {
+      "bytes": 78,
+      "sha256": "acca5c6b9465b3aa3cab77d844844386892a2dfd43b7ad1cb06626fd7570ec1d",
+      "text": "{\"error\":\"block timing instance exited; collect its diagnostic serial frame\"}\n"
+    }
+  },
+  "initial_copy_receipt_sha256": "79c1d63eca35cf3ee4bf67b728d902db5464de4704d205283fae09dde396c964",
+  "signed_manifest_sha256": "96db89aa3be83bf4095940ec40e72d74a1cb36b2ef1e7b3fdd25f634b0ee9bc4"
+}

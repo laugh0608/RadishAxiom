@@ -15,6 +15,7 @@ const QUALIFICATION_FORMAT: &str = "radishaxiom-checker-runtime-qualification-re
 const QUALIFICATION_VERSION: &str = "0.1";
 const QUALIFICATION_DOMAIN: &str = "radishaxiom.checker-runtime-qualification-record.v0.1";
 
+#[cfg(target_os = "macos")]
 pub const QUALIFICATION_RECORD_FILENAME: &str = "qualification-record-v0.1.jcs";
 pub const MAX_QUALIFICATION_RECORD_BYTES: usize = 65_536;
 pub const MAX_QUALIFICATION_COMPANION_BYTES: usize = MAX_INDEPENDENT_RESULT_BYTES;
@@ -206,6 +207,7 @@ impl QualificationArtifacts {
         &self.companions
     }
 
+    #[cfg(target_os = "macos")]
     pub(crate) fn registration_digest(&self) -> &str {
         &self.registration_digest
     }

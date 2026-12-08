@@ -1,6 +1,6 @@
 # 诊断 Linux 启动器：目标构建、交付与最终入口方案
 
-始于 2026-11-01，更新至 2026-11-22。状态：**诊断启动器完成 L3 构建和 L4 离线制品验收，L5 执行前条件待核。** 本页供项目所有者、实施者和审阅者核对诊断启动器的目标、采集正文绑定、输出所有权与退出路径。交付范围限单文件只读 runtime，实际挂载、运行与宿主资格分别审批。 [最小通道方案](solver-linux-management-channel-minimum-plan.md) · [原方案记录](../records/2026-11-01-linux-channel-delivery-review.md) · [当前状态](../status/current.md)
+始于 2026-11-01，更新至 2026-12-05。状态：**诊断启动器完成 L3 构建和 L4 离线制品验收，L5 执行前条件待核。** 本页供项目所有者、实施者和审阅者核对诊断启动器的目标、采集正文绑定、输出所有权与退出路径。交付范围限单文件只读 runtime，实际挂载、运行与宿主资格分别审批。 [最小通道方案](solver-linux-management-channel-minimum-plan.md) · [原方案记录](../records/2026-11-01-linux-channel-delivery-review.md) · [当前状态](../status/current.md)
 
 原交付方案提交为 `2e5da3a`。[L1](solver-linux-channel-l1.md) 的 `5609e6a` 完成正文、45 源输入绑定及报告组件，[L2](solver-linux-channel-l2.md) 的 `5dab738` 完成管道、截止和退出源码并绑定 50 源，均为静态及合成验证。[L3](solver-linux-channel-l3.md) 的 `bb9d963` 实现 v0.2 输入、native 捕获及包装器。实际安装与构建在 11 月 22 日完成，制品绑定 `cf49e07` 的真实 v0.2 root、五份 sidecar 和外部审阅摘要。L4 独立复核了静态 AArch64 ELF、内嵌采集正文与输入、ABI 和链接许可组成。原构建 manifest 的状态为 `built-not-accepted`，外置 L4 制品回执单独登记 `accepted-for-offline-delivery`。 [实际回执](../records/2026-11-22-closeout.md#l3--l4-留存回执) · [L5 运行前复核](../records/2026-11-22-linux-channel-g0-l5-preflight.md)
 
@@ -66,6 +66,8 @@ L1 的 `channel_profile.rs` 作为单一类型化常量来源，承载现有期�
 Mac 在 create 前检查 resolved source 祖先、无 symlink / 未知条目、单个普通文件、大小 / 模式 / 摘要与接受记录；只接受可与该 daemon 的共享源关联的路径，拒绝路径自动翻译的未知情况。create 后按精确 CID 读回 image index / 所选平台、entrypoint / args、mount source / destination / 只读 / propagation、用户 / 无附加组 / 无 cap / namespace / 内存和日志配置，不符不启动。`/mnt` 的存在来自留存 rootfs，不是本机 bind 可读 / 可执行 / noexec / userns 映射的运行资格。
 
 readonly bind 只能限制诊断者写入，不能阻止 Mac 同用户的写别名 / 替换。**独占无并行写入与可信宿主 / daemon 是这次有限诊断的执行前置**，需要明确接受与实际关联；chmod、前后摘要相同或持有 Mac FD 不等于 Linux 不可变挂载认证，不能据此取得 G0 冻结 / quota 资格。不能接受这一范围时保持不交付，不自动改派生镜像、提权或更改宿主权限。清理仍只针对已确认停止、身份一致的单个 CID；不删原镜像、build / delivery 材料或全局卷，不 prune。此方案不承担 daemon 失联时的独立回收。
+
+12 月 5 日已从 Mac 文件系统根两次核对旧 L4 的实际路径、目录成员和 ELF 摘要。宿主 UID 501 对用户目录至摘要目录的六级父目录有写与搜索权限。实际批次仍须确认同 UID 任务的独占窗口，并将源与同一 CID 的挂载配置对回。 [逐级权限与观测范围](../records/linux-channel-l5-runtime-2026-12-05/host-mounts.md#mac-交付源与本批独占)
 
 ## 报告导出：PID 1 独占外部 stdout
 

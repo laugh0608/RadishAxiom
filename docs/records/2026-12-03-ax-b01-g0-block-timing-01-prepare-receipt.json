@@ -1,0 +1,98 @@
+{
+  "scope": "ax-b01-g0-block-timing-01-prepare",
+  "baseline_commit": "a9c30d7",
+  "batch_root": "/private/var/db/radishaxiom/ax-b01-g0/g0-block-timing-01-prepare",
+  "begin_utc": "2026-12-03T13:33:28Z",
+  "end_utc": "2026-12-03T13:33:39Z",
+  "entry_exit": 0,
+  "entry_diagnostic": "",
+  "read_attempt": "absent",
+  "available_kib_before_invocation": 114234492,
+  "invocation_script_sha256": "9af2005c3e24d674e5ec37629aa9474c0ff16a5d7d83f59a825f901aa7152802",
+  "signed_manifest_sha256": "5cecf22d6b8a4b16c2bb28b94cb6edba0f2b843b6d09ca04c53abe92726821d5",
+  "delivery_receipt_sha256": "5c6171c16e82bb30914e6d0d49551bbc06c2d8cebdf8bdc69fec81377b04b946",
+  "transport": {
+    "bytes": 4028,
+    "sha256": "507a4dd890fff5c724793f46ed0621069a7131dc320417cb2c08caf02ace2eb2"
+  },
+  "images": {
+    "staging/work.raw": {
+      "device": 16777231,
+      "inode": 80783529,
+      "bytes": 268435456,
+      "allocated_bytes": 243187712,
+      "uid": 0,
+      "gid": 850,
+      "mode": "440",
+      "sha256": "3fa2dec5384aa8601e53eb6fda91b26d2c36e41293a486138b5ed70ef3d8960b"
+    },
+    "sealed/work.raw": {
+      "device": 16777231,
+      "inode": 80783961,
+      "bytes": 268435456,
+      "allocated_bytes": 268435456,
+      "uid": 0,
+      "gid": 850,
+      "mode": "440",
+      "sha256": "3fa2dec5384aa8601e53eb6fda91b26d2c36e41293a486138b5ed70ef3d8960b"
+    }
+  },
+  "records": {
+    "prepare.attempt": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "text": ""
+    },
+    "prepare.out": {
+      "bytes": 672,
+      "sha256": "504db69f1ebf399a89a284b78f560bea41fa9d004aabd631575b8157e60c9fcb",
+      "text": "{\"format\":\"radishaxiom-private-g0-storage-v1\",\"role\":\"prepare\",\"boot_id\":\"f674ff14-f663-4139-a355-ef42cef7fd54\",\"disk_id\":\"raxc-g0-sample-v1\",\"read_only\":false,\"disk_sha256\":\"3fa2dec5384aa8601e53eb6fda91b26d2c36e41293a486138b5ed70ef3d8960b\",\"result\":[{\"label\":\"work\",\"uuid\":\"a2b93e7a-8c40-5deb-9f88-bfc944091a04\",\"start_sector\":2048,\"sectors\":131072,\"blocks_4096\":16384,\"reserved_blocks\":0,\"free_blocks\":15055,\"inodes\":4096,\"free_inodes\":4084,\"clean\":true},{\"label\":\"records\",\"uuid\":\"c9d9c92d-5fd1-5179-94f1-560c4f2e5c91\",\"start_sector\":133120,\"sectors\":389120,\"blocks_4096\":48640,\"reserved_blocks\":0,\"free_blocks\":43692,\"inodes\":12160,\"free_inodes\":12148,\"clean\":true}]}\n"
+    },
+    "prepare.log": {
+      "bytes": 102,
+      "sha256": "cf2f2db46758ab0cef85f07f9a01d94ead77d509010a10f917179b31c7573948",
+      "text": "role=prepare start_ok=1 guest_stop=1 stopped=1 eof=1 forced=0 frame_bytes=672 outcome=instance-exited\n"
+    },
+    "prepare.exit": {
+      "bytes": 28,
+      "sha256": "4538938828bd6126b20a14e632f53bd4e9bab1f0bfa88b75bcb01e01568cc518",
+      "text": "{\"pid\":83777,\"exit_code\":0}\n"
+    },
+    "prepare-inspect.out": {
+      "bytes": 608,
+      "sha256": "2546278c0de0972feb2b326969b2283fa9b4de6e1d45695015fc51202c84b463",
+      "text": "{\"bytes\":268435456,\"disk_sha256\":\"3fa2dec5384aa8601e53eb6fda91b26d2c36e41293a486138b5ed70ef3d8960b\",\"allocated_bytes\":243187712,\"host_device\":16777231,\"host_inode\":80783529,\"partitions\":[{\"label\":\"work\",\"uuid\":\"a2b93e7a-8c40-5deb-9f88-bfc944091a04\",\"start_sector\":2048,\"sectors\":131072,\"blocks_4096\":16384,\"reserved_blocks\":0,\"free_blocks\":15055,\"inodes\":4096,\"free_inodes\":4084,\"clean\":true},{\"label\":\"records\",\"uuid\":\"c9d9c92d-5fd1-5179-94f1-560c4f2e5c91\",\"start_sector\":133120,\"sectors\":389120,\"blocks_4096\":48640,\"reserved_blocks\":0,\"free_blocks\":43692,\"inodes\":12160,\"free_inodes\":12148,\"clean\":true}]}\n"
+    },
+    "prepare-inspect.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "text": ""
+    },
+    "prepare-inspect.exit": {
+      "bytes": 28,
+      "sha256": "70ab60f5ad59e38e6fad5c7395dec1f4f6b0fc09ac2499d23ab062879990cdfb",
+      "text": "{\"pid\":83803,\"exit_code\":0}\n"
+    },
+    "sealed-inspect.out": {
+      "bytes": 608,
+      "sha256": "8ad6e158c2e7742420406c623dd007803fbea7be2f3944148208cd00ae3b0944",
+      "text": "{\"bytes\":268435456,\"disk_sha256\":\"3fa2dec5384aa8601e53eb6fda91b26d2c36e41293a486138b5ed70ef3d8960b\",\"allocated_bytes\":268435456,\"host_device\":16777231,\"host_inode\":80783961,\"partitions\":[{\"label\":\"work\",\"uuid\":\"a2b93e7a-8c40-5deb-9f88-bfc944091a04\",\"start_sector\":2048,\"sectors\":131072,\"blocks_4096\":16384,\"reserved_blocks\":0,\"free_blocks\":15055,\"inodes\":4096,\"free_inodes\":4084,\"clean\":true},{\"label\":\"records\",\"uuid\":\"c9d9c92d-5fd1-5179-94f1-560c4f2e5c91\",\"start_sector\":133120,\"sectors\":389120,\"blocks_4096\":48640,\"reserved_blocks\":0,\"free_blocks\":43692,\"inodes\":12160,\"free_inodes\":12148,\"clean\":true}]}\n"
+    },
+    "sealed-inspect.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "text": ""
+    },
+    "sealed-inspect.exit": {
+      "bytes": 28,
+      "sha256": "eb0e93de2e3f01355bb52d989f1d1304a0f59ad7761d60810d37b39ef98183ce",
+      "text": "{\"pid\":83898,\"exit_code\":0}\n"
+    },
+    "prepare.ok": {
+      "bytes": 339,
+      "sha256": "44b3b92c355cfc94db30899a870c0b6f4c5994a3c6bc1b2ff2d7fb3796eef437",
+      "text": "{\"staging\":{\"device\":16777231,\"inode\":80783529,\"bytes\":268435456,\"allocated_bytes\":243187712,\"sha256\":\"3fa2dec5384aa8601e53eb6fda91b26d2c36e41293a486138b5ed70ef3d8960b\"},\"sealed\":{\"device\":16777231,\"inode\":80783961,\"bytes\":268435456,\"allocated_bytes\":268435456,\"sha256\":\"3fa2dec5384aa8601e53eb6fda91b26d2c36e41293a486138b5ed70ef3d8960b\"}}\n"
+    }
+  },
+  "allocated_receipts_bytes": 32768
+}

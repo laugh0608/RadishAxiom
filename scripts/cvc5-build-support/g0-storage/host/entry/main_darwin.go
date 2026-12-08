@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -16,8 +17,11 @@ import (
 	"time"
 )
 
-// Set by the offline builder after signing and hashing each worker.
+// Set by the builder from the exact worker bytes.
 var prepareVM, readVM string
+
+// Nonempty only in the separate fresh-disk preparation entry.
+var prepareForBlockBatch string
 
 const (
 	boot        = base + "/boot/"
@@ -59,22 +63,25 @@ func verifyInstallation(role string) error {
 		return err
 	}
 	self.Close()
-	pins := []struct {
-		name, sha string
-		mode      os.FileMode
-		limit     int64
-	}{
-		{"Image", "a2cecb9b6fdbd83e87bd43c8040de67300d5b8dde1fc50c34714faa272888f17", 0444, 36306944},
-		{"storage-inspect", "5f431adc791816680b3829bc73547a4d8f7b5de503acbabc2b842f8b53460b95", 0555, 3644096},
+	if err := checkPin("Image", "a2cecb9b6fdbd83e87bd43c8040de67300d5b8dde1fc50c34714faa272888f17", 0444, 36306944); err != nil {
+		return err
 	}
-	archive, worker, size := "d8704df0674fde4cc73e98c287a8cf842b18b57df7c038840e3b327c0ad9563e", prepareVM, int64(3267482)
-	if role == "read" {
-		archive, worker, size = "8a3c07386dc5f336b6d48f2a105d12b1e4b183e18d7d3d838c098ac92ead33de", readVM, 2544004
-	}
-	for _, p := range pins {
-		if err := checkPin(p.name, p.sha, p.mode, p.limit); err != nil {
+	if !blockRole(role) {
+		if err := checkPin("storage-inspect", "5f431adc791816680b3829bc73547a4d8f7b5de503acbabc2b842f8b53460b95", 0555, 3644096); err != nil {
 			return err
 		}
+	}
+	var archive, worker string
+	var size int64
+	switch role {
+	case "prepare":
+		archive, worker, size = "d8704df0674fde4cc73e98c287a8cf842b18b57df7c038840e3b327c0ad9563e", prepareVM, 3267482
+	case "read":
+		archive, worker, size = "8a3c07386dc5f336b6d48f2a105d12b1e4b183e18d7d3d838c098ac92ead33de", readVM, 2544004
+	case "block-write":
+		archive, worker, size = blockWriteArchive, blockWriteVM, blockArchiveLimit
+	case "block-read":
+		archive, worker, size = blockReadArchive, blockReadVM, blockArchiveLimit
 	}
 	if err := checkPin(role+".cpio.gz", archive, 0444, size); err != nil {
 		return err
@@ -129,18 +136,35 @@ func (b *boundedFile) Write(p []byte) (int, error) {
 }
 
 func record(name string, data any) error {
+	return recordFile(name, func(w io.Writer) error { return json.NewEncoder(w).Encode(data) })
+}
+
+func recordFile(name string, write func(io.Writer) error) error {
 	file, err := create(records+name+".pending", 0400)
 	if err != nil {
 		return err
 	}
 	defer file.Close()
-	if err := json.NewEncoder(file).Encode(data); err != nil {
+	if err := write(file); err != nil {
 		return err
 	}
 	if err := file.Sync(); err != nil {
 		return err
 	}
 	return publish(file.Name(), records+name)
+}
+
+type exitRecord struct {
+	PID   int    `json:"pid"`
+	Exit  int    `json:"exit_code"`
+	Error string `json:"error,omitempty"`
+}
+
+func serialLimit(role string) int {
+	if blockRole(role) {
+		return 16 << 10
+	}
+	return 8 << 10
 }
 
 // Only these callers select an executable and its arguments. Guest data stays in files.
@@ -164,7 +188,7 @@ func child(ctx context.Context, label, executable string, args []string, ticket 
 	if ticket != nil {
 		cmd.Stdin = ticket
 	}
-	cmd.Stdout, cmd.Stderr = &boundedFile{out, 8192}, &boundedFile{diag, 8192}
+	cmd.Stdout, cmd.Stderr = &boundedFile{out, serialLimit(label)}, &boundedFile{diag, 8192}
 	cmd.WaitDelay = time.Second
 	runErr := cmd.Run()
 	if err = out.Sync(); err != nil {
@@ -172,11 +196,6 @@ func child(ctx context.Context, label, executable string, args []string, ticket 
 	}
 	if err = diag.Sync(); err != nil {
 		return err
-	}
-	type exitRecord struct {
-		PID   int    `json:"pid"`
-		Exit  int    `json:"exit_code"`
-		Error string `json:"error,omitempty"`
 	}
 	result := exitRecord{Exit: -1}
 	if cmd.ProcessState != nil {
@@ -252,10 +271,8 @@ func prepare(ctx context.Context, ticket *os.File) error {
 	if err = disk.Close(); err != nil {
 		return err
 	}
-	if err := child(ctx, "prepare", "vm-prepare", nil, ticket, 95*time.Second); err != nil {
-		return err
-	}
-	if err := fixed.Chmod(0440); err != nil {
+	runErr := child(ctx, "prepare", "vm-prepare", nil, ticket, 95*time.Second)
+	if err := errors.Join(runErr, fixed.Chmod(0440)); err != nil {
 		return err
 	}
 	readOnly, err := protected(stageDisk, 0440, dedicated)
@@ -368,14 +385,14 @@ func (h handoff) validate(size int64) error {
 	return nil
 }
 
-func finishedPreparation(ticket *os.File, directory string) error {
+func finishedAttempt(ticket *os.File, directory, role string) error {
 	if err := syscall.Flock(int(ticket.Fd()), syscall.LOCK_SH|syscall.LOCK_NB); err != nil {
-		return fmt.Errorf("preparation still active: %w", err)
+		return fmt.Errorf("%s still active: %w", role, err)
 	}
-	for _, name := range []string{"prepare.failed", "prepare.failed.pending"} {
+	for _, name := range []string{role + ".failed", role + ".failed.pending"} {
 		_, err := os.Lstat(filepath.Join(directory, name))
 		if err == nil {
-			return fmt.Errorf("preparation failed; preserve batch")
+			return fmt.Errorf("%s failed; preserve batch", role)
 		}
 		if !os.IsNotExist(err) {
 			return err
@@ -391,7 +408,7 @@ func readHandoff() (imageID, error) {
 		return h.Sealed, err
 	}
 	defer ticket.Close()
-	if err := finishedPreparation(ticket, records); err != nil {
+	if err := finishedAttempt(ticket, records, "prepare"); err != nil {
 		return h.Sealed, err
 	}
 	f, err := protected(records+"prepare.ok", 0400, 0)
@@ -416,22 +433,36 @@ func readHandoff() (imageID, error) {
 }
 
 func requireSealed(want imageID) error {
-	f, err := protected(sealedDisk, 0440, dedicated)
+	_, err := matchSealed(want)
+	return err
+}
+
+func matchSealed(want imageID) (imageID, error) {
+	got, err := readDisk(sealedDisk, fullAllocation)
 	if err != nil {
-		return err
-	}
-	defer f.Close()
-	got, err := image(f, nil, diskBytes, fullAllocation)
-	if err != nil {
-		return err
+		return imageID{}, err
 	}
 	if got != want {
-		return fmt.Errorf("sealed inode, allocation or digest differs from handoff")
+		return imageID{}, fmt.Errorf("sealed inode, allocation or digest differs from handoff")
+	}
+	return got, nil
+}
+
+func checkStorageRegistration(role, root string) error {
+	if prepareForBlockBatch == "" {
+		return checkBlockRegistration(role, root)
+	}
+	if role != "prepare" || blockBatch != "" || !blockBatchPattern.MatchString(prepareForBlockBatch) ||
+		filepath.Base(root) != prepareForBlockBatch+"-prepare" || !blockSHA.MatchString(prepareVM) {
+		return fmt.Errorf("fresh disk entry requires its fixed preparation role, batch and worker")
 	}
 	return nil
 }
 
 func run(role string) (outcome error) {
+	if err := checkStorageRegistration(role, base); err != nil {
+		return err
+	}
 	if err := verifyInstallation(role); err != nil {
 		return err
 	}
@@ -439,9 +470,15 @@ func run(role string) (outcome error) {
 		return err
 	}
 	var expected imageID
+	var written blockHandoff
 	var err error
 	if role == "read" {
 		if expected, err = readHandoff(); err != nil {
+			return err
+		}
+	}
+	if role == "block-read" {
+		if written, err = readBlockHandoff(); err != nil {
 			return err
 		}
 	}
@@ -462,8 +499,13 @@ func run(role string) (outcome error) {
 	// File I/O as well as subprocesses must have an outer bound. Preserve partial files.
 	timer := time.AfterFunc(211*time.Second, func() { os.Exit(124) })
 	defer timer.Stop()
-	if role == "prepare" {
+	switch role {
+	case "prepare":
 		return prepare(ctx, ticket)
+	case "block-write":
+		return writeBlock(ctx, ticket)
+	case "block-read":
+		return readBlock(ctx, ticket, written)
 	}
 	if err := requireSealed(expected); err != nil {
 		return err
@@ -484,8 +526,15 @@ func run(role string) (outcome error) {
 }
 
 func main() {
-	if len(os.Args) != 2 || (os.Args[1] != "prepare" && os.Args[1] != "read") {
-		fmt.Fprintln(os.Stderr, "expected exactly prepare or read")
+	if len(os.Args) != 2 || (os.Args[1] != "prepare" && os.Args[1] != "read" && !blockRole(os.Args[1])) {
+		message := "expected exactly prepare or read"
+		if prepareForBlockBatch != "" {
+			message = "expected exactly prepare"
+		}
+		if blockBatch != "" {
+			message = "expected exactly block-write or block-read"
+		}
+		fmt.Fprintln(os.Stderr, message)
 		os.Exit(2)
 	}
 	syscall.Umask(0077)

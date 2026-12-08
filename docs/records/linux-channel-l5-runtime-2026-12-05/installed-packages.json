@@ -1,0 +1,331 @@
+{
+  "platform_manifest": "sha256:d858bb5442632a31bd4bca6c5e601dbe6b536fd7942092ea6a08a0a95805693c",
+  "image_acceptance": "not-accepted",
+  "execution_ready": false,
+  "image_generator": {
+    "url": "https://raw.githubusercontent.com/alpinelinux/aports/v3.23.5/scripts/genrootfs.sh",
+    "sha256": "f87fd8a6f20d6b685870613915a70d6a678fe12dee532940f62b698544a26d3a"
+  },
+  "acquisition": {
+    "url": "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/aarch64/alpine-standard-3.23.5-aarch64.iso",
+    "etag": "\"6a383329-174ef000\"",
+    "directory": {
+      "offset": 47104,
+      "bytes": 16384,
+      "sha256": "3a3df8921e76ace08d34ea5366dd8fc837a2877e81d4cf9f75c381ce5b8f05d9"
+    },
+    "packages": [
+      {
+        "name": "alpine-baselayout-3.7.2-r0.apk",
+        "offset": 1990656,
+        "bytes": 8268,
+        "sha256": "11c8dfc7c0f3c7eb3599b9faf2888bc012dc34118fc1f6e1c5740d77d82e26d3"
+      },
+      {
+        "name": "alpine-baselayout-data-3.7.2-r0.apk",
+        "offset": 1894400,
+        "bytes": 10779,
+        "sha256": "7206c404fec5ccaae7f34604e8660ba1c6d5f93675ee0b83ef9843bfab730ac9"
+      },
+      {
+        "name": "alpine-keys-2.6-r0.apk",
+        "offset": 1972224,
+        "bytes": 12711,
+        "sha256": "a4b23531e2f48375d515ba77d983ac39a83aca4222744a40475c7bd2f50e6d66"
+      },
+      {
+        "name": "alpine-release-3.23.5-r0.apk",
+        "offset": 1986560,
+        "bytes": 2082,
+        "sha256": "207049334b310991daabd5b7ab961d184f7bd8573736189dc06f374893433cf4"
+      },
+      {
+        "name": "apk-tools-3.0.6-r0.apk",
+        "offset": 2002944,
+        "bytes": 55723,
+        "sha256": "5a3a6062ab5254c32e85411e5055b3b24e531fa72215fcb697a9f8ac52fd5224"
+      },
+      {
+        "name": "ca-certificates-bundle-20260611-r0.apk",
+        "offset": 2512896,
+        "bytes": 107319,
+        "sha256": "9cc6938c1950bfa84d15aeb61bd6dee294b0b856804f36252796e340975c264e"
+      },
+      {
+        "name": "libapk-3.0.6-r0.apk",
+        "offset": 5791744,
+        "bytes": 137662,
+        "sha256": "8c0cf5cc1f9c3d516713b921d33bcaf8ad2472dc2e6428c03c27a06afa44482c"
+      },
+      {
+        "name": "libcrypto3-3.5.7-r0.apk",
+        "offset": 17244160,
+        "bytes": 2282662,
+        "sha256": "9420d61c8d6b4ce84bdd660fc0957f94284185de6418eb3ba50bfe4f91504b76"
+      },
+      {
+        "name": "libssl3-3.5.7-r0.apk",
+        "offset": 7651328,
+        "bytes": 370212,
+        "sha256": "390912a004788643e73cf2c1ad8959d16369d7de19c45dd5fddf072a67f4ff9e"
+      },
+      {
+        "name": "musl-utils-1.2.5-r23.apk",
+        "offset": 9293824,
+        "bytes": 16885,
+        "sha256": "0d87307c117d4327f4db4ed96b9d403775fe0c1804ae54e7aefcc720f997f573"
+      },
+      {
+        "name": "scanelf-1.3.8-r2.apk",
+        "offset": 13903872,
+        "bytes": 31798,
+        "sha256": "5d75064157e84a2956b3b353a5e81b6bb195cb0830a71981d342263094584f81"
+      },
+      {
+        "name": "ssl_client-1.37.0-r30.apk",
+        "offset": 13973504,
+        "bytes": 5074,
+        "sha256": "990d82a6c4e3af70be12cc0ee09aa9ddfd30ac0ec71edad04b3fa158fd9ebe46"
+      },
+      {
+        "name": "zlib-1.3.2-r0.apk",
+        "offset": 16467968,
+        "bytes": 54314,
+        "sha256": "ecda4cc94fd18f90182f1d3a615889df5e0db9cf78926d11627dd23e06d2e6e8"
+      }
+    ]
+  },
+  "replay": {
+    "scope": "fixed signed APK payloads and release rootfs",
+    "rootfs_sha256": "d9a77cb31f715c56afa4f0a5aa42c04cfde813b70ad74a64725902b09c29a6cc",
+    "release_index_sha256": "cd2c47656f60578a8b7bdbbbe46a6d2b76b5d7299b5c7560261c29d36715189f",
+    "apk_key_sha256": "d11f6b21c61b4274e182eb888883a8ba8acdbf820dcc7a6d82a7d9fc2fd2836d",
+    "inventory": {
+      "packages": {
+        "alpine-baselayout": {
+          "version": "3.7.2-r0",
+          "apk_sha256": "11c8dfc7c0f3c7eb3599b9faf2888bc012dc34118fc1f6e1c5740d77d82e26d3",
+          "control_identity": "Q1QkUOKD6u7R2NPH0hNZLIoLCqxGI=",
+          "data_sha256": "b1bba39e9324ca61267c0e68bbcf1b6a62d68a558a1e2c72ccd7f6fe719c038b",
+          "apk_arch": "noarch",
+          "origin": "alpine-baselayout",
+          "aports_commit": "15b3b78187b3808104f98f765e9632e0b09281a7",
+          "license": "GPL-2.0-only",
+          "files_and_links": 13
+        },
+        "alpine-baselayout-data": {
+          "version": "3.7.2-r0",
+          "apk_sha256": "7206c404fec5ccaae7f34604e8660ba1c6d5f93675ee0b83ef9843bfab730ac9",
+          "control_identity": "Q1T7JfQG4z3Ng25B508cv6zEZtjmg=",
+          "data_sha256": "cc31dcf087ea78a0b5500d08f12841ab1ad4f4234973409d251707eba11b1672",
+          "apk_arch": "noarch",
+          "origin": "alpine-baselayout",
+          "aports_commit": "15b3b78187b3808104f98f765e9632e0b09281a7",
+          "license": "GPL-2.0-only",
+          "files_and_links": 15
+        },
+        "alpine-keys": {
+          "version": "2.6-r0",
+          "apk_sha256": "a4b23531e2f48375d515ba77d983ac39a83aca4222744a40475c7bd2f50e6d66",
+          "control_identity": "Q1ttok1Zot0OOAMgV+EWlX5I5y9DQ=",
+          "data_sha256": "2af65167aaa7d6b5f4bee74ee109072f121d2b53b429d2a1b4f3aa739a6b8a09",
+          "apk_arch": "aarch64",
+          "origin": "alpine-keys",
+          "aports_commit": "b9f23becced4d7b3ccc0fa0f28530243ccd314a0",
+          "license": "MIT",
+          "files_and_links": 40
+        },
+        "alpine-release": {
+          "version": "3.23.5-r0",
+          "apk_sha256": "207049334b310991daabd5b7ab961d184f7bd8573736189dc06f374893433cf4",
+          "control_identity": "Q1N6IAsfScPwL+ZfoWYYhGAHUU610=",
+          "data_sha256": "d468ac929ff87ec4e1edf90f9b145450c14263563c0260a2db80af1cc2272115",
+          "apk_arch": "noarch",
+          "origin": "alpine-base",
+          "aports_commit": "1fa9ca1a79c5fd52c46a70b2199059c41ead572a",
+          "license": "MIT",
+          "files_and_links": 5
+        },
+        "apk-tools": {
+          "version": "3.0.6-r0",
+          "apk_sha256": "5a3a6062ab5254c32e85411e5055b3b24e531fa72215fcb697a9f8ac52fd5224",
+          "control_identity": "Q1p3e6WTbVZJJxHq3JP92LF7EqNWM=",
+          "data_sha256": "06002bde66dd4113c75ae43e7e0278e84ff6d99d38b5a53770528a81d8d894c9",
+          "apk_arch": "aarch64",
+          "origin": "apk-tools",
+          "aports_commit": "3812c9da974bef8b28f995490ca8233f1472ccc4",
+          "license": "GPL-2.0-only",
+          "files_and_links": 1
+        },
+        "busybox": {
+          "version": "1.37.0-r30",
+          "apk_sha256": "d3c919f1f142e41ba83c7dbcc392388f23f840dda6867719e660ebb9cc681254",
+          "control_identity": "Q1ikqlwHVQiBbHyd5Y5R6TMlf4pN8=",
+          "data_sha256": "e7a403a510f921d7452dd570d2bd6058e0f096f14349e4b738d39009ea832dd8",
+          "apk_arch": "aarch64",
+          "origin": "busybox",
+          "aports_commit": "1e823a60eb85606954b3a5af5f8e5bbd1ea680cf",
+          "license": "GPL-2.0-only",
+          "files_and_links": 7
+        },
+        "busybox-binsh": {
+          "version": "1.37.0-r30",
+          "apk_sha256": "311c832f7b05a545b8d18dbddff23b1d6d0c6085970735398064f91ed55cd575",
+          "control_identity": "Q1/YFiyYlIXezr4VKV5b+L7sCjd1o=",
+          "data_sha256": "78dd2a2d92572cc513acee21a680b7f096761ca12d8610835f23b664ee6b3e0e",
+          "apk_arch": "noarch",
+          "origin": "busybox",
+          "aports_commit": "1e823a60eb85606954b3a5af5f8e5bbd1ea680cf",
+          "license": "GPL-2.0-only",
+          "files_and_links": 1
+        },
+        "ca-certificates-bundle": {
+          "version": "20260611-r0",
+          "apk_sha256": "9cc6938c1950bfa84d15aeb61bd6dee294b0b856804f36252796e340975c264e",
+          "control_identity": "Q1FvcpexzkFoAe8cDYS86ZMqsx85E=",
+          "data_sha256": "5b60787e8f6235e7fceb9df141c245634137e773c05bb54269a7baa39d2c36e3",
+          "apk_arch": "noarch",
+          "origin": "ca-certificates",
+          "aports_commit": "6e30aafe4fa807ba70797509731f1e7d644dc8f3",
+          "license": "MPL-2.0 AND MIT",
+          "files_and_links": 4
+        },
+        "libapk": {
+          "version": "3.0.6-r0",
+          "apk_sha256": "8c0cf5cc1f9c3d516713b921d33bcaf8ad2472dc2e6428c03c27a06afa44482c",
+          "control_identity": "Q15kS+qWUIV2re7F/MCpKeSYvGLBo=",
+          "data_sha256": "d8de03d21f58f4760343be4b34443d16cc7925278d7046ece53f44291f555378",
+          "apk_arch": "aarch64",
+          "origin": "apk-tools",
+          "aports_commit": "3812c9da974bef8b28f995490ca8233f1472ccc4",
+          "license": "GPL-2.0-only",
+          "files_and_links": 1
+        },
+        "libcrypto3": {
+          "version": "3.5.7-r0",
+          "apk_sha256": "9420d61c8d6b4ce84bdd660fc0957f94284185de6418eb3ba50bfe4f91504b76",
+          "control_identity": "Q1oJMtbBUlWm8WLIsW21i1in2yav0=",
+          "data_sha256": "1501521206b1329e3fd827335086a338bdf7a2f88ab41d7ddfaab20cad57c1dc",
+          "apk_arch": "aarch64",
+          "origin": "openssl",
+          "aports_commit": "0ca3c59c63240aaf5e762174f8d93109f9cabd8d",
+          "license": "Apache-2.0",
+          "files_and_links": 10
+        },
+        "libssl3": {
+          "version": "3.5.7-r0",
+          "apk_sha256": "390912a004788643e73cf2c1ad8959d16369d7de19c45dd5fddf072a67f4ff9e",
+          "control_identity": "Q198gf1bMV7THfdHLWkOSAgmcx5jw=",
+          "data_sha256": "5fc3cc85fd56d6dac2a7acec368497560d5fb39dc2eb491b414edc9633f162f7",
+          "apk_arch": "aarch64",
+          "origin": "openssl",
+          "aports_commit": "0ca3c59c63240aaf5e762174f8d93109f9cabd8d",
+          "license": "Apache-2.0",
+          "files_and_links": 1
+        },
+        "musl": {
+          "version": "1.2.5-r23",
+          "apk_sha256": "6a3edd924ead1fad88a69e28c5775809af3026b322f58428001cd02fedc5299e",
+          "control_identity": "Q1htKIaEsBKo1P1SXDlnR87oYkBzM=",
+          "data_sha256": "5979f6d33c418d12ee3db28c0384dc5f21cd1025e729c00a5a5e35dce81cb23d",
+          "apk_arch": "aarch64",
+          "origin": "musl",
+          "aports_commit": "8aef0c37b0ad23dc4137f0e4755b97a59dc698b8",
+          "license": "MIT",
+          "files_and_links": 2
+        },
+        "musl-utils": {
+          "version": "1.2.5-r23",
+          "apk_sha256": "0d87307c117d4327f4db4ed96b9d403775fe0c1804ae54e7aefcc720f997f573",
+          "control_identity": "Q1tciDNWavSBIvy8D7i3Vju1wL+fc=",
+          "data_sha256": "72d18bf19da7400d13608fee79d0c07f79b28ad38cb6cdb94381db8738d49b28",
+          "apk_arch": "aarch64",
+          "origin": "musl",
+          "aports_commit": "8aef0c37b0ad23dc4137f0e4755b97a59dc698b8",
+          "license": "MIT AND BSD-2-Clause AND GPL-2.0-or-later",
+          "files_and_links": 5
+        },
+        "scanelf": {
+          "version": "1.3.8-r2",
+          "apk_sha256": "5d75064157e84a2956b3b353a5e81b6bb195cb0830a71981d342263094584f81",
+          "control_identity": "Q1n864lrGFcx4BDLQ3sfHVol7hNqw=",
+          "data_sha256": "d3e4243a2c048cb9dd7078f1f649c94b35e4ed378e5904ec07d807deb7817a57",
+          "apk_arch": "aarch64",
+          "origin": "pax-utils",
+          "aports_commit": "3912b4fa83437852312ad3c37a00229ff59fab1c",
+          "license": "GPL-2.0-only",
+          "files_and_links": 1
+        },
+        "ssl_client": {
+          "version": "1.37.0-r30",
+          "apk_sha256": "990d82a6c4e3af70be12cc0ee09aa9ddfd30ac0ec71edad04b3fa158fd9ebe46",
+          "control_identity": "Q1gy9qWYcbvxYTV3MWRqCzY5fVHes=",
+          "data_sha256": "1b96f34e07e7abaec43bf4d5528ef4ab5568f2d595683018edb1cc9969396ef2",
+          "apk_arch": "aarch64",
+          "origin": "busybox",
+          "aports_commit": "1e823a60eb85606954b3a5af5f8e5bbd1ea680cf",
+          "license": "GPL-2.0-only",
+          "files_and_links": 1
+        },
+        "zlib": {
+          "version": "1.3.2-r0",
+          "apk_sha256": "ecda4cc94fd18f90182f1d3a615889df5e0db9cf78926d11627dd23e06d2e6e8",
+          "control_identity": "Q16KxKLHZrgH2jspuUJ44nsWpSfZk=",
+          "data_sha256": "39772dac3a266d4a827751b228f776088e28d87c97a67b12cf206f7ce33ccadb",
+          "apk_arch": "aarch64",
+          "origin": "zlib",
+          "aports_commit": "f8c94d2e1d318ab29eb4ac5f00225341c877ed65",
+          "license": "Zlib",
+          "files_and_links": 2
+        }
+      },
+      "rootfs_paths": 514,
+      "unique_payload_paths": 207,
+      "signed_non_directory_entries": 109,
+      "exact_payload_paths_in_rootfs": 204,
+      "excluded_payload_directories": [
+        "dev/pts",
+        "dev/shm"
+      ],
+      "shadow_transformation": {
+        "package_sha256": "970fcd65d97c2ffb2f943084ccb87537892abf930e6d13376460db047f671351",
+        "rootfs_sha256": "d5992a27f05f380fc5faeb82a3359e2f230fd1d6ea6517b45892b771a2194ddb",
+        "package_gid": 0,
+        "rootfs_gid": 42
+      },
+      "outside_payload": {
+        "busybox_links_outside_payload": 303,
+        "signed_hook_sha256": {
+          "alpine-baselayout-3.7.2-r0.X142450e283eaeed1d8d3c7d213592c8a0b0aac462.pre-install": "28ecff91a36f438ca26bc8cc08d857863378aa94eab399a1f413e52501b86f85",
+          "alpine-baselayout-3.7.2-r0.X142450e283eaeed1d8d3c7d213592c8a0b0aac462.post-install": "dd30b63bfbe4f7d8085f57840e15b84015b3518d6f282a3e0924f73a61000016",
+          "alpine-baselayout-3.7.2-r0.X142450e283eaeed1d8d3c7d213592c8a0b0aac462.pre-upgrade": "3f35fa5402d397389f366e8934ba0f800a017a149f4281dc8c22762419e47e10",
+          "alpine-baselayout-3.7.2-r0.X142450e283eaeed1d8d3c7d213592c8a0b0aac462.post-upgrade": "dd30b63bfbe4f7d8085f57840e15b84015b3518d6f282a3e0924f73a61000016",
+          "busybox-1.37.0-r30.X18a4aa5c075508816c7c9de58e51e933257f8a4df.post-install": "13c120a1c714ecafa7fe1fc748406a89dfffc549118ebce324b53d4bbb4ba75f",
+          "busybox-1.37.0-r30.X18a4aa5c075508816c7c9de58e51e933257f8a4df.post-upgrade": "3cf0a22d2d6c6ed34be6b77ed3973b7c0b7434525744026c0159f5a76f827f49",
+          "busybox-1.37.0-r30.X18a4aa5c075508816c7c9de58e51e933257f8a4df.trigger": "c7840b111dd82669de2074ea3c7e345c063928db2bbff650a81289777b3ff98f"
+        },
+        "matched_trigger_registrations": 1,
+        "world": [
+          "alpine-baselayout",
+          "alpine-keys",
+          "alpine-release",
+          "apk-tools",
+          "busybox",
+          "musl-utils"
+        ],
+        "repositories": [
+          "https://dl-cdn.alpinelinux.org/alpine/v3.23/main",
+          "https://dl-cdn.alpinelinux.org/alpine/v3.23/community"
+        ],
+        "local_file_sha256": {
+          "etc/apk/arch": "5121ae59314a84da7b4d9587374398f1afa2000b243b3e54f491adefaac54f92",
+          "etc/apk/repositories": "680df3aa52f6778e1529e3e64b2b4ded9de96f8fed8d647b8bee06db919e6392",
+          "etc/apk/world": "bf2e4562deee401d11a98d9873fc6823e963b2fc5833df25302682701feb8869",
+          "lib/apk/db/installed": "0b615da47c330365a758eca7a9e453ac364322d5b9872f77c47d791f456fbcc2",
+          "lib/apk/db/scripts.tar.gz": "c3181072b43b79645e23f5148714401773209f03394cba03a565d6df66eaf16e",
+          "lib/apk/db/triggers": "160ada91a83cff9611e622cfb2feda16223294d53c67a704d8229f4a13f3d1b4"
+        }
+      }
+    }
+  }
+}

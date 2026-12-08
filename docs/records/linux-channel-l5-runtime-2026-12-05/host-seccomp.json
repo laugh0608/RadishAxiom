@@ -1,0 +1,184 @@
+{
+  "date": "2026-12-05",
+  "baseline": "e5a0da6",
+  "scope": "L5 pre-create host readback and selected L4 process syscalls",
+  "observation": {
+    "observed_utc": "2026-12-05T11:29:58+00:00",
+    "context": "orbstack",
+    "info": {
+      "ID": "ad69e9f6-8215-4c61-96df-1178e1368456",
+      "ServerVersion": "29.8.2",
+      "OperatingSystem": "OrbStack",
+      "KernelVersion": "7.2.12-orbstack-00394-gbecdd6130068",
+      "Architecture": "aarch64",
+      "DefaultRuntime": "runc",
+      "SecurityOptions": [
+        "name=seccomp,profile=builtin",
+        "name=cgroupns"
+      ],
+      "CgroupVersion": "2",
+      "CgroupDriver": "cgroupfs",
+      "MemoryLimit": true,
+      "PidsLimit": true,
+      "SwapLimit": true,
+      "Driver": "overlayfs",
+      "ContainersRunning": 0
+    },
+    "version": {
+      "Version": "29.8.2",
+      "GitCommit": "8af9fe3",
+      "KernelVersion": "7.2.12-orbstack-00394-gbecdd6130068",
+      "Arch": "arm64",
+      "Os": "linux",
+      "ApiVersion": "1.56",
+      "MinAPIVersion": "1.40",
+      "Components": [
+        {
+          "Name": "Engine",
+          "Version": "29.8.2",
+          "GitCommit": "8af9fe3"
+        },
+        {
+          "Name": "containerd",
+          "Version": "v2.3.6",
+          "GitCommit": "ee2735368117d2eb259779949d5e75cdafec9761"
+        },
+        {
+          "Name": "runc",
+          "Version": "1.5.2",
+          "GitCommit": "29dd3dc2b13b4123162e5fe132504bb4b15569f1"
+        },
+        {
+          "Name": "docker-init",
+          "Version": "0.19.0",
+          "GitCommit": "de40ad0"
+        }
+      ]
+    }
+  },
+  "runtime_features": {
+    "observed_utc": "2026-12-05T11:31:40+00:00",
+    "name": "runc",
+    "source": "Runtimes.runc.status[org.opencontainers.runtime-spec.features]",
+    "libseccomp": "2.6.0",
+    "seccomp_enabled": true,
+    "reviewed_arch": "SCMP_ARCH_AARCH64",
+    "reviewed_actions": [
+      "SCMP_ACT_ALLOW",
+      "SCMP_ACT_ERRNO"
+    ],
+    "reviewed_operator": "SCMP_CMP_MASKED_EQ",
+    "runc_commit": "29dd3dc2b13b4123162e5fe132504bb4b15569f1"
+  },
+  "upstream": {
+    "engine_tag": "docker-v29.8.2",
+    "engine_commit": "8af9fe3a36bab3e039862a2ab1cef1880c9b4d03",
+    "profiles_seccomp_version": "v0.2.3",
+    "libseccomp_tag": "v2.6.0",
+    "sources": [
+      {
+        "path": "daemon/seccomp_linux.go",
+        "url": "https://raw.githubusercontent.com/moby/moby/8af9fe3a36bab3e039862a2ab1cef1880c9b4d03/daemon/seccomp_linux.go",
+        "bytes": 1922,
+        "sha256": "55e1211b2e32a5828a69f821a8213b5f95c409f7523e6c51c2a742bc347ab668",
+        "git_blob": "6beec1d09204c5097db6f121f2a5fd2c61b51911"
+      },
+      {
+        "path": "go.mod",
+        "url": "https://raw.githubusercontent.com/moby/moby/8af9fe3a36bab3e039862a2ab1cef1880c9b4d03/go.mod",
+        "bytes": 15395,
+        "sha256": "95c8c3026c7d08d11159f3998752776e9dac90954e4b1bf96b3a0bbbe63a1690",
+        "git_blob": "3aa74440e62330bfc6f939a2c26134727c8cd5ac"
+      },
+      {
+        "path": "vendor/github.com/moby/profiles/seccomp/default_linux.go",
+        "url": "https://raw.githubusercontent.com/moby/moby/8af9fe3a36bab3e039862a2ab1cef1880c9b4d03/vendor/github.com/moby/profiles/seccomp/default_linux.go",
+        "bytes": 17821,
+        "sha256": "03502b513ed42b3434b63648831d221de996c715933b2df66223325878e1f630",
+        "git_blob": "75f392b9334a3de6438840d45889cac423b16c85"
+      },
+      {
+        "path": "vendor/github.com/moby/profiles/seccomp/seccomp_linux.go",
+        "url": "https://raw.githubusercontent.com/moby/moby/8af9fe3a36bab3e039862a2ab1cef1880c9b4d03/vendor/github.com/moby/profiles/seccomp/seccomp_linux.go",
+        "bytes": 4634,
+        "sha256": "d273b9258252c7f1280859b1a5083b04e25d6da677aec244623bec9aa4ab7a8e",
+        "git_blob": "568101d5448ff64d5f583386b07c0be455cf502a"
+      },
+      {
+        "path": "vendor/github.com/moby/profiles/seccomp/default.json",
+        "url": "https://raw.githubusercontent.com/moby/moby/8af9fe3a36bab3e039862a2ab1cef1880c9b4d03/vendor/github.com/moby/profiles/seccomp/default.json",
+        "bytes": 13470,
+        "sha256": "536529b665dd0972c37bfb569f5d4ac8a53592e7b00752bc39ff063ca9864c74",
+        "git_blob": "ea5a494afb8d64898fa0f4f47ae0c4f5ba9cbbc9"
+      },
+      {
+        "path": "src/syscalls.csv",
+        "url": "https://raw.githubusercontent.com/seccomp/libseccomp/c7c0caed1d04292500ed4b9bb386566053eb9775/src/syscalls.csv",
+        "bytes": 121230,
+        "sha256": "3fc607fffc9c3b0aca77fd6ffc3aa0f86c61b90dc255baedfc396e9a5e102fdc",
+        "git_blob": "fc6e004893e6556077ebad6c04a1ac1d46a639da"
+      }
+    ]
+  },
+  "replay": {
+    "calls": {
+      "clone": {
+        "aarch64_nr": 220,
+        "upstream_action": "SCMP_ACT_ALLOW",
+        "argument": 0,
+        "flags": 17,
+        "mask": 2114060288,
+        "expected": 0
+      },
+      "pidfd_open": {
+        "aarch64_nr": 434,
+        "upstream_action": "SCMP_ACT_ALLOW"
+      },
+      "execveat": {
+        "aarch64_nr": 281,
+        "upstream_action": "SCMP_ACT_ALLOW"
+      },
+      "close_range": {
+        "aarch64_nr": 436,
+        "upstream_action": "SCMP_ACT_ALLOW"
+      },
+      "rt_sigtimedwait": {
+        "aarch64_nr": 137,
+        "upstream_action": "SCMP_ACT_ALLOW"
+      },
+      "ppoll": {
+        "aarch64_nr": 73,
+        "upstream_action": "SCMP_ACT_ALLOW"
+      },
+      "pidfd_send_signal": {
+        "aarch64_nr": 424,
+        "upstream_action": "SCMP_ACT_ALLOW"
+      },
+      "waitid": {
+        "aarch64_nr": 95,
+        "upstream_action": "SCMP_ACT_ALLOW"
+      }
+    },
+    "collector": {
+      "omitted": {
+        "exit": 0,
+        "stdout": "AXHC01\tstatus\tidentity-checked\n"
+      },
+      "disabled": {
+        "exit": 0,
+        "stdout": "AXHC01\tstatus\tidentity-checked\n"
+      },
+      "filter": {
+        "exit": 0,
+        "stdout": "AXHC01\tstatus\tidentity-checked\n"
+      },
+      "no_new_privs_zero": {
+        "exit": 125,
+        "stdout": ""
+      }
+    }
+  },
+  "effective_instance_profile": "not-observed",
+  "image_acceptance": "not-accepted",
+  "execution_ready": false
+}

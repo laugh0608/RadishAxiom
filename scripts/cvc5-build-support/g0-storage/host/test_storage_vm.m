@@ -5,8 +5,6 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define STORAGE_RO 0
-#define STORAGE_ROLE "prepare"
 static void require(BOOL condition, NSString *message) {
     if (!condition) { fprintf(stderr, "%s\n", message.UTF8String); exit(2); }
 }
@@ -24,12 +22,13 @@ static void require(BOOL condition, NSString *message) {
     self.state = VZVirtualMachineStateRunning;
     complete(nil);
     if ([self.scenario isEqual:@"cancel"]) { interrupted = SIGTERM; return; }
-    if ([self.scenario isEqual:@"overflow"]) {
-        NSMutableData *chunk = [NSMutableData dataWithLength:4096];
+    if ([self.scenario isEqual:@"limit"] || [self.scenario isEqual:@"overflow"]) {
+        size_t size = STORAGE_FRAME_BYTES + [self.scenario isEqual:@"overflow"];
+        NSData *payload = [NSData dataWithBytesNoCopy:calloc(1, size) length:size];
         // The pipe has bounded capacity. Leave the run loop free to drain it.
         NSFileHandle *output = self.output;
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
-            [output writeData:chunk]; [output writeData:chunk]; [output writeData:chunk];
+            [output writeData:payload];
             dispatch_async(dispatch_get_main_queue(), ^{ [self finish]; });
         });
         return;
@@ -56,7 +55,7 @@ int main(int argc, const char **argv) {
     @autoreleasepool {
         if (getuid() == 0 || argc != 2) return 2;
         NSString *scenario = [NSString stringWithUTF8String:argv[1]];
-        if (![@[@"success",@"wrong",@"error",@"cancel",@"overflow"] containsObject:scenario]) return 2;
+        if (![@[@"success",@"wrong",@"error",@"cancel",@"limit",@"overflow"] containsObject:scenario]) return 2;
         NSPipe *pipe = [NSPipe pipe];
         return runStorageVM(pipe, ^VZVirtualMachine *{
             SimulatedVM *instance = [SimulatedVM new];

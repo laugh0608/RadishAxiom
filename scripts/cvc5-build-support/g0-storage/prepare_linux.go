@@ -1,4 +1,4 @@
-//go:build linux && arm64 && g0prepare && !g0read
+//go:build linux && arm64 && g0prepare && !g0read && !g0blockread && !g0blockwrite
 
 package main
 
@@ -9,11 +9,11 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
-	"syscall"
 )
 
 const role = "prepare"
 const expectedRO = 0
+const serialFrameLimit = storageFrameLimit
 
 type tailLog []byte
 
@@ -44,7 +44,7 @@ func tool(ctx context.Context, path, input string, args ...string) error {
 	return nil
 }
 
-func operate(ctx context.Context, disk *os.File) (any, error) {
+func operate(ctx context.Context, disk *os.File, _ string) (any, error) {
 	buf := make([]byte, 1024*1024)
 	for offset := int64(0); offset < diskBytes; offset += int64(len(buf)) {
 		if err := ctx.Err(); err != nil {
@@ -86,10 +86,8 @@ func operate(ctx context.Context, disk *os.File) (any, error) {
 	// The blank check read the whole-device cache; mkfs wrote through the two
 	// partition devices. Flush writes and discard the old whole-device pages
 	// before reading metadata and hashing through the whole-disk descriptor.
-	syscall.Sync()
-	const blkFlsBuf = 0x1261
-	if _, _, errno := syscall.Syscall(syscall.SYS_IOCTL, disk.Fd(), blkFlsBuf, 0); errno != 0 {
-		return nil, fmt.Errorf("refresh formatted disk: %w", errno)
+	if err := flushFixtureCache(disk); err != nil {
+		return nil, err
 	}
 	var reports []fsObservation
 	for _, p := range partitions {

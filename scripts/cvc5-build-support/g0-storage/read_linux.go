@@ -1,4 +1,4 @@
-//go:build linux && arm64 && g0read && !g0prepare
+//go:build linux && arm64 && (g0read || g0blockread) && !g0prepare && !g0blockwrite
 
 package main
 
@@ -9,41 +9,60 @@ import (
 	"syscall"
 )
 
-const role = "read"
 const expectedRO = 1
 
-func observePartition(ctx context.Context, i int, o fsObservation) (mountedFS, error) {
-	var observed mountedFS
+func observePartition(ctx context.Context, i int, o fsObservation, result *blockReadResult) error {
 	f, err := partitionDevice(ctx, i)
 	if err != nil {
-		return observed, err
+		return err
 	}
 	defer f.Close()
+	var device syscall.Stat_t
+	if blockRead && o.Label == "records" {
+		if err := syscall.Fstat(int(f.Fd()), &device); err != nil {
+			return err
+		}
+	}
 	dev := "/dev/" + f.Name()
 	flags := uintptr(syscall.MS_RDONLY | syscall.MS_NODEV | syscall.MS_NOSUID | syscall.MS_NOEXEC)
-	if err := syscall.Mount(dev, "/inspect", "ext4", flags, "noload"); err != nil {
-		return observed, err
+	const mount = "/inspect"
+	if err := syscall.Mount(dev, mount, "ext4", flags, "noload"); err != nil {
+		return err
 	}
-	var fs syscall.Statfs_t
-	err = syscall.Statfs("/inspect", &fs)
-	unmountErr := syscall.Unmount("/inspect", 0)
+	err = inspectMount(mount, uint64(device.Rdev), o, result)
+	unmountErr := syscall.Unmount(mount, 0)
 	if err != nil {
-		return observed, err
+		return err
 	}
-	if unmountErr != nil {
-		return observed, unmountErr
+	return unmountErr
+}
+
+func inspectMount(mount string, device uint64, o fsObservation, result *blockReadResult) error {
+	var fs syscall.Statfs_t
+	if err := syscall.Statfs(mount, &fs); err != nil {
+		return err
 	}
 	if fs.Type != 0xef53 || fs.Flags&1 == 0 || fs.Bsize != 4096 || fs.Frsize != 4096 || fs.Blocks > uint64(o.Blocks) ||
 		fs.Bavail > fs.Bfree || fs.Bfree > fs.Blocks || fs.Files != uint64(o.Inodes) || fs.Ffree > fs.Files || fs.Ffree == 0 {
-		return observed, fmt.Errorf("%s: inconsistent read-only ext4 statfs", o.Label)
+		return fmt.Errorf("%s: inconsistent read-only ext4 statfs", o.Label)
 	}
-	if i == 1 && fs.Bavail < 32768 {
-		return observed, fmt.Errorf("record volume below 128 MiB: %d blocks available", fs.Bavail)
+	if o.Label == "records" {
+		if fs.Bavail < 32768 {
+			return fmt.Errorf("record volume below 128 MiB: %d blocks available", fs.Bavail)
+		}
+		if blockRead {
+			capture, err := captureBlockReceipt(mount, device, 0, 0, o.UUID)
+			if err != nil {
+				return err
+			}
+			result.Receipt = capture
+		}
 	}
-	return mountedFS{o, fs.Bavail, fs.Ffree, true}, nil
+	result.Partitions = append(result.Partitions, mountedFS{o, fs.Bavail, fs.Ffree, true})
+	return nil
 }
 
-func operate(ctx context.Context, disk *os.File) (any, error) {
+func operate(ctx context.Context, disk *os.File, _ string) (any, error) {
 	if err := checkGPT(disk); err != nil {
 		return nil, err
 	}
@@ -52,17 +71,18 @@ func operate(ctx context.Context, disk *os.File) (any, error) {
 			return nil, err
 		}
 	}
-	var result []mountedFS
+	var result blockReadResult
 	for i, p := range partitions {
 		o, err := readSuper(disk, p)
 		if err != nil {
 			return nil, err
 		}
-		row, err := observePartition(ctx, i, o)
-		if err != nil {
+		if err := observePartition(ctx, i, o, &result); err != nil {
 			return nil, err
 		}
-		result = append(result, row)
 	}
-	return result, nil
+	if blockRead {
+		return result, nil
+	}
+	return result.Partitions, nil
 }

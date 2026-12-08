@@ -165,23 +165,23 @@ func TestReadAdmissionRejectsActiveAndFailedPreparation(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reader.Close()
-	if err := finishedPreparation(reader, dir); !errors.Is(err, syscall.EWOULDBLOCK) {
+	if err := finishedAttempt(reader, dir, "prepare"); !errors.Is(err, syscall.EWOULDBLOCK) {
 		t.Fatal("concurrent read admission", err)
 	}
 	if err := active.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := finishedPreparation(reader, dir); err != nil {
+	if err := finishedAttempt(reader, dir, "prepare"); err != nil {
 		t.Fatal(err)
 	}
 	f := scratchFile(t, filepath.Join(dir, "prepare.failed.pending"))
-	if err := finishedPreparation(reader, dir); err == nil {
+	if err := finishedAttempt(reader, dir, "prepare"); err == nil {
 		t.Fatal("accepted incomplete failure receipt")
 	}
 	if err := publish(f.Name(), filepath.Join(dir, "prepare.failed")); err != nil {
 		t.Fatal(err)
 	}
-	if err := finishedPreparation(reader, dir); err == nil {
+	if err := finishedAttempt(reader, dir, "prepare"); err == nil {
 		t.Fatal("accepted failed preparation")
 	}
 }
