@@ -27,7 +27,7 @@
 
 ELF 检查限定 ELF64 / little-endian / AArch64、受界 program header、文件范围、非 W+X 可执行映射、入口位于可执行 LOAD、无解释器、无 dynamic segment 和无可执行 GNU_STACK。对 dynamic segment 的保守拒绝也排除需要该段的 static PIE，未据此扩展支持范围。每次有界复制、header 读取和 seals 操作均核对同一个准备期限；静态检查不能代替精确 CLI 接受或资源适用性。
 
-`Resources` 和 `FrozenChild` 使用显式 ownership，没有靠 Drop 自动关闭 raw FD。close 消费一次，即使 EINTR 也不按同一数字重试。prepare 的错误保留 primary、所有已取得资源的清理错误及已读取的 cgroup 原事实；固定文件 / inventory 的读取错误与同时发生的 close 错误一并保留。
+`Resources` 和 `FrozenChild` 使用显式 ownership，没有靠 Drop 自动关闭 raw FD。close 消费一次，即使 EINTR 也不按同一数字重试。prepare 的错误保留 primary、所有已取得资源的清理错误及已读取的 cgroup 原事实；固定文件 / inventory 的读取错误与同时发生的 close 错误一并保留。暂存描述符的校验或 clone 失败时保留原错误及全部关闭错误。clone 已成功时，父进程先记录 child 与准确的 pidfd，再清理暂存描述符。若关闭出错，首个关闭错误为 primary，后续清理仍按已记录的 pidfd 终止并尝试回收该 child。
 
 ## 通知、传输与退出
 

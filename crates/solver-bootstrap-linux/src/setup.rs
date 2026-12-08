@@ -220,6 +220,7 @@ pub(crate) fn prepare<K: Kernel>(
     let mut resources = Resources::new();
     let mut observations = ObservationLog::new();
     let mut frozen = None;
+    let mut cleanup = Vec::new();
     let result = (|| {
         let fd = resources.add(linux.timer()?);
         let timer = resources.move_to(linux, fd, 13)?;
@@ -372,7 +373,12 @@ pub(crate) fn prepare<K: Kernel>(
             resources.take(scratch[3])?,
             resources.take(scratch[4])?,
         ];
-        frozen = Some(FrozenChild::new(scratch, arguments, linux)?);
+        frozen = Some(
+            FrozenChild::new(scratch, arguments, linux).map_err(|failure| {
+                cleanup.extend(failure.close_errors);
+                failure.primary
+            })?,
+        );
 
         deadline.check(linux)?;
         Ok((
@@ -424,11 +430,8 @@ pub(crate) fn prepare<K: Kernel>(
             exec_grant: crate::supervisor::ExecGrant::Awaiting,
         }),
         Err(e) => {
-            let mut cleanup = Vec::new();
-            if let Some(mut frozen) = frozen
-                && let Err(error) = frozen.close_parent_fds(linux)
-            {
-                cleanup.push(error);
+            if let Some(mut frozen) = frozen {
+                cleanup.extend(frozen.close_parent_fds(linux));
             }
             cleanup.extend(resources.cleanup_all(linux));
             Err(SetupError::Preparation {

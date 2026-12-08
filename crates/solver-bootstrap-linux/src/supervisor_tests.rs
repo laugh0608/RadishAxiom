@@ -471,12 +471,7 @@ fn output_steps(p: &Prepared, encoder: &mut BootstrapEncoder) -> Vec<Step> {
     ]);
     steps
 }
-#[test]
-fn complete_run_uses_real_frozen_pointers_and_policy_checks_every_final_syscall() {
-    let mut p = fixture();
-    let pointers = p.frozen.as_ref().unwrap().pointers();
-    let query = p.query.clone();
-    let mut encoder = BootstrapEncoder::new(Direction::SupervisorToMac, p.configuration.wire);
+fn startup_steps(p: &Prepared, encoder: &mut BootstrapEncoder) -> Vec<Step> {
     let ready = BootstrapFrame {
         binding: p.binding.clone(),
         message: BootstrapMessage::Ready(radishaxiom_solver_supervision_core::wire::Ready {
@@ -491,32 +486,39 @@ fn complete_run_uses_real_frozen_pointers_and_policy_checks_every_final_syscall(
     let mut control = BootstrapEncoder::new(Direction::MacToSupervisor, p.configuration.wire);
     let mut inbound = control
         .encode(&frame(
-            &p,
+            p,
             BootstrapMessage::Arm(radishaxiom_solver_supervision_core::wire::Arm {
                 deadline_ns: 5_000_000_000,
-                query_len: query.len() as u32,
-                query_digest: radishaxiom_digest::digest(&query),
+                query_len: p.query.len() as u32,
+                query_digest: radishaxiom_digest::digest(&p.query),
             }),
         ))
         .unwrap();
     inbound.extend(
         control
-            .encode(&frame(&p, BootstrapMessage::QueryChunk(query.clone())))
+            .encode(&frame(p, BootstrapMessage::QueryChunk(p.query.clone())))
             .unwrap(),
     );
     inbound.extend(
         control
-            .encode(&frame(&p, BootstrapMessage::QueryEnd))
+            .encode(&frame(p, BootstrapMessage::QueryEnd))
             .unwrap(),
     );
-    let mut steps = vec![
+    vec![
         Step::Poll(vec![(1, WRITE)]),
         Step::Write(1, ready.clone(), ready.len()),
         Step::Poll(vec![(0, READ)]),
         Step::Read(0, inbound),
         Step::Scalar(abi::NR_TIMERFD_SETTIME, Some(13), 0),
         Step::Scalar(abi::NR_READ, Some(0), (-11i64) as u64),
-    ];
+    ]
+}
+#[test]
+fn complete_run_uses_real_frozen_pointers_and_policy_checks_every_final_syscall() {
+    let mut p = fixture();
+    let pointers = p.frozen.as_ref().unwrap().pointers();
+    let mut encoder = BootstrapEncoder::new(Direction::SupervisorToMac, p.configuration.wire);
+    let mut steps = startup_steps(&p, &mut encoder);
     steps.extend(clone_steps());
     steps.extend(handoff_steps());
     steps.extend([
@@ -576,6 +578,82 @@ fn complete_run_uses_real_frozen_pointers_and_policy_checks_every_final_syscall(
             .all(|fds| !fds.contains(&14) && !fds.contains(&15))
     );
     linux.kernel.done();
+}
+#[test]
+fn scratch_cleanup_preserves_all_errors_and_the_child_after_clone() {
+    for cloned in [false, true] {
+        let mut p = fixture();
+        let mut encoder = BootstrapEncoder::new(Direction::SupervisorToMac, p.configuration.wire);
+        let mut steps = startup_steps(&p, &mut encoder);
+        for step in clone_steps() {
+            steps.push(match step {
+                Step::Clone(..) if !cloned => Step::Scalar(abi::NR_CLONE3, None, (-38i64) as u64),
+                Step::Scalar(abi::NR_CLOSE, Some(50), _) => {
+                    Step::Scalar(abi::NR_CLOSE, Some(50), (-4i64) as u64)
+                }
+                Step::Scalar(abi::NR_CLOSE, Some(52), _) => {
+                    Step::Scalar(abi::NR_CLOSE, Some(52), (-5i64) as u64)
+                }
+                Step::Scalar(abi::NR_FCNTL, Some(14), _) => break,
+                step => step,
+            });
+        }
+        let mut descriptors = p.resources.descriptors();
+        let (operation, errno) = if cloned {
+            steps.extend([
+                Step::Scalar(abi::NR_PIDFD_SEND_SIGNAL, Some(6), 0),
+                Step::Wait(Some(abi::ChildExit {
+                    pid: 2,
+                    uid: 1000,
+                    code: 2,
+                    status: 9,
+                })),
+            ]);
+            descriptors.push(6);
+            ("close", 4)
+        } else {
+            ("clone3", 38)
+        };
+        let diagnostic =
+            format!("AXB failure operation={operation} errno={errno:04}\n").into_bytes();
+        let diagnostic_len = diagnostic.len();
+        steps.push(Step::Write(2, diagnostic, diagnostic_len));
+        for fd in descriptors.into_iter().rev() {
+            steps.push(Step::Scalar(abi::NR_CLOSE, Some(fd as u64), 0));
+        }
+        p.query.clear();
+        let mut linux = Linux::new(Script::new(steps));
+        let failure = run(&mut linux, p).err().expect("scratch close must fail");
+
+        assert!(matches!(
+            failure.primary_error,
+            SupervisorError::System(error) if error.operation == operation && error.errno() == Some(errno)
+        ));
+        assert_eq!(
+            failure
+                .cleanup
+                .close_errors
+                .iter()
+                .map(|e| e.errno())
+                .collect::<Vec<_>>(),
+            [Some(4), Some(5)]
+        );
+        if cloned {
+            assert!(matches!(
+                failure.child,
+                ChildFact::Reaped {
+                    pid: 2,
+                    status: 9,
+                    ..
+                }
+            ));
+            assert!(matches!(failure.cleanup.kill, Some(Ok(()))));
+        } else {
+            assert_eq!(failure.child, ChildFact::Absent);
+            assert!(failure.cleanup.kill.is_none());
+        }
+        linux.kernel.done();
+    }
 }
 #[test]
 fn queued_listener_is_received_once_even_with_socket_hup() {
@@ -641,7 +719,11 @@ fn failed_run_retains_primary_partial_diagnostic_cleanup_and_original_reads() {
         steps.push(Step::Scalar(
             abi::NR_CLOSE,
             Some(fd),
-            if fd == 52 { (-4i64) as u64 } else { 0 },
+            match fd {
+                50 => (-4i64) as u64,
+                52 => (-5i64) as u64,
+                _ => 0,
+            },
         ));
     }
     for fd in p.resources.descriptors().into_iter().rev() {
@@ -668,8 +750,9 @@ fn failed_run_retains_primary_partial_diagnostic_cleanup_and_original_reads() {
         SupervisorError::Setup(SetupError::Deadline)
     ));
     assert_eq!(failure.cleanup.emergency_write.unwrap().unwrap(), 5);
-    assert_eq!(failure.cleanup.close_errors.len(), 1);
+    assert_eq!(failure.cleanup.close_errors.len(), 2);
     assert_eq!(failure.cleanup.close_errors[0].errno(), Some(4));
+    assert_eq!(failure.cleanup.close_errors[1].errno(), Some(5));
     assert_eq!(failure.observations.reads.len(), 1);
     assert_eq!(failure.observations.reads[0].files[10], b"1\n");
     assert!(failure.cleanup.kill.is_none());

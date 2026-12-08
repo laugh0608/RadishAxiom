@@ -140,7 +140,7 @@ fn clone_is_single_pidfd_sigchld_cow_stack_and_argv_is_frozen() {
     );
     assert_eq!(linux.kernel.clone_count, 1);
     linux.close(result.pidfd).unwrap();
-    child.close_parent_fds(&mut linux).unwrap();
+    assert!(child.close_parent_fds(&mut linux).is_empty());
     // SAFETY: frozen box remains live; pointer table has argv0+12 args+NULL.
     unsafe {
         let args = core::slice::from_raw_parts(pointers.argv as *const u64, 14);
@@ -163,7 +163,7 @@ fn interrupted_clone_is_never_retried() {
     );
     assert!(child.clone_once(&mut linux, 1000).is_err());
     assert_eq!(linux.kernel.clone_count, 1);
-    child.close_parent_fds(&mut linux).unwrap();
+    assert!(child.close_parent_fds(&mut linux).is_empty());
 }
 #[derive(Debug)]
 struct Terminal;
@@ -310,32 +310,34 @@ fn child_remaps_before_close_range_then_sends_once_and_executes_exactly() {
 
 #[test]
 fn invalid_scratch_returns_error_and_closes_each_unique_descriptor_once() {
-    let mut linux = Linux::new(ParentScript {
-        calls: vec![],
-        clone_result: 42,
-        clone_count: 0,
-    });
+    use crate::test_support::{Script, Step};
+    let mut linux = Linux::new(Script::new([
+        Step::Scalar(NR_CLOSE, Some(6), (-4i64) as u64),
+        Step::Scalar(NR_CLOSE, Some(8), 0),
+        Step::Scalar(NR_CLOSE, Some(9), (-5i64) as u64),
+        Step::Scalar(NR_CLOSE, Some(10), 0),
+    ]));
     // SAFETY: deliberate synthetic duplicated tokens only for malformed input;
     // no native OS descriptors are acquired or passed to this backend.
     let scratch = [6, 6, 8, 9, 10].map(|fd| unsafe { OwnedFd::from_raw(fd) });
     let tokens = (0..12).map(|i| format!("--bound-{i}")).collect::<Vec<_>>();
-    assert!(
-        FrozenChild::new(
-            scratch,
-            FrozenChildArguments::from_bound_tokens(&tokens).unwrap(),
-            &mut linux
-        )
-        .is_err()
-    );
+    let error = FrozenChild::new(
+        scratch,
+        FrozenChildArguments::from_bound_tokens(&tokens).unwrap(),
+        &mut linux,
+    )
+    .err()
+    .unwrap();
+    assert_eq!(error.primary.operation, "child-scratch-fds");
     assert_eq!(
-        linux
-            .kernel
-            .calls
+        error
+            .close_errors
             .iter()
-            .map(|c| (c.nr, c.args[0]))
+            .map(|e| e.errno())
             .collect::<Vec<_>>(),
-        vec![(NR_CLOSE, 6), (NR_CLOSE, 8), (NR_CLOSE, 9), (NR_CLOSE, 10)]
+        [Some(4), Some(5)]
     );
+    linux.kernel.done();
 }
 #[test]
 fn already_expired_signal_freeze_never_clones() {
@@ -347,5 +349,5 @@ fn already_expired_signal_freeze_never_clones() {
     });
     assert!(child.clone_once(&mut linux, 1).is_err());
     assert_eq!(linux.kernel.clone_count, 0);
-    child.close_parent_fds(&mut linux).unwrap();
+    assert!(child.close_parent_fds(&mut linux).is_empty());
 }

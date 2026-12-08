@@ -48,6 +48,11 @@ pub(crate) struct ParentChild {
     pub pidfd: OwnedFd,
     pub pointers: FrozenPointers,
 }
+#[derive(Debug)]
+pub(crate) struct ScratchFailure {
+    pub primary: Error,
+    pub close_errors: Vec<Error>,
+}
 pub(crate) struct FrozenChild {
     scratch: Option<[OwnedFd; 5]>,
     arguments: FrozenChildArguments,
@@ -63,20 +68,23 @@ impl FrozenChild {
         scratch: [OwnedFd; 5],
         arguments: FrozenChildArguments,
         linux: &mut Linux<K>,
-    ) -> Result<Self> {
+    ) -> std::result::Result<Self, ScratchFailure> {
         for (i, fd) in scratch.iter().enumerate() {
             if fd.raw() < 6 || scratch[..i].iter().any(|v| v.raw() == fd.raw()) {
-                let mut error = Error::invalid("child-scratch-fds");
+                let mut close_errors = Vec::new();
                 let raw = scratch.each_ref().map(OwnedFd::raw);
                 for (index, fd) in scratch.into_iter().enumerate() {
                     if fd.raw() >= 0
                         && !raw[..index].contains(&fd.raw())
                         && let Err(close) = linux.close(fd)
                     {
-                        error = close;
+                        close_errors.push(close);
                     }
                 }
-                return Err(error);
+                return Err(ScratchFailure {
+                    primary: Error::invalid("child-scratch-fds"),
+                    close_errors,
+                });
             }
         }
         // Existing generator is the sole source for final W/B bytes.
@@ -211,20 +219,16 @@ impl FrozenChild {
             pointers,
         })
     }
-    pub(crate) fn close_parent_fds<K: Kernel>(&mut self, linux: &mut Linux<K>) -> Result<()> {
-        let mut failed = None;
+    pub(crate) fn close_parent_fds<K: Kernel>(&mut self, linux: &mut Linux<K>) -> Vec<Error> {
+        let mut errors = Vec::new();
         if let Some(fds) = self.scratch.take() {
             for fd in fds {
                 if let Err(e) = linux.close(fd) {
-                    failed = Some(e);
+                    errors.push(e);
                 }
             }
         }
-        if let Some(error) = failed {
-            Err(error)
-        } else {
-            Ok(())
-        }
+        errors
     }
 }
 

@@ -28,10 +28,6 @@ pub(crate) enum SupervisorError {
     OutputLimit,
     ZeroWrite,
     Observation(crate::observation::ObservationError),
-    Cleanup {
-        primary: Box<SupervisorError>,
-        errors: Vec<Error>,
-    },
 }
 impl From<SetupError> for SupervisorError {
     fn from(e: SetupError) -> Self {
@@ -129,8 +125,14 @@ pub(crate) fn run<K: Kernel>(
 ) -> Result<NativeOutcome, Box<NativeFailure>> {
     let mut child = ChildFact::Absent;
     let mut pidfd = None;
-    let result = run_inner(linux, &mut p, &mut child, &mut pidfd);
     let mut cleanup = CleanupFacts::default();
+    let result = run_inner(
+        linux,
+        &mut p,
+        &mut child,
+        &mut pidfd,
+        &mut cleanup.close_errors,
+    );
     if result.is_err()
         && matches!(child, ChildFact::Running(_))
         && let Some(fd) = pidfd
@@ -151,10 +153,8 @@ pub(crate) fn run<K: Kernel>(
     if let Err(error) = &result {
         cleanup.emergency_write = Some(emergency_diagnostic(linux, error));
     }
-    if let Some(mut frozen) = p.frozen.take()
-        && let Err(error) = frozen.close_parent_fds(linux)
-    {
-        cleanup.close_errors.push(error);
+    if let Some(mut frozen) = p.frozen.take() {
+        cleanup.close_errors.extend(frozen.close_parent_fds(linux));
     }
     cleanup.close_errors.extend(p.resources.cleanup_all(linux));
     match result {
@@ -183,6 +183,7 @@ fn run_inner<K: Kernel>(
     p: &mut Prepared,
     child: &mut ChildFact,
     pidfd_out: &mut Option<i32>,
+    close_errors: &mut Vec<Error>,
 ) -> Result<(usize, usize), SupervisorError> {
     let mut input = ControlInput::new(p);
     let mut output = PendingFrameBuffer::new(Direction::SupervisorToMac, p.configuration.wire);
@@ -233,20 +234,11 @@ fn run_inner<K: Kernel>(
         p.deadline.check(linux)?;
         Ok::<_, SupervisorError>(frozen.clone_once(linux, p.deadline.until)?)
     })();
-    // Parent ownership is recorded before even closing scratch descriptors.
-    if let Ok(created) = &created_result {
-        *child = ChildFact::Running(created.pid);
-    }
     let created = match created_result {
         Ok(created) => created,
         Err(primary) => {
-            return match frozen.close_parent_fds(linux) {
-                Ok(()) => Err(primary),
-                Err(error) => Err(SupervisorError::Cleanup {
-                    primary: Box::new(primary),
-                    errors: vec![error],
-                }),
-            };
+            close_errors.extend(frozen.close_parent_fds(linux));
+            return Err(primary);
         }
     };
     // Acquire the child before any fallible mapping/close, so failure still kills
@@ -254,7 +246,11 @@ fn run_inner<K: Kernel>(
     *child = ChildFact::Running(created.pid);
     let raw = p.resources.add(created.pidfd);
     *pidfd_out = Some(raw);
-    frozen.close_parent_fds(linux)?;
+    let errors = frozen.close_parent_fds(linux);
+    if let Some(&first) = errors.first() {
+        close_errors.extend(errors);
+        return Err(first.into());
+    }
     let pidfd = if raw == 14 {
         raw
     } else {
@@ -845,7 +841,6 @@ fn failure_context(error: &SupervisorError) -> (&'static str, Option<u16>) {
         SupervisorError::Observation(crate::observation::ObservationError::System(e)) => {
             (e.operation, e.errno())
         }
-        SupervisorError::Cleanup { primary, .. } => failure_context(primary),
         SupervisorError::Wire(_) => ("wire", None),
         SupervisorError::Handshake(_) => ("handshake", None),
         SupervisorError::Protocol => ("protocol", None),

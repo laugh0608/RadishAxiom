@@ -636,12 +636,14 @@ fn complete_prepare_preserves_identity_fd_roles_copy_seals_and_blocking() {
         assert_ne!(linux.flags(parent).unwrap() & O_NONBLOCK, 0);
         assert_eq!(linux.flags(child).unwrap() & O_NONBLOCK, 0);
     }
-    prepared
-        .frozen
-        .as_mut()
-        .unwrap()
-        .close_parent_fds(&mut linux)
-        .unwrap();
+    assert!(
+        prepared
+            .frozen
+            .as_mut()
+            .unwrap()
+            .close_parent_fds(&mut linux)
+            .is_empty()
+    );
     assert!(prepared.resources.cleanup_all(&mut linux).is_empty());
     assert!(linux.kernel.fds.is_empty());
     assert!(
