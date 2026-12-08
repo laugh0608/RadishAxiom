@@ -25,6 +25,7 @@ CID = "a" * 64
 NAME = "l5-receipt-fixture"
 IMAGE = "example.invalid/l5-fixture:local"
 CONTAINERS = "/v1.56/containers"
+INFO_REQUEST = ("GET", "/v1.56/info")
 NOT_FOUND = {"message": "No such container: " + CID}
 
 
@@ -99,11 +100,11 @@ def run_journal_worker(sock_fd, cut):
     fixtures = runpy.run_path(str(scripts / "test-linux-host-lifecycle.py"))
     host, batch = fixtures["HOST"], fixtures["BATCH"]
     with socket.socket(fileno=sock_fd) as listener:
-        client = host["ReplayCapture"](batch, listener, batch.daemon)
+        client = host["ReplayCapture"](batch, listener)
         capture = client._capture
 
         def interrupted(step, target):
-            if cut == "before-create" and step == "create":
+            if cut == "before-daemon-info" and step == "daemon-info":
                 os._exit(23)
             call = capture(step, target)
             if cut == "after-" + step:
@@ -115,7 +116,7 @@ def run_journal_worker(sock_fd, cut):
 
         def after_sync(journal, value, *streams):
             append(journal, value, *streams)
-            if cut == "synced-create" and value["kind"] == "receipt":
+            if cut == "synced-create" and value["kind"] == "receipt" and value["call"]["step"] == "create":
                 os._exit(23)
 
         with patch.object(client, "_capture", interrupted), patch.object(journal_type, "append", after_sync):
@@ -289,10 +290,14 @@ class LifecycleReplay(unittest.TestCase):
         scripts = Path(__file__).resolve().parents[3] / "scripts"
         fixtures = runpy.run_path(str(scripts / "test-linux-host-lifecycle.py"))
         batch = fixtures["BATCH"]
-        # The endpoint is our synthetic Engine; this ID is fixture input.
         origin = time.monotonic_ns() - batch_age_ms * 1_000_000
-        client = fixtures["HOST"]["ReplayCapture"](batch, self.server.socket, batch.daemon, origin_ns=origin)
+        client = fixtures["HOST"]["ReplayCapture"](batch, self.server.socket, origin_ns=origin)
         self.addCleanup(lambda: self.assertTrue(client.reap()))
+        return fixtures, client
+
+    def batch_session(self, *, batch_age_ms=0):
+        fixtures, client = self.capture_session(batch_age_ms=batch_age_ms)
+        self.server.replies.append((200, {"ID": fixtures["BATCH"].daemon}))
         return fixtures, client
 
     def attach_replies(self, fixtures, frames, *, hold=False):
@@ -368,7 +373,7 @@ class LifecycleReplay(unittest.TestCase):
         self.server.release.set()
         self.assertEqual((call.stdout, call.problem, call.stdout_eof), (report, "deadline", False))
         calls = fixtures["trace"]()[:2] + [call]
-        result = fixtures["HOST"]["review_lifecycle"](fixtures["BATCH"], calls, elapsed_ms=client.elapsed_ms())
+        result = fixtures["HOST"]["review_lifecycle"](fixtures["BATCH"], calls, elapsed_ms=client.elapsed_ms(), version=1)
         self.assertIsNone(result.report)
         self.assertIn(("start", "deadline"), result.issues)
         self.assertTrue(client.reap())
@@ -377,13 +382,66 @@ class LifecycleReplay(unittest.TestCase):
         fixtures, client = self.capture_session(batch_age_ms=50_001)
         call = client.capture("create", fixtures["BATCH"].name)
         self.assertEqual((call.client_started, call.problem, call.returncode), (False, "deadline-before-spawn", None))
-        result = fixtures["HOST"]["review_lifecycle"](fixtures["BATCH"], [call], elapsed_ms=client.elapsed_ms())
+        result = fixtures["HOST"]["review_lifecycle"](fixtures["BATCH"], [call], elapsed_ms=client.elapsed_ms(), version=1)
         self.assertEqual(result.reviewed_steps, [])
         self.assertEqual(result.issues, [("create", "deadline-before-spawn")])
         self.check_requests()
 
-    def test_lost_create_only_looks_up_candidate_even_with_two_callers(self):
+    def assert_daemon_query_failed(self, fixtures, client, reason, stdout):
+        calls, result = client.run_batch()
+        self.server.release.set()
+        self.assertEqual([c.step for c in calls], ["daemon-info"])
+        self.assertEqual(calls[0].stdout, stdout)
+        self.assertIsNone(calls[0].daemon)
+        self.assertEqual((result.daemon_id, result.cid, result.candidate_cid), (None, None, None))
+        self.assertEqual(result.issues, [("daemon-info", reason)])
+        saved = fixtures["HOST"]["recover_batch"](self.root, fixtures["BATCH"])
+        self.assertEqual((saved.calls, saved.pending, saved.end["issues"]), (calls, None, [["daemon-info", reason]]))
+        self.check_requests(INFO_REQUEST)
+        return calls[0]
+
+    def test_missing_daemon_id_blocks_create(self):
         fixtures, client = self.capture_session()
+        self.server.replies.append((200, {}))
+        self.assert_daemon_query_failed(fixtures, client, "missing-daemon-id", b"\n")
+
+    def test_ambiguous_daemon_id_blocks_create(self):
+        fixtures, client = self.capture_session()
+        daemon = fixtures["BATCH"].daemon
+        multiple = f"{daemon}\n{daemon}"
+        self.server.replies.append((200, {"ID": multiple}))
+        self.assert_daemon_query_failed(fixtures, client, "invalid-or-ambiguous-daemon-id", (multiple + "\n").encode())
+
+    def test_truncated_daemon_id_blocks_create(self):
+        fixtures, client = self.capture_session()
+        prefix = fixtures["BATCH"].daemon[:8]
+        self.server.replies.append((200, {"ID": prefix}))
+        self.assert_daemon_query_failed(fixtures, client, "invalid-or-ambiguous-daemon-id", (prefix + "\n").encode())
+
+    def test_different_daemon_id_blocks_create(self):
+        fixtures, client = self.capture_session()
+        alternate = "01234567-89ab-4def-8012-3456789abcde"
+        self.server.replies.append((200, {"ID": alternate}))
+        self.assert_daemon_query_failed(fixtures, client, "daemon-id-mismatch", (alternate + "\n").encode())
+
+    def test_daemon_info_error_blocks_create(self):
+        fixtures, client = self.capture_session()
+        self.server.replies.append((500, {"message": "fixture info unavailable"}))
+        call = self.assert_daemon_query_failed(fixtures, client, "cli-error", b"\n")
+        # This CLI renders the empty ID and exits zero even on the Engine error.
+        self.assertEqual(call.returncode, 0)
+        self.assertIn(b"fixture info unavailable", call.stderr)
+
+    def test_daemon_info_timeout_blocks_create(self):
+        fixtures, client = self.capture_session(batch_age_ms=49_200)
+        self.server.replies.append(("hold", None))
+        call = self.assert_daemon_query_failed(fixtures, client, "deadline", b"")
+        self.assertTrue(self.server.received.is_set())
+        self.assertFalse(call.stdout_eof)
+        self.assertLess(call.end_ms - call.begin_ms, 2000)
+
+    def test_lost_create_only_looks_up_candidate_even_with_two_callers(self):
+        fixtures, client = self.batch_session()
         self.server.replies.extend([("hold", None), (200, fixtures["inspected"]("created"))])
         with ThreadPoolExecutor(max_workers=2) as pool:
             first = pool.submit(client.run_batch)
@@ -393,85 +451,85 @@ class LifecycleReplay(unittest.TestCase):
             calls, result = first.result(timeout=4)
             with self.assertRaisesRegex(ValueError, "replay-session-already-used"):
                 second.result(timeout=4)
-        self.assertEqual([call.step for call in calls], ["create", "lookup"])
+        self.assertEqual([call.step for call in calls], ["daemon-info", "create", "lookup"])
         self.assertEqual((result.cid, result.candidate_cid, result.remove_ack), (None, CID, None))
         self.assertEqual(result.issues, [("create", "cli-error")])
         with self.assertRaisesRegex(ValueError, "replay-session-already-used"):
             client.capture("create", fixtures["BATCH"].name)
-        self.check_requests(("POST", CONTAINERS + "/create"),
+        self.check_requests(INFO_REQUEST, ("POST", CONTAINERS + "/create"),
                             ("GET", f"{CONTAINERS}/{fixtures['BATCH'].name}/json"))
 
     def test_config_drift_requires_fresh_stopped_read_before_remove(self):
-        fixtures, client = self.capture_session()
+        fixtures, client = self.batch_session()
         item = fixtures["inspected"]("created")
         item["HostConfig"]["Privileged"] = True
         self.server.replies.extend([(201, {"Id": CID}), (200, item), (200, item),
                                     (204, None), (404, NOT_FOUND), (200, [])])
         calls, result = client.run_batch()
-        self.assertEqual([call.step for call in calls], ["create", "created", "stopped", "remove",
+        self.assertEqual([call.step for call in calls], ["daemon-info", "create", "created", "stopped", "remove",
                                                         "inspect-removed", "list-removed"])
         self.assertEqual(result.issues, [("created", "created-config:HostConfig.Privileged")])
         self.assertEqual((result.report, result.exit_code, result.remove_ack, result.view), (None, None, True, "not-listed"))
         path = f"{CONTAINERS}/{CID}"
-        self.check_requests(("POST", CONTAINERS + "/create"), ("GET", path + "/json"), ("GET", path + "/json"),
+        self.check_requests(INFO_REQUEST, ("POST", CONTAINERS + "/create"), ("GET", path + "/json"), ("GET", path + "/json"),
                             ("DELETE", path), ("GET", path + "/json"), ("GET", CONTAINERS + "/json"))
 
     def test_missing_size_and_running_readback_block_start_and_remove(self):
-        fixtures, client = self.capture_session()
+        fixtures, client = self.batch_session()
         item = fixtures["inspected"]("created")
         del item["SizeRootFs"]
         running = fixtures["inspected"]("running", Running=True, Pid=123)
         self.server.replies.extend([(201, {"Id": CID}), (200, item), (200, running)])
         calls, result = client.run_batch()
-        self.assertEqual([c.step for c in calls], ["create", "created", "stopped"])
+        self.assertEqual([c.step for c in calls], ["daemon-info", "create", "created", "stopped"])
         self.assertTrue(result.configuration_checked)
         self.assertIsNone(result.size_baseline)
         self.assertIsNone(result.remove_ack)
         self.assertEqual(result.issues, [("created", "created-size:SizeRootFs"), ("stopped", "stop-unconfirmed")])
         read = ("GET", f"{CONTAINERS}/{CID}/json")
-        self.check_requests(("POST", CONTAINERS + "/create"), read, read)
+        self.check_requests(INFO_REQUEST, ("POST", CONTAINERS + "/create"), read, read)
 
     def test_local_setup_failure_never_issues_create_or_lookup(self):
         _, client = self.capture_session()
         with patch.object(tempfile, "TemporaryDirectory", side_effect=OSError(errno.ENOSPC, "fixture")):
             calls, result = client.run_batch()
-        self.assertEqual([c.step for c in calls], ["create"])
+        self.assertEqual([c.step for c in calls], ["daemon-info"])
         self.assertFalse(calls[0].client_started)
         self.assertEqual(result.reviewed_steps, [])
-        self.assertEqual(result.issues, [("create", f"client-home-os-error:{errno.ENOSPC}")])
+        self.assertEqual(result.issues, [("daemon-info", f"client-home-os-error:{errno.ENOSPC}")])
         self.check_requests()
 
     def test_local_cleanup_error_keeps_completed_receipt_and_stops(self):
-        fixtures, client = self.capture_session()
+        fixtures, client = self.batch_session()
         self.server.replies.extend([(201, {"Id": CID}), (200, fixtures["inspected"]("created"))])
         cleanup = tempfile.TemporaryDirectory.cleanup
 
         def fail_after_readback(directory):
             cleanup(directory)
-            if len(self.server.requests) == 2:
+            if len(self.server.requests) == 3:
                 raise OSError(errno.EIO, "fixture cleanup error")
 
         with patch.object(tempfile.TemporaryDirectory, "cleanup", fail_after_readback):
             calls, result = client.run_batch()
-        self.assertEqual([c.step for c in calls], ["create", "created"])
+        self.assertEqual([c.step for c in calls], ["daemon-info", "create", "created"])
         self.assertTrue(calls[-1].stdout_eof)
         self.assertEqual(result.size_baseline, (4096, 16384))
         self.assertEqual((result.cid, result.view, result.issues),
                          (CID, "present", [("created", f"client-home-cleanup-os-error:{errno.EIO}")]))
-        self.check_requests(("POST", CONTAINERS + "/create"), ("GET", f"{CONTAINERS}/{CID}/json"))
+        self.check_requests(INFO_REQUEST, ("POST", CONTAINERS + "/create"), ("GET", f"{CONTAINERS}/{CID}/json"))
 
     def test_replacement_cid_stops_dispatch(self):
-        fixtures, client = self.capture_session()
+        fixtures, client = self.batch_session()
         item = fixtures["inspected"]("created")
         item["Id"] = "b" * 64
         self.server.replies.extend([(201, {"Id": CID}), (200, item)])
         calls, result = client.run_batch()
-        self.assertEqual([c.step for c in calls], ["create", "created"])
+        self.assertEqual([c.step for c in calls], ["daemon-info", "create", "created"])
         self.assertEqual((result.cid, result.view, result.issues), (CID, "unknown", [("created", "inspect-identity")]))
-        self.check_requests(("POST", CONTAINERS + "/create"), ("GET", f"{CONTAINERS}/{CID}/json"))
+        self.check_requests(INFO_REQUEST, ("POST", CONTAINERS + "/create"), ("GET", f"{CONTAINERS}/{CID}/json"))
 
     def test_daemon_change_blocks_next_request(self):
-        fixtures, client = self.capture_session()
+        fixtures, client = self.batch_session()
         self.server.replies.extend([(201, {"Id": CID}), (200, fixtures["inspected"]("created"))])
         original_check = fixtures["HOST"]["PROFILE"]["check_created"]
 
@@ -483,11 +541,11 @@ class LifecycleReplay(unittest.TestCase):
             calls, result = client.run_batch()
         self.assertEqual(result.issues, [("start", "unbound-target")])
         self.assertFalse(calls[-1].client_started)
-        self.assertEqual(result.reviewed_steps, ["create", "created"])
-        self.check_requests(("POST", CONTAINERS + "/create"), ("GET", f"{CONTAINERS}/{CID}/json"))
+        self.assertEqual(result.reviewed_steps, ["daemon-info", "create", "created"])
+        self.check_requests(INFO_REQUEST, ("POST", CONTAINERS + "/create"), ("GET", f"{CONTAINERS}/{CID}/json"))
 
     def test_uncertain_start_and_lost_remove_each_sent_once(self):
-        fixtures, client = self.capture_session(batch_age_ms=48_500)
+        fixtures, client = self.batch_session(batch_age_ms=48_500)
         self.server.expect_disconnect = True
         self.server.replies.extend([(201, {"Id": CID}), (200, fixtures["inspected"]("created"))])
         self.attach_replies(fixtures, [(1, fixtures["report_stream"]())], hold=True)
@@ -498,14 +556,14 @@ class LifecycleReplay(unittest.TestCase):
                                     ("drop", None), (404, NOT_FOUND), (200, [])])
         calls, result = client.run_batch()
         self.server.release.set()
-        self.assertEqual([c.step for c in calls], ["create", "created", "start", "kill", "wait", "stopped",
+        self.assertEqual([c.step for c in calls], ["daemon-info", "create", "created", "start", "kill", "wait", "stopped",
                                                   "final-size", "remove", "inspect-removed", "list-removed"])
         self.assertEqual(result.issues, [("start", "deadline"), ("final-size", "final-size:SizeRw"), ("remove", "cli-error")])
         self.assertIsNone(result.size_rw_delta)
         self.assertEqual((result.report, result.kill_ack, result.exit_code, result.remove_ack, result.view),
                          (None, True, 137, None, "not-listed"))
         path = f"{CONTAINERS}/{CID}"
-        self.check_requests(("POST", CONTAINERS + "/create"), ("GET", path + "/json"),
+        self.check_requests(INFO_REQUEST, ("POST", CONTAINERS + "/create"), ("GET", path + "/json"),
                             ("GET", path + "/json"), ("POST", path + "/attach"), ("POST", path + "/wait"),
                             ("POST", path + "/start"), ("POST", path + "/kill"), ("POST", path + "/wait"),
                             ("GET", path + "/json"), ("GET", path + "/json"), ("DELETE", path), ("GET", path + "/json"), ("GET", CONTAINERS + "/json"))
@@ -523,15 +581,46 @@ class LifecycleReplay(unittest.TestCase):
 
     def test_intent_synced_before_any_request(self):
         fixtures, _ = self.capture_session()
-        self.assertEqual(self.journal_worker("before-create").wait(timeout=5), 23)
+        self.assertEqual(self.journal_worker("before-daemon-info").wait(timeout=5), 23)
         saved = fixtures["HOST"]["recover_batch"](self.root, fixtures["BATCH"])
         self.assertTrue(saved.registered)
-        self.assertEqual((saved.calls, saved.pending["step"], saved.end, saved.partial_tail), ((), "create", None, False))
+        self.assertEqual((saved.calls, saved.pending["step"], saved.end, saved.partial_tail),
+                         ((), "daemon-info", None, False))
         self.assertEqual(self.journal_worker("run").wait(timeout=5), 17)
         self.check_requests()
 
+    def test_exit_before_daemon_receipt_preserves_pending_intent(self):
+        fixtures, _ = self.batch_session()
+        self.assertEqual(self.journal_worker("after-daemon-info").wait(timeout=5), 23)
+        saved = fixtures["HOST"]["recover_batch"](self.root, fixtures["BATCH"])
+        self.assertEqual((saved.calls, saved.pending["step"], saved.end, saved.partial_tail),
+                         ((), "daemon-info", None, False))
+        self.assertEqual(self.journal_worker("run").wait(timeout=5), 17)
+        self.check_requests(INFO_REQUEST)
+
+    def test_incomplete_daemon_receipt_blocks_create(self):
+        fixtures, client = self.batch_session()
+        journal_type = fixtures["HOST"]["JOURNAL"]["Journal"]
+        append = journal_type.append
+
+        def short_receipt(journal, value, *streams):
+            if value["kind"] == "receipt":
+                journal.file.write(b"\x00\x00")
+                raise OSError(errno.ENOSPC, "fixture")
+            return append(journal, value, *streams)
+
+        with patch.object(journal_type, "append", short_receipt):
+            calls, result = client.run_batch()
+        self.assertEqual([c.step for c in calls], ["daemon-info"])
+        self.assertEqual(calls[0].stdout, (fixtures["BATCH"].daemon + "\n").encode())
+        self.assertEqual(result.issues[0][0], "daemon-info")
+        self.assertTrue(result.issues[0][1].startswith("journal-receipt:"))
+        saved = fixtures["HOST"]["recover_batch"](self.root, fixtures["BATCH"])
+        self.assertEqual((saved.calls, saved.pending["step"], saved.partial_tail), ((), "daemon-info", True))
+        self.check_requests(INFO_REQUEST)
+
     def test_second_process_refused_during_create_and_after_writer_exit(self):
-        fixtures, _ = self.capture_session()
+        fixtures, _ = self.batch_session()
         self.server.replies.append(("hold", None))
         writer = self.journal_worker("after-create")
         self.assertTrue(self.server.received.wait(4))
@@ -544,18 +633,19 @@ class LifecycleReplay(unittest.TestCase):
         self.assertEqual(writer.wait(timeout=4), 23)
         self.assertEqual(read(self.root, batch), during)
         self.assertEqual(self.journal_worker("run").wait(timeout=4), 17)
-        self.assertEqual((during.calls, during.end), ((), None))
-        self.check_requests(("POST", CONTAINERS + "/create"))
+        self.assertEqual([c.step for c in during.calls], ["daemon-info"])
+        self.assertIsNone(during.end)
+        self.check_requests(INFO_REQUEST, ("POST", CONTAINERS + "/create"))
 
     def test_exit_after_synced_create_receipt_before_next_intent(self):
-        fixtures, _ = self.capture_session()
+        fixtures, _ = self.batch_session()
         self.server.replies.append((201, {"Id": CID}))
         self.assertEqual(self.journal_worker("synced-create").wait(timeout=5), 23)
         saved = fixtures["HOST"]["recover_batch"](self.root, fixtures["BATCH"])
-        self.assertEqual([c.step for c in saved.calls], ["create"])
+        self.assertEqual([c.step for c in saved.calls], ["daemon-info", "create"])
         self.assertEqual(saved.calls[-1].stdout, (CID + "\n").encode())
         self.assertEqual((saved.pending, saved.end, saved.partial_tail), (None, None, False))
-        self.check_requests(("POST", CONTAINERS + "/create"))
+        self.check_requests(INFO_REQUEST, ("POST", CONTAINERS + "/create"))
 
     def test_intent_sync_failure_sends_no_request(self):
         fixtures, client = self.capture_session()
@@ -571,41 +661,41 @@ class LifecycleReplay(unittest.TestCase):
         self.assertEqual(calls, ())
         self.assertTrue(result.issues[0][1].startswith("journal-intent:"))
         saved = fixtures["HOST"]["recover_batch"](self.root, fixtures["BATCH"])
-        self.assertEqual((saved.pending["step"], saved.calls, saved.end), ("create", (), None))
+        self.assertEqual((saved.pending["step"], saved.calls, saved.end), ("daemon-info", (), None))
         self.check_requests()
 
-    def test_incomplete_receipt_stops_further_dispatch(self):
-        fixtures, client = self.capture_session()
+    def test_incomplete_create_receipt_stops_further_dispatch(self):
+        fixtures, client = self.batch_session()
         self.server.replies.append((201, {"Id": CID}))
         journal_type = fixtures["HOST"]["JOURNAL"]["Journal"]
         append = journal_type.append
         def short_receipt(journal, value, *streams):
-            if value["kind"] == "receipt":
+            if value["kind"] == "receipt" and value["call"]["step"] == "create":
                 journal.file.write(b"\x00\x00")
                 raise OSError(errno.ENOSPC, "fixture")
             return append(journal, value, *streams)
         with patch.object(journal_type, "append", short_receipt):
             calls, result = client.run_batch()
-        self.assertEqual(calls[0].stdout, (CID + "\n").encode())
+        self.assertEqual(calls[-1].stdout, (CID + "\n").encode())
         self.assertTrue(result.issues[0][1].startswith("journal-receipt:"))
         saved = fixtures["HOST"]["recover_batch"](self.root, fixtures["BATCH"])
-        self.assertEqual((saved.calls, saved.pending["step"], saved.partial_tail), ((), "create", True))
-        self.check_requests(("POST", CONTAINERS + "/create"))
+        self.assertEqual((saved.calls, saved.pending["step"], saved.partial_tail), (calls[:1], "create", True))
+        self.check_requests(INFO_REQUEST, ("POST", CONTAINERS + "/create"))
 
     def test_interrupted_remove_retains_stopped_but_no_removal_receipt(self):
-        fixtures, _ = self.capture_session()
+        fixtures, _ = self.batch_session()
         item = fixtures["inspected"]("created")
         item["HostConfig"]["Privileged"] = True
         self.server.replies.extend([(201, {"Id": CID}), (200, item), (200, item), (204, None)])
         self.assertEqual(self.journal_worker("after-remove").wait(timeout=5), 23)
         host = fixtures["HOST"]
         saved = host["recover_batch"](self.root, fixtures["BATCH"])
-        self.assertEqual([c.step for c in saved.calls], ["create", "created", "stopped"])
-        self.assertEqual(saved.calls[0].stdout, (CID + "\n").encode())
+        self.assertEqual([c.step for c in saved.calls], ["daemon-info", "create", "created", "stopped"])
+        self.assertEqual(saved.calls[1].stdout, (CID + "\n").encode())
         self.assertEqual(saved.pending, host["request_intent"](fixtures["BATCH"], "remove", CID))
         self.assertIsNone(saved.end)
         path = f"{CONTAINERS}/{CID}"
-        self.check_requests(("POST", CONTAINERS + "/create"), ("GET", path + "/json"),
+        self.check_requests(INFO_REQUEST, ("POST", CONTAINERS + "/create"), ("GET", path + "/json"),
                             ("GET", path + "/json"), ("DELETE", path))
 
     def queue_stopped_run(self, fixtures, *, padding=0):
@@ -617,7 +707,7 @@ class LifecycleReplay(unittest.TestCase):
         self.server.replies.extend([(200, {"StatusCode": 0}), (200, fixtures["inspected"]("exited"))])
 
     def run_near_cleanup_reserve(self, *, ms_left):
-        fixtures, client = self.capture_session()
+        fixtures, client = self.batch_session()
         self.queue_stopped_run(fixtures)
         if ms_left > 0:
             self.server.replies.append(("hold", None))
@@ -662,32 +752,33 @@ class LifecycleReplay(unittest.TestCase):
         self.assertEqual(result.issues, [("final-size", "time-reserved-for-cleanup")])
 
     def test_log_space_reserved_for_cleanup(self):
-        fixtures, client = self.capture_session()
+        fixtures, client = self.batch_session()
         self.queue_stopped_run(fixtures, padding=1_950_000)
         self.server.replies.extend([(204, None), (404, NOT_FOUND), (200, [])])
         calls, result = client.run_batch()
-        self.assertGreater(len(calls[1].stdout), 1_950_000)
+        self.assertGreater(len(calls[2].stdout), 1_950_000)
         self.assertNotIn("final-size", [c.step for c in calls])
         self.assertEqual(result.issues, [("final-size", "bytes-reserved-for-cleanup")])
         self.assertEqual((result.size_final, result.remove_ack, result.view), (None, True, "not-listed"))
         self.assertEqual(self.server.replies, [])
 
     def test_terminal_growth_kept_in_replay_and_removal_proceeds(self):
-        fixtures, client = self.capture_session()
+        fixtures, client = self.batch_session()
         self.queue_stopped_run(fixtures)
         final = fixtures["inspected"]("exited") | {"SizeRw": 8192, "SizeRootFs": 20480}
         self.server.replies.extend([(200, final), (204, None), (404, NOT_FOUND), (200, [])])
         calls, result = client.run_batch()
         saved = fixtures["HOST"]["recover_batch"](self.root, fixtures["BATCH"])
         self.assertEqual(saved.calls, calls)
-        replay = fixtures["HOST"]["review_lifecycle"](fixtures["BATCH"], saved.calls, elapsed_ms=saved.end["elapsed_ms"])
+        replay = fixtures["HOST"]["review_lifecycle"](fixtures["BATCH"], saved.calls,
+                                                      elapsed_ms=saved.end["elapsed_ms"], version=saved.version)
         self.assertEqual(result, replay)
         self.assertEqual((result.size_final, result.size_rw_delta, result.remove_ack), ((8192, 20480), 4096, True))
         self.assertEqual(result.issues, [("final-size", "writable-snapshot-grew")])
         self.assertEqual(self.server.replies, [])
 
     def test_failed_terminal_query_still_removes_stopped_cid(self):
-        fixtures, client = self.capture_session()
+        fixtures, client = self.batch_session()
         self.queue_stopped_run(fixtures)
         self.server.replies.extend([(500, {"message": "fixture measurement unavailable"}),
                                     (204, None), (404, NOT_FOUND), (200, [])])
@@ -698,7 +789,7 @@ class LifecycleReplay(unittest.TestCase):
         self.assertEqual(self.server.replies, [])
 
     def test_running_terminal_read_suppresses_delete(self):
-        fixtures, client = self.capture_session()
+        fixtures, client = self.batch_session()
         self.queue_stopped_run(fixtures)
         self.server.replies.append((200, fixtures["inspected"]("running", Running=True, Pid=42)))
         calls, result = client.run_batch()
@@ -708,7 +799,7 @@ class LifecycleReplay(unittest.TestCase):
         self.assertEqual(self.server.replies, [])
 
     def test_orchestrated_cli_captures_feed_mac_review(self):
-        fixtures, client = self.capture_session()
+        fixtures, client = self.batch_session()
         self.assertEqual(fixtures["CID"], CID)
         self.queue_stopped_run(fixtures)
         self.server.replies.extend([(200, fixtures["inspected"]("exited")), (204, None), (404, NOT_FOUND), (200, [])])
@@ -721,12 +812,17 @@ class LifecycleReplay(unittest.TestCase):
         before = path.read_bytes()
         saved = fixtures["HOST"]["recover_batch"](self.root, fixtures["BATCH"])
         self.assertEqual(saved.calls, calls)
-        self.assertEqual((saved.pending, saved.partial_tail, saved.end["issues"]), (None, False, []))
+        self.assertEqual((saved.pending, saved.partial_tail, saved.end["issues"], saved.version), (None, False, [], 2))
         self.assertEqual(path.read_bytes(), before)
-        self.assertEqual(calls[2].stdout, fixtures["report_stream"]())
+        info, create_call = calls[:2]
+        self.assertEqual((info.step, info.daemon, info.args), ("daemon-info", None, ("info", "--format", "{{.ID}}")))
+        self.assertEqual(info.stdout, (fixtures["BATCH"].daemon + "\n").encode())
+        self.assertEqual((create_call.step, create_call.daemon), ("create", fixtures["BATCH"].daemon))
+        self.assertEqual(result.daemon_id, fixtures["BATCH"].daemon)
+        self.assertEqual(calls[3].stdout, fixtures["report_stream"]())
         self.assertTrue(all(c.stdout_eof and c.stderr_eof and c.returncode == 0 for c in calls if c.step != "inspect-removed"))
         expected = fixtures["create_request"]()
-        create, created_read = self.server.requests[:2]
+        create, created_read = self.server.requests[1:3]
         self.assertEqual(create[2], expected["query"])
         actual = json.loads(create[3])
         # The pinned CLI rebuilds Env from a Go map. Keep duplicates observable.
@@ -740,7 +836,7 @@ class LifecycleReplay(unittest.TestCase):
         self.assertNotIn("size", self.server.requests[-5][2])
         self.assertEqual((result.exit_code, result.remove_ack, result.view), (0, True, "not-listed"))
         path = f"{CONTAINERS}/{CID}"
-        self.check_requests(("POST", CONTAINERS + "/create"), ("GET", path + "/json"),
+        self.check_requests(INFO_REQUEST, ("POST", CONTAINERS + "/create"), ("GET", path + "/json"),
                             ("GET", path + "/json"), ("POST", path + "/attach"), ("POST", path + "/wait"),
                             ("POST", path + "/start"), ("POST", path + "/wait"), ("GET", path + "/json"),
                             ("GET", path + "/json"), ("DELETE", path), ("GET", path + "/json"), ("GET", CONTAINERS + "/json"))

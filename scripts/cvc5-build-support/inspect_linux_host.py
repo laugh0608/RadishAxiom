@@ -15,10 +15,13 @@ PROFILE = runpy.run_path(str(Path(__file__).with_name("linux_host_config.py")))
 read_pipes = runpy.run_path(str(Path(__file__).with_name("linux_host_capture.py")))["read_pipes"]
 JOURNAL = runpy.run_path(str(Path(__file__).with_name("linux_host_journal.py")))
 Batch = PROFILE["Batch"]
+PREBOUND_VERSION = 1
+LIFECYCLE_VERSION = 2
 CLEANUP_AFTER_SAMPLE = ("remove", "inspect-removed", "list-removed")
-STEPS = ("create", "lookup", "created", "start", "kill", "wait", "stopped",
+STEPS = ("daemon-info", "create", "lookup", "created", "start", "kill", "wait", "stopped",
          "final-size", *CLEANUP_AFTER_SAMPLE)
 CID = re.compile(rb"[0-9a-f]{64}\n")
+DAEMON_ID = re.compile(rb"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\n")
 WIRE_LIMIT = REPORT["BUDGETS"]["wire_bytes"]
 STDERR_LIMIT = REPORT["BUDGETS"]["stderr_bytes"]
 BATCH_BYTES = JOURNAL["LIMIT"]
@@ -40,7 +43,7 @@ class Call:
     capture (including missing EOF) must carry a problem even if it has a code.
     """
     step: str
-    daemon: str
+    daemon: str | None             # The identity query itself is unbound until its reply is checked.
     target: str
     begin_ms: int
     end_ms: int
@@ -48,7 +51,7 @@ class Call:
     stdout: bytes = b""
     stderr: bytes = b""
     problem: str | None = None
-    args: tuple[str, ...] = ()       # Captured container subcommand and arguments.
+    args: tuple[str, ...] = ()       # Captured subcommand and arguments.
     stdout_eof: bool | None = None   # Older synthetic transcripts use problem for incomplete capture.
     stderr_eof: bool | None = None
     client_started: bool | None = None
@@ -58,6 +61,7 @@ class Call:
 
 @dataclass
 class Review:
+    daemon_id: str | None = None      # From the complete pre-create CLI reply only.
     cid: str | None = None             # From the create receipt only.
     candidate_cid: str | None = None   # From a later read by name only.
     report: dict | None = None
@@ -88,6 +92,8 @@ class Review:
 
 
 def management_args(step, target):
+    if step == "daemon-info":
+        return ("info", "--format", "{{.ID}}")
     if step in ("created", "final-size"):
         return ("inspect", "--size", "--format", "{{json .}}", target)
     if step in ("lookup", "stopped", "inspect-removed"):
@@ -96,6 +102,14 @@ def management_args(step, target):
         return ("ls", "--all", "--no-trunc", "--filter", "id=" + target, "--format", "{{.ID}}")
     prefixes = {"start": ("start", "--attach"), "kill": ("kill",), "wait": ("wait",), "remove": ("rm",)}
     return prefixes[step] + (target,)
+
+
+def step_target(batch, step, cid):
+    if step == "daemon-info":
+        return batch.daemon
+    if step in ("create", "lookup"):
+        return batch.name
+    return cid
 
 
 def complete_eof(call):
@@ -107,15 +121,15 @@ def complete_eof(call):
 def phase_end_ms(step):
     if step == "final-size":
         return FINAL_SIZE_END_MS
-    return 50_000 if step in ("create", "created", "start") else BATCH_MS
+    return 50_000 if step in ("daemon-info", "create", "created", "start") else BATCH_MS
 
 
 def call_deadline_ms(step, begin_ms):
     return min(phase_end_ms(step), begin_ms + (20_000 if step == "start" else MANAGEMENT_MS))
 
 
-def registration(batch):
-    return dict(kind="registration", version=1, daemon=batch.daemon, name=batch.name,
+def registration(batch, *, version=LIFECYCLE_VERSION):
+    return dict(kind="registration", version=version, daemon=batch.daemon, name=batch.name,
                 image=batch.image, manifest=PROFILE["MANIFEST"], binding=batch.report_binding,
                 create_args=list(batch.create_args))
 
@@ -132,15 +146,15 @@ def receipt_metadata(call):
 class ReplayCapture:
     """Run fixed CLI operations against a caller-owned, listening Unix test socket."""
 
-    def __init__(self, batch, listener, observed_daemon, *, origin_ns=None):
+    def __init__(self, batch, listener, *, origin_ns=None):
         if (listener.family != socket.AF_UNIX or listener.type != socket.SOCK_STREAM
                 or not Path(listener.getsockname()).is_absolute()):
             raise ValueError("expected-bound-unix-fixture")
-        if type(batch) is not Batch or observed_daemon != batch.daemon:
-            raise ValueError("unbound-replay-daemon")
+        if type(batch) is not Batch:
+            raise ValueError("invalid-batch")
         self.batch = batch
         self.listener = listener
-        self.daemon = observed_daemon
+        self.daemon = None
         now = time.monotonic_ns()
         self._origin_ns = now if origin_ns is None else origin_ns
         if type(self._origin_ns) is not int or not 0 <= self._origin_ns <= now:
@@ -171,7 +185,9 @@ class ReplayCapture:
         with self._lock:
             if self._mode == "batch":
                 raise ValueError("replay-session-already-used")
-            self._mode = "raw"
+            if self._mode is None:
+                self._mode = "raw"
+                self.daemon = self.batch.daemon  # Pre-bound transcript fixtures only.
         return self._capture(step, target)
 
     def run_batch(self):
@@ -192,8 +208,8 @@ class ReplayCapture:
         journal_ok = True
         sample_omission = None
         for step in STEPS:
-            target = self.batch.name if step in ("create", "lookup") else result.cid
-            if target is None or not prerequisites_met(step, result):
+            target = step_target(self.batch, step, result.cid)
+            if target is None or not transcript.prerequisites_met(step):
                 continue
             # A clean attachment proceeds to wait. An uncertain start may need
             # one kill against the already verified CID, even without a report.
@@ -245,6 +261,8 @@ class ReplayCapture:
                 break
             if not journal_ok or not can_continue or self.elapsed_ms() >= BATCH_MS:
                 break
+            if step == "daemon-info":
+                self.daemon = result.daemon_id
         elapsed = self.elapsed_ms()
         result = transcript.finish(elapsed)
         if sample_omission:
@@ -261,8 +279,8 @@ class ReplayCapture:
         with self._lock:
             if step not in STEPS:
                 raise ValueError("unknown-step")
-            if step in ("create", "lookup"):
-                valid_target = target == self.batch.name
+            if step in ("daemon-info", "create", "lookup"):
+                valid_target = target == step_target(self.batch, step, None)
             else:
                 valid_target = isinstance(target, str) and re.fullmatch("[0-9a-f]{64}", target)
             if not valid_target:
@@ -273,8 +291,9 @@ class ReplayCapture:
             args = self.batch.create_args if step == "create" else management_args(step, target)
             begin = self.elapsed_ms()
             deadline_ns = self._origin_ns + call_deadline_ms(step, begin) * NS_PER_MS
-            call = dict(step=step, daemon=self.daemon, target=target, begin_ms=begin, args=args)
-            if call["daemon"] != self.batch.daemon:
+            daemon = None if step == "daemon-info" else self.daemon
+            call = dict(step=step, daemon=daemon, target=target, begin_ms=begin, args=args)
+            if step != "daemon-info" and daemon != self.batch.daemon:
                 return Call(**call, end_ms=self.elapsed_ms(), returncode=None, problem="unbound-target",
                             stdout_eof=False, stderr_eof=False, client_started=False)
             try:
@@ -297,7 +316,8 @@ class ReplayCapture:
             return replace(receipt, end_ms=end, problem=problem)
 
     def _invoke_cli(self, call, home, deadline_ns):
-        argv = (DOCKER, "--config", home, "--host", "unix://" + self.listener.getsockname(), "container", *call["args"])
+        prefix = () if call["step"] == "daemon-info" else ("container",)
+        argv = (DOCKER, "--config", home, "--host", "unix://" + self.listener.getsockname(), *prefix, *call["args"])
         env = {"HOME": home, "PATH": "/usr/bin:/bin", "LC_ALL": "C",
                "DOCKER_API_VERSION": "1.56", "DOCKER_CLI_HINTS": "false"}
         if time.monotonic_ns() >= deadline_ns:
@@ -397,7 +417,16 @@ def record_reply(result, batch, call):
     if op != "start" and (call.returncode != 0 or call.stderr):
         raise ValueError("cli-error")
 
-    if op == "create":
+    if op == "daemon-info":
+        if call.stdout in (b"", b"\n"):
+            raise ValueError("missing-daemon-id")
+        if not DAEMON_ID.fullmatch(call.stdout):
+            raise ValueError("invalid-or-ambiguous-daemon-id")
+        daemon_id = call.stdout[:-1].decode("ascii")
+        if daemon_id != batch.daemon:
+            raise ValueError("daemon-id-mismatch")
+        result.daemon_id = daemon_id
+    elif op == "create":
         if not CID.fullmatch(call.stdout):
             raise ValueError("invalid-create-cid")
         result.cid = call.stdout[:-1].decode("ascii")
@@ -460,33 +489,40 @@ def record_reply(result, batch, call):
             raise ValueError("inconclusive-object-views")
 
 
-def prerequisites_met(op, result):
-    if op == "lookup":
-        return "create" in result.reviewed_steps and result.cid is None
-    if op == "start":
-        return result.configuration_checked and result.size_baseline is not None
-    if op in ("kill", "wait"):
-        return "start" in result.reviewed_steps
-    if op == "final-size":
-        return result.stopped_state is not None and result.size_baseline is not None
-    if op == "remove":
-        return result.stopped_state is not None
-    if op in ("inspect-removed", "list-removed"):
-        return "remove" in result.reviewed_steps
-    return True
-
-
 class _Transcript:
     """Apply each receipt once, whether it came from replay or a saved transcript."""
 
-    def __init__(self, batch):
+    def __init__(self, batch, *, version=LIFECYCLE_VERSION):
         if type(batch) is not Batch:
             raise ValueError("invalid-batch")
+        if type(version) is not int or version not in (PREBOUND_VERSION, LIFECYCLE_VERSION):
+            raise ValueError("unsupported-lifecycle-version")
         REPORT["binding"](batch.report_binding)
         self.batch = batch
+        self.version = version
         self.result = Review()
         self.last_end = self.last_index = -1
         self.total = 0
+
+    def prerequisites_met(self, op):
+        result = self.result
+        if op == "daemon-info":
+            return self.version == LIFECYCLE_VERSION
+        if op == "create":
+            return self.version == PREBOUND_VERSION or result.daemon_id is not None
+        if op == "lookup":
+            return "create" in result.reviewed_steps and result.cid is None
+        if op == "start":
+            return result.configuration_checked and result.size_baseline is not None
+        if op in ("kill", "wait"):
+            return "start" in result.reviewed_steps
+        if op == "final-size":
+            return result.stopped_state is not None and result.size_baseline is not None
+        if op == "remove":
+            return result.stopped_state is not None
+        if op in ("inspect-removed", "list-removed"):
+            return "remove" in result.reviewed_steps
+        return True
 
     def record(self, call, elapsed_ms):
         """Return False when a binding, transcript or local cleanup error bars dispatch."""
@@ -494,7 +530,7 @@ class _Transcript:
         if call.home_cleanup_problem:
             self.result.issues.append((call.step, call.home_cleanup_problem))
             return False
-        return can_continue
+        return can_continue and (call.step != "daemon-info" or self.result.daemon_id is not None)
 
     def _record_call(self, call, elapsed_ms):
         result = self.result
@@ -516,8 +552,9 @@ class _Transcript:
             result.view = "unknown"
             return False
         self.last_end = call.end_ms
-        target = self.batch.name if op in ("create", "lookup") else result.cid
-        if not target or (call.daemon, call.target) != (self.batch.daemon, target):
+        target = step_target(self.batch, op, result.cid)
+        expected_daemon = None if op == "daemon-info" else self.batch.daemon
+        if not target or (call.daemon, call.target) != (expected_daemon, target):
             result.issues.append((op, "unbound-target"))
             result.view = "unknown"
             return False
@@ -526,7 +563,7 @@ class _Transcript:
             result.issues.append((op, "unexpected-management-args"))
             result.view = "unknown"
             return False
-        if not prerequisites_met(op, result):
+        if not self.prerequisites_met(op):
             result.issues.append((op, "missing-prerequisite"))
             result.view = "unknown"
             return False
@@ -559,7 +596,8 @@ class _Transcript:
             result.issues.extend((op, issue) for issue in transport_issues)
             return True
         if (len(call.stdout) > WIRE_LIMIT or len(call.stderr) > STDERR_LIMIT
-                or type(call.returncode) is not int or not complete_eof(call)):
+                or type(call.returncode) is not int or not complete_eof(call)
+                or (op == "daemon-info" and call.client_started is not True)):
             result.issues.append((op, "incomplete-or-oversize-capture"))
             return True
         try:
@@ -579,9 +617,9 @@ class _Transcript:
         return result
 
 
-def review_lifecycle(batch, calls, *, elapsed_ms):
-    """Review ordered, serialized calls; the caller retains original captures."""
-    transcript = _Transcript(batch)
+def review_lifecycle(batch, calls, *, elapsed_ms, version=LIFECYCLE_VERSION):
+    """Review ordered calls. Version 1 is for historical pre-bound fixtures only."""
+    transcript = _Transcript(batch, version=version)
     if type(elapsed_ms) is not int or elapsed_ms < 0:
         raise ValueError("invalid-elapsed-time")
     for call in calls:
@@ -597,12 +635,14 @@ class RecoveredBatch:
     pending: dict | None   # Registered intent with no fully recorded receipt.
     end: dict | None       # Writer's closing observation, independent of any pending intent.
     partial_tail: bool
+    version: int | None
 
 
 def decode_receipt(data, stdout, stderr, pending, last_end):
     keys = {f.name for f in fields(Call)} - {"stdout", "stderr"}
+    daemon_type = type(None) if pending["step"] == "daemon-info" else str
     if (set(data) != keys or any(data[k] != pending[k] for k in ("step", "target", "args"))
-            or not isinstance(data["daemon"], str)
+            or type(data["daemon"]) is not daemon_type
             or not all(type(data[k]) is bool for k in ("stdout_eof", "stderr_eof", "client_started"))
             or not all(type(data[k]) is int for k in ("begin_ms", "end_ms"))
             or not 0 <= data["begin_ms"] <= data["end_ms"] or data["begin_ms"] < last_end
@@ -628,15 +668,18 @@ def recover_batch(directory, batch):
             if end is not None or (kind != "receipt" and (stdout or stderr)):
                 raise ValueError("unexpected-journal-frame")
             if not registered:
-                if entry != registration(batch) or type(entry["version"]) is not int:
+                version = entry.get("version")
+                if (type(version) is not int or version not in (PREBOUND_VERSION, LIFECYCLE_VERSION)
+                        or entry != registration(batch, version=version)):
                     raise ValueError("unbound-journal")
+                transcript.version = version
                 registered = True
             elif kind == "intent":
                 step = entry.get("step")
                 if (not can_continue or pending or step not in STEPS
-                        or STEPS.index(step) <= transcript.last_index or not prerequisites_met(step, transcript.result)):
+                        or STEPS.index(step) <= transcript.last_index or not transcript.prerequisites_met(step)):
                     raise ValueError("unexpected-journal-intent")
-                target = batch.name if step in ("create", "lookup") else transcript.result.cid
+                target = step_target(batch, step, transcript.result.cid)
                 if target is None or entry != request_intent(batch, step, target):
                     raise ValueError("unbound-journal-intent")
                 pending = entry
@@ -664,7 +707,8 @@ def recover_batch(directory, batch):
         if end is not None:
             raise ValueError("data-after-journal-end") from None
         partial_tail = True
-    return RecoveredBatch(registered, tuple(calls), pending, end, partial_tail or not registered)
+    return RecoveredBatch(registered, tuple(calls), pending, end, partial_tail or not registered,
+                          transcript.version if registered else None)
 
 
 if __name__ == "__main__":

@@ -75,10 +75,16 @@ def trace():
 
 
 def review(calls, elapsed_ms=1000):
-    return HOST["review_lifecycle"](BATCH, calls, elapsed_ms=elapsed_ms)
+    return HOST["review_lifecycle"](BATCH, calls, elapsed_ms=elapsed_ms, version=1)
 
 
 class Lifecycle(unittest.TestCase):
+    def test_current_review_requires_a_daemon_receipt_before_create(self):
+        result = HOST["review_lifecycle"](BATCH, trace(), elapsed_ms=1000)
+        self.assertIsNone(result.daemon_id)
+        self.assertIsNone(result.cid)
+        self.assertEqual(result.issues, [("create", "missing-prerequisite")])
+
     def test_separate_receipts(self):
         r = review(trace())
         self.assertEqual(r.issues, [])
@@ -422,8 +428,8 @@ class JournalRecovery(unittest.TestCase):
         self.store = HOST["JOURNAL"]
         self.path = self.root / self.store["NAME"]
 
-    def claim(self):
-        return self.store["claim"](self.root, HOST["registration"](BATCH))
+    def claim(self, *, version=1):
+        return self.store["claim"](self.root, HOST["registration"](BATCH, version=version))
 
     def test_partial_header_body_and_checksum_leave_intent_pending(self):
         intent = HOST["request_intent"](BATCH, "create", BATCH.name)
@@ -454,8 +460,28 @@ class JournalRecovery(unittest.TestCase):
             journal.append(dict(kind="end", elapsed_ms=1000, issues=[]))
         saved = HOST["recover_batch"](self.root, BATCH)
         self.assertEqual(saved.calls, calls)
-        r = review(saved.calls)
+        self.assertEqual(saved.version, 1)
+        r = HOST["review_lifecycle"](BATCH, saved.calls, elapsed_ms=1000, version=saved.version)
+        self.assertIsNone(r.daemon_id)
         self.assertEqual((r.size_final, r.size_rw_delta, r.remove_ack), (None, None, True))
+
+    def test_current_journal_rejects_create_intent_without_daemon_receipt(self):
+        with self.claim(version=2) as journal:
+            journal.begin(HOST["request_intent"](BATCH, "create", BATCH.name))
+        with self.assertRaisesRegex(ValueError, "unexpected-journal-intent"):
+            HOST["recover_batch"](self.root, BATCH)
+
+    def test_current_journal_rejects_create_after_failed_daemon_read(self):
+        intent = HOST["request_intent"](BATCH, "daemon-info", BATCH.daemon)
+        call = HOST["Call"]("daemon-info", None, BATCH.daemon, 0, 10, 0, b"\n",
+                            args=("info", "--format", "{{.ID}}"),
+                            stdout_eof=True, stderr_eof=True, client_started=True)
+        with self.claim(version=2) as journal:
+            journal.begin(intent)
+            journal.append(dict(kind="receipt", call=HOST["receipt_metadata"](call)), call.stdout)
+            journal.begin(HOST["request_intent"](BATCH, "create", BATCH.name))
+        with self.assertRaisesRegex(ValueError, "unexpected-journal-intent"):
+            HOST["recover_batch"](self.root, BATCH)
 
     def test_wrong_batch_or_replaced_file_is_refused(self):
         with self.claim():

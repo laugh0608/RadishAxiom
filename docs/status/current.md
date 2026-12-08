@@ -1,6 +1,6 @@
 # RadishAxiom 当前状态
 
-更新日期：2026-12-05（G0 逐块耗尽验收路径暂停，L5 已在模拟端点验证停止后的可写快照终值与清理预留，下一步核对创建前的 daemon 身份读回）
+更新日期：2026-12-08（L5 已在模拟端点验证创建前的 daemon 身份读回，真实诊断仍待镜像和宿主资格审阅）
 
 用途：供日常协作者读取现状、顺位、停止线和验证入口。整体目标见[开发计划](../development-plan.md)，归属与任务来源见[能力专题地图](../topics.md)；历史流水见[整理前快照](../records/status-before-planning-alignment-2026-11-01.md)与[早期归档](../records/status-through-2026-09-03.md)。
 
@@ -17,7 +17,7 @@
 | 语义与 IR | P1 / P2 内部组件已有本机证据；不等于完整生产阶段或 Evidence v0.2 | [语义与义务来源](../topics.md#semantics-ir) |
 | 验证管线 | 限定 P3、P4-A / B 与紧凑表示已有组件证据，AX-B01 P5 已完成限定本机生产接受。真实 solver、P6 和完整 P0–P9 仍待验收 | [管线与反例来源](../topics.md#verification-pipeline) |
 | Evidence / Checker | v0.1 有受限离线消费。v0.2 已完成合成 AX-B01 的 P1 / P2、S1–S3、P4-A、五类 P4-B、attestation 历史与消费策略、结论聚合和三类结构化中止验收。真实结果的独立验收、M1 和公共读取待完成 | [独立复核来源](../topics.md#independent-checker) |
-| 运行交付 | G0 两批逐块写入都在耗尽前触及期限，当前路径暂停。11 月交付的 L4 静态启动器已离线验收，兼容第七项内存事件的新版仅完成 L1 源码验证。L5 的 Mac 端已在模拟端点验证单批编排、中断恢复、终值计量和清理顺序，镜像与真实宿主仍待验收 | [运行与交付来源](../topics.md#runtime-delivery) · [本轮代码与回执](../records/2026-12-05-closeout.md) |
+| 运行交付 | G0 两批逐块写入都在耗尽前触及期限，当前路径暂停。11 月交付的 L4 静态启动器已离线验收，兼容第七项内存事件的新版仅完成 L1 源码验证。L5 的 Mac 端已在模拟端点验证创建前的 daemon 身份读回、单批编排、中断恢复、终值计量和清理顺序，镜像与真实宿主仍待验收 | [运行与交付来源](../topics.md#runtime-delivery) · [身份读回](../records/linux-channel-l5-runtime-2026-12-05/lifecycle.md#创建前的端点身份读回) |
 | 实验评估 | 三表示、两模型、四任务、72 个 trial bundle 已预注册；execution lock、完整装置、正式模型与收益未验收 | [实验来源](../topics.md#evaluation) |
 
 独立 checker 的产品制品与动态基线沿用历史记录。M1 的旧包已完成源码级核验，独立证明数为 0。合成 AX-B01 v0.2 完整包的五类精确归因已有独立验收。旧 v0.1 与首题以外的一般归因仍待复核。跨仓交接见[开发计划](../development-plan.md#独立-checker-语义验收与跨仓交接)，group 义务版本边界见 [ADR 0009](../adr/0009-axiom-evidence-v0-drift-and-migration.md)。
@@ -31,7 +31,7 @@
 | 顺位 | 必须继续 | 必要阻塞 / 结束条件 |
 | --- | --- | --- |
 | 1 | 合成 AX-B01 独立结果支持已验收 | 五类精确重放、历史 / 信任 / 结论及具名三类中止均已复核。实际 Evidence 仍须按同一摘要逐义务独立核对。 [验收记录](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核) |
-| 2 | 唯一待审候选 `cvc5 1.3.4 / USE_POLY=OFF` 的 C1 固定输入已限定接受 | G0 封盘样盘已只读挂载，随后两批写入均未取得块耗尽回执。存储硬限、冻结、失联终止与 C3 仍受阻。L5 下一项离线工作为创建前读回 daemon 身份。真实诊断另待镜像、宿主及单次执行授权。 [C1 接受](../records/2026-11-22-cvc5-no-poly-c1-acceptance.md) · [G0 停止决定](../records/2026-12-03-ax-b01-g0-block-timing-review.md#停止决定与留存) · [接下来的事项](#接下来的事项) |
+| 2 | 唯一待审候选 `cvc5 1.3.4 / USE_POLY=OFF` 的 C1 固定输入已限定接受 | G0 封盘样盘已只读挂载，随后两批写入均未取得块耗尽回执。存储硬限、冻结、失联终止与 C3 仍受阻。L5 创建前的 daemon 身份读回已完成模拟端点验收。真实诊断另待镜像、修订版启动器、宿主及单次执行授权。 [C1 接受](../records/2026-11-22-cvc5-no-poly-c1-acceptance.md) · [G0 停止决定](../records/2026-12-03-ax-b01-g0-block-timing-review.md#停止决定与留存) · [接下来的事项](#接下来的事项) |
 | 3 | 实际受限校准，再取得 AX-B01 全部结果 | 保持原容量及 128 MiB / 6 s；按 E0、E4–E6 和具体授权取真实结果。九项后端结果与四项结构类义务支持齐备后装配，独立核对精确目标、信任与同一 Evidence 摘要 |
 | 4 | P6–P9 与首个真实纵向闭环 | 提前登记 Node P7 的来源、宿主和硬资源缺口；P4/P5 真结果不足时 P6 继续 closed。correct 全链、两个 wrong、invalid、真实 timeout 与篡改/门控拒绝按原契约验收 |
 
@@ -99,12 +99,11 @@ G0 以证据不足结束，真实接线仍未放行。L1 / L2 的源绑定、报
 
 ### 接下来的事项
 
-#### 下次先核对 L5 创建前的 daemon 身份
+#### L5 创建前的身份读回已完成模拟验收
 
-当前 Mac 编排从测试调用方取得 daemon ID。下一步用固定 Docker CLI 29.8.2 通过同一批次的临时 Unix socket 执行只读的 `docker info` 查询（API 1.56），在创建前将完整 ID 与批次登记值逐字比较。沿用现有批次时钟、双流限额与回执记录。 [编排入口](../../scripts/cvc5-build-support/inspect_linux_host.py) · [模拟端点与现有覆盖](../records/linux-channel-l5-runtime-2026-12-05/lifecycle.md#模拟端点的单批请求编排)
+固定 Docker CLI 29.8.2 在同一批次的临时 Unix socket 上只读查询 daemon ID。匹配的完整 CLI 回执同步后，模拟端点收到本批唯一一次创建。缺失、歧义、截短、不符、超时、CLI 错误和身份回执未完整写入时均观察到零次创建。新版登记可只读恢复完整身份回执，旧版继续按原范围读回。 [模拟端点验收](../records/linux-channel-l5-runtime-2026-12-05/lifecycle.md#创建前的端点身份读回)
 
-- **匹配。** 模拟端点应先收到身份查询，取得唯一、完整且相符的 ID 后，才收到本批唯一的创建请求。用端点请求顺序和 CLI 原始回执共同核对。
-- **缺失、不符或查询失败。** 覆盖空值、歧义、ID 不同、超时及 CLI 错误。保留具体原因与已取得的原始输出，逐例确认端点收到的 `POST /v1.56/containers/create` 请求数为零。
+下一步按既有投入边界裁决真实诊断能否补齐必要输入。先核对镜像发布者授权与签署正文是否有新依据，并估算修订版启动器的 L3 / L4 及宿主资格剩余工作，给出接受、改选或等待决定。镜像、启动器、宿主资格和单次授权齐备后才恢复真实 L5。 [本批投入与结束条件](../development-plan.md#首题收口与运行投入边界)
 
 #### G0 块耗尽验收与后续前置条件
 
@@ -179,7 +178,7 @@ Checker 语义线的目标归因、同域泛化与独立证明链仍待独立验
 ./scripts/check-repo.sh
 ```
 
-日常 PR 的 Rust 命令在标准 Linux amd64 runner 上使用显式工具链。迁移后的 GitHub 首跑、耗时和失败传播待实际验收。
+日常 PR 的 Rust 命令在标准 Linux amd64 runner 上使用显式工具链。PR #8 首跑有三项 Darwin Store 用例在 Linux 失败，`Candidate Quality` 随之失败。`7477af5` 修正平台断言后，四个 job 全部通过，Linux Rust 测试 job 用时 18 分 25 秒。 [失败传播](https://github.com/laugh0608/RadishAxiom/actions/runs/48045162345) · [通过记录](https://github.com/laugh0608/RadishAxiom/actions/runs/48045967594)
 
 ```bash
 cargo +1.97.1-x86_64-unknown-linux-gnu fmt --all --check
