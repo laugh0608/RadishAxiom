@@ -131,7 +131,7 @@ Mac 交付源通过调用方独立核定的 ELF 和验收回执两项摘要进�
 
 #### AX-B01 Evidence v0.2
 
-本仓离线入口按包外 request 和 batch 摘要读回交接包，核对原件、实际缺件和回执。后端接受回执须逐义务核对目标、支持制品和信任引用。15 份固定合成回执均保持原判定。 [合成回执读回](../records/2026-11-07-ax-b01-evidence-m1-preflight.md#合成交接回执读回) · [后端批次回归](../records/2026-11-07-ax-b01-evidence-m1-preflight.md#后端批次与回执范围回归) · [逐义务覆盖](../records/2026-11-07-ax-b01-evidence-m1-preflight.md#后端回执逐义务覆盖复核)
+本仓离线入口按包外 request 和 batch 摘要读回交接包，核对原件、实际缺件和回执。后端接受回执须绑定 Evidence 与 IR 原件，逐义务核对目标、支持制品和信任引用，并按核心义务状态核对程序结论及所列目标。15 份固定合成回执均保持原判定。 [合成回执读回](../records/2026-11-07-ax-b01-evidence-m1-preflight.md#合成交接回执读回) · [后端批次回归](../records/2026-11-07-ax-b01-evidence-m1-preflight.md#后端批次与回执范围回归) · [逐义务覆盖](../records/2026-11-07-ax-b01-evidence-m1-preflight.md#后端回执逐义务覆盖复核) · [原件与结论绑定](../records/2026-11-07-ax-b01-evidence-m1-preflight.md#后端回执的原件与结论绑定)
 
 **资格和实际结果齐备后恢复 M1。** AX-B01 correct 九项后端实际执行须覆盖相应制品、宿主和目标。以实际结果和 trust 装配全部 13 项核心义务，取得绑定新 Evidence 原始与文档域摘要的独立结果。再按 ADR 0009 补 M2 group 与 M3 旧历史的迁移、版本拒绝矩阵，进入公共读取审阅。P6 保持 `closed / p6-not-evaluated`。 [M1 阻断与恢复](../records/2026-11-07-ax-b01-evidence-m1-preflight.md#阻断与恢复顺序) · [ADR 0009](../adr/0009-axiom-evidence-v0-drift-and-migration.md)
 

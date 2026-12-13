@@ -18,18 +18,34 @@ def check_refs(definition, kind):
     return frozenset(ref["ref"] for ref in definition["refs"] if ref["kind"] == kind)
 
 
-def backend_result_coverage(result, document):
-    """Bind the companion's per-target checks to the selected Evidence support.
+def backend_conclusion(core):
+    """Aggregate the reported states, independently of the companion's acceptance status."""
+    for state, conclusion in (("failed", "violated"), ("unknown", "inconclusive")):
+        targets = sorted(target for target, row in core.items() if row["result"]["kind"] == state)
+        if targets:
+            return {"kind": conclusion, "refs": targets}
+    return {"kind": "satisfied", "refs": []}
 
-    This compares references. The independent checker still has to derive the
-    obligation set, replay the rules and decide which execution supports it.
+
+def backend_result_coverage(result, document):
+    """Bind the companion to the selected Evidence, IR, support and conclusion.
+
+    The independent checker still has to derive the obligation set, replay the
+    rules and decide which execution supports each target.
     """
+    # A repeated ID must never hide an earlier result or execution in the maps.
+    for field in ("executions", "obligations"):
+        review.ordered([row["id"] for row in document[field]])
     runs = {row["id"]: row["definition"] for row in document["executions"]}
     core = {row["id"]: row for row in document["obligations"] if row["definition"]["kind"] != "trust-boundary"}
     ir = document["subject"]["ir_artifact"]
     obligation_sets = {ref["artifact"] for run in runs.values() for ref in run["inputs"]
                        if ref["role"] == "obligation-set"}
     review.require(core and len(obligation_sets) == 1, "check-coverage")
+    evidence = result["evidence"]["content_digest"]
+    conclusion = backend_conclusion(core)
+    review.require(document["conclusion"] == conclusion, "check-coverage")
+    conclusion_targets = set(conclusion["refs"])
     reconstructed = set()
     supports = set()
     proofs = set()
@@ -38,6 +54,15 @@ def backend_result_coverage(result, document):
         kind, outcome = check["kind"], check["outcome"]
         targets = check_refs(check, "obligation")
         artifacts = check_refs(check, "artifact")
+        if kind in {"strict-parse", "subject"}:
+            expected = ir if kind == "subject" else evidence
+            review.require(outcome == "passed" and check["codes"] == ["verification-checked"]
+                           and artifacts == {expected}, "check-coverage")
+            continue
+        if kind == "conclusion-recompute":
+            review.require(outcome == "passed" and set(check["codes"]) <= {"result-aggregation", "verification-checked"}
+                           and artifacts == {evidence} and targets == conclusion_targets, "check-coverage")
+            continue
         if kind == "obligation-reconstruction":
             review.require(outcome == "passed" and check["codes"] == ["verification-checked"]
                            and (obligation_sets | {ir}) <= artifacts, "check-coverage")
@@ -64,7 +89,7 @@ def backend_result_coverage(result, document):
             attempts = claim["attempts"]
             review.require(attempts and all(runs[attempt]["obligation"] == target for attempt in attempts),
                            "check-coverage")
-            covered("state-support", "passed", target, [result["evidence"]["content_digest"]])
+            covered("state-support", "passed", target, [evidence])
             continue
         support = claim["support"] if state == "proved" else claim
         run = runs[support["execution"]]

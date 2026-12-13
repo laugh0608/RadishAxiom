@@ -29,15 +29,23 @@ def assert_binding(*arguments, outcome=None, error=None):
         raise AssertionError(f"{arguments}: expected {expected!r}, got {run!r}")
 
 
-def attestation_checks(document):
+def attestation_checks(document, evidence_pin):
     """Synthetic checks for the pinned AX-B01 packet, not a Checker invocation."""
     runs = {row["id"]: row["definition"] for row in document["executions"]}
     core = [row for row in document["obligations"] if row["definition"]["kind"] != "trust-boundary"]
     reconstruction = [{"kind": "obligation", "ref": row["id"]} for row in core]
     reconstruction += [{"kind": "artifact", "ref": item["content_digest"]} for item in document["artifacts"]
                        if item["format"] in {"axiom-ir", "axiom-obligation-set"}]
-    checks = [{"kind": "obligation-reconstruction", "outcome": "passed", "codes": ["verification-checked"],
-               "refs": reconstruction}]
+    checks = [
+        {"kind": "strict-parse", "outcome": "passed", "codes": ["verification-checked"],
+         "refs": [{"kind": "artifact", "ref": evidence_pin}]},
+        {"kind": "subject", "outcome": "passed", "codes": ["verification-checked"],
+         "refs": [{"kind": "artifact", "ref": document["subject"]["ir_artifact"]}]},
+        {"kind": "obligation-reconstruction", "outcome": "passed", "codes": ["verification-checked"],
+         "refs": reconstruction},
+        {"kind": "conclusion-recompute", "outcome": "passed", "codes": ["result-aggregation"],
+         "refs": [{"kind": "artifact", "ref": evidence_pin}]},
+    ]
     for row in core:
         claim = row["result"]
         support = claim.get("support", claim)
@@ -62,7 +70,7 @@ def attestation_checks(document):
 
 
 def write_attestation_result(path, result, definitions):
-    # Recompute every affected identity so mutations reach the support check.
+    # Recompute every affected identity so mutations reach the coverage checks.
     checks = []
     for definition in definitions:
         definition["refs"].sort(key=lambda ref: (ref["kind"], ref["ref"]))
@@ -70,6 +78,43 @@ def write_attestation_result(path, result, definitions):
     checks.sort(key=lambda row: row["id"])
     trusted = [c["id"] for c in checks if c["definition"]["outcome"] == "trusted"]
     path.write_bytes(review.encode({**result, "checks": checks, "result": {"kind": "accepted-with-trust", "refs": trusted}}))
+
+
+def check_rebound_evidence(root, packet, generator, definitions, target):
+    """Even fully rebound input identities cannot justify a different program conclusion."""
+    for case in ("conclusion", "obligations", "executions"):
+        document = copy.deepcopy(packet["document"])
+        if case == "conclusion":
+            document["conclusion"] = {"kind": "inconclusive", "refs": [target]}
+            error = "check-coverage"
+        else:
+            # A dict keyed by ID would silently drop the first, conflicting row.
+            rows = document[case]
+            if case == "obligations":
+                index = next(i for i, row in enumerate(rows) if row["id"] == target)
+                shadow = {**rows[index], "result": {"kind": "unknown", "attempts": []}}
+            else:
+                index = next(i for i, row in enumerate(rows) if row["definition"]["obligation"] == target)
+                shadow = copy.deepcopy(rows[index])
+                shadow["definition"]["result"] = {"kind": "unknown"}
+            rows.insert(index, shadow)
+            error = "noncanonical-order"
+        request, _, _ = review.wrap_packet({**packet, "document": document}, native_backend=True)
+        result = generator["protocol_result"](request, document, "accepted-with-trust")
+        result["remaining_trust"] = [row["id"] for row in document["trust"]]
+        changed = copy.deepcopy(definitions)
+        for check in changed:
+            if check["kind"] in {"strict-parse", "conclusion-recompute"}:
+                check["refs"][0]["ref"] = request["evidence"]
+            if check["kind"] == "conclusion-recompute" and case == "conclusion":
+                check["refs"].append({"kind": "obligation", "ref": target})
+        evidence_path = root / f"{case}-evidence.jcs"
+        request_path = root / f"{case}-request.jcs"
+        result_path = root / f"{case}-result.jcs"
+        evidence_path.write_bytes(review.encode(document))
+        request_path.write_bytes(review.encode(request))
+        write_attestation_result(result_path, result, changed)
+        assert_binding("--result", result_path, "--request", request_path, "--evidence", evidence_path, error=error)
 
 
 def check_backend_packet(packet):
@@ -104,9 +149,9 @@ def check_backend_packet(packet):
         shape = [row["definition"] for row in result["checks"]]
         write_attestation_result(result_path, result, shape)
         assert_binding(*pinned, *batch, error="check-coverage")
-        definitions = [d for d in shape if d["kind"] not in {
-            "obligation-reconstruction", "proof-support", "concrete-check-replay",
-        }] + attestation_checks(document)
+        bindings = attestation_checks(document, expected["evidence_raw"])
+        replaced = {d["kind"] for d in bindings}
+        definitions = [d for d in shape if d["kind"] not in replaced] + bindings
         write_attestation_result(result_path, result, definitions)
         assert_binding(*pinned, *batch, outcome="accepted-with-trust")
         assert_binding(*direct, "--request", bundle / "request.jcs", outcome="accepted-with-trust")
@@ -114,6 +159,40 @@ def check_backend_packet(packet):
         assert_binding(*pinned, *wrong_batch, error="source-binding-mismatch")
         write_attestation_result(result_path, {**result, "scope": "qualified"}, definitions)
         assert_binding(*pinned, *batch, error="unsupported-scope")
+
+        ir = document["subject"]["ir_artifact"]
+        proof = next(d for d in bindings if d["kind"] == "proof-support" and d["outcome"] == "trusted")
+        target = next(ref for ref in proof["refs"] if ref["kind"] == "obligation")
+        trust = next(ref for ref in proof["refs"] if ref["kind"] == "trust")
+        for kind, wrong_pin, negative in (
+            ("strict-parse", ir, "invalid-json"),
+            ("subject", expected["evidence_raw"], "subject-mismatch"),
+            ("conclusion-recompute", ir, "conclusion-mismatch"),
+        ):
+            original = next(d for d in bindings if d["kind"] == kind)
+            swapped = {**original, "refs": [{"kind": "artifact", "ref": wrong_pin}]}
+            for case, mutation in (
+                ("marker", {"refs": [], "codes": ["verification-checked"]}),
+                ("swapped", swapped),
+                ("negative", {"codes": [negative]}),
+                ("trusted", {"outcome": "trusted", "refs": [*original["refs"], trust]}),
+            ):
+                changed = [{**d, **mutation} if d is original else d for d in definitions]
+                path = root / f"{kind}-{case}.jcs"
+                write_attestation_result(path, result, changed)
+                assert_binding("--result", path, "--bundle-root", bundle,
+                               "--request-pin", expected["request_raw"], *batch, error="check-coverage")
+
+            # A correct check cannot hide a second, conflicting report.
+            write_attestation_result(result_path, result, [*definitions, swapped])
+            assert_binding(*direct, "--request", bundle / "request.jcs", error="check-coverage")
+
+        conclusion = next(d for d in bindings if d["kind"] == "conclusion-recompute")
+        for extra in ({**conclusion, "refs": [*conclusion["refs"], target]},
+                      {**conclusion, "codes": ["conclusion-mismatch", "result-aggregation"]}):
+            write_attestation_result(result_path, result, [*definitions, extra])
+            assert_binding(*direct, "--request", bundle / "request.jcs", error="check-coverage")
+        check_rebound_evidence(root, packet, generator, definitions, target["ref"])
 
         for case in ("missing-proof", "missing-all-attestations", "missing-structure", "missing-kernel",
                      "partial-reconstruction", "merged-targets", "target-swap", "artifact-swap",
@@ -202,6 +281,18 @@ class EvidenceExchangeResult(unittest.TestCase):
 
     def fixture(self, name):
         return (review.DEST / "fixtures/protocol-results" / f"{name}.jcs").read_bytes()
+
+    def test_backend_conclusion_selects_all_targets_at_the_highest_priority(self):
+        script = Path(__file__).with_name("check-evidence-exchange-result.py")
+        aggregate = runpy.run_path(str(script))["backend_conclusion"]
+        for states, kind, refs in (
+            ({"a": "checked", "b": "proved"}, "satisfied", []),
+            ({"c": "unknown", "b": "proved", "a": "unknown"}, "inconclusive", ["a", "c"]),
+            ({"d": "failed", "c": "unknown", "b": "failed", "a": "checked"}, "violated", ["b", "d"]),
+        ):
+            with self.subTest(kind=kind):
+                core = {target: {"result": {"kind": state}} for target, state in states.items()}
+                self.assertEqual(aggregate(core), {"kind": kind, "refs": refs})
 
     def test_result_cannot_upgrade_simulation_scope(self):
         for name, evidence in (("accepted", self.evidence), ("incomplete-missing-evidence", None),

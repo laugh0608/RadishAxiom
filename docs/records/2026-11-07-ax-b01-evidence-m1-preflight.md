@@ -101,6 +101,29 @@ cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir ax_b01_result_command_
 
 本轮还复跑 M1 迁移准备与[本机 P5 回执核对](2026-11-07-ax-b01-p5-pairing/verify_receipt.py)。调试版拒绝工具接受测试，临时 Darwin arm64 release 的观察和合成接受两组各七案均通过，重新计算摘要的伪造开门回执被拒绝。未使用生产授权。上述读回只核对已有材料的引用关系，没有运行真实 solver 或重新执行独立 Checker。M1 仍缺九项合格执行和同一份实际 Evidence 的独立结果，P6 保持关闭。
 
+### 后端回执的原件与结论绑定
+
+2026-12-13 在 `20617b5` 上复核[独立结果约定 C4](../evidence/evidence-v0.2-independent-check-review.md#c4--历史信任与独立结果)。逐义务支持齐全时，旧命令仍会接受引用错误制品或目标的结论检查。先在既有 Rust 合成包上增加回归，清空 `strict-parse` 引用后命令仍返回 `accepted-with-trust`，测试以 101 退出。
+
+[本仓读回命令](../../scripts/check-evidence-exchange-result.py)只对合成后端的 `accepted` 和 `accepted-with-trust` 增加以下核对。单件和整包共用同一路径。
+
+- 在按 ID 索引执行和义务前，复用既有排序与唯一性检查，防止后项遮蔽同 ID 的前项。违反时返回 `noncanonical-order`。
+- `strict-parse` 绑定 Evidence 原字节摘要，`subject` 绑定本案 IR 制品。每条 `conclusion-recompute` 同时绑定该 Evidence 与所选义务全集。三类检查均须为 `passed`，不得夹带相反诊断。正确检查不能抵消另一条错绑检查。
+- 从核心义务的报告状态核对程序结论。有 `failed` 时为 `violated`，只列全部失败目标。否则有 `unknown` 时为 `inconclusive`，列全部未决目标。其余已获支持的情形为 `satisfied`，目标列表为空。结论或检查绑定不符返回 `check-coverage`。独立复核仍须从 IR 重建义务、核验支持和重放规则。
+
+[命令回归](../../scripts/test-evidence-exchange-result.py)沿用[前述两个入口](#后端批次与回执范围回归)。另按 12 月 8 日留存索引和各案包外摘要只读复核，15 份回执在两种模式下均保持原判定，分别为 8 份 `accepted-with-trust`、5 份 `incomplete`、2 份 `rejected`。单独对照 `wrong-add` 和 `wrong-drop-zero` 的合成状态，各有 1 项失败和 8 项未决。`violated` 只引用失败的 `contract-guarantee`，两份回执仍为 `incomplete`。
+
+对 8 份接受回执的内存副本重算受影响的身份与引用。下列 121 个反例在修复前均被误收，修复后全部按预期拒绝。
+
+| 读回范围 | 变异 | 数量 |
+| --- | --- | ---: |
+| 单件与整包 | 结论检查缺引用、改指 IR、多列目标、单列或混入矛盾码、附加冲突检查，另对三份未决结论分别漏列或替换目标 | 54 |
+| 单件与整包 | 解析和主体检查各改指另一制品或改报否定诊断 | 32 |
+| 仅单件 | 改写 Evidence 结论并同步重绑请求和回执，使三者一致但与义务状态矛盾 | 19 |
+| 仅单件 | 各插入同 ID 的冲突义务或执行并重新绑定 | 16 |
+
+旧版 27 份和候选版 60 份生成文件逐字匹配。无后端协议向量及 `incomplete`、`rejected` 的读回范围不变。本轮未执行真实 solver 或独立 Checker，未取得实际 M1 结果。
+
 ## 重跑
 
 在主仓根执行以下离线检查。Go 源码核验单独在 checker 仓使用临时 overlay，通过上述两个既有入口读取主仓场景目录，以 `expected-result.jcs` 核对四态、剩余信任与缺失制品。保留了两个负向观察。原摘要路径下替换等长 IR 原字节返回 `digest-mismatch`。用旧 Evidence parser 读取完整合成 v0.2 向量返回 `unsupported-version`。
