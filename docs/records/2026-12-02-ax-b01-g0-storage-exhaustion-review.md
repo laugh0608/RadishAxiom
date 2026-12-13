@@ -70,6 +70,10 @@ Go 1.26.7 的宿主测试覆盖合成文件读取、8,192 bytes 原文往返、�
 
 Go 1.26.7 宿主测试覆盖 `write` / `fsync` 的合成 `ENOSPC`、短写、`EINTR`、其他同步错误、实际分配缺失、步数及期限、权限状态和一份 4 KiB 临时文件的写入读回。`g0blockworker` 与既有三个来宾角色均完成 Linux arm64 交叉编译。本批没有启动工作进程所在来宾，也没有触碰验收样盘。 [工作进程测试](../../scripts/cvc5-build-support/g0-storage/block_work_unix_test.go)
 
+### 工作进程退出码复核
+
+2026-12-13，合成回归确认离线核对脚本曾把 `1` 至 `255` 都当作可继续核对的退出码。保持其他字段有效时，`1`、`3`、`125`、`255` 分别经原始字节和串行帧读回，修复前共复现 8 个误接受子例。现已与来宾记录器和宿主发布检查对齐，只有整数 `2` 可继续核对。仍须独立检查首错、分区计数、访问拒绝和持久读回。计时诊断可以读取被终止的工作进程留下的检查点，不能据此确认耗尽。 [离线回归](../../scripts/cvc5-build-support/g0-storage/test_block_exhaustion.py) · [来宾记录器回归](../../scripts/cvc5-build-support/g0-storage/block_write_evidence_test.go) · [宿主发布回归](../../scripts/cvc5-build-support/g0-storage/host/entry/block_darwin_test.go)
+
 ### 来宾启动与独立发布
 
 `g0blockwrite` 构建角色由来宾 PID 1 运行。编译时须固定 `blockWriteBatch`、`blockWriteInputSHA` 和 `blockWriteWorkerSHA`。写挂载前检查整盘摘要、GPT 和两份 clean ext4 超级块，并核对 `/block-worker` 的摘要与权限。未提供完整绑定时，在写挂载前停止。来宾内操作期限候选为 90 秒，工作进程最长等待 60 秒。实际宿主时限及系统调用阻塞时的独立终止仍需核定。 [写入角色](../../scripts/cvc5-build-support/g0-storage/write_block_linux.go) · [来宾启动入口](../../scripts/cvc5-build-support/g0-storage/init_linux.go)

@@ -123,6 +123,16 @@ class BlockExhaustionTest(unittest.TestCase):
         self.receipt["first_failure"].update(operation="fsync", written=4096)
         self.assertEqual(self.check(), hashlib.sha256(frame(self.receipt)).hexdigest())
 
+    def test_only_observation_exit_can_confirm_exhaustion(self):
+        published = frame(self.receipt)
+        serial = frame(self.readback_frame(published))
+        for readback, framed in ((published, False), (serial, True)):
+            for code in (-1, 1, 3, 125, 255, True, 2.0, "2"):
+                with self.subTest(readback_frame=framed, worker_exit=code):
+                    self.collector["worker_exit"] = code
+                    with self.assertRaisesRegex(ValueError, r"collector\.worker_exit"):
+                        self.check(published, readback, readback_frame=framed)
+
     def test_attribution_uses_first_failure_and_partition_counts(self):
         work = self.receipt["work"]["at_failure"]
         failure = self.receipt["first_failure"]

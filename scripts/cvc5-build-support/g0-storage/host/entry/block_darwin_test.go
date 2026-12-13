@@ -204,6 +204,11 @@ func TestBlockFramesBindPublishedBytesAndSeparateBoot(t *testing.T) {
 	if _, err := writePublication(got, blockBinding{"other", binding.InputSHA}); err == nil {
 		t.Fatal("accepted publication from different batch")
 	}
+	failedWorker := writeFrame
+	failedWorker.Result = blockJSON(t, blockPublication{1, true, true, true, published})
+	if _, err := writePublication(failedWorker, binding); err == nil {
+		t.Fatal("accepted publication after a worker error exit")
+	}
 	noSync := writeFrame
 	noSync.Result = blockJSON(t, blockPublication{2, true, true, false, published})
 	if _, err := writePublication(noSync, binding); err == nil {

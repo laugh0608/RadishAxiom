@@ -66,6 +66,7 @@ func TestBlockWriteReceiptRejectsIncompleteOrMisattributedFailure(t *testing.T) 
 		name   string
 		change func(*blockWriteResult, *blockWorkerReport)
 	}{
+		{"worker error exit", func(out *blockWriteResult, _ *blockWorkerReport) { *out.WorkerExit = 1 }},
 		{"unreaped worker", func(out *blockWriteResult, _ *blockWorkerReport) { out.WorkerReaped = false }},
 		{"missing control", func(out *blockWriteResult, _ *blockWorkerReport) { out.RecordsControlSeen = false }},
 		{"unverified aliases", func(out *blockWriteResult, _ *blockWorkerReport) { out.WriteAliasAbsent = false }},

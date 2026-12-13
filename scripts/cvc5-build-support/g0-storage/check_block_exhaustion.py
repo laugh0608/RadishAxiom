@@ -117,7 +117,8 @@ def check_host(host, expected, receipt, published):
     require(host["write_boot_id"] == receipt["boot_id"], "receipt belongs to a different write boot")
     matching(host["read_boot_id"], BOOT_ID, "collector.read_boot_id")
     require(host["read_boot_id"] not in (ZERO_BOOT_ID, host["write_boot_id"]), "readback needs a separate boot")
-    integer(host["worker_exit"], 1, 255, "collector.worker_exit")
+    # runBlockWorker returns 2 for a complete observation and 1 on error.
+    integer(host["worker_exit"], 2, 2, "collector.worker_exit")
     for key in ("worker_reaped", "write_stopped", "read_stopped", "file_synced", "directory_synced", "read_only"):
         require(host[key] is True, f"missing collector observation: {key}")
     require(host["read_records_uuid"] == RECORDS_UUID, "readback from the wrong partition")
