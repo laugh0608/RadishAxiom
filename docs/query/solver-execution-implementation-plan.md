@@ -32,7 +32,7 @@ cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-solver-diagnostic-host --
 
 | 批次 | 精确交付 | 完成证据 / 停止线 |
 | --- | --- | --- |
-| E0：工具身份与接受闭合 | 先闭合[补证 B1–B3](../records/2026-10-17-cvc5-cli-dependencies.md#剩余缺口与有界接续)；给出精确 ZIP / CLI / 完整库存 / 许可来源 / 接受范围；审阅 cvc5 acceptance schema 与生成器扩展 | 当前阻断。来源观察不得冒充 acceptance；旧接受记录字节保持，新增格式需正负例 |
+| E0：工具身份与接受闭合 | 原发布包须闭合[补证 B1–B3](../records/2026-10-17-cvc5-cli-dependencies.md#剩余缺口与有界接续)，核对精确 ZIP、CLI、完整库存和许可来源。本地构建候选按 [ADR 0031](../adr/0031-local-cvc5-build-provenance-boundary.md)核对实际 ELF、完整组成与来源。分别审阅接受范围、schema 和生成器扩展 | 当前阻断。C1 输入接受与离线声明均不能授予工具资格。旧接受记录保持原字节，新增格式需正反例 |
 | E1：纯执行计划 / 观察格式 | 定义下表类型与闭合本地记录；从同一 SolverRequest 生成执行计划，strict 检查身份、资源、argv、stdin；不启动外部进程 | 纯模拟组件已随 `a0150c6` 提交并验收。已补[流超限事实、P4 响应与重放原件核对](../records/2026-10-17-solver-simulation-validation.md#捕获事实与-p4-交接复核)。真实接受与观察格式仍须 E0 和 E3，不把 Simulation 类型改名复用 |
 | E2：控制端与传输 | 新私有 crate 中分开 identity / observation / controller / transport；参数数组、精确 Docker CLI / context / daemon / image 身份，独立控制诊断流，单次容器状态机 | 内存状态机和模拟传输已验收；E3 bootstrap 封套已实现离线字节编解码；真实 Docker adapter 待实现与资格，不计宿主资格 |
 | E3：Linux bootstrap 与兜底终止设计收口 | 固定 ELF 装载、空环境、FD、权限、syscall 白名单、资源读回和独立终止机制；提交具体 Linux ABI / unsafe 审阅表 | [ADR 0029（Accepted）](../adr/0029-solver-linux-supervision-and-capabilities.md)与[具体设计](solver-linux-supervision-design.md)已形成；D1–D3 已接受并提交为 `e2d36ce`；具体 ABI / W 与 S 过滤器 / 封套 / 监督及 cgroup 纯组件已完成[离线验收](../records/2026-10-17-solver-e3-components-validation.md)，B4 / B5 / B6 未取得实际资格前不执行 |
@@ -82,6 +82,8 @@ Linux ABI 清单须至少覆盖 memfd / seal、固定 FD 的 execveat、FD 清�
 
 补证与清单为 `ff2e4ed`，E1–E2 纯组件与验收已提交为 `a0150c6`。项目所有者随后授权 E3 设计收口，形成 ADR 0029 D1–D3 与具体能力边界；项目所有者随后明确接受三项决定，并授权具体 ABI、内部传输格式、离线纯组件与模拟测试，实际资格仍未取得。E0 缺口、E3 时钟 / cgroup / 装载前提继续作为真实路径硬门禁；本次没有镜像、探针、solver、系统配置或 push 授权。
 
-E3 纯组件与验收已提交为 `c489ec2`。真实 bootstrap / FFI 的 ownership、setup 调用顺序、errno / 部分 I/O、精确构建来源与制品配置已形成[实施方案](solver-bootstrap-ffi-implementation-plan.md)与[独立审阅](solver-bootstrap-ffi-review.md)；[ADR 0030（Accepted）](../adr/0030-solver-bootstrap-ffi-and-build-provenance.md)的 D1–D3 已接受，方案与补证已提交为 `f2ad466`；F1 共享纯规则 / [启动描述](solver-bootstrap-start-v0.1.md)已完成[本机验收](../records/2026-10-17-solver-f1-validation.md)，D3 [构建候选方案](solver-cvc5-build-candidate-plan.md)已形成。F1 离线清单只绑定资源 / W/S 策略 / 当前来源，不是完整 policy bundle 或构建接受；F2 原生实现与 D3 C0 精确输入仍待接续。[E0 后续补证](../records/2026-10-17-cvc5-provenance-followup.md)不代替实际 CLI 来源关联。本批没有实现可调用原生路径；不得把固定数值网页核对替代实际工具链接受。
+E3 纯组件与验收已提交为 `c489ec2`。bootstrap / FFI 的所有权、调用顺序、错误处理及构建来源见[实施方案](solver-bootstrap-ffi-implementation-plan.md)与[独立审阅](solver-bootstrap-ffi-review.md)。[ADR 0030](../adr/0030-solver-bootstrap-ffi-and-build-provenance.md) 的 D1–D3 已接受，方案与补证已提交为 `f2ad466`。F1 共享纯规则与[启动描述](solver-bootstrap-start-v0.1.md)已完成[本机验收](../records/2026-10-17-solver-f1-validation.md)，D3 [构建候选方案](solver-cvc5-build-candidate-plan.md)已形成。F1 离线清单只绑定资源、W/S 策略与当前来源，不能确立完整策略或构建资格。[E0 后续补证](../records/2026-10-17-cvc5-provenance-followup.md)保留原发布 CLI 的来源缺口。
+
+2026-12-13 复核时，[F2 原生监督源码](../records/2026-12-08-closeout.md#代码与文档复核)已有本机脚本后端回归。[无 Poly 候选](solver-cvc5-no-poly-offline.md)已取得 C1 限定输入接受和 C2 离线核对，C3 实际构建仍受 G0 阻塞。[整批交接](#验证计划与单目标启动声明)只覆盖请求与声明。实际身份、宿主资格、校准及目标执行的顺序见[实际验证恢复条件](../status/current.md#实际验证恢复条件)。
 
 在镜像构建、探针或 solver 授权前，必须交付具体制品 / 容器配置、精确命令与目标、预计持续时间与占用、失败保留目录和按精确 ID 清理办法；此时才申请对应外部动作。当前不列可直接复制运行的 docker 命令，避免尚未合格的组合被误当成已验收执行配方。
