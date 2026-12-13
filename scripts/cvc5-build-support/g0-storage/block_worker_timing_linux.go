@@ -4,10 +4,14 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"time"
 )
 
-func observeWorkerBlocks(ctx context.Context, fd blockWorkFD, started time.Time) (blockWorkObservation, error) {
+func observeWorkerBlocks(ctx context.Context, fd blockWorkFD, started time.Time, format string) (blockWorkObservation, error) {
+	if format != blockWorkerFormat {
+		return blockWorkObservation{}, fmt.Errorf("timing worker requires the original 4 KiB schedule")
+	}
 	return observeTimedBlockWork(ctx, fd, started, os.Stderr)
 }

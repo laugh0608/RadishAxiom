@@ -52,6 +52,28 @@ func TestLegacyRegistrationRejectsBlockRoles(t *testing.T) {
 	}
 }
 
+func TestSegmentedBatchCannotRegisterForExecution(t *testing.T) {
+	oldBatch, oldInput, oldWorker, oldPrepare := blockBatch, blockInputSHA, blockWorkerSHA, prepareForBlockBatch
+	oldWrite, oldRead, oldWVM, oldRVM, oldPVM := blockWriteArchive, blockReadArchive, blockWriteVM, blockReadVM, prepareVM
+	t.Cleanup(func() {
+		blockBatch, blockInputSHA, blockWorkerSHA, prepareForBlockBatch = oldBatch, oldInput, oldWorker, oldPrepare
+		blockWriteArchive, blockReadArchive, blockWriteVM, blockReadVM, prepareVM = oldWrite, oldRead, oldWVM, oldRVM, oldPVM
+	})
+	pin := strings.Repeat("a", 64)
+	blockWriteArchive, blockReadArchive, blockWriteVM, blockReadVM, prepareVM = pin, pin, pin, pin, pin
+	blockBatch, blockInputSHA, blockWorkerSHA = blockSegmentedBatch, pin, pin
+	root := filepath.Join(filepath.Dir(base), blockBatch)
+	for _, role := range []string{"block-write", "block-read"} {
+		if err := checkStorageRegistration(role, root); err == nil || !strings.Contains(err.Error(), "offline only") {
+			t.Fatalf("unexpected v2 registration result for %s: %v", role, err)
+		}
+	}
+	prepareForBlockBatch, blockBatch, blockWorkerSHA = blockBatch, "", ""
+	if err := checkStorageRegistration("prepare", root+"-prepare"); err == nil {
+		t.Fatal("accepted segmented preparation")
+	}
+}
+
 func TestBlockTimingRegistrationAllowsOnlyItsWriter(t *testing.T) {
 	oldBatch, oldInput, oldWriteArchive, oldWriteVM := blockBatch, blockInputSHA, blockWriteArchive, blockWriteVM
 	oldReadArchive, oldReadVM := blockReadArchive, blockReadVM
@@ -139,7 +161,7 @@ func blockJSON(t *testing.T, v any) []byte {
 }
 
 func TestBlockFramesBindPublishedBytesAndSeparateBoot(t *testing.T) {
-	binding := blockBinding{"g0-block-example", strings.Repeat("a", 64)}
+	binding := blockBinding{Batch: "g0-block-example", InputSHA: strings.Repeat("a", 64)}
 	const writer = "11111111-1111-4111-8111-111111111111"
 	const reader = "22222222-2222-4222-8222-222222222222"
 	sealed := imageID{1, 2, diskBytes, diskBytes, strings.Repeat("b", 64)}
@@ -201,8 +223,16 @@ func TestBlockFramesBindPublishedBytesAndSeparateBoot(t *testing.T) {
 			t.Fatal("accepted malformed write frame boundary")
 		}
 	}
-	if _, err := writePublication(got, blockBinding{"other", binding.InputSHA}); err == nil {
+	if _, err := writePublication(got, blockBinding{Batch: "other", InputSHA: binding.InputSHA}); err == nil {
 		t.Fatal("accepted publication from different batch")
+	}
+	for _, extra := range []string{`"worker_sha256":null`, `"completed_steps":null`} {
+		mixed := bytes.Replace(bytes.TrimSpace(published), []byte("{"), []byte("{"+extra+","), 1)
+		changed := writeFrame
+		changed.Result = blockJSON(t, blockPublication{2, true, true, true, append(mixed, '\n')})
+		if _, err := writePublication(changed, binding); err == nil {
+			t.Fatalf("v1 accepted v2 field %s", extra)
+		}
 	}
 	failedWorker := writeFrame
 	failedWorker.Result = blockJSON(t, blockPublication{1, true, true, true, published})
@@ -265,7 +295,7 @@ func TestBlockHandoffBindsInputWriteExitAndSeal(t *testing.T) {
 	blockBatch, blockInputSHA = "g0-block-example", strings.Repeat("a", 64)
 	digest := strings.Repeat("b", 64)
 	valid := blockHandoff{
-		blockBinding: blockBinding{blockBatch, blockInputSHA},
+		blockBinding: pinnedBlockBinding(),
 		handoff:      handoff{imageID{1, 2, diskBytes, diskBytes / 2, digest}, imageID{1, 3, diskBytes, diskBytes, digest}},
 		Input:        imageID{1, 2, diskBytes, diskBytes, blockInputSHA},
 		Exit:         exitRecord{PID: 27},
@@ -283,6 +313,7 @@ func TestBlockHandoffBindsInputWriteExitAndSeal(t *testing.T) {
 		{"failed exit", func(h *blockHandoff) { h.Exit.Exit = 1 }},
 		{"failed capture", func(h *blockHandoff) { h.Exit.Error = "limit" }},
 		{"wrong input", func(h *blockHandoff) { h.Input.SHA = digest }},
+		{"substituted worker", func(h *blockHandoff) { h.WorkerSHA = digest }},
 		{"unchanged disk", func(h *blockHandoff) { h.Source.SHA, h.Sealed.SHA = blockInputSHA, blockInputSHA }},
 		{"substituted staging file", func(h *blockHandoff) { h.Input.Inode++ }},
 		{"sparse seal", func(h *blockHandoff) { h.Sealed.Allocated -= 512 }},
@@ -295,5 +326,45 @@ func TestBlockHandoffBindsInputWriteExitAndSeal(t *testing.T) {
 				t.Fatal("accepted invalid write handoff")
 			}
 		})
+	}
+}
+
+func TestSegmentedPublicationPinsWorkerAndSteps(t *testing.T) {
+	raw, err := os.ReadFile("../../testdata/segmented-v2.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected := blockBinding{blockSegmentedBatch, strings.Repeat("a", 64), strings.Repeat("c", 64)}
+	check := func(data []byte, binding blockBinding) error {
+		frame := blockEnvelope{
+			Boot:   "11111111-1111-4111-8111-111111111111",
+			Result: blockJSON(t, blockPublication{2, true, true, true, data}),
+		}
+		_, err := writePublication(frame, binding)
+		return err
+	}
+	if err := check(raw, expected); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ from, to string }{
+		{"exhaustion-v2", "exhaustion-v1"},
+		{`"format":`, `"format":"radishaxiom-private-g0-block-exhaustion-v1","format":`},
+		{`"worker_sha256":`, `"worker_sha256":null,"worker_sha256":`},
+		{blockSegmentedBatch, "g0-block-01"},
+		{expected.WorkerSHA, strings.Repeat("d", 64)},
+		{`"prefix_16k":3072`, `"prefix_16k":3071`},
+		{`"tail_4k":2440`, `"tail_4k":2441`},
+		{`"tail_4k":2440`, `"tail_4k":0,"tail_4k":2440`},
+		{`"offset":60325888`, `"offset":60321792`},
+		{`"requested":4096`, `"requested":16384`},
+	} {
+		changed := bytes.Replace(raw, []byte(tc.from), []byte(tc.to), 1)
+		if bytes.Equal(changed, raw) || check(changed, expected) == nil {
+			t.Fatalf("invalid mutation or accepted changed %q", tc.from)
+		}
+	}
+	expected.WorkerSHA = ""
+	if check(raw, expected) == nil {
+		t.Fatal("accepted missing external worker pin")
 	}
 }

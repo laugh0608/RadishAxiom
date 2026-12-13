@@ -13,7 +13,18 @@ import (
 	"syscall"
 )
 
-const blockWorkBytes = 4096
+const (
+	blockWorkBytes   = 4096
+	blockPrefixBytes = 48 << 20
+	blockPrefixStep  = 16 << 10
+)
+
+// Counts include only complete write/sync/allocation triples. The failing
+// operation, even a full write followed by ENOSPC on sync, never advances them.
+type blockStepCounts struct {
+	Prefix int `json:"prefix_16k"`
+	Tail   int `json:"tail_4k"`
+}
 
 type blockWorkFailure struct {
 	Operation   string `json:"operation"`
@@ -27,6 +38,7 @@ type blockWorkFailure struct {
 type blockWorkObservation struct {
 	CompletedBlocks  int               `json:"completed_blocks"`
 	AllocatedSectors int64             `json:"allocated_sectors"`
+	Steps            *blockStepCounts  `json:"completed_steps,omitempty"`
 	FirstFailure     *blockWorkFailure `json:"first_failure,omitempty"`
 }
 
@@ -53,13 +65,25 @@ func (fd blockWorkFD) allocation() (int64, int64, error) {
 	return st.Size, st.Blocks, err
 }
 
-func observeBlockWork(ctx context.Context, file blockWorkFile, completed func(int) error) (blockWorkObservation, error) {
+func observeBlockWork(ctx context.Context, file blockWorkFile, format string, completed func(int) error) (blockWorkObservation, error) {
 	var observed blockWorkObservation
-	data := bytes.Repeat([]byte{0xa5}, blockWorkBytes)
+	step := blockWorkBytes
+	switch format {
+	case blockWorkerFormat:
+	case segmentedWorkerFormat:
+		observed.Steps = &blockStepCounts{}
+		step = blockPrefixStep
+	default:
+		return observed, fmt.Errorf("unknown block worker format %q", format)
+	}
+	data := bytes.Repeat([]byte{0xa5}, step)
 	limit := int64(partitions[0].sectors) * sectorSize
-	for offset := int64(0); offset < limit; offset += blockWorkBytes {
+	for offset := int64(0); offset < limit; {
 		if err := ctx.Err(); err != nil {
 			return observed, fmt.Errorf("before block at offset %d: %w", offset, err)
+		}
+		if offset == blockPrefixBytes {
+			data = data[:blockWorkBytes]
 		}
 		n, err := file.writeBlock(data, offset)
 		if err != nil || n != len(data) {
@@ -78,10 +102,18 @@ func observeBlockWork(ctx context.Context, file blockWorkFile, completed func(in
 		if err != nil {
 			return observed, fmt.Errorf("inspect allocation at offset %d: %w", offset, err)
 		}
-		if size != offset+blockWorkBytes || sectors < size/sectorSize || sectors < observed.AllocatedSectors {
+		if size != offset+int64(len(data)) || sectors < size/sectorSize || sectors < observed.AllocatedSectors {
 			return observed, fmt.Errorf("inconsistent allocation at offset %d: size %d, sectors %d", offset, size, sectors)
 		}
-		observed.CompletedBlocks++
+		if observed.Steps != nil {
+			if len(data) == blockPrefixStep {
+				observed.Steps.Prefix++
+			} else {
+				observed.Steps.Tail++
+			}
+		}
+		offset = size
+		observed.CompletedBlocks += len(data) / blockWorkBytes
 		observed.AllocatedSectors = sectors
 		if completed != nil {
 			if err := completed(observed.CompletedBlocks); err != nil {

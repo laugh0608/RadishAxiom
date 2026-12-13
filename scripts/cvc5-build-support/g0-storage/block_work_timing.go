@@ -72,5 +72,5 @@ func observeTimedBlockWork(ctx context.Context, file blockWorkFile, started time
 	if err := checkpoint(0); err != nil {
 		return blockWorkObservation{}, err
 	}
-	return observeBlockWork(ctx, &probe, checkpoint)
+	return observeBlockWork(ctx, &probe, blockWorkerFormat, checkpoint)
 }

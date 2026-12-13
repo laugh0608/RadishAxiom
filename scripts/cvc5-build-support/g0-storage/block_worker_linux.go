@@ -122,8 +122,19 @@ func probeBlockWorkerAccess() (int, error) {
 	return int(denied), nil
 }
 
+// Only the segmented build pins its batch. Never read a plan from argv or
+// the environment of the restricted worker.
+var blockWorkerBatch string
+
 func runBlockWorker() int {
 	started := time.Now()
+	format := blockWorkerFormat
+	if blockWorkerBatch != "" {
+		if blockWorkerBatch != segmentedBlockBatch {
+			return 1
+		}
+		format = segmentedWorkerFormat
+	}
 	for _, fd := range []int{int(os.Stdout.Fd()), int(os.Stderr.Fd())} {
 		var st syscall.Stat_t
 		if err := syscall.Fstat(fd, &st); err != nil || st.Mode&syscall.S_IFMT != syscall.S_IFIFO {
@@ -141,10 +152,10 @@ func runBlockWorker() int {
 		return 1
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), blockWorkerDuration)
-	observation, workErr := observeWorkerBlocks(ctx, blockWorkFD(blockWorkerFD), started)
+	observation, workErr := observeWorkerBlocks(ctx, blockWorkFD(blockWorkerFD), started, format)
 	cancel()
 	report := blockWorkerReport{
-		Format: blockWorkerFormat, Device: id.Dev, Inode: id.Ino, Observation: observation,
+		Format: format, Batch: blockWorkerBatch, Device: id.Dev, Inode: id.Ino, Observation: observation,
 		RecordsWriteErrno: recordsErrno, RecordsWriteFDAbsent: true, BlockDeviceDenied: true, RemountDenied: true,
 	}
 	if err := errors.Join(workErr, syscall.Close(blockWorkerFD)); err != nil {

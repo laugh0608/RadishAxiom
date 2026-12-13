@@ -3,9 +3,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"reflect"
 	"strings"
 	"syscall"
@@ -13,46 +15,24 @@ import (
 	"time"
 )
 
-// The candidate can only drive the in-memory fixture. The clock charges a
-// complete synthetic attempt, including a possible failure, before its result
-// can be used. Neither the guest worker nor its v1 format selects this plan.
+// Only charge attempts that finish strictly before the synthetic deadline.
+// The production loop performs every write, sync and allocation check on f.
 func simulateSegmentedWork(f *blockWorkFixture, prefixCost, tailCost time.Duration) (blockWorkObservation, error) {
-	var obs blockWorkObservation
-	var elapsed time.Duration
-	var data [16 << 10]byte
-	limit := int64(partitions[0].sectors) * sectorSize
-	for offset := int64(0); offset < limit; {
-		step, cost := blockWorkBytes, tailCost
-		if offset < 48<<20 {
-			step, cost = len(data), prefixCost
-		}
-		elapsed += cost
-		if elapsed >= blockWorkerDuration {
-			return obs, context.DeadlineExceeded
-		}
-		n, err := f.writeBlock(data[:step], offset)
-		if err != nil || n != step {
-			return recordBlockWorkFailure(obs, blockWorkFailure{
-				Operation: "write", Offset: offset, Requested: step, ReturnValue: n, Written: max(n, 0),
-			}, err)
-		}
-		if err := f.sync(); err != nil {
-			return recordBlockWorkFailure(obs, blockWorkFailure{
-				Operation: "fsync", Offset: offset, Requested: step, ReturnValue: -1, Written: n,
-			}, err)
-		}
-		size, sectors, err := f.allocation()
-		if err != nil {
-			return obs, err
-		}
-		offset += int64(step)
-		if size != offset || sectors < size/sectorSize || sectors < obs.AllocatedSectors {
-			return obs, errors.New("inconsistent synthetic allocation")
-		}
-		obs.CompletedBlocks += step / blockWorkBytes
-		obs.AllocatedSectors = sectors
+	elapsed := prefixCost
+	if elapsed >= blockWorkerDuration {
+		return blockWorkObservation{}, context.DeadlineExceeded
 	}
-	return obs, errors.New("partition bound reached without failure")
+	return observeBlockWork(context.Background(), f, segmentedWorkerFormat, func(blocks int) error {
+		if blocks < 12288 {
+			elapsed += prefixCost
+		} else {
+			elapsed += tailCost
+		}
+		if elapsed >= blockWorkerDuration {
+			return context.DeadlineExceeded
+		}
+		return nil
+	})
 }
 
 func TestSegmentedWorkFirstFailure(t *testing.T) {
@@ -100,18 +80,33 @@ func TestSegmentedWorkFirstFailure(t *testing.T) {
 				t.Fatalf("writes %d, syncs %d, checks %d, bytes %d", len(f.offsets), f.syncCalls, f.allocationCalls, f.written)
 			}
 
-			// Cross-check only the existing terminal conditions. v1 cannot
-			// attest to the preceding request sizes or number of syncs.
+			if obs.Steps == nil || *obs.Steps != (blockStepCounts{min(tc.call-1, 3072), max(tc.call-3073, 0)}) {
+				t.Fatalf("wrong completed steps: %+v", obs.Steps)
+			}
 			out, worker := blockWriteFixture(t)
 			out.Work.Before.AvailableBlocks = uint64(obs.CompletedBlocks)
-			worker.Observation = obs
+			worker.Format, worker.Batch, worker.Observation = segmentedWorkerFormat, segmentedBlockBatch, obs
 			frame, err := json.Marshal(worker)
 			if err != nil {
 				t.Fatal(err)
 			}
 			out.WorkerFrame = append(frame, '\n')
-			_, err = makeBlockWriteReceipt("synthetic", "11111111-1111-4111-8111-111111111111", strings.Repeat("a", 64), out, 17, 21)
-			if (err == nil) != tc.eligible {
+			raw, err := makeBlockWriteReceipt(segmentedBlockBatch, "11111111-1111-4111-8111-111111111111",
+				strings.Repeat("a", 64), strings.Repeat("c", 64), out, 17, 21)
+			if tc.eligible {
+				var row blockWriteReceipt
+				if err != nil || json.Unmarshal(raw, &row) != nil || row.Format != segmentedReceiptFormat ||
+					row.WorkerSHA256 != strings.Repeat("c", 64) || row.Batch != segmentedBlockBatch ||
+					row.Steps == nil || *row.Steps != *obs.Steps || row.Failure != tc.want {
+					t.Fatalf("lost segmented receipt fields: %s (%v)", raw, err)
+				}
+				if tc.call == 5513 {
+					want, err := os.ReadFile("testdata/segmented-v2.json")
+					if err != nil || !bytes.Equal(raw, want) {
+						t.Fatalf("shared fixture differs (%v), generated %s", err, raw)
+					}
+				}
+			} else if err == nil || raw != nil {
 				t.Fatalf("unexpected terminal decision: %v", err)
 			}
 		})
@@ -120,9 +115,13 @@ func TestSegmentedWorkFirstFailure(t *testing.T) {
 
 func TestSegmentedWorkBounds(t *testing.T) {
 	f := blockWorkFixture{}
+	if _, err := observeBlockWork(context.Background(), &f, "unknown", nil); err == nil || len(f.offsets) != 0 {
+		t.Fatal("started an unknown schedule")
+	}
 	obs, err := simulateSegmentedWork(&f, 0, 0)
 	if err == nil || obs.FirstFailure != nil || obs.CompletedBlocks != 16384 || f.written != 64<<20 ||
-		len(f.offsets) != 7168 || f.syncCalls != 7168 || f.allocationCalls != 7168 {
+		len(f.offsets) != 7168 || f.syncCalls != 7168 || f.allocationCalls != 7168 ||
+		obs.Steps == nil || *obs.Steps != (blockStepCounts{3072, 4096}) {
 		t.Fatalf("partition bound: %+v, writes %d, err %v", obs, len(f.offsets), err)
 	}
 	for i, offset := range f.offsets {
@@ -135,18 +134,24 @@ func TestSegmentedWorkBounds(t *testing.T) {
 		f = blockWorkFixture{unallocatedCall: call}
 		obs, err = simulateSegmentedWork(&f, 0, 0)
 		if err == nil || obs.FirstFailure != nil || len(f.offsets) != call || f.syncCalls != call ||
-			f.allocationCalls != call || int64(obs.CompletedBlocks)*4096 != f.offsets[call-1] {
+			f.allocationCalls != call || int64(obs.CompletedBlocks)*4096 != f.offsets[call-1] ||
+			obs.Steps == nil || obs.Steps.Prefix+obs.Steps.Tail != call-1 {
 			t.Fatalf("unallocated step %d: %+v, err %v", call, obs, err)
 		}
 	}
 }
 
-func TestSegmentedWorkV1CannotDistinguishSchedules(t *testing.T) {
+func TestSegmentedWorkDistinguishesV1Collision(t *testing.T) {
 	flat := blockWorkFixture{failedCall: 14729, writeFailure: true, returnValue: -1, err: syscall.ENOSPC}
 	segmented := flat
 	segmented.failedCall = 5513
-	a, errA := observeBlockWork(context.Background(), &flat, nil)
+	a, errA := observeBlockWork(context.Background(), &flat, blockWorkerFormat, nil)
 	b, errB := simulateSegmentedWork(&segmented, 0, 0)
+	if a.Steps != nil || b.Steps == nil || *b.Steps != (blockStepCounts{3072, 2440}) {
+		t.Fatalf("unexpected step counts: v1 %+v, v2 %+v", a.Steps, b.Steps)
+	}
+	// Removing the new counters recreates the ambiguity in the v1 projection.
+	b.Steps = nil
 	if errA != nil || errB != nil || a.FirstFailure == nil || flat.syncCalls != 14728 || segmented.syncCalls != 5512 ||
 		!reflect.DeepEqual(a, b) {
 		t.Fatalf("4 KiB: %+v (%v), segmented: %+v (%v)", a, errA, b, errB)

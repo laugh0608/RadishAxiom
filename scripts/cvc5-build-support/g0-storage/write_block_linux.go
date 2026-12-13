@@ -27,7 +27,6 @@ const blockWorkerPath = "/block-worker"
 var blockWriteBatch, blockWriteInputSHA, blockWriteWorkerSHA string
 
 var blockWriteBatchPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,47}$`)
-var blockWriteDigestPattern = regexp.MustCompile(`^[a-f0-9]{64}$`)
 
 func admitBlockWrite(disk *os.File) error {
 	if !blockWriteBatchPattern.MatchString(blockWriteBatch) || !blockWriteDigestPattern.MatchString(blockWriteInputSHA) ||
@@ -284,7 +283,7 @@ func runBlockWrite(ctx context.Context, boot string) (out blockWriteResult, err 
 	if err := errors.Join(runErr, workErr, err, ctx.Err()); err != nil {
 		return out, err
 	}
-	raw, err := makeBlockWriteReceipt(blockWriteBatch, boot, blockWriteInputSHA, out, st.Dev, st.Ino)
+	raw, err := makeBlockWriteReceipt(blockWriteBatch, boot, blockWriteInputSHA, blockWriteWorkerSHA, out, st.Dev, st.Ino)
 	if err != nil {
 		return out, err
 	}

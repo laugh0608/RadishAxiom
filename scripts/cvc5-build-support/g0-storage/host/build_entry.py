@@ -122,19 +122,41 @@ def build_block_preparation(bundle, output, batch=FIRST_BLOCK_BATCH):
     (output / "build.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
 
 
-def build_block(bundle, output, receipt_sha):
-    check_xcode()
-    inputs = json.loads(build_inputs.pinned((bundle / "build.json").read_bytes(), receipt_sha))
+def block_supervisor_pins(inputs):
     binding = inputs["binding"]
     batch, input_sha = binding["batch"], binding["input_disk_sha256"]
     roles = inputs["roles"]
     timing_review = batch == build_inputs.BLOCK_TIMING_BATCH
-    scope = build_inputs.BLOCK_TIMING_SCOPE if timing_review else build_inputs.BLOCK_GUEST_SCOPE
+    segmented = batch == build_inputs.BLOCK_SEGMENTED_BATCH
+    if segmented:
+        scope, host_scope = build_inputs.BLOCK_SEGMENTED_SCOPE, "offline-unsigned-block-storage-v2-entry"
+    elif timing_review:
+        scope, host_scope = build_inputs.BLOCK_TIMING_SCOPE, "offline-unsigned-block-timing-entry"
+    else:
+        scope, host_scope = build_inputs.BLOCK_GUEST_SCOPE, "offline-unsigned-block-storage-entry"
     role_names = ("block-write",) if timing_review else BLOCK_ROLES
     if (inputs["scope"] != scope or set(roles) != set(role_names)
             or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,47}", batch) or batch in ("storage-01", "storage-02")
             or not re.fullmatch(r"[0-9a-f]{64}", input_sha)):
         raise ValueError("unexpected block guest build binding")
+    pins = {"blockBatch": batch, "blockInputSHA": input_sha}
+    if segmented:
+        worker_sha = binding.get("worker_sha256")
+        member = roles["block-write"]["members"].get("block-worker")
+        if (set(binding) != {"batch", "input_disk_sha256", "worker_sha256"}
+                or not isinstance(worker_sha, str) or not re.fullmatch(r"[0-9a-f]{64}", worker_sha)
+                or not isinstance(member, dict) or member.get("sha256") != worker_sha or member.get("mode") != "0o100555"
+                or "block-worker" in roles["block-read"]["members"]):
+            raise ValueError("invalid segmented block worker binding")
+        pins["blockWorkerSHA"] = worker_sha
+    return pins, role_names, host_scope
+
+
+def build_block(bundle, output, receipt_sha):
+    check_xcode()
+    inputs = json.loads(build_inputs.pinned((bundle / "build.json").read_bytes(), receipt_sha))
+    pins, role_names, host_scope = block_supervisor_pins(inputs)
+    binding, roles = inputs["binding"], inputs["roles"]
     expected = {"Image": {"bytes": 36306944, "sha256": first.IMAGE_SHA}}
     for role in role_names:
         row = roles[role]
@@ -143,8 +165,7 @@ def build_block(bundle, output, receipt_sha):
         expected[f"{role}.cpio.gz"] = row["archive"]
     check_inputs(bundle, expected)
     build_inputs.create_output(output)
-    root = str(Path(BATCH).with_name(batch))
-    pins = {"blockBatch": batch, "blockInputSHA": input_sha}
+    root = str(Path(BATCH).with_name(binding["batch"]))
     artifacts = {}
     with tempfile.TemporaryDirectory(dir=output) as scratch:
         header = Path(scratch) / "storage-block-root.h"
@@ -160,7 +181,6 @@ def build_block(bundle, output, receipt_sha):
         target = output / "storage-once"
         build_supervisor(scratch, target, pins, block_root=header)
         artifacts[target.name] = first.identity(target)
-    host_scope = "offline-unsigned-block-timing-entry" if timing_review else "offline-unsigned-block-storage-entry"
     report = {"scope": host_scope, "batch_root": root, "guest_binding": binding,
               "xcode": "27B52", "go": "1.26.7", "inputs_receipt_sha256": receipt_sha, "supervisor_pins": pins,
               "boot_inputs": expected, "artifacts": artifacts, "sources": source_pins()}

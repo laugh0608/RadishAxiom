@@ -86,7 +86,7 @@ func TestBlockWorkTimingReview(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 			probe := timedBlockWork{fd: blockWorkFD(file.Fd()), fullSync: mode.full, stop: cancel}
 			start := time.Now()
-			observed, runErr := observeBlockWork(ctx, &probe, nil)
+			observed, runErr := observeBlockWork(ctx, &probe, blockWorkerFormat, nil)
 			elapsed := time.Since(start)
 			cancel()
 			if err := file.Close(); err != nil {

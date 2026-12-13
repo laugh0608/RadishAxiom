@@ -14,6 +14,8 @@ from pathlib import Path
 
 
 RECEIPT_FORMAT = "radishaxiom-private-g0-block-exhaustion-v1"
+SEGMENTED_RECEIPT_FORMAT = "radishaxiom-private-g0-block-exhaustion-v2"
+SEGMENTED_BATCH = "g0-block-segmented-01"
 FRAME_LIMIT = 8192
 READBACK_FRAME_LIMIT = 16384
 BLOCK_BYTES = 4096
@@ -108,10 +110,13 @@ def check_failure(failure):
 
 
 def check_host(host, expected, receipt, published):
+    worker_fields = ("worker_sha256",) if expected["batch"] == SEGMENTED_BATCH else ()
     fields(host, "collector", "batch", "input_disk_sha256", "write_boot_id", "read_boot_id",
            "worker_exit", "worker_reaped", "write_stopped", "read_stopped", "file_synced",
            "directory_synced", "read_only", "read_records_uuid", "read_disk_sha256",
-           "receipt_sha256", "sealed_before", "sealed_after")
+           "receipt_sha256", "sealed_before", "sealed_after", *worker_fields)
+    if worker_fields:
+        require(host["worker_sha256"] == expected["worker_sha256"], "collector: wrong worker digest")
     require(host["batch"] == expected["batch"], "collector: wrong batch")
     require(host["input_disk_sha256"] == expected["input_disk_sha256"], "collector: wrong initial disk")
     require(host["write_boot_id"] == receipt["boot_id"], "receipt belongs to a different write boot")
@@ -166,7 +171,12 @@ def decode_readback_frame(raw, host):
 
 def check(expected_raw, host_raw, published, readback, *, readback_frame=False):
     expected = parse(expected_raw, "expected binding")
-    fields(expected, "expected binding", "batch", "input_disk_sha256", "worker_uid", "worker_gid")
+    # Select the contract from the external binding, never from the receipt.
+    segmented = isinstance(expected, dict) and expected.get("batch") == SEGMENTED_BATCH
+    worker_fields = ("worker_sha256",) if segmented else ()
+    fields(expected, "expected binding", "batch", "input_disk_sha256", "worker_uid", "worker_gid", *worker_fields)
+    if segmented:
+        matching(expected["worker_sha256"], r"[0-9a-f]{64}", "expected worker SHA-256")
     matching(expected["batch"], r"[a-z0-9][a-z0-9-]{0,47}", "expected batch")
     matching(expected["input_disk_sha256"], r"[0-9a-f]{64}", "expected initial disk SHA-256")
     for field in ("worker_uid", "worker_gid"):
@@ -177,9 +187,11 @@ def check(expected_raw, host_raw, published, readback, *, readback_frame=False):
     require(published == readback, "published and read-back receipt bytes differ")
     require(published.endswith(b"\n") and published.count(b"\n") == 1, "receipt must be one LF-terminated frame")
     receipt = parse(published, "published receipt")
+    extra = ("worker_sha256", "completed_steps") if segmented else ()
     fields(receipt, "receipt", "format", "batch", "boot_id", "input_disk_sha256",
-           "worker", "work", "records", "first_failure")
-    require(receipt["format"] == RECEIPT_FORMAT, "wrong private receipt format")
+           "worker", "work", "records", "first_failure", *extra)
+    require(receipt["format"] == (SEGMENTED_RECEIPT_FORMAT if segmented else RECEIPT_FORMAT),
+            "wrong private receipt format")
     require(receipt["batch"] == expected["batch"], "receipt: wrong batch")
     require(receipt["input_disk_sha256"] == expected["input_disk_sha256"], "receipt: wrong initial disk")
     matching(receipt["boot_id"], BOOT_ID, "receipt.boot_id")
@@ -198,6 +210,14 @@ def check(expected_raw, host_raw, published, readback, *, readback_frame=False):
             and records["before"]["free_inodes"] >= 1, "insufficient independent records reserve")
     check_worker(receipt["worker"], expected, work["device"])
     check_failure(receipt["first_failure"])
+    if segmented:
+        require(receipt["worker_sha256"] == expected["worker_sha256"], "receipt: wrong worker digest")
+        steps = receipt["completed_steps"]
+        fields(steps, "completed_steps", "prefix_16k", "tail_4k")
+        integer(steps["prefix_16k"], 3072, 3072, "completed_steps.prefix_16k")
+        integer(steps["tail_4k"], 0, 4095, "completed_steps.tail_4k")
+        offset = 16384 * steps["prefix_16k"] + BLOCK_BYTES * steps["tail_4k"]
+        require(receipt["first_failure"]["offset"] == offset, "tail failure offset differs from completed steps")
     return check_host(host, expected, receipt, published)
 
 

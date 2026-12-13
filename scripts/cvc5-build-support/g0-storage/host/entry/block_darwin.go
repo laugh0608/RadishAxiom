@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -21,13 +22,17 @@ import (
 // Bound by the case-specific builder to the reviewed guest inputs and worker bytes.
 var blockBatch, blockInputSHA, blockWriteArchive, blockReadArchive, blockWriteVM, blockReadVM string
 
+// Digest of the Linux /block-worker, distinct from the signed VM launcher.
+var blockWorkerSHA string
+
 const (
-	blockArchiveLimit = 16 << 20
-	blockReceiptLimit = 8 << 10
-	blockWorkerID     = 1000
-	blockWorkUUID     = "a2b93e7a-8c40-5deb-9f88-bfc944091a04"
-	blockRecordsUUID  = "c9d9c92d-5fd1-5179-94f1-560c4f2e5c91"
-	blockTimingBatch  = "g0-block-timing-01"
+	blockArchiveLimit   = 16 << 20
+	blockReceiptLimit   = 8 << 10
+	blockWorkerID       = 1000
+	blockWorkUUID       = "a2b93e7a-8c40-5deb-9f88-bfc944091a04"
+	blockRecordsUUID    = "c9d9c92d-5fd1-5179-94f1-560c4f2e5c91"
+	blockTimingBatch    = "g0-block-timing-01"
+	blockSegmentedBatch = "g0-block-segmented-01"
 )
 
 var (
@@ -39,6 +44,9 @@ var (
 func blockRole(role string) bool { return role == "block-write" || role == "block-read" }
 
 func checkBlockRegistration(role, root string) error {
+	if blockBatch == blockSegmentedBatch || blockWorkerSHA != "" {
+		return fmt.Errorf("segmented block v2 is offline only")
+	}
 	if !blockRole(role) && blockBatch == "" {
 		return nil
 	}
@@ -63,8 +71,13 @@ func checkBlockRegistration(role, root string) error {
 }
 
 type blockBinding struct {
-	Batch    string `json:"batch"`
-	InputSHA string `json:"input_disk_sha256"`
+	Batch     string `json:"batch"`
+	InputSHA  string `json:"input_disk_sha256"`
+	WorkerSHA string `json:"worker_sha256,omitempty"`
+}
+
+func pinnedBlockBinding() blockBinding {
+	return blockBinding{Batch: blockBatch, InputSHA: blockInputSHA, WorkerSHA: blockWorkerSHA}
 }
 
 type blockHandoff struct {
@@ -80,7 +93,7 @@ func (h blockHandoff) validate() error {
 	if err := h.handoff.validate(diskBytes); err != nil {
 		return err
 	}
-	if h.blockBinding != (blockBinding{blockBatch, blockInputSHA}) || h.Input.SHA != blockInputSHA ||
+	if h.blockBinding != pinnedBlockBinding() || h.Input.SHA != blockInputSHA ||
 		h.Input.SHA == h.Sealed.SHA || h.Input.Device != h.Source.Device || h.Input.Inode != h.Source.Inode ||
 		h.Input.Bytes != diskBytes || h.Input.Allocated != diskBytes ||
 		!h.Exit.confirmed() || !validBlockBoot(h.Boot) || !blockSHA.MatchString(h.FrameSHA) {
@@ -167,6 +180,33 @@ type blockPublication struct {
 	Published       []byte `json:"published_base64"`
 }
 
+// Decoding into a Go struct alone merges duplicate keys and treats null as
+// an absent string. Inspect the top-level keys of the already bounded JSON
+// object before comparing its binding to the supervisor's pins.
+func checkBlockReceiptKeys(raw []byte, segmented bool) error {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	if token, err := decoder.Token(); err != nil || token != json.Delim('{') {
+		return fmt.Errorf("expected a block receipt object")
+	}
+	seen := make(map[string]bool)
+	for decoder.More() {
+		token, err := decoder.Token()
+		name, ok := token.(string)
+		if err != nil || !ok || name != strings.ToLower(name) || seen[name] {
+			return fmt.Errorf("invalid or duplicate block receipt field %q", name)
+		}
+		if !segmented && (name == "worker_sha256" || name == "completed_steps") {
+			return fmt.Errorf("v1 receipt contains segmented field %q", name)
+		}
+		seen[name] = true
+		var value json.RawMessage
+		if err := decoder.Decode(&value); err != nil {
+			return fmt.Errorf("read block receipt field %q: %w", name, err)
+		}
+	}
+	return nil
+}
+
 func writePublication(frame blockEnvelope, expected blockBinding) (blockPublication, error) {
 	var out blockPublication
 	if err := json.Unmarshal(frame.Result, &out); err != nil {
@@ -177,15 +217,40 @@ func writePublication(frame blockEnvelope, expected blockBinding) (blockPublicat
 	}
 	var receipt struct {
 		blockBinding
-		Format string `json:"format"`
-		Boot   string `json:"boot_id"`
+		Format  string          `json:"format"`
+		Boot    string          `json:"boot_id"`
+		Steps   json.RawMessage `json:"completed_steps"`
+		Failure struct {
+			Offset    int64 `json:"offset"`
+			Requested int   `json:"requested"`
+		} `json:"first_failure"`
 	}
 	if err := oneLineJSON(out.Published, blockReceiptLimit, &receipt); err != nil {
 		return out, err
 	}
-	if receipt.Format != "radishaxiom-private-g0-block-exhaustion-v1" || receipt.blockBinding != expected ||
-		receipt.Boot != frame.Boot {
+	if err := checkBlockReceiptKeys(out.Published, expected.Batch == blockSegmentedBatch); err != nil {
+		return out, err
+	}
+	if receipt.blockBinding != expected || receipt.Boot != frame.Boot {
 		return out, fmt.Errorf("published receipt belongs to a different write boot or input")
+	}
+	if expected.Batch == blockSegmentedBatch {
+		var steps struct {
+			Prefix int `json:"prefix_16k"`
+			Tail   int `json:"tail_4k"`
+		}
+		if receipt.Format != "radishaxiom-private-g0-block-exhaustion-v2" || !blockSHA.MatchString(expected.WorkerSHA) ||
+			json.Unmarshal(receipt.Steps, &steps) != nil || steps.Prefix != 3072 || steps.Tail < 0 || steps.Tail >= 4096 ||
+			receipt.Failure.Requested != 4096 || receipt.Failure.Offset != (48<<20)+int64(steps.Tail)*4096 {
+			return out, fmt.Errorf("published receipt lacks a bound segmented tail failure")
+		}
+		// The writer emits both fields even when the tail count is zero.
+		canonical, err := json.Marshal(steps)
+		if err != nil || !bytes.Equal(canonical, receipt.Steps) {
+			return out, fmt.Errorf("noncanonical segmented step counts")
+		}
+	} else if receipt.Format != "radishaxiom-private-g0-block-exhaustion-v1" || expected.WorkerSHA != "" || receipt.Steps != nil {
+		return out, fmt.Errorf("unexpected receipt format or segmented fields for v1")
 	}
 	return out, nil
 }
@@ -282,7 +347,7 @@ func writeBlock(ctx context.Context, ticket *os.File) error {
 	if err != nil {
 		return err
 	}
-	expected := blockBinding{blockBatch, blockInputSHA}
+	expected := pinnedBlockBinding()
 	if _, err := writePublication(frame, expected); err != nil {
 		return err
 	}

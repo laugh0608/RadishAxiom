@@ -7,6 +7,6 @@ import (
 	"time"
 )
 
-func observeWorkerBlocks(ctx context.Context, fd blockWorkFD, _ time.Time) (blockWorkObservation, error) {
-	return observeBlockWork(ctx, fd, nil)
+func observeWorkerBlocks(ctx context.Context, fd blockWorkFD, _ time.Time, format string) (blockWorkObservation, error) {
+	return observeBlockWork(ctx, fd, format, nil)
 }

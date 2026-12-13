@@ -74,8 +74,8 @@ func TestBlockWorkPreservesFirstIncompleteOperation(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := tc.fixture
-			got, err := observeBlockWork(context.Background(), &f, nil)
-			want := blockWorkObservation{1, 8, &tc.failure}
+			got, err := observeBlockWork(context.Background(), &f, blockWorkerFormat, nil)
+			want := blockWorkObservation{CompletedBlocks: 1, AllocatedSectors: 8, FirstFailure: &tc.failure}
 			if err != nil || !reflect.DeepEqual(got, want) {
 				t.Fatalf("observation = %+v, first failure = %+v, err = %v", got, got.FirstFailure, err)
 			}
@@ -88,7 +88,7 @@ func TestBlockWorkPreservesFirstIncompleteOperation(t *testing.T) {
 
 func TestBlockWorkRefusesUnallocatedProgress(t *testing.T) {
 	f := blockWorkFixture{unallocatedCall: 1}
-	obs, err := observeBlockWork(context.Background(), &f, nil)
+	obs, err := observeBlockWork(context.Background(), &f, blockWorkerFormat, nil)
 	if err == nil || !strings.Contains(err.Error(), "inconsistent allocation") || obs.FirstFailure != nil || len(f.offsets) != 1 {
 		t.Fatalf("unexpected unallocated progress: %+v, %v", obs, err)
 	}
@@ -96,7 +96,7 @@ func TestBlockWorkRefusesUnallocatedProgress(t *testing.T) {
 
 func TestBlockWorkStopsAtPartitionAndDeadlineBounds(t *testing.T) {
 	f := blockWorkFixture{}
-	obs, err := observeBlockWork(context.Background(), &f, nil)
+	obs, err := observeBlockWork(context.Background(), &f, blockWorkerFormat, nil)
 	if err == nil || !strings.Contains(err.Error(), "write bound reached") || obs.FirstFailure != nil ||
 		obs.CompletedBlocks != 16384 || len(f.offsets) != 16384 || f.offsets[16383] != 64*1024*1024-4096 {
 		t.Fatalf("unexpected partition limit: %+v, %v", obs, err)
@@ -104,7 +104,7 @@ func TestBlockWorkStopsAtPartitionAndDeadlineBounds(t *testing.T) {
 	ctx, cancel := context.WithDeadline(context.Background(), time.Unix(0, 0))
 	defer cancel()
 	f = blockWorkFixture{}
-	obs, err = observeBlockWork(ctx, &f, nil)
+	obs, err = observeBlockWork(ctx, &f, blockWorkerFormat, nil)
 	if !errors.Is(err, context.DeadlineExceeded) || obs != (blockWorkObservation{}) || len(f.offsets) != 0 {
 		t.Fatalf("unexpected expired deadline: %+v, %v", obs, err)
 	}
