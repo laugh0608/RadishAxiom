@@ -207,9 +207,20 @@ fn replay_cause(
     world: &str,
     policy: &Policy,
 ) -> Result<(&'static str, Value)> {
+    use crate::replay::ReplayStage;
     use ReplayResource as R;
     let feature = match error {
-        ReplayError::ResourceLimit { resource, .. } => {
+        // 只有 replay_target 自身的阶段能中止重放。本机逐行解释在观察完成后才收费。
+        ReplayError::ResourceLimit {
+            stage:
+                ReplayStage::Binding
+                | ReplayStage::World
+                | ReplayStage::Input
+                | ReplayStage::Pre
+                | ReplayStage::Evaluation
+                | ReplayStage::Output,
+            resource,
+        } => {
             let name = match resource {
                 R::Comparisons => "comparisons",
                 R::DigitWork => "digit-work",
@@ -540,6 +551,14 @@ mod tests {
         }
         let replay = replay_policy(replay_limits());
         for error in [
+            ReplayError::ResourceLimit {
+                stage: ReplayStage::Diagnosis,
+                resource: ReplayResource::EvaluationSteps,
+            },
+            ReplayError::ResourceLimit {
+                stage: ReplayStage::Reduction,
+                resource: ReplayResource::ValueCells,
+            },
             ReplayError::BindingMismatch,
             ReplayError::Model(SolverError::LiteralClassConflict),
             ReplayError::Internal("synthetic internal failure"),

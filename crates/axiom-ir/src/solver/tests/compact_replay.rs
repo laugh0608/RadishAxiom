@@ -209,6 +209,55 @@ fn replay(
     )
     .unwrap()
 }
+// 保留原模型绑定。删行后的 world 只能以直接输入重建。
+fn check_model_reduction(input: ReplayInput<'_>, observed: &TargetReplayObservation) {
+    let limits = ReductionLimits {
+        replay: replay_limits(),
+        max_attempts: 3,
+        max_candidate_bytes: 32_000,
+    };
+    let profile = ReplayProfile::MapFilterV0_1;
+    let r = reduce_witness(profile, input, limits).unwrap();
+    assert!(matches!(
+        r.original_input.world,
+        ReplayWorldInput::ModelCandidate { .. }
+    ));
+    assert_eq!(
+        r.original.observation.canonical_bytes(),
+        observed.canonical_bytes()
+    );
+    let reduced = r.reduced.unwrap();
+    assert_eq!(reduced.removed_rows, 2);
+    assert_eq!(reduced.replay.diagnosis, r.original.diagnosis);
+    check_target_replay(
+        reduced.replay.observation.canonical_bytes(),
+        profile,
+        ReplayInput {
+            world: ReplayWorldInput::Provided(&reduced.world),
+            ..input
+        },
+        limits.replay,
+    )
+    .unwrap();
+    let other = input
+        .obligations
+        .obligations()
+        .iter()
+        .find(|o| o.kind() == ObligationKind::Totality)
+        .unwrap();
+    assert!(matches!(
+        reduce_witness(
+            profile,
+            ReplayInput {
+                obligation_id: other.id(),
+                ..input
+            },
+            limits
+        ),
+        Err(ReductionError::Original(ReplayError::BindingMismatch))
+    ));
+}
+
 #[test]
 fn compact_candidates_preserve_full_capacity_pre_and_wrong_replay_distinctions() {
     let stamp = std::time::SystemTime::now()
@@ -318,16 +367,12 @@ fn compact_candidates_preserve_full_capacity_pre_and_wrong_replay_distinctions()
                 parse_solver_response(req, super::response(req, stdout.as_bytes())).unwrap();
             let model = response.sat_model().unwrap();
             let candidate = decode_model_world(req, model).unwrap();
-            let observed = replay(
-                d,
-                s,
-                id,
-                ReplayWorldInput::ModelCandidate {
-                    request: req,
-                    model,
-                    candidate: &candidate,
-                },
-            );
+            let source = ReplayWorldInput::ModelCandidate {
+                request: req,
+                model,
+                candidate: &candidate,
+            };
+            let observed = replay(d, s, id, source);
             let direct = replay(
                 d,
                 s,
@@ -359,6 +404,18 @@ fn compact_candidates_preserve_full_capacity_pre_and_wrong_replay_distinctions()
                     ReplayOutcome::TargetNotViolated
                 };
                 assert_eq!(observed.outcome(), expected, "{name} {id}");
+                if violation {
+                    check_model_reduction(
+                        ReplayInput {
+                            document: d,
+                            obligations: s,
+                            obligation_id: id,
+                            generator: &generator(),
+                            world: source,
+                        },
+                        &observed,
+                    );
+                }
             }
             if name == "ax-b01-full" {
                 // AX-B01 规范字段叶序 discount_cents, order_id, state, subtotal_cents。

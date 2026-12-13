@@ -1,13 +1,15 @@
 //! ADR 0026 的有限具体目标重放；不调用 SMT、进程或 Evidence gate。
 mod arithmetic;
 mod budget;
+mod diagnosis;
 mod engine;
 mod flat;
 mod input;
 mod observe;
+mod reduction;
 mod target;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use crate::{
     document::CanonicalDocument,
@@ -18,7 +20,11 @@ use crate::{
     version::IrVersion,
 };
 use budget::Budget;
+pub use diagnosis::{DiagnosedReplay, RowDiagnosis, RowIssue, RowViolation};
 use flat::Json;
+pub use reduction::{
+    ReducedWitness, ReductionError, ReductionLimits, WitnessReduction, reduce_witness,
+};
 use std::fmt;
 
 pub const REPLAY_PROFILE: &str = "axiom-p4-map-filter-replay-v0.1";
@@ -79,6 +85,10 @@ pub enum ReplayStage {
     Pre,
     Evaluation,
     Output,
+    /// 仅用于可选的本机诊断，不写入 P4-B 观察。
+    Diagnosis,
+    /// 仅用于本机缩减的输入准备，不属于原目标重放。
+    Reduction,
 }
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ReplayUsage {
@@ -134,6 +144,7 @@ impl fmt::Display for ReplayError {
 impl std::error::Error for ReplayError {}
 type Result<T> = std::result::Result<T, ReplayError>;
 
+#[derive(Clone, Copy)]
 pub enum ReplayWorldInput<'a> {
     Provided(&'a [u8]),
     ModelCandidate {
@@ -142,6 +153,7 @@ pub enum ReplayWorldInput<'a> {
         candidate: &'a ModelWorldCandidate,
     },
 }
+#[derive(Clone, Copy)]
 pub struct ReplayInput<'a> {
     pub document: &'a CanonicalDocument,
     pub obligations: &'a ObligationSet,
@@ -186,6 +198,25 @@ pub fn replay_target(
     input: ReplayInput<'_>,
     limits: ReplayLimits,
 ) -> Result<TargetReplayObservation> {
+    Ok(run(profile, input, limits, false)?.observation)
+}
+
+/// 重放同一精确目标，并为支持的契约违例提供本机逐行解释。
+/// 原观察与诊断共用显式预算。任何阶段超限均不返回部分结果。
+pub fn diagnose_target(
+    profile: ReplayProfile,
+    input: ReplayInput<'_>,
+    limits: ReplayLimits,
+) -> Result<DiagnosedReplay> {
+    run(profile, input, limits, true)
+}
+
+fn run(
+    profile: ReplayProfile,
+    input: ReplayInput<'_>,
+    limits: ReplayLimits,
+    diagnose: bool,
+) -> Result<DiagnosedReplay> {
     match profile {
         ReplayProfile::MapFilterV0_1 => {}
     }
@@ -231,13 +262,7 @@ pub fn replay_target(
             candidate,
         } => {
             let binding = request.query().binding();
-            if binding.ir_artifact() != ir_raw
-                || binding.ir_document_digest() != input.document.document_id()
-                || binding.obligation_set_artifact() != input.obligations.artifact_digest()
-                || binding.obligation() != input.obligation_id
-                || binding.semantics_digest()
-                    != format!("sha256:{}", input.document.version().semantics_sha256())
-            {
+            if !binding.matches_target(input.document, input.obligations, input.obligation_id) {
                 return Err(ReplayError::BindingMismatch);
             }
             check_model_world(candidate.canonical_bytes(), request, model)
@@ -261,6 +286,9 @@ pub fn replay_target(
     let (world_json, root) = Json::parse(world, &mut b)?;
     b.stage = ReplayStage::Input;
     let mut engine = engine::Engine::new(input.document, &ir, &definition, target.kind(), &mut b)?;
+    if diagnose && target.kind() == ObligationKind::ContractGuarantee {
+        engine.trace = Some(diagnosis::RowTrace::default());
+    }
     let (result, outcome) = engine.run(&world_json, root, &mut b)?;
     drop(world_json);
     let mut out = Json::new();
@@ -284,7 +312,7 @@ pub fn replay_target(
         ],
         &mut b,
     )?;
-    observe::finish(
+    let observation = observe::finish(
         out,
         result_id,
         outcome,
@@ -292,7 +320,18 @@ pub fn replay_target(
         source,
         &raw_digest(world),
         &mut b,
-    )
+    )?;
+    // finish 已固定规范观察及其 usage。额外的本机解释只可使用剩余预算。
+    let diagnosis = if diagnose {
+        engine.diagnose(&result, input.obligation_id, &mut b)?
+    } else {
+        RowDiagnosis::NotApplicable
+    };
+    Ok(DiagnosedReplay {
+        observation,
+        diagnosis,
+        usage: b.usage,
+    })
 }
 pub fn check_target_replay(
     bytes: &[u8],
