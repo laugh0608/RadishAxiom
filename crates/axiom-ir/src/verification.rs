@@ -1,4 +1,11 @@
-//! 从规范 IR 准备整份验证计划。只生成内部材料，不执行工具、不产生判定或 Evidence。
+//! 从规范 IR 准备整份验证计划或本机预览。不执行外部工具，不产生 Evidence。
+mod preview;
+#[cfg(test)]
+mod tests;
+pub use preview::{
+    PendingTarget, PreviewError, PreviewLimits, PreviewStep, VerificationPreview,
+    preview_verification,
+};
 
 use crate::{
     document::{CanonicalDocument, DocumentError, check_canonical_document},
@@ -98,12 +105,13 @@ impl std::error::Error for PlanError {
     }
 }
 
-pub enum VerificationStep {
+/// Solve 标识需要后端的目标。计划提供请求，预览提供具体观察和仍缺的结果。
+pub enum VerificationStep<B = Box<SolverRequest>> {
     /// 结构材料就是本计划严格重建的文档，不重复存储。
     IrStructure,
     EmptyEffects(EffectDerivation),
     FieldOrigin(OriginDerivation),
-    Solve(Box<SolverRequest>),
+    Solve(B),
 }
 
 /// 步骤与不可变的 P2 全集逐项对应，不接收外部目标清单或部分成功缓存。
@@ -194,97 +202,62 @@ pub fn plan_compact_verification(
     limits: VerificationLimits,
 ) -> Result<VerificationPlan, PlanError> {
     let mut remaining = limits.max_total_artifact_bytes;
-    charge(&mut remaining, ir, None)?;
-    let document =
-        check_canonical_document(ir, limits.obligations.ir_json).map_err(PlanError::Ir)?;
-    let obligations = generate_obligations(
-        &document,
-        ObligationProfile::VerificationV0_2,
-        limits.obligations,
-    )
-    .map_err(PlanError::Obligations)?;
-    charge(&mut remaining, obligations.canonical_bytes(), None)?;
-
+    let (document, obligations) = read_targets(ir, limits.obligations, &mut remaining)?;
     let mut steps = Vec::with_capacity(obligations.obligations().len());
     for target in obligations.obligations() {
         let id = target.id();
-        let step = match target.kind() {
-            ObligationKind::IrStructure => VerificationStep::IrStructure,
-            ObligationKind::EffectEmpty => {
-                let record = derive_empty_effects(
-                    EffectProfile::CoreV0_1,
-                    &document,
-                    &obligations,
-                    id,
-                    generator,
-                    limits.effects,
-                )
-                .map_err(|source| PlanError::Effect {
-                    obligation: id.to_owned(),
-                    source,
-                })?;
-                charge(&mut remaining, record.canonical_bytes(), Some(id))?;
-                VerificationStep::EmptyEffects(record)
-            }
-            ObligationKind::FieldOrigin => {
-                let record = derive_field_origin(
-                    OriginProfile::CoreFieldOriginV0_1,
-                    &document,
-                    &obligations,
-                    id,
-                    generator,
-                    limits.origins,
-                )
-                .map_err(|source| PlanError::Origin {
-                    obligation: id.to_owned(),
-                    source,
-                })?;
-                charge(&mut remaining, record.canonical_bytes(), Some(id))?;
-                VerificationStep::FieldOrigin(record)
-            }
+        let step = if let Some(step) = structural_step(
+            &document,
+            &obligations,
+            target,
+            generator,
+            limits.effects,
+            limits.origins,
+            &mut remaining,
+        )? {
+            step
+        } else {
             // 支持集合只由选定的查询 profile 决定，保留其 UnsupportedKind 等错误。
-            _ => {
-                let query_profile = QueryProfile::MapFilterV0_5;
-                let query = encode_query(
+            let query_profile = QueryProfile::MapFilterV0_5;
+            let query = encode_query(
+                query_profile,
+                &document,
+                &obligations,
+                id,
+                generator,
+                limits.solver.query.with_compact(limits.compact),
+            )
+            .map_err(|source| PlanError::Query {
+                obligation: id.to_owned(),
+                source,
+            })?;
+            charge(&mut remaining, query.bytes(), Some(id))?;
+            let request = plan_solver_request(
+                SolverProfile::Cvc5Query0_3ModelV0_1,
+                SolverRequestInput {
+                    document: &document,
+                    obligations: &obligations,
+                    obligation_id: id,
                     query_profile,
-                    &document,
-                    &obligations,
-                    id,
+                    query: &query,
                     generator,
-                    limits.solver.query.with_compact(limits.compact),
-                )
-                .map_err(|source| PlanError::Query {
-                    obligation: id.to_owned(),
-                    source,
-                })?;
-                charge(&mut remaining, query.bytes(), Some(id))?;
-                let request = plan_solver_request(
-                    SolverProfile::Cvc5Query0_3ModelV0_1,
-                    SolverRequestInput {
-                        document: &document,
-                        obligations: &obligations,
-                        obligation_id: id,
-                        query_profile,
-                        query: &query,
-                        generator,
-                        tool,
-                    },
-                    limits.solver.with_compact(limits.compact),
-                )
-                .map_err(|source| PlanError::Request {
-                    obligation: id.to_owned(),
-                    source,
-                })?;
-                // P4-A 已严格重建查询，stdin 即上面已计入的同一份字节。
-                for bytes in [
-                    request.canonical_bytes(),
-                    request.symbol_bytes(),
-                    request.layout_bytes(),
-                ] {
-                    charge(&mut remaining, bytes, Some(id))?;
-                }
-                VerificationStep::Solve(Box::new(request))
+                    tool,
+                },
+                limits.solver.with_compact(limits.compact),
+            )
+            .map_err(|source| PlanError::Request {
+                obligation: id.to_owned(),
+                source,
+            })?;
+            // P4-A 已严格重建查询，stdin 即上面已计入的同一份字节。
+            for bytes in [
+                request.canonical_bytes(),
+                request.symbol_bytes(),
+                request.layout_bytes(),
+            ] {
+                charge(&mut remaining, bytes, Some(id))?;
             }
+            VerificationStep::Solve(Box::new(request))
         };
         steps.push(step);
     }
@@ -294,6 +267,70 @@ pub fn plan_compact_verification(
         steps,
         total_artifact_bytes: limits.max_total_artifact_bytes - remaining,
     })
+}
+
+fn read_targets(
+    ir: &[u8],
+    limits: ObligationLimits,
+    remaining: &mut usize,
+) -> Result<(CanonicalDocument, ObligationSet), PlanError> {
+    charge(remaining, ir, None)?;
+    let document = check_canonical_document(ir, limits.ir_json).map_err(PlanError::Ir)?;
+    let obligations = generate_obligations(&document, ObligationProfile::VerificationV0_2, limits)
+        .map_err(PlanError::Obligations)?;
+    charge(remaining, obligations.canonical_bytes(), None)?;
+
+    Ok((document, obligations))
+}
+
+// 计划和预览采用完全相同的结构分类、推导与计费。其他义务交给各自的后端或重放入口。
+fn structural_step<B>(
+    document: &CanonicalDocument,
+    obligations: &ObligationSet,
+    target: &Obligation,
+    generator: &GeneratorIdentity,
+    effects: EffectLimits,
+    origins: OriginLimits,
+    remaining: &mut usize,
+) -> Result<Option<VerificationStep<B>>, PlanError> {
+    let id = target.id();
+    let step = match target.kind() {
+        ObligationKind::IrStructure => VerificationStep::IrStructure,
+        ObligationKind::EffectEmpty => {
+            let record = derive_empty_effects(
+                EffectProfile::CoreV0_1,
+                document,
+                obligations,
+                id,
+                generator,
+                effects,
+            )
+            .map_err(|source| PlanError::Effect {
+                obligation: id.to_owned(),
+                source,
+            })?;
+            charge(remaining, record.canonical_bytes(), Some(id))?;
+            VerificationStep::EmptyEffects(record)
+        }
+        ObligationKind::FieldOrigin => {
+            let record = derive_field_origin(
+                OriginProfile::CoreFieldOriginV0_1,
+                document,
+                obligations,
+                id,
+                generator,
+                origins,
+            )
+            .map_err(|source| PlanError::Origin {
+                obligation: id.to_owned(),
+                source,
+            })?;
+            charge(remaining, record.canonical_bytes(), Some(id))?;
+            VerificationStep::FieldOrigin(record)
+        }
+        _ => return Ok(None),
+    };
+    Ok(Some(step))
 }
 
 fn charge(remaining: &mut usize, bytes: &[u8], obligation: Option<&str>) -> Result<(), PlanError> {

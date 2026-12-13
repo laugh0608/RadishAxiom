@@ -16,7 +16,7 @@ const SMALL: &[u8] =
 const MAP: &[u8] =
     include_bytes!("../../../../../contracts/map-filter-query-v0.1/inputs/identity.jcs");
 
-pub(super) fn plan_limits() -> VerificationLimits {
+pub(crate) fn plan_limits() -> VerificationLimits {
     let solver = limits();
     let ir_json = solver.query.ir_json;
     let effects = EffectLimits {
@@ -43,7 +43,7 @@ pub(super) fn plan_limits() -> VerificationLimits {
     }
 }
 
-pub(super) fn prepare(ir: &[u8]) -> VerificationPlan {
+pub(crate) fn prepare(ir: &[u8]) -> VerificationPlan {
     plan_compact_verification(ir, &generator(), &tool(), plan_limits()).unwrap()
 }
 

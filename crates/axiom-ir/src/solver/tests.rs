@@ -14,7 +14,7 @@ mod compact_replay;
 mod independent;
 mod legacy;
 mod resources;
-mod verification;
+pub(crate) mod verification;
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
