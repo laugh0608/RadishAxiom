@@ -130,6 +130,34 @@ fn sealed_source_rejects_semantic_rebinding_after_all_outer_identities_are_recom
 }
 
 #[test]
+fn an_unstarted_solve_cannot_report_later_process_memory_exhaustion() {
+    for contract in [BackendContract::Legacy, BackendContract::StructuredV02] {
+        let mut bundle = Bundle::with_contract(MINIMAL, contract);
+        bundle.add_all(Run::ToolUnavailable);
+        bundle.finish();
+        bundle.verify().unwrap();
+        // Keep the original primary cause, terminal, and all three absent streams.
+        mutate_artifact(&mut bundle, "axiom-evidence-capture-observation", |value| {
+            array_mut(field_mut(value, "failures")).push(value_object([
+                ("at_ms", value_string("1")),
+                ("code", value_string("memory")),
+            ]));
+        });
+        let error = bundle.verify().err();
+        assert!(
+            matches!(
+                error,
+                Some(ReviewError::Invalid {
+                    at: "backend source",
+                    reason: "unstarted attempt"
+                })
+            ),
+            "expected unstarted attempt rejection, got {error:?}"
+        );
+    }
+}
+
+#[test]
 fn attestation_dependencies_cannot_be_moved_to_another_valid_scope() {
     for category in ["production-generator", "proof-backend", "host-runtime"] {
         let mut bundle = Bundle::new(MINIMAL);

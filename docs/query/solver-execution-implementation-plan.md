@@ -19,7 +19,7 @@
 | 批次 | 精确交付 | 完成证据 / 停止线 |
 | --- | --- | --- |
 | E0：工具身份与接受闭合 | 先闭合[补证 B1–B3](../records/2026-10-17-cvc5-cli-dependencies.md#剩余缺口与有界接续)；给出精确 ZIP / CLI / 完整库存 / 许可来源 / 接受范围；审阅 cvc5 acceptance schema 与生成器扩展 | 当前阻断。来源观察不得冒充 acceptance；旧接受记录字节保持，新增格式需正负例 |
-| E1：纯执行计划 / 观察格式 | 定义下表类型与闭合本地记录；从同一 SolverRequest 生成执行计划，strict 检查身份、资源、argv、stdin；不启动外部进程 | 纯模拟组件已随 `a0150c6` 提交并验收；真实接受 / 观察格式仍须 E0 与 E3，不把 Simulation 类型改名复用 |
+| E1：纯执行计划 / 观察格式 | 定义下表类型与闭合本地记录；从同一 SolverRequest 生成执行计划，strict 检查身份、资源、argv、stdin；不启动外部进程 | 纯模拟组件已随 `a0150c6` 提交并验收。已补[流超限事实、P4 响应与重放原件核对](../records/2026-10-17-solver-simulation-validation.md#捕获事实与-p4-交接复核)。真实接受与观察格式仍须 E0 和 E3，不把 Simulation 类型改名复用 |
 | E2：控制端与传输 | 新私有 crate 中分开 identity / observation / controller / transport；参数数组、精确 Docker CLI / context / daemon / image 身份，独立控制诊断流，单次容器状态机 | 内存状态机和模拟传输已验收；E3 bootstrap 封套已实现离线字节编解码；真实 Docker adapter 待实现与资格，不计宿主资格 |
 | E3：Linux bootstrap 与兜底终止设计收口 | 固定 ELF 装载、空环境、FD、权限、syscall 白名单、资源读回和独立终止机制；提交具体 Linux ABI / unsafe 审阅表 | [ADR 0029（Accepted）](../adr/0029-solver-linux-supervision-and-capabilities.md)与[具体设计](solver-linux-supervision-design.md)已形成；D1–D3 已接受并提交为 `e2d36ce`；具体 ABI / W 与 S 过滤器 / 封套 / 监督及 cgroup 纯组件已完成[离线验收](../records/2026-10-17-solver-e3-components-validation.md)，B4 / B5 / B6 未取得实际资格前不执行 |
 | E4：精确构建与宿主资格 | 先列 Linux arm64 Rust 工具 / 依赖接受与构建 recipe，再生成最小镜像；随后运行自有负向探针矩阵 | 构建、镜像写入与容器探针均须另行精确授权；当前禁止。任何宿主配置缺口报告，不修改系统或启用 privileged |
