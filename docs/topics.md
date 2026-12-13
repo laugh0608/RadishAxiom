@@ -32,6 +32,7 @@
 | [map / filter 查询 v0.5](query/map-filter-query-v0.5.md)及原四版 | P3-A–D；[紧凑表示绑定 ADR 0027](adr/0027-compact-query-and-p4-binding.md)、原独立材料与版本配对 | 语义与义务、P4 |
 | [空效果结构推导](query/core-empty-effects-v0.1.md)、[字段来源](query/core-field-origin-v0.1.md) | P3-E / F；原规则、独立材料及有限观察范围 | 语义与标签 |
 | [P4-A v0.2](query/p4-request-response-model-v0.2.md)、[P4-B 重放](query/p4-concrete-target-replay-v0.1.md) | 原模型解析 / 具体重放矩阵；[P4-B 本机证据](records/2026-10-13-p4b-validation.md) | solver 执行、独立 Checker |
+| [具体输入的反例分析](semantics/keyed-finite-table-semantics-v0.2.md#反例要求) | [AX-B01 本地诊断与验证预览](development-plan.md#ax-b01-本地诊断与验证预览)涵盖逐行定位、见证缩减、义务预览和结果解释 | P2、P4-B、Evidence 与证明覆盖 |
 | [P5 夹具与宿主封套](adr/0033-p5-host-data-ir-v02-pairing.md)、[同案回执 v0.2](../contracts/pipeline-artifacts-v0.2/README.md) | [受保护的 Darwin 本机接受](records/2026-11-07-ax-b01-p5-darwin-release-review.md#本机生产接受)；P6 按完整管线门控 | 输入、后续宿主执行 |
 | [窄入口执行清单](query/solver-execution-implementation-plan.md) | E0–E6 的逻辑入口与退出；E3 所需宿主 / 原生实现由运行交付提供，E5 的原容量校准保持原范围 | 运行交付 |
 
