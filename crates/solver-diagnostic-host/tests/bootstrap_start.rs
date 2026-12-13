@@ -1,4 +1,6 @@
 mod common;
+#[path = "bootstrap_start/verification.rs"]
+mod verification;
 use common::*;
 use radishaxiom_ir::{
     query::QueryProfile,

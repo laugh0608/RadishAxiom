@@ -14,6 +14,20 @@
 - `checker-runtime/src/spawn.rs` 是 checker 的指定态 plan / policy 路径，不能借它的资格或资源口径启动 cvc5；不修改 checker 激活、Darwin store 或公共 runtime policy。
 - 现有 `axiom-ir` 全 crate `forbid(unsafe_code)` 且不含 OS spawn。私有 `crates/solver-diagnostic-host` 承载本次纯内存模拟控制，只有现有工作区 path 依赖；不在其中重写 IR、query、模型或通用调度框架，也没有实际副作用入口。
 
+### 验证计划与单目标启动声明
+
+2026-12-13 已接通 [`StartupDeclarationPlan::from_verification_batch`](../../crates/solver-diagnostic-host/src/bootstrap_start.rs)。原有 [`from_request_bytes`](solver-bootstrap-start-v0.1.md#宿主-strict-规划入口) 只检查一次声明。单独核对整批请求正文再调用它时，其他目标实际交付的查询即使损坏也不会被发现。新入口按以下顺序交接。
+
+1. 调用方用规范 IR、指定的生成器和工具身份、显式预算生成[本地验证计划](../../crates/axiom-ir/README.md#本地验证计划)。按计划的后端目标顺序交接每项的义务 ID、请求正文和独立传输的查询原字节。先核数量和所有正文，再逐项核对 ID 和查询。即使错配发生在其他目标，也会停止本次交接。符号和布局由 P4-A 重建，外送副本不在这批输入中。
+2. 宿主只按指定的精确义务 ID 选择一项。结构义务和计划外 ID 均拒绝。原单项入口从计划中的 IR、P2 全集与紧凑查询重建请求，使用宿主另行指定的生成器、工具身份与 P4-A 预算。载荷、接受记录、平台、基础或 compact 预算不匹配均拒绝。沿用原 `linux-arm64` 限定、固定参数和 `PROCESS_LIMITS`，再核对实际 stdin 长度和摘要。
+3. 成功只返回一个 `external-declaration-check-and-plan` 对象。E1 模拟仍单独使用 `SimulationIdentity`。真实交接须用实际核定的身份与预算重建计划，不能沿用合成请求。E0、E4、E5 和 E6 的资格、范围及授权不变。
+
+[离线回归](../../crates/solver-diagnostic-host/tests/bootstrap_start/verification.rs)用合成身份逐项核对 AX-B01 三候选的 27 份声明和[冻结查询](compact-query-production-validation/ax-measurements.tsv)。`correct` 和 `wrong-add` 在 totality、key-cardinality、row-coverage 各有一对查询原字节完全相同，三对互换请求正文均被拒绝。保留 [F1 来源清单核对](../records/2026-10-17-solver-f1-validation.md#验证入口与保留材料)，重新导出时清单绑定当前宿主源码，历史记录保持原字节。
+
+```sh
+cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-solver-diagnostic-host --test bootstrap_start --release --locked --offline
+```
+
 ## 分批实施与交付门禁
 
 | 批次 | 精确交付 | 完成证据 / 停止线 |

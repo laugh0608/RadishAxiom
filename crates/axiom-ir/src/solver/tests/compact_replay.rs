@@ -250,7 +250,9 @@ fn compact_candidates_preserve_full_capacity_pre_and_wrong_replay_distinctions()
             name
         };
         let path = dir.join(format!("{base}.ir.jcs"));
-        let (d, s, _) = setup(path.to_str().unwrap(), limits());
+        let plan = verification::prepare(&std::fs::read(path).unwrap());
+        let d = plan.document();
+        let s = plan.obligations();
         let mut world = std::fs::read(dir.join(format!("{base}.world.jcs"))).unwrap();
         if name == "ax-b01-full" {
             let mut v = crate::json::parse(&world, limits().query.ir_json).unwrap();
@@ -300,26 +302,35 @@ fn compact_candidates_preserve_full_capacity_pre_and_wrong_replay_distinctions()
             limits().query.ir_json,
         )
         .unwrap();
-        for id in array(get(&expected, "targets")).iter().map(string) {
-            let req = request_for(&d, &s, id);
-            let stdout = model_for_world(&req, &world, true);
+        let ids = array(get(&expected, "targets")).iter().map(string);
+        assert!(
+            plan.requests()
+                .map(|req| req.query().binding().obligation())
+                .eq(ids)
+        );
+        for (target, step) in plan.steps() {
+            let crate::verification::VerificationStep::Solve(req) = step else {
+                continue;
+            };
+            let id = target.id();
+            let stdout = model_for_world(req, &world, true);
             let response =
-                parse_solver_response(&req, super::response(&req, stdout.as_bytes())).unwrap();
+                parse_solver_response(req, super::response(req, stdout.as_bytes())).unwrap();
             let model = response.sat_model().unwrap();
-            let candidate = decode_model_world(&req, model).unwrap();
+            let candidate = decode_model_world(req, model).unwrap();
             let observed = replay(
-                &d,
-                &s,
+                d,
+                s,
                 id,
                 ReplayWorldInput::ModelCandidate {
-                    request: &req,
+                    request: req,
                     model,
                     candidate: &candidate,
                 },
             );
             let direct = replay(
-                &d,
-                &s,
+                d,
+                s,
                 id,
                 ReplayWorldInput::Provided(candidate.world_bytes()),
             );
@@ -329,23 +340,36 @@ fn compact_candidates_preserve_full_capacity_pre_and_wrong_replay_distinctions()
                 "{name} {id}"
             );
             assert_ne!(observed.artifact_digest(), direct.artifact_digest());
-            let original = replay(&d, &s, id, ReplayWorldInput::Provided(&world));
+            let original = replay(d, s, id, ReplayWorldInput::Provided(&world));
             assert_eq!(
                 observed.outcome(),
                 original.outcome(),
                 "{name} {id} hand outcome"
             );
+            if matches!(
+                name,
+                "ax-b01-correct" | "ax-b01-wrong-add" | "ax-b01-wrong-drop-zero"
+            ) {
+                // 手算输入中，丢零行仍忠实执行了候选的谓词；业务错误落在契约保证。
+                let violation =
+                    name != "ax-b01-correct" && target.kind() == ObligationKind::ContractGuarantee;
+                let expected = if violation {
+                    ReplayOutcome::TargetViolated
+                } else {
+                    ReplayOutcome::TargetNotViolated
+                };
+                assert_eq!(observed.outcome(), expected, "{name} {id}");
+            }
             if name == "ax-b01-full" {
                 // AX-B01 规范字段叶序 discount_cents, order_id, state, subtotal_cents。
                 let key = |slot| {
                     req.query.symbols().iter().find(|symbol|matches!(symbol.origin(),SymbolOrigin::Input{interface,slot:i,component:Some(1)} if interface.as_ref()=="orders" && *i==slot)).unwrap().name()
                 };
-                let duplicate = replace_value(&req, &stdout, key(1), key(0));
+                let duplicate = replace_value(req, &stdout, key(1), key(0));
                 let duplicate_response =
-                    parse_solver_response(&req, super::response(&req, duplicate.as_bytes()))
-                        .unwrap();
+                    parse_solver_response(req, super::response(req, duplicate.as_bytes())).unwrap();
                 assert!(matches!(
-                    decode_model_world(&req, duplicate_response.sat_model().unwrap()),
+                    decode_model_world(req, duplicate_response.sat_model().unwrap()),
                     Err(SolverError::InvalidInput {
                         reason: "duplicate-key",
                         ..

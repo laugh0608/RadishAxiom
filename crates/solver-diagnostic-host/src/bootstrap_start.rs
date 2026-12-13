@@ -9,9 +9,13 @@
 //!     let declaration: StartMaterialDeclarations = identity;
 //! }
 //! ```
-use radishaxiom_ir::solver::{
-    PROCESS_LIMITS, SolverBudgets, SolverError, SolverProfile, SolverRequest, SolverRequestInput,
-    check_solver_request,
+use radishaxiom_ir::{
+    query::{GeneratorIdentity, QueryProfile},
+    solver::{
+        PROCESS_LIMITS, SolverBudgets, SolverError, SolverProfile, SolverRequest,
+        SolverRequestInput, SolverToolIdentity, check_solver_request,
+    },
+    verification::{PlanError, RequestArtifacts, VerificationPlan},
 };
 use radishaxiom_solver_supervision_core::{
     bootstrap_start::{StartDescription, StartError, StartFields},
@@ -30,6 +34,7 @@ pub struct StartMaterialDeclarations {
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum StartupPlanError {
+    Verification(PlanError),
     Solver(SolverError),
     Start(StartError),
     Binding { field: &'static str },
@@ -40,13 +45,60 @@ impl fmt::Display for StartupPlanError {
         write!(f, "bootstrap startup declaration plan: {self:?}")
     }
 }
-impl std::error::Error for StartupPlanError {}
+impl std::error::Error for StartupPlanError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Verification(e) => Some(e),
+            Self::Solver(e) => Some(e),
+            Self::Start(e) => Some(e),
+            _ => None,
+        }
+    }
+}
 
 pub struct StartupDeclarationPlan {
     request: SolverRequest,
     description: StartDescription,
 }
 impl StartupDeclarationPlan {
+    /// 先核对同一计划的全部原件，再按精确义务 ID 规划单次声明。
+    /// 宿主单独指定生成器、工具和预算，不能从交接材料提取或覆盖这些预期值。
+    pub fn from_verification_batch(
+        plan: &VerificationPlan,
+        batch: &[RequestArtifacts<'_>],
+        obligation_id: &str,
+        generator: &GeneratorIdentity,
+        tool: &SolverToolIdentity,
+        budgets: impl Into<SolverBudgets>,
+        declarations: StartMaterialDeclarations,
+    ) -> Result<Self, StartupPlanError> {
+        plan.check_request_artifacts(batch)
+            .map_err(StartupPlanError::Verification)?;
+        let (request, item) = plan
+            .requests()
+            .zip(batch)
+            .find(|(request, _)| request.query().binding().obligation() == obligation_id)
+            .ok_or(StartupPlanError::Binding {
+                field: "obligation_id",
+            })?;
+        Self::from_request_bytes(
+            item.request_bytes,
+            request.profile(),
+            SolverRequestInput {
+                document: plan.document(),
+                obligations: plan.obligations(),
+                obligation_id,
+                query_profile: QueryProfile::MapFilterV0_5,
+                query: request.query(),
+                generator,
+                tool,
+            },
+            budgets,
+            declarations,
+            item.query_bytes,
+        )
+    }
+
     /// Rebuilds bytes from the original semantic inputs before binding actual
     /// query bytes. There is no caller boolean to opt into execution.
     pub fn from_request_bytes(

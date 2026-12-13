@@ -225,6 +225,24 @@ cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --locked --offline
 
 [只读尺寸诊断](examples/inspect_ax_b01_queries.rs)实际生成 AX-B01 三候选 / 四 profile 的 72 份原查询，输出尺寸、DAG 可达项与相同项共享的字节估算；它不输出改写 SMT，不规划请求或运行工具。运行 / 复现与结果见[尺寸审阅](../../docs/query/ax-b01-query-size-review.md)。P4-B 的已接受范围见[规则](../../docs/query/p4-concrete-target-replay-v0.1.md)。
 
+## 本地验证计划
+
+[`verification::plan_compact_verification`](src/verification.rs) 接收规范 IR 原字节、生成器与求解器身份声明和显式 `VerificationLimits`。P1 严格读取，P2 从 IR v0.2 生成完整义务集。旧 IR 须先显式迁移。计划按 P2 的 ID 顺序返回只读的 `(Obligation, VerificationStep)`，不接收目标清单。
+
+- `IrStructure` 使用计划中的严格规范文档。空效果和每个输出字段的来源分别保留 P3-E / F 推导原件。
+- 其余目标交给 query v0.5 编码，P4-A v0.2 逐项重建绑定并生成请求。`requests()` 只枚举这些待求解请求。`check_requests` 按同一顺序核对整批请求正文的数量和规范字节，拒绝遗漏、重复、错序和身份错配。
+- 查询单独传输时，用 `check_request_artifacts` 核对整批 `RequestArtifacts`。除请求正文外，每项还要匹配义务 ID 和 stdin 原字节。数量不符时报告预期和实际数量，单项错配时报告从零开始的请求序号和预期义务 ID。仅有结构义务时，空批次合法且没有可选的求解目标。
+- 各组件预算照常生效。`max_total_artifact_bytes` 另计规范 IR、P2 全集、推导、请求正文、查询、符号与布局的累计字节，查询兼作 stdin 只计一次。该值不计临时分配或进程内存。超限、不支持或绑定错误都会中止整批，保留原因和适用的目标 ID。
+
+[AX-B01 三候选测试](src/solver/tests/compact.rs)从各自 IR 准备计划后才对照[冻结测量](../../docs/query/compact-query-production-validation/ax-measurements.tsv)。每份计划的四项结构材料和九份请求来自实际义务集。测试使用合成身份，另有[整批拒绝用例](src/solver/tests/verification.rs)及[手算输入重放](src/solver/tests/compact_replay.rs)。[诊断宿主](../../docs/query/solver-execution-implementation-plan.md#验证计划与单目标启动声明)核完全部请求后，只为指定目标重建一份离线启动声明。该路径不认证工具来源、不执行求解器、不产生 Evidence 五态、不开放 P6。
+
+```sh
+cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --release --locked --offline -- \
+  solver::tests::verification compact_ax_b01_original_capacity_all_supported_targets_fit_stdin \
+  m1_prepares_exact_source_migration_and_nine_backend_requests \
+  compact_candidates_preserve_full_capacity_pre_and_wrong_replay_distinctions
+```
+
 ## P4-B 具体目标重放
 
 `replay::replay_target` 接受已核验的 IR v0.2、完整 P2、目标 ID、声明的源码摘要、显式预算及直接 world / 绑定模型候选，返回四种内部观察之一：输入拒绝、Pre 拒绝、当前世界目标违反、当前世界未违反。`check_target_replay` 从同一输入重建规范字节；预算、格式、来源或功能拒绝没有部分成功制品。
