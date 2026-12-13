@@ -11,6 +11,7 @@ import (
 	"io"
 	"strings"
 	"syscall"
+	"time"
 )
 
 const (
@@ -65,6 +66,18 @@ func (fd blockWorkFD) allocation() (int64, int64, error) {
 	return st.Size, st.Blocks, err
 }
 
+// The timer may not have delivered cancellation when a syscall or Wait
+// returns. Only results strictly before the original deadline are timely.
+func blockContextError(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if deadline, ok := ctx.Deadline(); ok && !time.Now().Before(deadline) {
+		return context.DeadlineExceeded
+	}
+	return nil
+}
+
 func observeBlockWork(ctx context.Context, file blockWorkFile, format string, completed func(int) error) (blockWorkObservation, error) {
 	var observed blockWorkObservation
 	step := blockWorkBytes
@@ -79,7 +92,7 @@ func observeBlockWork(ctx context.Context, file blockWorkFile, format string, co
 	data := bytes.Repeat([]byte{0xa5}, step)
 	limit := int64(partitions[0].sectors) * sectorSize
 	for offset := int64(0); offset < limit; {
-		if err := ctx.Err(); err != nil {
+		if err := blockContextError(ctx); err != nil {
 			return observed, fmt.Errorf("before block at offset %d: %w", offset, err)
 		}
 		if offset == blockPrefixBytes {
@@ -90,16 +103,22 @@ func observeBlockWork(ctx context.Context, file blockWorkFile, format string, co
 			failure := blockWorkFailure{
 				Operation: "write", ReturnValue: n, Offset: offset, Requested: len(data), Written: max(n, 0),
 			}
-			return recordBlockWorkFailure(observed, failure, err)
+			return recordBlockWorkFailure(ctx, observed, failure, err)
+		}
+		if err := blockContextError(ctx); err != nil {
+			return observed, fmt.Errorf("after write at offset %d: %w", offset, err)
 		}
 		if err := file.sync(); err != nil {
 			failure := blockWorkFailure{
 				Operation: "fsync", ReturnValue: -1, Offset: offset, Requested: len(data), Written: n,
 			}
-			return recordBlockWorkFailure(observed, failure, err)
+			return recordBlockWorkFailure(ctx, observed, failure, err)
+		}
+		if err := blockContextError(ctx); err != nil {
+			return observed, fmt.Errorf("after fsync at offset %d: %w", offset, err)
 		}
 		size, sectors, err := file.allocation()
-		if err != nil {
+		if err := errors.Join(err, blockContextError(ctx)); err != nil {
 			return observed, fmt.Errorf("inspect allocation at offset %d: %w", offset, err)
 		}
 		if size != offset+int64(len(data)) || sectors < size/sectorSize || sectors < observed.AllocatedSectors {
@@ -124,15 +143,16 @@ func observeBlockWork(ctx context.Context, file blockWorkFile, format string, co
 	return observed, fmt.Errorf("work partition write bound reached without a failed allocation operation")
 }
 
-func recordBlockWorkFailure(observed blockWorkObservation, failure blockWorkFailure, err error) (blockWorkObservation, error) {
+func recordBlockWorkFailure(ctx context.Context, observed blockWorkObservation, failure blockWorkFailure, err error) (blockWorkObservation, error) {
 	var errno syscall.Errno
 	if err != nil && !errors.As(err, &errno) {
 		return observed, fmt.Errorf("%s at offset %d returned %d without a syscall errno: %w",
-			failure.Operation, failure.Offset, failure.ReturnValue, err)
+			failure.Operation, failure.Offset, failure.ReturnValue, errors.Join(err, blockContextError(ctx)))
 	}
 	failure.Errno = int(errno)
 	observed.FirstFailure = &failure
-	return observed, nil
+	// Retain the first syscall result for diagnostics even when it was late.
+	return observed, blockContextError(ctx)
 }
 
 func checkBlockWorkerPrivileges(status io.Reader) error {

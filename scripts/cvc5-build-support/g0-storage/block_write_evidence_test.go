@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -69,6 +70,7 @@ func TestSegmentedReceiptRejectsMismatchedWorkerObservations(t *testing.T) {
 	}{
 		{"v1 format", func(w *blockWorkerReport) { w.Format = blockWorkerFormat }},
 		{"another batch", func(w *blockWorkerReport) { w.Batch = "other" }},
+		{"late ENOSPC despite exit 2", func(w *blockWorkerReport) { w.Error = context.DeadlineExceeded.Error() }},
 		{"missing counts", func(w *blockWorkerReport) { w.Observation.Steps = nil }},
 		{"one fewer large step with same bytes", func(w *blockWorkerReport) {
 			w.Observation.Steps.Prefix--
@@ -107,6 +109,7 @@ func TestBlockWriteReceiptRejectsIncompleteOrMisattributedFailure(t *testing.T) 
 		change func(*blockWriteResult, *blockWorkerReport)
 	}{
 		{"worker error exit", func(out *blockWriteResult, _ *blockWorkerReport) { *out.WorkerExit = 1 }},
+		{"late ENOSPC despite exit 2", func(_ *blockWriteResult, w *blockWorkerReport) { w.Error = context.DeadlineExceeded.Error() }},
 		{"v2 format", func(_ *blockWriteResult, w *blockWorkerReport) { w.Format = segmentedWorkerFormat }},
 		{"v2 batch", func(_ *blockWriteResult, w *blockWorkerReport) { w.Batch = segmentedBlockBatch }},
 		{"v2 counts", func(_ *blockWriteResult, w *blockWorkerReport) { w.Observation.Steps = &blockStepCounts{} }},

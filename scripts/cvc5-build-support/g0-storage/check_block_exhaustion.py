@@ -16,12 +16,15 @@ from pathlib import Path
 RECEIPT_FORMAT = "radishaxiom-private-g0-block-exhaustion-v1"
 SEGMENTED_RECEIPT_FORMAT = "radishaxiom-private-g0-block-exhaustion-v2"
 SEGMENTED_BATCH = "g0-block-segmented-01"
+# The storage-only and timing-only entries cannot produce a block-read handoff.
+NO_BLOCK_READBACK = ("storage-01", "storage-02", "g0-block-timing-01")
 FRAME_LIMIT = 8192
 READBACK_FRAME_LIMIT = 16384
 BLOCK_BYTES = 4096
 WORK_BYTES = 64 * 1024 * 1024
 DISK_BYTES = 256 * 1024 * 1024
 RECORDS_RESERVE = 128 * 1024 * 1024 // BLOCK_BYTES
+RECORDS_ADMISSION_BLOCKS = RECORDS_RESERVE + FRAME_LIMIT // BLOCK_BYTES
 WORK_UUID = "a2b93e7a-8c40-5deb-9f88-bfc944091a04"
 RECORDS_UUID = "c9d9c92d-5fd1-5179-94f1-560c4f2e5c91"
 BOOT_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
@@ -178,6 +181,7 @@ def check(expected_raw, host_raw, published, readback, *, readback_frame=False):
     if segmented:
         matching(expected["worker_sha256"], r"[0-9a-f]{64}", "expected worker SHA-256")
     matching(expected["batch"], r"[a-z0-9][a-z0-9-]{0,47}", "expected batch")
+    require(expected["batch"] not in NO_BLOCK_READBACK, "expected batch has no block readback role")
     matching(expected["input_disk_sha256"], r"[0-9a-f]{64}", "expected initial disk SHA-256")
     for field in ("worker_uid", "worker_gid"):
         integer(expected[field], 1, (1 << 32) - 2, f"expected {field}")
@@ -206,7 +210,9 @@ def check(expected_raw, host_raw, published, readback, *, readback_frame=False):
     require(failed["free_inodes"] > 0 and failed["free_inodes"] == before["free_inodes"],
             "work inode count does not support a block-only failure")
     require(records["at_failure"] == records["before"], "records allocation changed during work")
-    require(records["before"]["available_blocks"] >= RECORDS_RESERVE
+    # The guest reserves space for the maximum receipt before starting work.
+    # Only the independent readback can use the post-publication floor.
+    require(records["before"]["available_blocks"] >= RECORDS_ADMISSION_BLOCKS
             and records["before"]["free_inodes"] >= 1, "insufficient independent records reserve")
     check_worker(receipt["worker"], expected, work["device"])
     check_failure(receipt["first_failure"])

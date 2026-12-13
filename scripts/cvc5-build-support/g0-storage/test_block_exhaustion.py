@@ -201,6 +201,35 @@ class BlockExhaustionTest(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, r"collector\.worker_exit"):
                         self.check(published, readback, readback_frame=framed)
 
+    def test_batches_without_block_readback_cannot_confirm_exhaustion(self):
+        for batch in ("g0-block-timing-01", "storage-01", "storage-02"):
+            for row in (self.expected, self.collector, self.receipt):
+                row["batch"] = batch
+            published = frame(self.receipt)
+            serial = frame(self.readback_frame(published))
+            for readback, framed in ((published, False), (serial, True)):
+                with self.subTest(batch=batch, framed=framed), self.assertRaisesRegex(ValueError, "batch.*block readback"):
+                    self.check(published, readback, readback_frame=framed)
+
+    def test_records_reserve_before_and_after_publication(self):
+        for segmented in (False, True):
+            if segmented:
+                self.segmented_fixture()
+            for available in (32768, 32769, 32770):
+                for stage in ("before", "at_failure"):
+                    self.receipt["records"][stage]["available_blocks"] = available
+                published = frame(self.receipt)
+                envelope = self.readback_frame(published)
+                envelope["result"]["partitions"][1]["statfs_available_blocks"] = 32768
+                for readback, framed in ((published, False), (frame(envelope), True)):
+                    with self.subTest(segmented=segmented, available=available, framed=framed):
+                        if available < 32770:
+                            with self.assertRaisesRegex(ValueError, "insufficient independent records reserve"):
+                                self.check(published, readback, readback_frame=framed)
+                        else:
+                            self.assertEqual(self.check(published, readback, readback_frame=framed),
+                                             hashlib.sha256(published).hexdigest())
+
     def test_attribution_uses_first_failure_and_partition_counts(self):
         work = self.receipt["work"]["at_failure"]
         failure = self.receipt["first_failure"]

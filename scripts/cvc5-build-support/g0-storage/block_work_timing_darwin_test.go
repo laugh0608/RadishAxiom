@@ -30,7 +30,6 @@ func (m *operationTiming) observe(start time.Time) {
 type timedBlockWork struct {
 	fd        blockWorkFD
 	fullSync  bool
-	stop      context.CancelFunc
 	writeTime operationTiming
 	syncTime  operationTiming
 	statTime  operationTiming
@@ -62,9 +61,6 @@ func (f *timedBlockWork) allocation() (int64, int64, error) {
 	start := time.Now()
 	size, sectors, err := f.fd.allocation()
 	f.statTime.observe(start)
-	if f.statTime.calls == timingReviewSteps {
-		f.stop()
-	}
 	return size, sectors, err
 }
 
@@ -84,9 +80,14 @@ func TestBlockWorkTimingReview(t *testing.T) {
 				t.Fatal(err)
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			probe := timedBlockWork{fd: blockWorkFD(file.Fd()), fullSync: mode.full, stop: cancel}
+			probe := timedBlockWork{fd: blockWorkFD(file.Fd()), fullSync: mode.full}
 			start := time.Now()
-			observed, runErr := observeBlockWork(ctx, &probe, blockWorkerFormat, nil)
+			observed, runErr := observeBlockWork(ctx, &probe, blockWorkerFormat, func(blocks int) error {
+				if blocks == timingReviewSteps {
+					cancel()
+				}
+				return nil
+			})
 			elapsed := time.Since(start)
 			cancel()
 			if err := file.Close(); err != nil {
