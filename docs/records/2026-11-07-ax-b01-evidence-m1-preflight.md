@@ -74,6 +74,19 @@ python3 -I -B scripts/check-evidence-exchange-result.py \
 
 本机测试制品的 SHA-256 为 `e5682402aef1ad1f2ac7ad8e61e212d000244c5806e770fe0245c654a3531421`。15 份回执的索引 SHA-256 为 `ef236da8ebb2c0f033105ade6ea079de12ece0578630101415bede9f03762637`，保存在忽略目录 `.tmp/ax-b01-companion-interoperability-20261208.5nc5YX/results/`。本轮观察限于合成交接，实际 solver、产品 Checker 制品和 M1 仍待验收。
 
+### 后端批次与回执范围回归
+
+2026-12-13 在本机用 Python 3.14.5 和 Rust 1.97.1 复核。[Rust 测试](../../crates/axiom-ir/src/evidence_review/backend/tests/independent.rs)生成 AX-B01 的 `attestation` 合成包。[命令测试](../../scripts/test-evidence-exchange-result.py)先对照[包外固定指纹](../evidence/evidence-v0.2-machine-contract/independent-check-v0.2/handoff-fingerprints.json)，再在临时目录中导出 101 件制品。测试按既有协议向量构造回执，保留全部信任项。正确摘要下读回 `accepted-with-trust`，缺少批次摘要或换用 `timeout-then-attestation` 的批次摘要时返回 `source-binding-mismatch`。四态合成回执改标 `qualified` 均被拒绝。
+
+移除 Evidence 并如实报告缺件时读回 `incomplete`。再等长破坏批次文件，同时错绑请求和批次摘要时，先报告 `request-authority-mismatch`。逐一恢复包外摘要后，依次报告 `source-binding-mismatch` 和 `digest-mismatch`。再移除批次文件，旧回执漏报第二项缺件，返回 `reported-missing-mismatch`。
+
+另按上节的索引摘要和每份回执摘要复核 12 月 8 日留存的 15 份 Checker 回执，整包读回结果均与索引一致。本轮没有重新执行独立 Checker 或真实 solver。以下回归可在没有本机留存包的工作区运行。
+
+```sh
+python3 -I -B scripts/test-evidence-exchange-result.py
+cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir ax_b01_result_command_checks_the_external_batch_pin_and_missing_artifacts --lib --locked --offline
+```
+
 ## 重跑
 
 在主仓根执行以下离线检查。Go 源码核验单独在 checker 仓使用临时 overlay，通过上述两个既有入口读取主仓场景目录，以 `expected-result.jcs` 核对四态、剩余信任与缺失制品。保留了两个负向观察。原摘要路径下替换等长 IR 原字节返回 `digest-mismatch`。用旧 Evidence parser 读取完整合成 v0.2 向量返回 `unsupported-version`。

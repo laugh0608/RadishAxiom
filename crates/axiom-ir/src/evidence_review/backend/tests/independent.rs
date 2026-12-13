@@ -88,45 +88,66 @@ fn five_target_kinds_and_counterexample_attribution_match_independent_finite_sem
             readback.backend.as_ref().unwrap().remaining_trust,
             new_readback.backend.as_ref().unwrap().remaining_trust
         );
-        let blobs = Value::Object(
-            bundle
-                .blobs
-                .iter()
-                .map(|(pin, raw)| {
-                    let hex: String = raw.iter().map(|byte| format!("{byte:02x}")).collect();
-                    (pin.clone(), value_string(&hex), 0)
-                })
-                .collect(),
+        check_packet(
+            name,
+            &bundle,
+            "docs/evidence/evidence-v0.2-machine-contract/check_backend_readback.py",
+            &[],
         );
-        let packet = value_object([
-            ("name", value_string(name)),
-            ("document", copied(&bundle.document)),
-            ("batch", copied(&bundle.batch)),
-            ("blobs", blobs),
-        ]);
-        let mut child = Command::new("python3")
-            .args(["-I", "-B"])
-            .arg(
-                root()
-                    .join("docs/evidence/evidence-v0.2-machine-contract/check_backend_readback.py"),
-            )
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        child
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(&encode(&packet))
-            .unwrap();
-        let output = child.wait_with_output().unwrap();
-        assert!(
-            output.status.success(),
-            "{name}: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        eprint!("{}", String::from_utf8_lossy(&output.stdout));
     }
+}
+
+#[test]
+fn ax_b01_result_command_checks_the_external_batch_pin_and_missing_artifacts() {
+    let mut bundle = Bundle::structured(CORRECT);
+    bundle.add_all(Run::Unsat);
+    bundle.finish();
+    check_packet(
+        "attestation",
+        &bundle,
+        "scripts/test-evidence-exchange-result.py",
+        &["--backend-packet"],
+    );
+}
+
+fn check_packet(name: &str, bundle: &Bundle, script: &str, args: &[&str]) {
+    let blobs = Value::Object(
+        bundle
+            .blobs
+            .iter()
+            .map(|(pin, raw)| {
+                let hex: String = raw.iter().map(|byte| format!("{byte:02x}")).collect();
+                (pin.clone(), value_string(&hex), 0)
+            })
+            .collect(),
+    );
+    let packet = value_object([
+        ("name", value_string(name)),
+        ("document", copied(&bundle.document)),
+        ("batch", copied(&bundle.batch)),
+        ("blobs", blobs),
+    ]);
+    let mut child = Command::new("python3")
+        .args(["-I", "-B"])
+        .arg(root().join(script))
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(&encode(&packet))
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(
+        output.status.success(),
+        "{name}: {script}: {}\n{}",
+        String::from_utf8_lossy(&output.stderr),
+        String::from_utf8_lossy(&output.stdout)
+    );
+    eprint!("{}", String::from_utf8_lossy(&output.stdout));
 }
