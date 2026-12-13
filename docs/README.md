@@ -163,7 +163,7 @@ ADR 定义决策和重评条件，不表示相关生产能力已完成；实现�
 | 2026-12-05 日终回顾 | [19 笔提交、G0 计时回执、L5 模拟端点与下次 daemon 身份读回](records/2026-12-05-closeout.md) |
 | 2026-12-08 日终回顾 | [PR #8 回流、10 笔提交、F2 / L5、Evidence、P7 和 C2 交接](records/2026-12-08-closeout.md) |
 | 2026-12-13 G0 分段步长与私有回执 v2 | [批次、工作进程摘要、分段计数与离线构建复核](records/2026-12-13-ax-b01-g0-block-segmented-v2.md) · [实际准入评审与暂停决定](records/2026-12-13-ax-b01-g0-block-segmented-v2.md#实际准入评审与暂停决定) |
-| 2026-12-13 日终回顾 | [11 笔提交、AX-B01 本机验证与实际结果缺口](records/2026-12-13-closeout.md) |
+| 2026-12-13 日终回顾 | [AX-B01 验证计划、逐行诊断、反例缩减与本地预览](records/2026-12-13-closeout.md) |
 | Rust Linux 与静态目标输入 | [签名 / 归档盘点、安装候选与 kernel 许可审阅](records/rust-linux-input-review/README.md) |
 | 2026-10-17 日终回顾 | [紧凑查询、监督组件与 C0 全天提交、代码 / 文档复核及接续事项](records/2026-10-17-closeout.md) |
 | 2026-10-08 日终回顾 | [P3-B–F 全天提交、代码与文档核对及明日交接](records/2026-10-08-closeout.md) |
