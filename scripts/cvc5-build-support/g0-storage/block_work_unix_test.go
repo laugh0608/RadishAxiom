@@ -17,20 +17,23 @@ import (
 
 type blockWorkFixture struct {
 	offsets         []int64
+	written         int64
 	syncCalls       int
 	allocationCalls int
 	failedCall      int
 	writeFailure    bool
 	returnValue     int
 	err             error
-	missingBlocks   bool
+	unallocatedCall int
 }
 
 func (f *blockWorkFixture) writeBlock(data []byte, offset int64) (int, error) {
 	f.offsets = append(f.offsets, offset)
 	if f.writeFailure && f.failedCall == len(f.offsets) {
+		f.written += int64(max(f.returnValue, 0))
 		return f.returnValue, f.err
 	}
+	f.written += int64(len(data))
 	return len(data), nil
 }
 
@@ -44,8 +47,8 @@ func (f *blockWorkFixture) sync() error {
 
 func (f *blockWorkFixture) allocation() (int64, int64, error) {
 	f.allocationCalls++
-	size := int64(f.allocationCalls) * blockWorkBytes
-	if f.missingBlocks {
+	size := f.written
+	if f.allocationCalls == f.unallocatedCall {
 		return size, 0, nil
 	}
 	return size, size / sectorSize, nil
@@ -84,7 +87,7 @@ func TestBlockWorkPreservesFirstIncompleteOperation(t *testing.T) {
 }
 
 func TestBlockWorkRefusesUnallocatedProgress(t *testing.T) {
-	f := blockWorkFixture{missingBlocks: true}
+	f := blockWorkFixture{unallocatedCall: 1}
 	obs, err := observeBlockWork(context.Background(), &f, nil)
 	if err == nil || !strings.Contains(err.Error(), "inconsistent allocation") || obs.FirstFailure != nil || len(f.offsets) != 1 {
 		t.Fatalf("unexpected unallocated progress: %+v, %v", obs, err)
