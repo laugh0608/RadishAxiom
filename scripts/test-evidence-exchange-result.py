@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check the offline companion read-back command with existing simulation inputs."""
 
+import copy
 import json
 from pathlib import Path
 import runpy
@@ -28,6 +29,49 @@ def assert_binding(*arguments, outcome=None, error=None):
         raise AssertionError(f"{arguments}: expected {expected!r}, got {run!r}")
 
 
+def attestation_checks(document):
+    """Synthetic checks for the pinned AX-B01 packet, not a Checker invocation."""
+    runs = {row["id"]: row["definition"] for row in document["executions"]}
+    core = [row for row in document["obligations"] if row["definition"]["kind"] != "trust-boundary"]
+    reconstruction = [{"kind": "obligation", "ref": row["id"]} for row in core]
+    reconstruction += [{"kind": "artifact", "ref": item["content_digest"]} for item in document["artifacts"]
+                       if item["format"] in {"axiom-ir", "axiom-obligation-set"}]
+    checks = [{"kind": "obligation-reconstruction", "outcome": "passed", "codes": ["verification-checked"],
+               "refs": reconstruction}]
+    for row in core:
+        claim = row["result"]
+        support = claim.get("support", claim)
+        run = runs[support["execution"]]
+        kind = "concrete-check-replay" if claim["kind"] == "checked" else "proof-support"
+        attested = support["kind"] == "backend-attestation"
+        if attested:
+            artifacts = [item["artifact"] for item in run["inputs"] + run["outputs"]
+                         if item["role"] in {"query", "request", "response"}]
+        else:
+            artifacts = [run["rule"], *(item["artifact"] for item in run["outputs"])]
+            if claim["kind"] == "proved":
+                artifacts.append(document["subject"]["ir_artifact"])
+        refs = [{"kind": "obligation", "ref": row["id"]}]
+        refs += [{"kind": "artifact", "ref": artifact} for artifact in artifacts]
+        refs += [{"kind": "trust", "ref": trust} for trust in claim["assumptions"]]
+        checks.append({"kind": kind, "outcome": "trusted" if attested else "passed",
+                       "codes": ["verification-checked"], "refs": refs})
+    review.require(len(core) == 13 and sum(c["outcome"] == "trusted" for c in checks) == 9,
+                   "unexpected-attestation-fixture")
+    return checks
+
+
+def write_attestation_result(path, result, definitions):
+    # Recompute every affected identity so mutations reach the support check.
+    checks = []
+    for definition in definitions:
+        definition["refs"].sort(key=lambda ref: (ref["kind"], ref["ref"]))
+        checks.append({"id": review.identity("check", definition), "definition": definition})
+    checks.sort(key=lambda row: row["id"])
+    trusted = [c["id"] for c in checks if c["definition"]["outcome"] == "trusted"]
+    path.write_bytes(review.encode({**result, "checks": checks, "result": {"kind": "accepted-with-trust", "refs": trusted}}))
+
+
 def check_backend_packet(packet):
     """Exercise the CLI on the Rust attestation packet, using only external pins."""
     pins = json.loads((review.DEST / "handoff-fingerprints.json").read_bytes())
@@ -42,9 +86,11 @@ def check_backend_packet(packet):
         root = Path(directory).resolve()
         review.export_packet(packet, root, expected, native_backend=True)
         bundle = root / "attestation/bundle"
+        blobs = bundle / "blobs/sha256"
         request = review.strict((bundle / "request.jcs").read_bytes())
         result_path = root / "result.jcs"
         args = ("--bundle-root", bundle, "--result", result_path)
+        direct = ("--result", result_path, "--evidence", blobs / expected["evidence_raw"].removeprefix("sha256:"))
         pinned = (*args, "--request-pin", expected["request_raw"])
         batch = ("--batch-pin", expected["batch_raw"])
         wrong_batch = ("--batch-pin", other["batch_raw"])
@@ -55,17 +101,64 @@ def check_backend_packet(packet):
         result["remaining_trust"] = [row["id"] for row in document["trust"]]
         trusted = next(row for row in result["checks"] if row["definition"]["outcome"] == "trusted")
         trusted["definition"]["refs"] = [{"kind": "trust", "ref": pin} for pin in result["remaining_trust"]]
-        trusted["id"] = review.identity("check", trusted["definition"])
-        result["checks"].sort(key=lambda row: row["id"])
-        result["result"]["refs"] = [trusted["id"]]
-        result_path.write_bytes(review.encode(result))
+        shape = [row["definition"] for row in result["checks"]]
+        write_attestation_result(result_path, result, shape)
+        assert_binding(*pinned, *batch, error="check-coverage")
+        definitions = [d for d in shape if d["kind"] not in {
+            "obligation-reconstruction", "proof-support", "concrete-check-replay",
+        }] + attestation_checks(document)
+        write_attestation_result(result_path, result, definitions)
         assert_binding(*pinned, *batch, outcome="accepted-with-trust")
+        assert_binding(*direct, "--request", bundle / "request.jcs", outcome="accepted-with-trust")
         assert_binding(*pinned, error="source-binding-mismatch")
         assert_binding(*pinned, *wrong_batch, error="source-binding-mismatch")
-        result_path.write_bytes(review.encode({**result, "scope": "qualified"}))
+        write_attestation_result(result_path, {**result, "scope": "qualified"}, definitions)
         assert_binding(*pinned, *batch, error="unsupported-scope")
 
-        blobs = bundle / "blobs/sha256"
+        for case in ("missing-proof", "missing-all-attestations", "missing-structure", "missing-kernel",
+                     "partial-reconstruction", "merged-targets", "target-swap", "artifact-swap",
+                     "trust-swap", "trusted-as-passed"):
+            changed = copy.deepcopy(definitions)
+            proofs = [d for d in changed if d["kind"] == "proof-support" and d["outcome"] == "trusted"]
+            if case == "missing-proof":
+                changed.remove(proofs[0])
+            elif case == "missing-all-attestations":
+                changed = [d for d in changed if d not in proofs]
+            elif case == "missing-structure":
+                next(d for d in changed if d["kind"] == "concrete-check-replay")["refs"] = []
+            elif case == "missing-kernel":
+                changed.remove(next(d for d in changed if d["kind"] == "proof-support" and d["outcome"] == "passed"))
+            elif case == "partial-reconstruction":
+                refs = next(d for d in changed if d["kind"] == "obligation-reconstruction")["refs"]
+                refs.remove(next(ref for ref in refs if ref["kind"] == "obligation"))
+            elif case == "merged-targets":
+                combined = proofs[0]["refs"]
+                combined.extend(ref for ref in proofs[1]["refs"] if ref not in combined)
+                changed.remove(proofs[1])
+            elif case == "trusted-as-passed":
+                proofs[0]["outcome"] = "passed"
+            else:
+                kind = {"target-swap": "obligation", "artifact-swap": "artifact", "trust-swap": "trust"}[case]
+                a, b = [d["refs"] for d in proofs[:2]]
+                first = next(ref for ref in a if ref["kind"] == kind and ref not in b)
+                second = next(ref for ref in b if ref["kind"] == kind and ref not in a)
+                first["ref"], second["ref"] = second["ref"], first["ref"]
+            changed_path = root / f"{case}.jcs"
+            write_attestation_result(changed_path, result, changed)
+            assert_binding("--result", changed_path, "--bundle-root", bundle,
+                           "--request-pin", expected["request_raw"], *batch, error="check-coverage")
+
+        # The direct mode has no manifest. Rebinding the request and its
+        # identity check must not let a backend document opt out of coverage.
+        disguised = {**request, "source_binding": {"kind": "no-backend", "scope": "simulation"}}
+        disguised_path = root / "no-backend.jcs"
+        disguised_path.write_bytes(review.encode(disguised))
+        rebound = generator["protocol_result"](disguised, document, "accepted-with-trust")
+        rebound["remaining_trust"] = result["remaining_trust"]
+        checks = [row["definition"] for row in rebound["checks"] if row["definition"]["outcome"] != "trusted"]
+        write_attestation_result(result_path, rebound, [*checks, trusted["definition"]])
+        assert_binding(*direct, "--request", disguised_path, error="source-binding-mismatch")
+
         (blobs / expected["evidence_raw"].removeprefix("sha256:")).unlink()
         missing = generator["missing_evidence_result"](request, document)
         result_path.write_bytes(review.encode(missing))

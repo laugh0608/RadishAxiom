@@ -87,6 +87,20 @@ python3 -I -B scripts/test-evidence-exchange-result.py
 cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir ax_b01_result_command_checks_the_external_batch_pin_and_missing_artifacts --lib --locked --offline
 ```
 
+### 后端回执逐义务覆盖复核
+
+2026-12-13，在 `1250f57` 上复核[独立结果约定 C4](../evidence/evidence-v0.2-independent-check-review.md#c4--历史信任与独立结果)。原命令检查了类别、摘要和引用是否存在，仍允许检查项引用别的有效目标。对留存的 `attestation` 回执副本删除九项后端支持，或互换两项目标，重算检查 ID、排序和聚合引用后，整包命令仍以 0 退出并读回 `accepted-with-trust`。单件模式下改写请求和来源检查，把同一后端文档标为 `no-backend` 也能通过。
+
+项目所有者同意只收紧[本仓离线命令](../../scripts/check-evidence-exchange-result.py)对 v0.2 合成后端接受回执的核对。单件与整包模式都先核对请求来源分支与 Evidence 的执行模式。后端 `accepted` 和 `accepted-with-trust` 还须满足以下条件。
+
+- 重建检查引用本案 IR 和义务集制品，覆盖的目标 ID 集合与 Evidence 的核心义务一致。仅列齐检查类别的后端形状样例改为负例。
+- 结构检查引用目标、规则和输出。内核重演引用目标、IR、规则和推导。后端 attestation 的每项 `proof-support` 必须为 `trusted`，同一条检查绑定精确目标、选定执行的请求、查询、响应和该项全部信任假设。回执仍须保留 Evidence 信任全集。
+- `unknown` 对应同目标尝试及引用该 Evidence 的状态检查。`failed` 对应同目标的 world、重放观察和状态检查。缺少覆盖返回 `check-coverage`，伪装来源返回 `source-binding-mismatch`。保留 `incomplete`、`rejected` 以及无后端协议向量的原有读回范围。
+
+[命令回归](../../scripts/test-evidence-exchange-result.py)沿用上节 Rust 入口，补齐 13 项核心义务与 19 条信任的合成正例。另复核 12 月 8 日索引中的 15 份原回执，整包结果仍为 8 份 `accepted-with-trust`、5 份 `incomplete`、2 份 `rejected`。对留存副本逐项移除 13 项支持、把 9 项 `trusted` 分别改为 `passed`、对九项目标的 36 种配对分别互换目标、制品或信任引用，再对三份未决回执移除相应状态检查中的 Evidence 引用。重算 ID 和聚合引用后，这 133 个反例均通过原协议绑定检查，均被新命令拒绝。旧版和 60 份候选生成文件保持原字节。
+
+本轮还复跑 M1 迁移准备与[本机 P5 回执核对](2026-11-07-ax-b01-p5-pairing/verify_receipt.py)。调试版拒绝工具接受测试，临时 Darwin arm64 release 的观察和合成接受两组各七案均通过，重新计算摘要的伪造开门回执被拒绝。未使用生产授权。上述读回只核对已有材料的引用关系，没有运行真实 solver 或重新执行独立 Checker。M1 仍缺九项合格执行和同一份实际 Evidence 的独立结果，P6 保持关闭。
+
 ## 重跑
 
 在主仓根执行以下离线检查。Go 源码核验单独在 checker 仓使用临时 overlay，通过上述两个既有入口读取主仓场景目录，以 `expected-result.jcs` 核对四态、剩余信任与缺失制品。保留了两个负向观察。原摘要路径下替换等长 IR 原字节返回 `digest-mismatch`。用旧 Evidence parser 读取完整合成 v0.2 向量返回 `unsupported-version`。

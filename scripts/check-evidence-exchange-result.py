@@ -14,6 +14,84 @@ MAX_ARTIFACT_BYTES = 1024**2
 MAX_BUNDLE_BYTES = 8 * MAX_ARTIFACT_BYTES
 
 
+def check_refs(definition, kind):
+    return frozenset(ref["ref"] for ref in definition["refs"] if ref["kind"] == kind)
+
+
+def backend_result_coverage(result, document):
+    """Bind the companion's per-target checks to the selected Evidence support.
+
+    This compares references. The independent checker still has to derive the
+    obligation set, replay the rules and decide which execution supports it.
+    """
+    runs = {row["id"]: row["definition"] for row in document["executions"]}
+    core = {row["id"]: row for row in document["obligations"] if row["definition"]["kind"] != "trust-boundary"}
+    ir = document["subject"]["ir_artifact"]
+    obligation_sets = {ref["artifact"] for run in runs.values() for ref in run["inputs"]
+                       if ref["role"] == "obligation-set"}
+    review.require(core and len(obligation_sets) == 1, "check-coverage")
+    reconstructed = set()
+    supports = set()
+    proofs = set()
+    for row in result["checks"]:
+        check = row["definition"]
+        kind, outcome = check["kind"], check["outcome"]
+        targets = check_refs(check, "obligation")
+        artifacts = check_refs(check, "artifact")
+        if kind == "obligation-reconstruction":
+            review.require(outcome == "passed" and check["codes"] == ["verification-checked"]
+                           and (obligation_sets | {ir}) <= artifacts, "check-coverage")
+            reconstructed.update(targets)
+            continue
+        if kind == "proof-support" and targets:
+            review.require(len(targets) == 1 and proofs.isdisjoint(targets), "check-coverage")
+            proofs.update(targets)
+        # A category marker or a union of multiple targets' materials cannot
+        # establish which individual target a given check supports.
+        if len(targets) == 1 and check["codes"] in (["verification-checked"], ["state-support-checked"]):
+            supports.add((kind, outcome, next(iter(targets)), artifacts, check_refs(check, "trust")))
+    review.require(reconstructed == set(core), "check-coverage")
+    proved = {target for target, row in core.items() if row["result"]["kind"] == "proved"}
+    review.require(proofs == proved, "check-coverage")
+
+    def covered(kind, outcome, target, artifacts, trust=()):
+        review.require((kind, outcome, target, frozenset(artifacts), frozenset(trust)) in supports, "check-coverage")
+
+    for target, row in core.items():
+        claim = row["result"]
+        state = claim["kind"]
+        if state == "unknown":
+            attempts = claim["attempts"]
+            review.require(attempts and all(runs[attempt]["obligation"] == target for attempt in attempts),
+                           "check-coverage")
+            covered("state-support", "passed", target, [result["evidence"]["content_digest"]])
+            continue
+        support = claim["support"] if state == "proved" else claim
+        run = runs[support["execution"]]
+        review.require(run["obligation"] == target and run["result"]["kind"] == "completed", "check-coverage")
+        inputs = {item["role"]: item["artifact"] for item in run["inputs"]}
+        outputs = {item["role"]: item["artifact"] for item in run["outputs"]}
+        if state == "proved" and support["kind"] == "backend-attestation":
+            review.require(run["mode"] == "p4-solver-response-v0.2" and inputs["query"] == support["query"]
+                           and outputs["response"] == support["response"] and support["trust"] in claim["assumptions"],
+                           "check-coverage")
+            covered("proof-support", "trusted", target,
+                    [inputs["request"], support["query"], support["response"]], claim["assumptions"])
+        elif state == "proved" and support["kind"] == "kernel-replay":
+            review.require(inputs["canonical-ir"] == ir, "check-coverage")
+            covered("proof-support", "passed", target, [ir, run["rule"], outputs["derivation"]])
+        elif state == "checked":
+            review.require(run["mode"] == "strict-ir-v0.2" and outputs["canonical-ir"] == ir
+                           and set(claim["artifacts"]) == set(outputs.values()), "check-coverage")
+            covered("concrete-check-replay", "passed", target, [run["rule"], *claim["artifacts"]])
+        elif state == "failed":
+            review.require(run["mode"] == "p4-target-replay-v0.1", "check-coverage")
+            covered("counterexample-replay", "passed", target, [inputs["world"], outputs["target-replay"]])
+            covered("state-support", "passed", target, [outputs["target-replay"]])
+        else:
+            raise review.Error("check-coverage")
+
+
 def check_result(result_raw, request_raw, evidence_raw, *, observed_missing=None):
     result = review.strict(result_raw)
     review.result_binding(result, request_raw, evidence_raw)
@@ -23,13 +101,27 @@ def check_result(result_raw, request_raw, evidence_raw, *, observed_missing=None
         definition = row["definition"]
         if "artifact-missing" in definition["codes"]:
             review.require(definition["outcome"] == "incomplete", "result-aggregation")
-            refs = {ref["ref"] for ref in definition["refs"] if ref["kind"] == "artifact"}
+            refs = check_refs(definition, "artifact")
             review.require(refs, "result-reference-mismatch")
             diagnosed_missing.update(refs)
     review.require(diagnosed_missing == set(result["missing_artifacts"]), "result-reference-mismatch")
     if observed_missing is not None:
         review.require(result["missing_artifacts"] == observed_missing, "reported-missing-mismatch")
-    return result["result"]["kind"]
+    outcome = result["result"]["kind"]
+    if outcome in {"accepted", "accepted-with-trust"}:
+        # Direct request/Evidence read-back has no manifest to enforce C2.
+        # Both inputs have already passed strict digest and policy checks.
+        source = review.strict(request_raw)["source_binding"]
+        document = review.strict(evidence_raw)
+        try:
+            backend = any(row["definition"]["mode"] not in review.VECTORS["SPEC"]["modes"]
+                          for row in document["executions"])
+            review.require(backend == (source["kind"] == "backend-batch"), "source-binding-mismatch")
+            if backend:
+                backend_result_coverage(result, document)
+        except (KeyError, TypeError) as error:
+            raise review.Error("check-coverage") from error
+    return outcome
 
 
 def read_bundle_file(path, maximum, size_error):
