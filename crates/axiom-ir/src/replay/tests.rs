@@ -9,7 +9,7 @@ use crate::{
     document::check_canonical_document,
     obligations::{ObligationLimits, ObligationProfile, generate_obligations},
 };
-pub(crate) use diagnosis::computed_net_orders;
+pub(crate) use diagnosis::{computed_net_orders, with_sensitive_declaration};
 pub(crate) use reduction::selected;
 use std::path::PathBuf;
 fn root() -> PathBuf {

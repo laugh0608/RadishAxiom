@@ -6,6 +6,9 @@ use crate::{
     replay::{array, tests::computed_net_orders},
 };
 
+mod reduction;
+mod requirement;
+
 #[test]
 fn changing_the_key_value_is_rejected_before_observation() {
     let (_, _, world) = hand(AX_B01[0]);
@@ -73,17 +76,24 @@ fn two_tables(orders: &[u8], other: &[u8]) -> Vec<u8> {
     encoded(&Value::Array(vec![hand_table(orders, "orders"), extra]))
 }
 
+fn other_with_settled_x(orders: &[u8]) -> String {
+    std::str::from_utf8(orders)
+        .unwrap()
+        .replace(r#""value":"c""#, r#""value":"x""#)
+        .replace(r#""member":"pending""#, r#""member":"settled""#)
+}
+
+fn with_settled_x(orders: &[u8]) -> Vec<u8> {
+    two_tables(orders, other_with_settled_x(orders).as_bytes())
+}
+
 #[test]
 fn a_key_from_another_input_can_escape_the_guarantee_and_pass_coverage() {
     let (doc, _, w) = hand(AX_B01[0]);
     let c = selected(&w, &[2]);
     let ab = selected(&w, &[0, 1]);
     for orders in [&w, &c, &ab] {
-        let other = std::str::from_utf8(orders)
-            .unwrap()
-            .replace(r#""value":"c""#, r#""value":"x""#)
-            .replace(r#""member":"pending""#, r#""member":"settled""#);
-        let world = &two_tables(orders, other.as_bytes());
+        let world = &with_settled_x(orders);
         let changed = two_inputs(&doc, world, true);
         let correct = two_inputs(&doc, world, false);
         let mut expected = std::collections::BTreeMap::new();

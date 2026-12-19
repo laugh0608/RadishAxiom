@@ -38,7 +38,7 @@ fn paired<'a>(first: &str, second: &str, world: &'a [u8]) -> VerificationPreview
 }
 
 // 从实际 P4-B 观察读取契约，独立于对照报告用来匹配两侧的 P2 subject。
-fn observed<'a>(p: &'a VerificationPreview<'_>) -> Vec<(String, &'a str, &'a str)> {
+pub(super) fn observed<'a>(p: &'a VerificationPreview<'_>) -> Vec<(String, &'a str, &'a str)> {
     p.pending_targets()
         .filter(|(o, _)| o.kind() == ObligationKind::ContractGuarantee)
         .map(|(o, t)| {

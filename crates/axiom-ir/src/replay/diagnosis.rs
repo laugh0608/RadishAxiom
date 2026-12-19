@@ -68,6 +68,8 @@ pub struct RowViolation {
 #[derive(Debug, Eq, PartialEq)]
 pub enum RowIssue {
     MissingRow,
+    /// 从输出行查回指定输入时没有匹配键。键取自输出，不能虚构输入行。
+    MissingInputKey,
     /// 实际查到行，但该分支只允许查不到行。
     UnexpectedRow,
     /// lookup 返回的整数字段与外层输入行的整数字段直接比较。
@@ -91,13 +93,19 @@ impl fmt::Display for RowViolation {
         writeln!(f, "义务 {}，契约 {}", self.obligation, self.contract)?;
         let [root, body, arm, branch] = self.path;
         writeln!(f, "路径 {root}/{body}/{arm}/{branch}")?;
+        let (kind, table) = if self.issue == RowIssue::MissingInputKey {
+            ("输出", &self.output)
+        } else {
+            ("输入", &self.input)
+        };
         write!(
             f,
-            "输入 {:?} 的 {:?} = {:?}，",
-            self.input, self.key_field, self.key
+            "{kind} {table:?} 的 {:?} = {:?}，",
+            self.key_field, self.key
         )?;
         match &self.issue {
             RowIssue::MissingRow => write!(f, "输出 {:?} 缺少该键对应的行", self.output),
+            RowIssue::MissingInputKey => write!(f, "在输入 {:?} 中找不到该键", self.input),
             RowIssue::UnexpectedRow => write!(
                 f,
                 "输出 {:?} 列出了该键对应的行，当前分支要求该行缺席",
@@ -152,13 +160,22 @@ pub(crate) struct Comparison {
     pub expected: Integer,
 }
 
-/// 仅在公开的单键差值保证上，按原保证的输入、查找字段及输出核对实际键集。
+/// 在公开的单键保证上，按已识别的输入、查找字段及输出核对实际键集。
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) struct KeyLookup<'a> {
     pub input: &'a str,
     pub key: &'a str,
     pub output: &'a str,
 }
 
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(crate) enum TableReview {
+    Keys,
+    InputRows,
+    OutputRows,
+}
+
+#[derive(Eq, PartialEq)]
 pub(crate) struct OutputKeys {
     pub source: String,
     pub input_rows: usize,
@@ -177,7 +194,7 @@ pub(crate) fn compare_table(
     limits: ReplayLimits,
     original: &DiagnosedReplay,
     lookup: KeyLookup<'_>,
-    collect_rows: bool,
+    review: TableReview,
 ) -> Result<ComparedTable> {
     let mut table = ComparedTable::default();
     let replay = super::run(
@@ -187,7 +204,7 @@ pub(crate) fn compare_table(
         Trace::Comparison {
             lookup,
             table: &mut table,
-            collect_rows,
+            review,
         },
     )?;
     if replay.observation.canonical_bytes() != original.observation.canonical_bytes()
@@ -242,7 +259,7 @@ impl<'a> RowTrace<'a> {
             self.first = Some((root, row, event));
         }
         if let Some(rows) = &mut self.rows {
-            // 顶层 forall_rows 每个已计入 Rows 的输入行至多一个索引。
+            // 顶层 forall_rows 每个已计入 Rows 的行至多一个索引。
             // 规范观察含 usage，额外诊断的开销统一在观察固定后计入。
             rows.push((row, event));
         }
@@ -259,6 +276,35 @@ pub(crate) fn bound_field<'a>(expr: &'a Value, index: &str) -> Option<&'a str> {
     }
     let record = get(expr, "record");
     (text(record, "op") == "bound" && text(record, "index") == index).then(|| text(expr, "field"))
+}
+
+/// 只识别以当前行的一个字段为键的直接查找。两种方向共用同一绑定检查。
+pub(crate) fn row_lookup<'a>(branch: &'a Value, kind: &str) -> Option<(&'a str, &'a str)> {
+    if text(branch, "op") != "match_option" {
+        return None;
+    }
+    let lookup = get(branch, "subject");
+    if text(lookup, "op") != "lookup" || text(get(lookup, "table"), "kind") != kind {
+        return None;
+    }
+    let [key] = array(get(lookup, "keys")) else {
+        return None;
+    };
+    Some((text(get(lookup, "table"), "name"), bound_field(key, "0")?))
+}
+
+/// 逐输出行查回输入且只要求命中。是否为同名单主键由调用方按接口声明核对。
+pub(crate) fn output_key_lookup(root: &Value) -> Option<KeyLookup<'_>> {
+    if text(root, "op") != "forall_rows" || text(get(root, "table"), "kind") != "output" {
+        return None;
+    }
+    let body = get(root, "body");
+    let (input, key) = row_lookup(body, "input")?;
+    (boolean(get(body, "none"), false) && boolean(get(body, "some"), true)).then_some(KeyLookup {
+        input,
+        output: text(get(root, "table"), "name"),
+        key,
+    })
 }
 
 impl<'a> Engine<'a> {
@@ -345,6 +391,35 @@ impl<'a> Engine<'a> {
         };
         let table = get(root, "table");
         let body = get(root, "body");
+        if let Some(KeyLookup { input, output, key }) = output_key_lookup(root) {
+            if !matches!(event, Event::NoneArm(e) if ptr::eq(*e, body))
+                || self
+                    .table_type(self.interfaces[&("input", input)])
+                    .primary_key
+                    != [key]
+                || self
+                    .table_type(self.interfaces[&("output", output)])
+                    .primary_key
+                    != [key]
+                || !self.public_fields(b)?
+            {
+                return Ok(RowDiagnosis::Unavailable);
+            }
+            b.step()?;
+            let Val::Text(value) = &self.values[self.field(*row, key)] else {
+                return Ok(RowDiagnosis::Unavailable);
+            };
+            return Ok(RowDiagnosis::Explained(Box::new(RowViolation {
+                obligation: b.copy(obligation)?,
+                contract: b.copy(self.target_anchor)?,
+                path: ["expression", "body", "none", "value"],
+                input: b.copy(input)?,
+                output: b.copy(output)?,
+                key_field: b.copy(key)?,
+                key: b.text_copy(value)?,
+                issue: RowIssue::MissingInputKey,
+            })));
+        }
         if text(table, "kind") != "input" || text(body, "op") != "if" {
             return Ok(RowDiagnosis::Unavailable);
         }
@@ -362,17 +437,10 @@ impl<'a> Engine<'a> {
         };
         for arm in ["then", "else"] {
             let branch = get(body, arm);
-            if text(branch, "op") != "match_option" {
-                continue;
-            }
-            let lookup = get(branch, "subject");
-            if text(lookup, "op") != "lookup" || text(get(lookup, "table"), "kind") != "output" {
-                continue;
-            }
-            let [lookup_key] = array(get(lookup, "keys")) else {
+            let Some((output, field)) = row_lookup(branch, "output") else {
                 continue;
             };
-            if bound_field(lookup_key, "0") != Some(key_field.as_str()) {
+            if field != key_field {
                 continue;
             }
             // 同一棵 IR 树的同一出现位置。结构相同的条件、兄弟分支或子比较不能代替它。
@@ -402,7 +470,7 @@ impl<'a> Engine<'a> {
                 input: b.copy(input)?,
                 key_field: b.copy(key_field)?,
                 key: b.text_copy(key)?,
-                output: b.copy(text(get(lookup, "table"), "name"))?,
+                output: b.copy(output)?,
                 issue,
             })));
         }
@@ -410,10 +478,12 @@ impl<'a> Engine<'a> {
     }
 
     /// P1 限制 map 直接投影全部源键，filter 只删行。沿这条链定位实际来源，
-    /// 再对照保证遍历的输入表。两张成功表均按主键有序，按相同标量规则归并。
+    /// 输入侧保证没有遍历输出，按相同标量规则归并两张有序表。输出侧保证
+    /// 则直接读回它实际执行的查找分支，不从另一条保证的观察推算。
     pub(super) fn output_keys(
         &self,
         lookup: KeyLookup<'_>,
+        review: TableReview,
         b: &mut Budget,
     ) -> Result<Option<OutputKeys>> {
         b.stage = ReplayStage::Diagnosis;
@@ -460,7 +530,12 @@ impl<'a> Engine<'a> {
             output_rows: right.rows.len(),
             outside: Vec::new(),
         };
-        if source != input {
+        if review == TableReview::OutputRows {
+            if key != lookup.key {
+                return Ok(None);
+            }
+            keys.outside = self.missing_input_keys(&right.rows, key, b)?;
+        } else if source != input {
             let mut rows = left.rows.iter().peekable();
             'output: for &row in right.rows.iter() {
                 b.step()?;
@@ -483,6 +558,47 @@ impl<'a> Engine<'a> {
             }
         }
         Ok(Some(keys))
+    }
+
+    fn missing_input_keys(
+        &self,
+        output: &[usize],
+        key: &str,
+        b: &mut Budget,
+    ) -> Result<Vec<String>> {
+        let Some(RowTrace {
+            rows: Some(rows),
+            first,
+            ..
+        }) = &self.trace
+        else {
+            return Err(ReplayError::BindingMismatch);
+        };
+        if rows.len() != output.len() {
+            return Err(ReplayError::BindingMismatch);
+        }
+        b.charge(R::ValueCells, rows.len())?;
+        let mut missing = Vec::new();
+        for (&(row, event), &actual) in rows.iter().zip(output) {
+            b.step()?;
+            if row != actual {
+                return Err(ReplayError::BindingMismatch);
+            }
+            // 首个 false 冻结了根表达式。每个失败都必须来自同一位置的 match_option。
+            match event {
+                Some(Event::SomeArm(e)) if boolean(get(e, "some"), true) => continue,
+                Some(Event::NoneArm(e))
+                    if first.is_some_and(|(root, _, _)| ptr::eq(e, get(root, "body")))
+                        && boolean(get(e, "none"), false) => {}
+                _ => return Err(ReplayError::BindingMismatch),
+            }
+            let Val::Text(value) = &self.values[self.field(row, key)] else {
+                return Err(ReplayError::BindingMismatch);
+            };
+            b.charge(R::ValueCells, 1)?;
+            missing.push(b.text_copy(value)?);
+        }
+        Ok(missing)
     }
 
     pub(super) fn compared_rows(

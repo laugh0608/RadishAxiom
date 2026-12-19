@@ -287,8 +287,8 @@ match &result.diagnosis {
 }
 ```
 
-- `Explained` 给出义务、契约、所选分支路径、输入键和输出表。`ValueMismatch` 保留减法两端的字段与值、契约要求值和输出实际值。`MissingRow` 报告缺行，`UnexpectedRow` 报告[不应出现的键](#未结算订单被错误列出)。[库存值对照](#库存值与遗漏的业务约束)使用 `FieldMismatch` 保留直接比较的输入和输出字段名及各自整数值。可用 `Display` 显示，文本键会转义。
-- `Unavailable` 表示保证为假但不能可靠定位。只解释根为 `forall_rows` 的输入表、按单个文本主键直接查输出的 `if` 与 `match_option` 分支，支持缺行返回假、仅允许缺席、输出整数字段等于输入整数字段或输入两字段之差。任一记录声明含敏感字段时不提供行详情。
+- `Explained` 给出义务、契约、所选分支路径、键和两端表名。`ValueMismatch` 保留减法两端的字段与值、契约要求值和输出实际值。`MissingRow` 报告输出缺行，`UnexpectedRow` 报告[不应出现的键](#未结算订单被错误列出)。`MissingInputKey` 报告[输出键查回输入失败](#双输入下的反例缩减)，键取自实际输出行。[库存值对照](#库存值与遗漏的业务约束)使用 `FieldMismatch` 保留直接比较的输入和输出字段名及各自整数值。可用 `Display` 显示，文本键会转义。
+- `Unavailable` 表示保证为假但不能可靠定位。只解释根为 `forall_rows` 的有限形状。从输入按单个文本主键查输出时，支持 `if` 与 `match_option` 中的缺行返回假、仅允许缺席、输出整数字段等于输入整数字段或输入两字段之差。从输出查输入时，仅支持按同名单文本主键直接查找并要求命中。任一记录声明含敏感字段时不提供行详情。
 - `NotApplicable` 表示未发生上述保证为假的情形。输入拒绝、前置拒绝、程序或公式故障、未违反及其他目标均以原观察为准。错绑、格式或资源错误沿用 `ReplayError`。
 
 求值器只暂存首个失败行的现场，仍按原顺序检查后续行。若后续求值发生故障，保留故障原因。诊断只用剩余预算，`DiagnosedReplay.usage` 包含额外的字段检查、值与文本复制用量。`output_bytes` 仍限制规范观察。诊断阶段超限返回 `ReplayStage::Diagnosis` 资源错误，无部分结果。[Evidence 中止映射](src/evidence_review/backend/interruption.rs)拒绝把诊断或缩减阶段的本机资源错误记为 P4-B 重放中止。
@@ -530,6 +530,48 @@ cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offli
 ```sh
 cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offline \
   verification::tests::explanation::output_keys:: -- --nocapture
+```
+
+### 补充输出键保证与修正筛选来源
+
+[双输入回归](src/verification/tests/explanation/output_keys/requirement.rs)另给一条合成要求，`net_orders` 的每个 `order_id` 都须存在于 `orders` 中。它只约束键是否存在。是否已结算、净额是否正确仍由原保证检查。这里沿用上节两张三行表，金额单位为分。每次只改变一项，重新生成全部义务，另一次执行读回完整输出。
+
+| 实现与契约 | 实际输出 | 本次发现 | 义务数 | 本机观察中违反的项数 |
+| --- | --- | --- | --- | --- |
+| 从 `other` 取行，只有原保证 | `a=0,b=15,x=8` | 从 `orders` 查输出，未查 `x` | 13 | 0/9 |
+| 只增加逐输出键查回 `orders` 的保证 | `a=0,b=15,x=8` | 查到两行，`x` 走 `expression/body/none`，只有补充保证为假 | 14 | 1/10 |
+| 保留两条保证，只把筛选来源改为 `orders` | `a=0,b=15` | 不再列出 `x`，两行均查到 | 14 | 0/10 |
+
+三份程序均有 4 项结构材料，两项 `row-coverage` 均双向匹配，仍分别缺 9、10、10 项实际后端结果。只给 `orders` 留下未结算的 `c`、`other` 留下已结算的 `x` 时，前两份都输出 `x=8`，修正后输出为空，补充保证没有执行逐行查找。若两张表都有 `c`，但只有 `other` 将它标为已结算，查回输入成功，原保证仍在 `else/some` 拒绝该行。
+
+调用方须自己提供补充了保证的候选。[解释入口](src/verification/explanation/change/output_keys.rs)只识别公开的同名单文本主键，核对 `forall_rows` 的输出表、按当前行主键查找的输入表，以及 `some` 为真、`none` 为假的两臂。它将[重放](src/replay/diagnosis.rs)中每行实际执行的分支与原保证未查的键逐一核对。两侧输入、生成器、实现、前提、原保证、类型与接口均须一致，且原保证未违反、补充保证实际违反，才有区分见证。
+
+用 `explain_change_with_output_key_requirement` 另给 `OutputKeyRequirement { input: "orders", output: "net_orders", key: "order_id" }` 后，报告才会据此指出原保证遗漏了约束。调用方的要求来源未经认证，不生成义务。改用 `explain_change` 保留相同观察，业务遗漏未确定。反向只删补充保证会使违反消失，但 `x` 仍在，属于保证削弱。保持两条保证修正实现时逐条归因，移除 `x` 后仍可能算错 `a`、`b`。
+
+**换输入须重放。** 手选 `orders` 为空、`other` 只有 `x` 时仍可复现同一目标在 `x` 的失败。若保留 `other` 全表，则 `a`、`b` 也查不到。只留 `b` 时同一目标仍为假，失败键已经改变。两表都为空时不再违反。四种输入都拒绝复用原观察。
+
+```sh
+cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offline \
+  verification::tests::explanation::output_keys::requirement:: -- --nocapture
+```
+
+### 双输入下的反例缩减
+
+[缩减回归](src/verification/tests/explanation/output_keys/reduction.rs)选择上节补充保证的目标。`MissingInputKey` 的首个失败是输出 `net_orders` 的 `order_id="x"` 在 `orders` 中查找失败，实际走到 `expression/body/none/value` 的常量假。复用[单轮删行](#ax-b01-反例缩减)，每次调用均明确给出输入和预算。试删必须保留这条完整诊断。每轮有结果后另按该输入重建全部 14 项义务，重放 10 项观察，核对其余保证及行覆盖。
+
+| 输入 | `orders` | `other` | 输出（分） | 本次违反 |
+| --- | --- | --- | --- | --- |
+| 原始见证 | `a,b,c` | `a,b,x` | `a=0,b=15,x=8` | 补充保证查不到 `x` |
+| 首轮试删 6 次，保留 3 次删除 | `a,b` | `x` | `x=8` | `x` 仍查不到，原保证另发现缺少 `a,b` |
+| 用首轮结果再试删 3 次，保留 2 次删除 | 空表 | `x` | `x=8` | 补充保证仍查不到 `x`，原保证没有输入行可检查 |
+
+首轮先删 `orders.a` 或 `orders.b` 会改变首个失败键，因此这两行要放回。之后删掉 `other` 的对应行，原保证才出现缺行。下一轮才可删去 `orders` 的这两行。**所选目标的失败不变，其他目标仍可能改变。** 每轮分别用相同输入与改从 `orders` 取行的程序对照。首轮可核实恢复两行并移除 `x`，第二轮仅能核实不再列出 `x`。再次尝试删除最后一行不会保留删除，不据此宣称最小性。
+
+每轮上限为 6 次试删、32,000 字节累计候选输入。首轮限制为 5 次或比实际累计字节少 1 时均拒绝交付部分结果。非公开字段抑制行诊断，试删次数为零。原输入和观察单独保留，缩减输入只作直接重放，实际后端结果和独立复核仍缺。
+
+```sh
+cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offline \
+  verification::tests::explanation::output_keys::reduction:: -- --nocapture
 ```
 
 ## 零库存见证与契约差异

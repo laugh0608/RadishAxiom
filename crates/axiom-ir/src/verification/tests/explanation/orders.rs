@@ -285,16 +285,8 @@ pub(super) fn check_targets(
     let (old, new) = details.split_once("候选规范与实现").unwrap();
     for (p, section, failed) in [(original, old, triggered), (candidate, new, still_violated)] {
         assert!(report.contains(p.obligations().artifact_digest()));
-        let observed = p.pending_targets().count();
-        assert!(section.contains(&format!(
-            "4 项结构材料，{observed} 项具体观察，{observed} 项缺少实际后端结果"
-        )));
-        assert!(section.contains(&format!("具体输入独立复核 0/{observed}")));
-        for (o, _) in p.steps() {
-            assert!(section.contains(o.id()));
-        }
+        check_section(p, section);
         for (o, t) in p.pending_targets() {
-            assert!(section.contains(t.replay.observation.artifact_digest()));
             let expected = if failed && o.kind() == ObligationKind::ContractGuarantee {
                 ReplayOutcome::TargetViolated
             } else {
@@ -302,6 +294,20 @@ pub(super) fn check_targets(
             };
             assert_eq!(t.replay.observation.outcome(), expected);
         }
+    }
+}
+
+pub(super) fn check_section(p: &VerificationPreview<'_>, section: &str) {
+    let observed = p.pending_targets().count();
+    assert!(section.contains(&format!(
+        "4 项结构材料，{observed} 项具体观察，{observed} 项缺少实际后端结果"
+    )));
+    assert!(section.contains(&format!("具体输入独立复核 0/{observed}")));
+    for (o, _) in p.steps() {
+        assert!(section.contains(o.id()));
+    }
+    for (_, t) in p.pending_targets() {
+        assert!(section.contains(t.replay.observation.artifact_digest()));
     }
 }
 

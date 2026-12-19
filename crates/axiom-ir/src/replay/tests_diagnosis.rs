@@ -487,7 +487,7 @@ fn sensitive_declarations_suppress_row_details() {
     }
 }
 
-fn check_sensitive_declarations(d: CanonicalDocument, w: &[u8]) {
+pub(crate) fn with_sensitive_declaration(d: &CanonicalDocument) -> CanonicalDocument {
     let mut ir = json::parse(d.canonical_bytes(), limits().ir_json).unwrap();
     let records = array_mut(member_mut(&mut ir, "record_types"));
     let mut extra = copy(&records[0]);
@@ -500,8 +500,11 @@ fn check_sensitive_declarations(d: CanonicalDocument, w: &[u8]) {
     );
     *member_mut(&mut extra, "id") = Value::String(id);
     records.push(extra);
-    let original = d;
-    let d = normalize_document(&encoded(&ir), limits().ir_json).unwrap();
+    normalize_document(&encoded(&ir), limits().ir_json).unwrap()
+}
+
+fn check_sensitive_declarations(original: CanonicalDocument, w: &[u8]) {
+    let d = with_sensitive_declaration(&original);
     let preview = |doc: &CanonicalDocument| {
         crate::verification::preview_verification(
             doc.canonical_bytes(),

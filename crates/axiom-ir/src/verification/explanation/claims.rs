@@ -1,6 +1,6 @@
 //! 只识别已检查 IR 的有限形状，不求值，不按样例名称、摘要或字段名补全条件。
 use super::*;
-use crate::replay::diagnosis::{boolean, bound_field};
+use crate::replay::diagnosis::{KeyLookup, boolean, bound_field, output_key_lookup, row_lookup};
 
 fn fields<'a>(v: &'a Value, index: &str) -> Option<(&'a str, &'a str)> {
     Some((
@@ -20,20 +20,6 @@ fn enum_test(v: &Value) -> Option<(&str, &str)> {
         }
     }
     None
-}
-
-fn lookup(v: &Value) -> Option<(&str, &str)> {
-    if text(v, "op") != "match_option" {
-        return None;
-    }
-    let subject = get(v, "subject");
-    if text(subject, "op") != "lookup" || text(get(subject, "table"), "kind") != "output" {
-        return None;
-    }
-    let [key] = array(get(subject, "keys")) else {
-        return None;
-    };
-    Some((text(get(subject, "table"), "name"), bound_field(key, "0")?))
 }
 
 pub(super) enum Limit<'a> {
@@ -150,6 +136,13 @@ pub(super) fn input_rows(d: &Value) -> Option<(&str, &Value)> {
     Some((text(get(root, "table"), "name"), get(root, "body")))
 }
 
+pub(super) fn output_lookup(d: &Value) -> Option<KeyLookup<'_>> {
+    if text(d, "kind") != "formula" || text(d, "role") != "guarantee" {
+        return None;
+    }
+    output_key_lookup(get(d, "expression"))
+}
+
 pub(super) fn presence(d: &Value) -> Option<Presence<'_>> {
     if text(d, "kind") != "formula" || text(d, "role") != "guarantee" {
         return None;
@@ -159,7 +152,7 @@ pub(super) fn presence(d: &Value) -> Option<Presence<'_>> {
         return None;
     }
     let yes = get(body, "then");
-    let (output, key) = lookup(yes)?;
+    let (output, key) = row_lookup(yes, "output")?;
     if !boolean(get(yes, "none"), false) {
         return None;
     }
@@ -203,6 +196,16 @@ pub(super) struct Difference<'a> {
     operands: (&'a str, &'a str),
 }
 
+impl<'a> Difference<'a> {
+    pub(super) fn lookup(&self) -> KeyLookup<'a> {
+        KeyLookup {
+            input: self.input,
+            output: self.output,
+            key: self.key,
+        }
+    }
+}
+
 pub(super) fn difference(d: &Value) -> Option<Difference<'_>> {
     let (input, body) = input_rows(d)?;
     if text(body, "op") != "if" {
@@ -211,8 +214,8 @@ pub(super) fn difference(d: &Value) -> Option<Difference<'_>> {
     let test = enum_test(get(body, "condition"))?;
     let yes = get(body, "then");
     let no = get(body, "else");
-    let (output, key) = lookup(yes)?;
-    if lookup(no)? != (output, key)
+    let (output, key) = row_lookup(yes, "output")?;
+    if row_lookup(no, "output")? != (output, key)
         || !boolean(get(yes, "none"), false)
         || !boolean(get(no, "none"), true)
         || !boolean(get(no, "some"), false)
@@ -238,6 +241,12 @@ pub(super) fn difference(d: &Value) -> Option<Difference<'_>> {
 }
 
 fn formula(d: &Value, out: &mut Report) -> Option<fmt::Result> {
+    if let Some(KeyLookup { input, output, key }) = output_lookup(d) {
+        return Some(writeln!(
+            out,
+            "保证 expression/body · 逐行读取输出 {output:?}，用字段 {key:?} 在输入 {input:?} 中按主键查找（subject）。必须查到对应行（some 为真，none 为假），不比较其他字段。"
+        ));
+    }
     let (input, body) = input_rows(d)?;
     if text(d, "role") == "assume"
         && let Some((field, bound)) = integer_bound(body)

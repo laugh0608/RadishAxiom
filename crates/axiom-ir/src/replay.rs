@@ -217,7 +217,7 @@ enum Trace<'a> {
     Comparison {
         lookup: diagnosis::KeyLookup<'a>,
         table: &'a mut diagnosis::ComparedTable,
-        collect_rows: bool,
+        review: diagnosis::TableReview,
     },
 }
 
@@ -301,7 +301,7 @@ fn run(
         engine.trace = Some(diagnosis::RowTrace::new(matches!(
             trace,
             Trace::Comparison {
-                collect_rows: true,
+                review: diagnosis::TableReview::InputRows | diagnosis::TableReview::OutputRows,
                 ..
             }
         )));
@@ -348,13 +348,13 @@ fn run(
     if let Trace::Comparison {
         lookup,
         table,
-        collect_rows,
+        review,
     } = trace
     {
-        if collect_rows {
+        if review == diagnosis::TableReview::InputRows {
             engine.compared_rows(&diagnosis, &mut table.rows, &mut b)?;
         }
-        table.keys = engine.output_keys(lookup, &mut b)?;
+        table.keys = engine.output_keys(lookup, review, &mut b)?;
     }
     Ok(DiagnosedReplay {
         observation,

@@ -1,4 +1,7 @@
 //! 同一具体输入上的规范审查。只使用两个已完整重建的预览，不迁移旧目标或旧结论。
+mod output_keys;
+pub use output_keys::OutputKeyRequirement;
+
 use super::*;
 use crate::{
     contracts::{ContractKind, FormulaRole, InterfaceKind},
@@ -6,10 +9,31 @@ use crate::{
     nodes::NodeGraphAnalysis,
     replay::{
         DiagnosedReplay, ReplayInput, ReplayOutcome, ReplayWorldInput,
-        diagnosis::{ComparedRow, ComparedTable, KeyLookup, RowCheck, compare_table},
+        diagnosis::{
+            ComparedRow, ComparedTable, KeyLookup, OutputKeys, RowCheck, TableReview, compare_table,
+        },
     },
 };
 use std::collections::{BTreeMap, BTreeSet};
+
+enum Requirement<'a> {
+    Field(&'a FieldPreservationRequirement<'a>),
+    OutputKey(&'a OutputKeyRequirement<'a>),
+}
+
+fn same_primary_key(graph: &NodeGraphAnalysis, input: &str, output: &str, key: &str) -> bool {
+    let ports = Interfaces::new(graph);
+    [
+        (InterfaceKind::Input, input),
+        (InterfaceKind::Output, output),
+    ]
+    .into_iter()
+    .all(|(kind, name)| {
+        ports
+            .get(kind, name)
+            .is_some_and(|(_, t)| t.primary_key == [key])
+    })
+}
 
 /// 调用方另给的要求。输入行满足枚举条件时，输出须按同名主键保留同名字段值。
 /// 只用于本机规范审查，不参与生成保证、求值或判定 Evidence。
@@ -30,18 +54,8 @@ impl FieldPreservationRequirement<'_> {
         rule: Option<claims::Presence<'_>>,
         out: &mut Report,
     ) -> Result<(), ExplanationError> {
-        let ports = Interfaces::new(graph);
         if !rule.is_some_and(|r| r.matches(self))
-            || ![
-                (InterfaceKind::Input, self.input),
-                (InterfaceKind::Output, self.output),
-            ]
-            .into_iter()
-            .all(|(kind, name)| {
-                ports
-                    .get(kind, name)
-                    .is_some_and(|(_, t)| t.primary_key == [self.key])
-            })
+            || !same_primary_key(graph, self.input, self.output, self.key)
         {
             return Err(ExplanationError::Binding("field preservation requirement"));
         }
@@ -193,12 +207,10 @@ fn guarantees<'a>(
 }
 
 impl Guarantee<'_> {
-    fn review_table(
+    fn replay_table(
         &self,
-        rule: &claims::Difference<'_>,
-        label: &str,
-        collect_rows: bool,
-        out: &mut Report,
+        lookup: KeyLookup<'_>,
+        review: TableReview,
     ) -> Result<ComparedTable, ExplanationError> {
         let p = self.preview;
         if !matches!(
@@ -208,7 +220,7 @@ impl Guarantee<'_> {
         ) {
             return Ok(ComparedTable::default());
         }
-        let table = compare_table(
+        compare_table(
             ReplayInput {
                 document: p.document(),
                 obligations: p.obligations(),
@@ -218,17 +230,28 @@ impl Guarantee<'_> {
             },
             p.replay_limits,
             self.replay,
-            KeyLookup {
-                input: rule.input,
-                key: rule.key,
-                output: rule.output,
-            },
-            collect_rows && self.difference_failure(),
+            lookup,
+            review,
         )
         .map_err(|source| ExplanationError::Replay {
             obligation: self.target.to_owned(),
             source,
-        })?;
+        })
+    }
+
+    fn review_table(
+        &self,
+        rule: &claims::Difference<'_>,
+        label: &str,
+        collect_rows: bool,
+        out: &mut Report,
+    ) -> Result<ComparedTable, ExplanationError> {
+        let review = if collect_rows && self.difference_failure() {
+            TableReview::InputRows
+        } else {
+            TableReview::Keys
+        };
+        let table = self.replay_table(rule.lookup(), review)?;
         if let Some(keys) = &table.keys {
             writeln!(
                 out,
@@ -248,7 +271,7 @@ impl Guarantee<'_> {
                 )?;
             }
             if !keys.outside.is_empty() {
-                writeln!(out, "  是否应排除这些键须另核对业务要求。")?;
+                writeln!(out, "  单凭这条按输入查找的保证，无法判断这些键是否允许。")?;
             }
         }
         Ok(table)
@@ -517,6 +540,9 @@ fn write_finding(
             }
             _ => {}
         }
+        if let Some(lookup) = before.output_lookup() {
+            return output_keys::write_change(before, after, lookup, out);
+        }
         if let Some(rule) = claims::difference(before.definition) {
             let old = before.review_table(&rule, "原始", true, out)?;
             let new = after.review_table(&rule, "候选", true, out)?;
@@ -565,32 +591,25 @@ fn write_finding(
     Ok(())
 }
 
-fn write_guarantee_pair(
-    id: &str,
-    before: &Guarantee<'_>,
-    after: &Guarantee<'_>,
-    delta: &Changes,
-    out: &mut Report,
-) -> Result<(), ExplanationError> {
-    writeln!(out, "\n保证对照 {id}")?;
-    for (label, g) in [("原始", before), ("候选", after)] {
-        let obs = &g.replay.observation;
+impl Guarantee<'_> {
+    fn write_observation(&self, label: &str, out: &mut Report) -> fmt::Result {
+        let obs = &self.replay.observation;
         write!(
             out,
             "  {label}目标 {}，观察 {}，{}",
-            g.target,
+            self.target,
             obs.artifact_digest(),
             preview::observation_description(obs.outcome())
         )?;
-        if let Some(reason) = g.replay.reason {
+        if let Some(reason) = self.replay.reason {
             write!(out, "，{}", describe_reason(reason))?;
         }
         writeln!(out)?;
-        if let RowDiagnosis::Explained(row) = &g.replay.diagnosis {
+        if let RowDiagnosis::Explained(row) = &self.replay.diagnosis {
             writeln!(out, "  {label}诊断 · {row}")?;
         }
+        Ok(())
     }
-    write_finding(before, after, delta, None, out)
 }
 
 impl VerificationPreview<'_> {
@@ -602,6 +621,8 @@ impl VerificationPreview<'_> {
         for g in guarantees(self, ir)?.values() {
             if let Some(rule) = claims::difference(g.definition) {
                 g.review_table(&rule, "本次", false, out)?;
+            } else if let Some(lookup) = g.output_lookup() {
+                g.review_output_lookup(lookup, "本次", out)?;
             }
         }
         Ok(())
@@ -671,13 +692,31 @@ impl VerificationPreview<'_> {
         requirement: &FieldPreservationRequirement<'_>,
         max_output_bytes: usize,
     ) -> Result<String, ExplanationError> {
-        self.compare(candidate, Some(requirement), max_output_bytes)
+        self.compare(
+            candidate,
+            Some(Requirement::Field(requirement)),
+            max_output_bytes,
+        )
+    }
+
+    /// 对照独立给出的输出键要求。候选须有方向、接口和主键均匹配的逐输出行保证。
+    pub fn explain_change_with_output_key_requirement(
+        &self,
+        candidate: &VerificationPreview<'_>,
+        requirement: &OutputKeyRequirement<'_>,
+        max_output_bytes: usize,
+    ) -> Result<String, ExplanationError> {
+        self.compare(
+            candidate,
+            Some(Requirement::OutputKey(requirement)),
+            max_output_bytes,
+        )
     }
 
     fn compare(
         &self,
         candidate: &VerificationPreview<'_>,
-        requirement: Option<&FieldPreservationRequirement<'_>>,
+        requirement: Option<Requirement<'_>>,
         max_output_bytes: usize,
     ) -> Result<String, ExplanationError> {
         if self.world_bytes() != candidate.world_bytes() {
@@ -748,23 +787,34 @@ impl VerificationPreview<'_> {
                 }
             }
         }
-        if let Some(req) = requirement {
-            req.bind(
-                candidate.document().components().analysis().graph(),
-                rule,
-                &mut out,
-            )?;
-        }
+        let (field, key) = match requirement {
+            Some(Requirement::Field(req)) => {
+                req.bind(
+                    candidate.document().components().analysis().graph(),
+                    rule,
+                    &mut out,
+                )?;
+                (Some(req), None)
+            }
+            Some(Requirement::OutputKey(req)) => {
+                req.bind(&right, &mut out)?;
+                (None, Some(req))
+            }
+            None => (None, None),
+        };
         if let (Some(before), Some(after)) = (before, after) {
-            write_finding(before, after, &delta, requirement, &mut out)?;
+            write_finding(before, after, &delta, field, &mut out)?;
         } else if left.len() > 1 && delta.implementation_only() {
             for (id, before) in left {
                 let after = right
                     .get(id)
                     .ok_or(ExplanationError::Binding("comparison guarantee"))?;
-                write_guarantee_pair(id, &before, after, &delta, &mut out)?;
+                writeln!(out, "\n保证对照 {id}")?;
+                before.write_observation("原始", &mut out)?;
+                after.write_observation("候选", &mut out)?;
+                write_finding(&before, after, &delta, None, &mut out)?;
             }
-        } else {
+        } else if !output_keys::write_contract_change(&left, &right, &delta, key, &mut out)? {
             writeln!(out, "{UNDETERMINED}")?;
         }
         writeln!(

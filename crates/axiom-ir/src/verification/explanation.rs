@@ -11,7 +11,7 @@ use crate::{
     json::{self, Value},
     replay::{REPLAY_PROFILE, RowDiagnosis, RowIssue, array, get, string, text},
 };
-pub use change::FieldPreservationRequirement;
+pub use change::{FieldPreservationRequirement, OutputKeyRequirement};
 pub use labels::{InputLabelRequirement, review_input_labels};
 use std::fmt::Write;
 
@@ -217,6 +217,10 @@ impl VerificationPreview<'_> {
                 }
                 if let RowDiagnosis::Explained(row) = &pending.replay.diagnosis {
                     match row.issue {
+                        RowIssue::MissingInputKey => writeln!(
+                            out,
+                            "  该输出键在指定输入中不存在。row-coverage 检查实际筛选与映射，不能代替查回指定输入的保证。"
+                        )?,
                         RowIssue::UnexpectedRow => writeln!(
                             out,
                             "  该键多出的行违反上述业务保证。row-coverage 只核对实际选择和键映射，结果见对应目标。"

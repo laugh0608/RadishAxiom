@@ -2,7 +2,8 @@
 mod explanation;
 mod preview;
 pub use explanation::{
-    ExplanationError, FieldPreservationRequirement, InputLabelRequirement, review_input_labels,
+    ExplanationError, FieldPreservationRequirement, InputLabelRequirement, OutputKeyRequirement,
+    review_input_labels,
 };
 #[cfg(test)]
 pub(crate) mod tests;
