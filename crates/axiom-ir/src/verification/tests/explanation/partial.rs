@@ -1,11 +1,42 @@
-//! 同一订单保证下，分别只修正零净额或非零净额。合成 IR 不加入基准。
+//! 同一订单保证下的部分修正。合成 IR 不加入基准。
 use super::*;
 use crate::replay::array;
 
+fn order_ir(name: &str) -> Value {
+    json::parse(hand(name).0.canonical_bytes(), limits().obligations.ir_json).unwrap()
+}
+
+fn map(ir: &mut Value) -> &mut Value {
+    array_mut(member_mut(ir, "nodes"))
+        .iter_mut()
+        .find(|n| text(get(n, "definition"), "kind") == "map")
+        .unwrap()
+}
+
+fn amount(ir: &mut Value) -> &mut Value {
+    let node = map(ir);
+    let fields = array_mut(member_mut(member_mut(node, "definition"), "fields"));
+    assert_eq!(text(&fields[0], "name"), "net_cents");
+    member_mut(&mut fields[0], "expression")
+}
+
+fn changed_map(mut ir: Value) -> Vec<u8> {
+    let node = map(&mut ir);
+    let id = content_id(
+        &IrVersion::V0_2.domain(ContentKind::Node),
+        &encoded(get(node, "definition")),
+    );
+    *member_mut(node, "id") = Value::String(id.clone());
+    *member_mut(&mut array_mut(member_mut(&mut ir, "outputs"))[0], "node") = Value::String(id);
+    normalize_document(&encoded(&ir), limits().obligations.ir_json)
+        .unwrap()
+        .canonical_bytes()
+        .to_vec()
+}
+
 fn partial_ir(fix_zero: bool) -> Vec<u8> {
     let budget = limits().obligations.ir_json;
-    let read = |name| json::parse(hand(name).0.canonical_bytes(), budget).unwrap();
-    let [mut correct, mut add, drop_zero] = AX_B01.map(read);
+    let [mut correct, mut add, drop_zero] = AX_B01.map(order_ir);
     let predicate = array(get(&drop_zero, "nodes"))
         .iter()
         .map(|n| get(n, "definition"))
@@ -15,20 +46,8 @@ fn partial_ir(fix_zero: bool) -> Vec<u8> {
         .iter()
         .find(|e| text(e, "op") == "not")
         .unwrap();
-    fn map(ir: &mut Value) -> &mut Value {
-        array_mut(member_mut(ir, "nodes"))
-            .iter_mut()
-            .find(|n| text(get(n, "definition"), "kind") == "map")
-            .unwrap()
-    }
-    fn amount(node: &mut Value) -> &mut Value {
-        let fields = array_mut(member_mut(member_mut(node, "definition"), "fields"));
-        assert_eq!(text(&fields[0], "name"), "net_cents");
-        member_mut(&mut fields[0], "expression")
-    }
-    let node = map(&mut add);
-    let sum = amount(node);
-    let difference = amount(map(&mut correct));
+    let sum = amount(&mut add);
+    let difference = amount(&mut correct);
     let (yes, no) = if fix_zero {
         (&*difference, &*sum)
     } else {
@@ -42,19 +61,18 @@ fn partial_ir(fix_zero: bool) -> Vec<u8> {
         budget,
     )
     .unwrap();
-    let id = content_id(
-        &IrVersion::V0_2.domain(ContentKind::Node),
-        &encoded(get(node, "definition")),
-    );
-    *member_mut(node, "id") = Value::String(id.clone());
-    *member_mut(&mut array_mut(member_mut(&mut add, "outputs"))[0], "node") = Value::String(id);
-    normalize_document(&encoded(&add), budget)
-        .unwrap()
-        .canonical_bytes()
-        .to_vec()
+    changed_map(add)
 }
 
-fn partial(fix_zero: bool, world: &[u8]) -> VerificationPreview<'_> {
+// 漏行候选的筛选不动，只把净额映射换成错误加法。
+pub(super) fn mixed(world: &[u8]) -> VerificationPreview<'_> {
+    let mut drop_zero = order_ir(AX_B01[2]);
+    let mut add = order_ir(AX_B01[1]);
+    std::mem::swap(amount(&mut drop_zero), amount(&mut add));
+    preview_verification(&changed_map(drop_zero), world, &generator(), None, limits()).unwrap()
+}
+
+pub(super) fn partial(fix_zero: bool, world: &[u8]) -> VerificationPreview<'_> {
     preview_verification(&partial_ir(fix_zero), world, &generator(), None, limits()).unwrap()
 }
 
@@ -255,7 +273,13 @@ fn row_comparison_keeps_the_preview_budget_and_target() {
     let (_, _, w) = hand(AX_B01[1]);
     let before = orders::preview(AX_B01[1], &w);
     let after = partial(true, &w);
-    for (p, is_before) in [(&before, true), (&after, false)] {
+    let both = mixed(&w);
+    for (p, is_before) in [
+        (&before, true),
+        (&after, false),
+        (&both, true),
+        (&both, false),
+    ] {
         let mut budget = limits();
         budget.replay.evaluation_steps = p
             .pending_targets()

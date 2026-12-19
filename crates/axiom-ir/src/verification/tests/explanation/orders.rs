@@ -330,14 +330,29 @@ fn other_failures_are_identified_even_when_the_original_row_diagnosis_disappears
 }
 
 #[test]
-fn mismatched_inputs_and_swapping_failures_do_not_show_a_repair() {
+fn mismatched_inputs_are_rejected_and_swapping_failures_does_not_repair_that_key() {
     let [correct, add, drop_zero] = AX_B01;
     let (_, _, w) = hand(correct);
     let b = selected(&w, &[1]);
     let fixed_b = preview(correct, &b);
     let original = preview(add, &w);
     let missing = preview(drop_zero, &w);
-    for (before, after) in [(&original, &missing), (&missing, &original)] {
+    for (before, after, a, b, repaired) in [
+        (
+            &original,
+            &missing,
+            r#"新增缺行 · "order_id" = "a" 原始有行，"net_cents" 应为 0，原始为 20，候选未列出该行"#,
+            r#"部分修正 · "order_id" = "b" 的 "net_cents" 从 25 恢复为 15"#,
+            1,
+        ),
+        (
+            &missing,
+            &original,
+            r#"仅恢复行 · "order_id" = "a" 原先缺行，候选已列出该行，但 "net_cents" 应为 0，候选为 20"#,
+            r#"新增错误 · "order_id" = "b" 的 "net_cents" 应为 15，原始为 15，候选为 25"#,
+            0,
+        ),
+    ] {
         assert!(matches!(
             before.explain_change(&fixed_b, 64_000),
             Err(ExplanationError::Binding("comparison world"))
@@ -345,8 +360,11 @@ fn mismatched_inputs_and_swapping_failures_do_not_show_a_repair() {
         let report = before.explain_change(after, 64_000).unwrap();
         assert!(report.contains("候选仍有 1 项违反"));
         assert!(report.contains("缺少该键对应的行") && report.contains("应为 0，实际为 20"));
-        assert!(report.contains("归因未确定") && !report.contains("实现修正"));
-        assert!(!report.contains("部分修正"));
+        assert!(report.contains("候选仍违反该保证") && !report.contains("实现修正"));
+        assert!(report.contains(a) && report.contains(b));
+        assert!(!report.contains(r#"部分修正 · "order_id" = "a""#));
+        assert_eq!(report.matches("部分修正").count(), repaired);
+        check_targets(&report, before, after, true, true);
     }
 }
 

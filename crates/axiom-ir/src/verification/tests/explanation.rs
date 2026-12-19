@@ -13,6 +13,7 @@ use crate::{
 use std::fmt::Write;
 
 mod guarantees;
+mod mixed;
 mod orders;
 mod partial;
 
@@ -144,9 +145,8 @@ fn only_b_and_renamed_zero_do_not_reuse_a() {
     }
 }
 
-#[test]
-fn changing_only_the_filter_changes_the_explanation_and_target() {
-    let (d, s, w) = hand(AX_B01[0]);
+fn pending_only(w: &[u8]) -> VerificationPreview<'_> {
+    let (d, _, _) = hand(AX_B01[0]);
     let mut ir = json::parse(d.canonical_bytes(), limits().obligations.ir_json).unwrap();
     let mut source = String::new();
     for kind in ["filter", "map"] {
@@ -166,8 +166,13 @@ fn changing_only_the_filter_changes_the_explanation_and_target() {
     }
     *member_mut(&mut array_mut(member_mut(&mut ir, "outputs"))[0], "node") = Value::String(source);
     let changed = normalize_document(&encoded(&ir), limits().obligations.ir_json).unwrap();
-    let p =
-        preview_verification(changed.canonical_bytes(), &w, &generator(), None, limits()).unwrap();
+    preview_verification(changed.canonical_bytes(), w, &generator(), None, limits()).unwrap()
+}
+
+#[test]
+fn changing_only_the_filter_changes_the_explanation_and_target() {
+    let (_, s, w) = hand(AX_B01[0]);
+    let p = pending_only(&w);
     let report = p.explain(64_000).unwrap();
     assert!(report.contains(r#"只保留 "state" = "pending""#));
     assert!(report.contains(r#""state" = "settled" 时，必须有行"#));

@@ -212,15 +212,22 @@ impl Guarantee<'_> {
         })
     }
 
-    fn value_mismatch(&self) -> bool {
-        matches!(&self.replay.diagnosis, RowDiagnosis::Explained(row)
-            if row.path == ["expression", "body", "then", "some"]
-            && matches!(row.issue, RowIssue::ValueMismatch { .. }))
+    fn difference_failure(&self) -> bool {
+        let RowDiagnosis::Explained(row) = &self.replay.diagnosis else {
+            return false;
+        };
+        matches!(
+            (&row.issue, row.path),
+            (
+                RowIssue::ValueMismatch { .. },
+                ["expression", "body", "then", "some"]
+            ) | (RowIssue::MissingRow, ["expression", "body", "then", "none"])
+        )
     }
 }
 
-// 两侧都算错时，首个失败键相同或不同都不能说明其他键的状态。
-// 同一输入的同一 forall_rows 按原输入顺序求值，逐行核对键和实际参与等式的值。
+// 同一输入的同一 forall_rows 按原输入顺序求值。缺行的一侧没有执行等式，
+// 只能用实际命中一侧的比较值判断该行是否满足保证，不能给另一侧补值。
 fn write_partial_difference(
     before: &Guarantee<'_>,
     after: &Guarantee<'_>,
@@ -234,7 +241,7 @@ fn write_partial_difference(
     }
     writeln!(
         out,
-        "按同一输入重放两侧保证，逐键核对输出 {:?} 的 then/some 等式。",
+        "按同一输入重放两侧保证，仅对输出 {:?} 中要求保留的行逐键核对缺行（then/none）或字段等式（then/some）。",
         rule.output
     )?;
     let (key_field, field) = (rule.key, rule.result);
@@ -245,18 +252,32 @@ fn write_partial_difference(
         let key = &a.key;
         let (x, y) = match (&a.comparison, &b.comparison) {
             (Some(x), Some(y)) => (x, y),
-            (x, y) => {
-                let missing = if x.is_some() {
-                    "候选缺行"
-                } else if y.is_some() {
-                    "原始缺行"
-                } else {
-                    "两侧均缺行"
-                };
+            (None, None) => {
+                writeln!(out, "  仍缺行 · {key_field:?} = {key:?} 两侧均未列出。")?;
+                continue;
+            }
+            (Some(x), None) => {
                 writeln!(
                     out,
-                    "  {key_field:?} = {key:?} {missing}，无法对照两侧的字段值。"
+                    "  新增缺行 · {key_field:?} = {key:?} 原始有行，{field:?} 应为 {}，原始为 {}，候选未列出该行。",
+                    x.expected.as_str(),
+                    x.actual.as_str()
                 )?;
+                continue;
+            }
+            (None, Some(y)) => {
+                let (expected, actual) = (y.expected.as_str(), y.actual.as_str());
+                if actual == expected {
+                    writeln!(
+                        out,
+                        "  部分修正 · {key_field:?} = {key:?} 原先缺行，候选已列出该行，{field:?} 为 {actual}，符合原减法等式。"
+                    )?;
+                } else {
+                    writeln!(
+                        out,
+                        "  仅恢复行 · {key_field:?} = {key:?} 原先缺行，候选已列出该行，但 {field:?} 应为 {expected}，候选为 {actual}。该键仍违反保证。"
+                    )?;
+                }
                 continue;
             }
         };
@@ -416,7 +437,7 @@ fn write_finding(
             result?;
             return Ok(());
         }
-        if before.value_mismatch() && after.value_mismatch() {
+        if before.difference_failure() && after.difference_failure() {
             return write_partial_difference(before, after, rule, out);
         }
     }
