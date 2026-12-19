@@ -25,6 +25,16 @@ pub(super) fn summary(p: &VerificationPreview<'_>) -> String {
             assert_eq!(row.obligation, guarantee(p.obligations()));
             let key = &row.key;
             match &row.issue {
+                RowIssue::UnexpectedRow => {
+                    assert_eq!(row.path, ["expression", "body", "else", "some"]);
+                    assert!(amounts.contains_key(key));
+                    assert!(focus.excluded_by_filter.is_none());
+                    writeln!(
+                        page,
+                        "**多出订单。** 未结算的订单 `{key}` 应当省略，程序却列出了该行。\n"
+                    )
+                    .unwrap();
+                }
                 RowIssue::ValueMismatch {
                     expected, actual, ..
                 } => {

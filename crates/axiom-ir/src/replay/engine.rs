@@ -557,6 +557,9 @@ impl<'a> Engine<'a> {
                         return self.child(e, "none", env, anchor, path, b);
                     }
                     Val::Some(child) => {
+                        if let Some(trace) = self.active_trace(anchor) {
+                            trace.some(e);
+                        }
                         b.charge(R::ValueCells, 1)?;
                         env.push(child);
                         let result = self.child(e, "some", env, anchor, path, b);

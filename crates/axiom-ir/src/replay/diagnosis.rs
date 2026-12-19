@@ -64,6 +64,8 @@ pub struct RowViolation {
 #[derive(Debug, Eq, PartialEq)]
 pub enum RowIssue {
     MissingRow,
+    /// 实际查到行，但该分支只允许查不到行。
+    UnexpectedRow,
     /// lookup 返回的整数字段与外层输入行的整数字段直接比较。
     FieldMismatch {
         input_field: String,
@@ -92,6 +94,11 @@ impl fmt::Display for RowViolation {
         )?;
         match &self.issue {
             RowIssue::MissingRow => write!(f, "输出 {:?} 缺少该键对应的行", self.output),
+            RowIssue::UnexpectedRow => write!(
+                f,
+                "输出 {:?} 列出了该键对应的行，当前分支要求该行缺席",
+                self.output
+            ),
             RowIssue::FieldMismatch {
                 input_field,
                 output_field,
@@ -128,7 +135,12 @@ impl fmt::Display for RowViolation {
 /// 只供已识别的差值保证对照。缺行时没有执行等式，不补造操作数。
 pub(crate) struct ComparedRow {
     pub key: String,
-    pub comparison: Option<Comparison>,
+    pub check: RowCheck,
+}
+
+pub(crate) enum RowCheck {
+    Required(Option<Comparison>),
+    Forbidden { present: bool },
 }
 
 pub(crate) struct Comparison {
@@ -161,6 +173,7 @@ pub(crate) fn comparison_rows(
 #[derive(Clone, Copy)]
 enum Event<'a> {
     NoneArm(&'a Value),
+    SomeArm(&'a Value),
     Equality(&'a Value, usize, usize),
 }
 
@@ -183,6 +196,10 @@ impl<'a> RowTrace<'a> {
         self.event = Some(Event::NoneArm(expr));
     }
 
+    pub(super) fn some(&mut self, expr: &'a Value) {
+        self.event = Some(Event::SomeArm(expr));
+    }
+
     pub(super) fn equality(&mut self, expr: &'a Value, left: usize, right: usize, equal: bool) {
         if !equal || self.rows.is_some() {
             self.event = Some(Event::Equality(expr, left, right));
@@ -200,6 +217,10 @@ impl<'a> RowTrace<'a> {
             rows.push((row, event));
         }
     }
+}
+
+pub(crate) fn boolean(v: &Value, expected: bool) -> bool {
+    text(v, "op") == "literal_bool" && matches!(get(v,"value"), Value::Bool(b) if *b == expected)
 }
 
 pub(crate) fn bound_field<'a>(expr: &'a Value, index: &str) -> Option<&'a str> {
@@ -319,12 +340,15 @@ impl<'a> Engine<'a> {
             }
             // 同一棵 IR 树的同一出现位置。结构相同的条件、兄弟分支或子比较不能代替它。
             let (selected, issue) = match event {
-                Event::NoneArm(e)
-                    if ptr::eq(*e, branch)
-                        && text(get(branch, "none"), "op") == "literal_bool"
-                        && matches!(get(get(branch, "none"), "value"), Value::Bool(false)) =>
-                {
+                Event::NoneArm(e) if ptr::eq(*e, branch) && boolean(get(branch, "none"), false) => {
                     ("none", RowIssue::MissingRow)
+                }
+                Event::SomeArm(e)
+                    if ptr::eq(*e, branch)
+                        && boolean(get(branch, "some"), false)
+                        && boolean(get(branch, "none"), true) =>
+                {
+                    ("some", RowIssue::UnexpectedRow)
                 }
                 Event::Equality(e, left, right) if ptr::eq(*e, get(branch, "some")) => {
                     let Some(issue) = self.mismatch(*row, e, *left, *right, b)? else {
@@ -365,13 +389,20 @@ impl<'a> Engine<'a> {
         else {
             return Err(ReplayError::BindingMismatch);
         };
-        let then = get(get(root, "body"), "then");
+        let body = get(root, "body");
+        let (then, otherwise) = (get(body, "then"), get(body, "else"));
         b.charge(R::ValueCells, rows.len())?;
         for &(row, event) in rows {
             b.step()?;
-            // 只读 then/some 本身的等式或 then/none 的缺行。条件比较和 else 不参与。
-            let comparison = match event {
-                Some(Event::NoneArm(e)) if ptr::eq(e, then) => None,
+            // 必须对应本行实际执行的查找分支。条件比较不代表查到了输出行。
+            let check = match event {
+                Some(Event::NoneArm(e)) if ptr::eq(e, otherwise) => {
+                    RowCheck::Forbidden { present: false }
+                }
+                Some(Event::SomeArm(e)) if ptr::eq(e, otherwise) => {
+                    RowCheck::Forbidden { present: true }
+                }
+                Some(Event::NoneArm(e)) if ptr::eq(e, then) => RowCheck::Required(None),
                 Some(Event::Equality(e, left, right)) if ptr::eq(e, get(then, "some")) => {
                     let (Val::Int(actual), Val::Int(expected)) =
                         (&self.values[left], &self.values[right])
@@ -380,12 +411,12 @@ impl<'a> Engine<'a> {
                     };
                     b.charge(R::ValueCells, actual.as_str().len())?;
                     b.charge(R::ValueCells, expected.as_str().len())?;
-                    Some(Comparison {
+                    RowCheck::Required(Some(Comparison {
                         actual: actual.clone(),
                         expected: expected.clone(),
-                    })
+                    }))
                 }
-                _ => continue,
+                _ => return Err(ReplayError::BindingMismatch),
             };
             let Val::Text(key) = &self.values[self.field(row, &first.key_field)] else {
                 return Err(ReplayError::BindingMismatch);
@@ -393,7 +424,7 @@ impl<'a> Engine<'a> {
             b.charge(R::ValueCells, 1)?;
             out.push(ComparedRow {
                 key: b.text_copy(key)?,
-                comparison,
+                check,
             });
         }
         Ok(())

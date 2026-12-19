@@ -274,11 +274,15 @@ fn row_comparison_keeps_the_preview_budget_and_target() {
     let before = orders::preview(AX_B01[1], &w);
     let after = partial(true, &w);
     let both = mixed(&w);
-    for (p, is_before) in [
-        (&before, true),
-        (&after, false),
-        (&both, true),
-        (&both, false),
+    let extra = unexpected::include_all(AX_B01[0], &w);
+    let fixed = orders::preview(AX_B01[0], &w);
+    for (p, other, is_before) in [
+        (&before, &after, true),
+        (&after, &before, false),
+        (&both, &after, true),
+        (&both, &before, false),
+        (&extra, &fixed, true),
+        (&extra, &fixed, false),
     ] {
         let mut budget = limits();
         budget.replay.evaluation_steps = p
@@ -295,9 +299,9 @@ fn row_comparison_keeps_the_preview_budget_and_target() {
         )
         .unwrap();
         let result = if is_before {
-            limited.explain_change(&after, 64_000)
+            limited.explain_change(other, 64_000)
         } else {
-            before.explain_change(&limited, 64_000)
+            other.explain_change(&limited, 64_000)
         };
         let ExplanationError::Replay { obligation, source } = result.unwrap_err() else {
             panic!("expected a target-specific replay error")

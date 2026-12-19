@@ -444,6 +444,30 @@ fn only_the_executed_arm_can_explain_failure() {
     assert_eq!(r.diagnosis, RowDiagnosis::Unavailable);
 }
 
+#[test]
+fn an_unexpected_row_requires_an_executed_lookup_and_an_allowed_absence() {
+    let (d, _, w) = hand("ax-b01-correct");
+    // 两个分支结构相同。a 在 then 实际命中，不能按结构归给 else。
+    let (both, s) = changed_guarantee(&d, |body| {
+        *member_mut(body, "then") = copy(get(body, "else"));
+    });
+    let r = diagnose(&both, &s, guarantee(&s), &w, limits()).unwrap();
+    let row = explained(&r);
+    assert_eq!(row.key, "a");
+    assert_eq!(row.path, ["expression", "body", "then", "some"]);
+    assert_eq!(row.issue, RowIssue::UnexpectedRow);
+    assert!(r.excluded_by_filter.is_none());
+
+    // 若命中与缺席都为假，不能据此建议移除行。
+    let (always_false, s) = changed_guarantee(&d, |body| {
+        let branch = member_mut(body, "then");
+        *member_mut(branch, "some") = copy(get(branch, "none"));
+    });
+    let r = diagnose(&always_false, &s, guarantee(&s), &w, limits()).unwrap();
+    assert_eq!(r.observation.outcome(), ReplayOutcome::TargetViolated);
+    assert_eq!(r.diagnosis, RowDiagnosis::Unavailable);
+}
+
 fn explanation(d: &CanonicalDocument, w: &[u8]) -> String {
     use crate::verification::{preview_verification, tests::limits};
     preview_verification(d.canonical_bytes(), w, &generator(), None, limits())
@@ -455,6 +479,15 @@ fn explanation(d: &CanonicalDocument, w: &[u8]) -> String {
 #[test]
 fn sensitive_declarations_suppress_row_details() {
     let (d, _, w) = hand("ax-b01-wrong-add");
+    let (unexpected, _) = changed_guarantee(&d, |body| {
+        *member_mut(body, "then") = copy(get(body, "else"));
+    });
+    for doc in [d, unexpected] {
+        check_sensitive_declarations(doc, &w);
+    }
+}
+
+fn check_sensitive_declarations(d: CanonicalDocument, w: &[u8]) {
     let mut ir = json::parse(d.canonical_bytes(), limits().ir_json).unwrap();
     let records = array_mut(member_mut(&mut ir, "record_types"));
     let mut extra = copy(&records[0]);
@@ -472,7 +505,7 @@ fn sensitive_declarations_suppress_row_details() {
     let preview = |doc: &CanonicalDocument| {
         crate::verification::preview_verification(
             doc.canonical_bytes(),
-            &w,
+            w,
             &generator(),
             None,
             crate::verification::tests::limits(),
@@ -495,13 +528,13 @@ fn sensitive_declarations_suppress_row_details() {
         assert!(diff.contains("类型及字段标签有变化") && diff.contains("归因未确定"));
         assert!(!diff.contains("order_id") && !diff.contains("实际为"));
     }
-    let report = explanation(&d, &w);
+    let report = explanation(&d, w);
     assert!(report.contains("含非公开字段"));
     for hidden in ["order_id", "settled", "net_cents", "实际为"] {
         assert!(!report.contains(hidden));
     }
     let s = obligations(&d);
-    let r = diagnose(&d, &s, guarantee(&s), &w, limits()).unwrap();
+    let r = diagnose(&d, &s, guarantee(&s), w, limits()).unwrap();
     assert_eq!(r.observation.outcome(), ReplayOutcome::TargetViolated);
     assert_eq!(r.diagnosis, RowDiagnosis::Unavailable);
 }

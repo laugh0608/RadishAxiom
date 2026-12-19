@@ -1,6 +1,6 @@
 //! 只识别已检查 IR 的有限形状，不求值，不按样例名称、摘要或字段名补全条件。
 use super::*;
-use crate::replay::diagnosis::bound_field;
+use crate::replay::diagnosis::{boolean, bound_field};
 
 fn fields<'a>(v: &'a Value, index: &str) -> Option<(&'a str, &'a str)> {
     Some((
@@ -34,10 +34,6 @@ fn lookup(v: &Value) -> Option<(&str, &str)> {
         return None;
     };
     Some((text(get(subject, "table"), "name"), bound_field(key, "0")?))
-}
-
-fn boolean(v: &Value, expected: bool) -> bool {
-    text(v, "op") == "literal_bool" && matches!(get(v,"value"), Value::Bool(b) if *b == expected)
 }
 
 pub(super) enum Limit<'a> {
@@ -285,6 +281,9 @@ fn formula(d: &Value, out: &mut Report) -> Option<fmt::Result> {
 }
 
 fn predicate(v: &Value, out: &mut Report) -> Option<fmt::Result> {
+    if boolean(v, true) {
+        return Some(writeln!(out, "条件恒为真，保留全部输入行。"));
+    }
     if let Some((field, member)) = enum_test(v) {
         return Some(writeln!(out, "只保留 {field:?} = {member:?} 的行。"));
     }

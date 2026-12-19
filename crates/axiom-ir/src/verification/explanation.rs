@@ -214,20 +214,27 @@ impl VerificationPreview<'_> {
                 if public && let Some(reason) = pending.replay.reason {
                     writeln!(out, "  观察依据 · {}", describe_reason(reason))?;
                 }
-                if let RowDiagnosis::Explained(row) = &pending.replay.diagnosis
-                    && row.issue == RowIssue::MissingRow
-                {
-                    write!(out, "  该键缺行违反上述业务保证。")?;
-                    if let Some(filter) = &pending.replay.excluded_by_filter {
-                        writeln!(
+                if let RowDiagnosis::Explained(row) = &pending.replay.diagnosis {
+                    match row.issue {
+                        RowIssue::UnexpectedRow => writeln!(
                             out,
-                            "本次节点 {filter} 的 predicate 未选中该行，因此该键不在筛选的 row-coverage 要求内。"
-                        )?;
-                    } else {
-                        writeln!(
-                            out,
-                            "row-coverage 只比较实际选择与键映射，须另查该目标的观察。"
-                        )?;
+                            "  该键多出的行违反上述业务保证。row-coverage 只核对实际选择和键映射，结果见对应目标。"
+                        )?,
+                        RowIssue::MissingRow => {
+                            write!(out, "  该键缺行违反上述业务保证。")?;
+                            if let Some(filter) = &pending.replay.excluded_by_filter {
+                                writeln!(
+                                    out,
+                                    "本次节点 {filter} 的 predicate 未选中该行，因此该键不在筛选的 row-coverage 要求内。"
+                                )?;
+                            } else {
+                                writeln!(
+                                    out,
+                                    "row-coverage 只比较实际选择与键映射，须另查该目标的观察。"
+                                )?;
+                            }
+                        }
+                        RowIssue::ValueMismatch { .. } | RowIssue::FieldMismatch { .. } => {}
                     }
                 }
                 if let Some(r) = pending.request {

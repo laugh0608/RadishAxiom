@@ -16,6 +16,7 @@ mod guarantees;
 mod mixed;
 mod orders;
 mod partial;
+mod unexpected;
 
 #[test]
 fn claims_come_from_the_ir_and_findings_from_this_world_only() {
@@ -146,7 +147,17 @@ fn only_b_and_renamed_zero_do_not_reuse_a() {
 }
 
 fn pending_only(w: &[u8]) -> VerificationPreview<'_> {
-    let (d, _, _) = hand(AX_B01[0]);
+    with_filter(AX_B01[0], w, |predicate| {
+        *member_mut(member_mut(predicate, "left"), "member") = Value::String("pending".into());
+    })
+}
+
+fn with_filter<'a>(
+    name: &str,
+    w: &'a [u8],
+    change: impl Fn(&mut Value),
+) -> VerificationPreview<'a> {
+    let (d, _, _) = hand(name);
     let mut ir = json::parse(d.canonical_bytes(), limits().obligations.ir_json).unwrap();
     let mut source = String::new();
     for kind in ["filter", "map"] {
@@ -156,8 +167,7 @@ fn pending_only(w: &[u8]) -> VerificationPreview<'_> {
             .unwrap();
         let def = member_mut(node, "definition");
         if kind == "filter" {
-            *member_mut(member_mut(member_mut(def, "predicate"), "left"), "member") =
-                Value::String("pending".into());
+            change(member_mut(def, "predicate"));
         } else {
             *member_mut(def, "source") = Value::String(source);
         }

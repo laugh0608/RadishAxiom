@@ -6,7 +6,7 @@ use crate::{
     nodes::NodeGraphAnalysis,
     replay::{
         DiagnosedReplay, ReplayInput, ReplayOutcome, ReplayWorldInput,
-        diagnosis::{ComparedRow, comparison_rows},
+        diagnosis::{ComparedRow, RowCheck, comparison_rows},
     },
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -222,6 +222,10 @@ impl Guarantee<'_> {
                 RowIssue::ValueMismatch { .. },
                 ["expression", "body", "then", "some"]
             ) | (RowIssue::MissingRow, ["expression", "body", "then", "none"])
+                | (
+                    RowIssue::UnexpectedRow,
+                    ["expression", "body", "else", "some"]
+                )
         )
     }
 }
@@ -241,7 +245,7 @@ fn write_partial_difference(
     }
     writeln!(
         out,
-        "按同一输入重放两侧保证，仅对输出 {:?} 中要求保留的行逐键核对缺行（then/none）或字段等式（then/some）。",
+        "按同一输入重放两侧保证，逐键核对输出 {:?} 的必需行（then/none 和 then/some）及禁止出现的行（else/none 和 else/some）。",
         rule.output
     )?;
     let (key_field, field) = (rule.key, rule.result);
@@ -250,7 +254,29 @@ fn write_partial_difference(
             return Err(ExplanationError::Binding("comparison row key"));
         }
         let key = &a.key;
-        let (x, y) = match (&a.comparison, &b.comparison) {
+        let (required_before, required_after) = match (&a.check, &b.check) {
+            (RowCheck::Required(x), RowCheck::Required(y)) => (x, y),
+            (RowCheck::Forbidden { present: x }, RowCheck::Forbidden { present: y }) => {
+                match (x, y) {
+                    (true, false) => writeln!(
+                        out,
+                        "  部分修正 · {key_field:?} = {key:?} 本应省略，原程序却列出该行，候选已移除该行。"
+                    )?,
+                    (true, true) => writeln!(
+                        out,
+                        "  仍有多余行 · {key_field:?} = {key:?} 不应列出，两侧均列出该行。"
+                    )?,
+                    (false, true) => writeln!(
+                        out,
+                        "  新增多余行 · {key_field:?} = {key:?} 不应列出，候选却列出该行。"
+                    )?,
+                    (false, false) => {}
+                }
+                continue;
+            }
+            _ => return Err(ExplanationError::Binding("comparison row branch")),
+        };
+        let (x, y) = match (required_before, required_after) {
             (Some(x), Some(y)) => (x, y),
             (None, None) => {
                 writeln!(out, "  仍缺行 · {key_field:?} = {key:?} 两侧均未列出。")?;
@@ -308,46 +334,64 @@ fn write_partial_difference(
     Ok(())
 }
 
-// 候选的全称保证成立时，同一输入行必然走原分支，查到该键且满足原减法等式。
+// 一侧满足同一全称保证时，该侧所有要求保留的键均符合等式，禁止的键均未出现。
+// 重放违反侧的全部输入行，避免先出现的缺行或金额错误遮住后面的多余行。
 fn write_difference_finding(
-    old: &DiagnosedReplay,
-    new: &DiagnosedReplay,
+    failed: &Guarantee<'_>,
+    rule: claims::Difference<'_>,
+    repaired: bool,
     out: &mut Report,
-) -> Option<fmt::Result> {
-    if new.observation.outcome() != ReplayOutcome::TargetNotViolated {
-        return None;
+) -> Result<(), ExplanationError> {
+    let (key_field, field) = (rule.key, rule.result);
+    if repaired {
+        writeln!(out, "实现修正 · 按同一输入和保证，候选未违反该保证。")?;
     }
-    if old.observation.outcome() == ReplayOutcome::TargetNotViolated && old.has_input_rows {
-        return Some(writeln!(
-            out,
-            "归因未确定 · 两侧均未违反该保证。本次输入原本未触发错误，不能据此认定修正。"
-        ));
+    let rows = failed.compared_rows()?;
+    for row in rows {
+        let key = row.key;
+        match row.check {
+            RowCheck::Forbidden { present: false } => {}
+            RowCheck::Forbidden { present: true } => {
+                if repaired {
+                    writeln!(
+                        out,
+                        "  {key_field:?} = {key:?} 本应省略，原程序却列出该行，候选已移除该行（else/some → else/none）。"
+                    )?;
+                } else {
+                    writeln!(
+                        out,
+                        "  新增多余行 · {key_field:?} = {key:?} 不应列出，候选却列出该行（else/some）。"
+                    )?;
+                }
+            }
+            RowCheck::Required(None) => {
+                if repaired {
+                    writeln!(
+                        out,
+                        "  {key_field:?} = {key:?} 的行已恢复，且输出值符合原减法等式。"
+                    )?;
+                } else {
+                    writeln!(out, "  新增缺行 · {key_field:?} = {key:?} 候选未列出该行。")?;
+                }
+            }
+            RowCheck::Required(Some(c)) if c.actual != c.expected => {
+                let (actual, expected) = (c.actual.as_str(), c.expected.as_str());
+                if repaired {
+                    writeln!(
+                        out,
+                        "  {key_field:?} = {key:?} 的 {field:?} 从 {actual} 恢复为 {expected}。"
+                    )?;
+                } else {
+                    writeln!(
+                        out,
+                        "  新增错误 · {key_field:?} = {key:?} 的 {field:?} 应为 {expected}，候选为 {actual}。"
+                    )?;
+                }
+            }
+            RowCheck::Required(Some(_)) => {}
+        }
     }
-    let RowDiagnosis::Explained(row) = &old.diagnosis else {
-        return None;
-    };
-    let (key_field, key) = (&row.key_field, &row.key);
-    match (&row.issue, row.path) {
-        (
-            RowIssue::ValueMismatch {
-                field,
-                expected,
-                actual,
-                ..
-            },
-            ["expression", "body", "then", "some"],
-        ) => Some(writeln!(
-            out,
-            "实现修正 · 按同一输入和保证，{key_field:?} = {key:?} 的 {field:?} 从 {} 恢复为 {}。",
-            actual.as_str(),
-            expected.as_str()
-        )),
-        (RowIssue::MissingRow, ["expression", "body", "then", "none"]) => Some(writeln!(
-            out,
-            "实现修正 · 按同一输入和保证，{key_field:?} = {key:?} 的行已恢复，且输出值符合原减法等式。"
-        )),
-        _ => None,
-    }
+    Ok(())
 }
 
 fn presence_finding(
@@ -424,21 +468,41 @@ fn write_finding(
     requirement: Option<&FieldPreservationRequirement<'_>>,
     out: &mut Report,
 ) -> Result<(), ExplanationError> {
-    if delta.implementation_only()
-        && before.replay.observation.outcome() == ReplayOutcome::TargetViolated
-        && after.replay.observation.outcome() == ReplayOutcome::TargetViolated
-    {
-        writeln!(out, "候选仍违反该保证。")?;
-    }
-    if delta.implementation_only()
-        && let Some(rule) = claims::difference(before.definition)
-    {
-        if let Some(result) = write_difference_finding(before.replay, after.replay, out) {
-            result?;
-            return Ok(());
+    use ReplayOutcome::{TargetNotViolated, TargetViolated};
+    if delta.implementation_only() {
+        let outcomes = (
+            before.replay.observation.outcome(),
+            after.replay.observation.outcome(),
+        );
+        match outcomes {
+            (TargetViolated, TargetViolated) => writeln!(out, "候选仍违反该保证。")?,
+            (TargetNotViolated, TargetViolated) => {
+                writeln!(out, "原程序未违反该保证，候选新增违反。")?
+            }
+            _ => {}
         }
-        if before.difference_failure() && after.difference_failure() {
-            return write_partial_difference(before, after, rule, out);
+        if let Some(rule) = claims::difference(before.definition) {
+            match outcomes {
+                (TargetNotViolated, TargetNotViolated) if before.replay.has_input_rows => {
+                    writeln!(
+                        out,
+                        "归因未确定 · 两侧均未违反该保证。本次输入原本未触发错误，不能据此认定修正。"
+                    )?;
+                    return Ok(());
+                }
+                (TargetViolated, TargetNotViolated) if before.difference_failure() => {
+                    return write_difference_finding(before, rule, true, out);
+                }
+                (TargetNotViolated, TargetViolated) if after.difference_failure() => {
+                    return write_difference_finding(after, rule, false, out);
+                }
+                (TargetViolated, TargetViolated)
+                    if before.difference_failure() && after.difference_failure() =>
+                {
+                    return write_partial_difference(before, after, rule, out);
+                }
+                _ => {}
+            }
         }
     }
     let conclusion = presence_finding(before, after, delta, requirement).unwrap_or(UNDETERMINED);
@@ -453,7 +517,6 @@ fn write_guarantee_pair(
     delta: &Changes,
     out: &mut Report,
 ) -> Result<(), ExplanationError> {
-    use ReplayOutcome::{TargetNotViolated, TargetViolated};
     writeln!(out, "\n保证对照 {id}")?;
     for (label, g) in [("原始", before), ("候选", after)] {
         let obs = &g.replay.observation;
@@ -471,12 +534,6 @@ fn write_guarantee_pair(
         if let RowDiagnosis::Explained(row) = &g.replay.diagnosis {
             writeln!(out, "  {label}诊断 · {row}")?;
         }
-    }
-    if before.replay.observation.outcome() == TargetNotViolated
-        && after.replay.observation.outcome() == TargetViolated
-    {
-        writeln!(out, "原程序未违反该保证，候选新增违反。")?;
-        return Ok(());
     }
     write_finding(before, after, delta, None, out)
 }
