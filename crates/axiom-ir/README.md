@@ -287,8 +287,8 @@ match &result.diagnosis {
 }
 ```
 
-- `Explained` 给出义务、契约、所选分支路径、输入键和输出表。`ValueMismatch` 保留减法两端的字段与值、契约要求值和输出实际值。`MissingRow` 只报告缺行。可用 `Display` 显示，文本键会转义。
-- `Unavailable` 表示保证为假但不能可靠定位。首批只解释根为 `forall_rows` 的输入表、按单个文本主键直接查输出的 `if` 与 `match_option` 分支，支持缺行返回假和输出字段与输入两字段整数差的等式。任一记录声明含敏感字段时不提供行详情。
+- `Explained` 给出义务、契约、所选分支路径、输入键和输出表。`ValueMismatch` 保留减法两端的字段与值、契约要求值和输出实际值。`MissingRow` 只报告缺行。[库存值对照](#库存值与遗漏的业务约束)使用 `FieldMismatch` 保留直接比较的输入和输出字段名及各自整数值。可用 `Display` 显示，文本键会转义。
+- `Unavailable` 表示保证为假但不能可靠定位。只解释根为 `forall_rows` 的输入表、按单个文本主键直接查输出的 `if` 与 `match_option` 分支，支持缺行返回假、输出整数字段等于输入整数字段或输入两字段之差。任一记录声明含敏感字段时不提供行详情。
 - `NotApplicable` 表示未发生上述保证为假的情形。输入拒绝、前置拒绝、程序或公式故障、未违反及其他目标均以原观察为准。错绑、格式或资源错误沿用 `ReplayError`。
 
 求值器只暂存首个失败行的现场，仍按原顺序检查后续行。若后续求值发生故障，保留故障原因。诊断只用剩余预算，`DiagnosedReplay.usage` 包含额外的字段检查、值与文本复制用量。`output_bytes` 仍限制规范观察。诊断阶段超限返回 `ReplayStage::Diagnosis` 资源错误，无部分结果。[Evidence 中止映射](src/evidence_review/backend/interruption.rs)拒绝把诊断或缩减阶段的本机资源错误记为 P4-B 重放中止。
@@ -407,7 +407,7 @@ python3 -I -B scripts/check-evidence-exchange-result.py --bundle-root "$bundle" 
 
 四份 IR 各自重建 9 项义务。5 项结构材料包括 IR 读取、空效果与 3 项字段来源。4 项具体观察分别针对总性、键与容量、行覆盖和业务保证。基线只有业务保证被违反，筛选本身未选择 `A`。`narrow` 的 4 项观察均止于前提。各候选仍各缺 4 项实际后端结果。
 
-[`original.explain_change(&candidate, max_output_bytes)`](src/verification/explanation/change.rs) 要求两份本地预览的直接输入字节和生成器声明相同。逐类比较规范化前提、保证、节点与输出绑定、输入输出接口和类型声明（含标签），保留两侧 IR、P2、保证目标和观察身份。只对可定位到单键存在要求的缺行、单一变更和相符的观察给出本次归因。遇非公开字段时两侧只列结构差异。输出超出字节预算时整份返回错误。
+[`original.explain_change(&candidate, max_output_bytes)`](src/verification/explanation/change.rs) 要求两份本地预览的直接输入字节和生成器声明相同。逐类比较规范化前提、保证、节点与输出绑定、输入输出接口和类型声明（含标签），保留两侧 IR、P2、保证目标和观察身份。单项归因要求可定位的缺行或[字段值不符](#库存值与遗漏的业务约束)、单一变更和相符的观察。遇非公开字段时两侧只列结构差异。输出超出字节预算时整份返回错误。
 
 [对照回归](src/verification/tests/stock.rs)还检查了空表、正库存、下架、重复键、改键、输出改名、前提运算越界及混合变更。输入是否有行直接来自 P4-B 读取，不再使用 IR 大小限制解析输入。空表满足前提不能充当合法非空见证。前提求值失败不支持收窄判断。同时修正筛选和削弱保证时，保留 `A` 也符合新保证，但无法把结果归给单项变更。缺少区分依据时保留“归因未确定”。
 
@@ -469,6 +469,30 @@ cargo test -p radishaxiom-ir --lib --release --locked --offline verification::te
 
 ```sh
 cargo test -p radishaxiom-ir --lib --release --locked --offline verification::tests::labels -- --nocapture --test-threads=1
+```
+
+## 库存值与遗漏的业务约束
+
+本组独立合成要求是，当 `items.status = listed` 时，`catalog` 必须按相同的 `sku` 返回该商品，并保留原 `stock` 值。要求在[测试中单独给出](src/verification/tests/stock/values.rs)，仅适用于本组。[零库存案例](#零库存见证与契约差异)仍只要求在售键出现。
+
+输入为 `A / listed / 7`、`B / listed / 0`、`C / withdrawn / 9`。三份候选都只筛选在售行，保留商品键和状态。下表给出手算期望，[输出回归](src/replay/tests_diagnosis.rs)逐行核对实际计算的输入与输出。
+
+| 候选 | 查到在售键后的保证 | 库存映射 | 输出的键与库存 | 本次业务保证 |
+| --- | --- | --- | --- | --- |
+| `stock-value-presence` | 直接返回真 | 常量 0 | A 为 0，B 为 0 | 未违反，改写未被发现 |
+| `stock-value-equality` | 输出库存等于输入库存 | 常量 0 | A 为 0，B 为 0 | 违反，A 应为 7，实际为 0 |
+| `stock-value-fixed` | 输出库存等于输入库存 | 复制原值 | A 为 7，B 为 0 | 未违反，原差异不再重现 |
+
+每份 IR 单独重建 12 项义务。5 项结构材料与前述案例同类，7 项本机观察包括筛选和映射各自的总性、键与容量、行覆盖，以及业务保证。前六项在三份候选上均未违反。行覆盖核对键映射，库存值约束来自保证的 `expression/body/then/some`。诊断按实际求值时的行绑定区分输入与输出。[删行回归](src/replay/tests_reduction.rs)只保留 A 后仍得到同一义务、键、字段和两个值，观察摘要随输入改变。
+
+- `explain_change` 可以说明增加等式后同一输入违反保证。缺少独立要求时，是否遗漏业务约束仍未确定。
+- [`original.explain_change_with_requirement(&candidate, &requirement, max_output_bytes)`](src/verification/explanation/change.rs) 接收一项 `FieldPreservationRequirement`。公开候选的唯一保证须按所给输入端口、枚举条件、输出端口、同名单主键与同名字段精确匹配。只有原保证单独增加该等式，且同一输入从未违反变为可定位的字段值不符，才能按所给要求指出遗漏。要求的来源和完整性由调用方负责。
+- 额外增加正库存条件或错绑要求会拒绝匹配。同时更换实现和保证、空表、仅有 B 或 C、重复键均不作单项归因。含敏感字段时省略两侧表达式、行与外部要求详情。只改标签也会改变输入记录类型，须使用对应类型的输入原件。
+
+本机观察不改变正式题集、义务种类、P4-B 观察格式或 Evidence 状态。三份候选仍各缺 7 项实际后端结果。在仓库根目录复现对照报告、输出核对和删行回归可运行
+
+```sh
+cargo test -p radishaxiom-ir --lib --release --locked --offline -- verification::tests::stock::values stock_value_guarantee field_mismatch_keeps --nocapture --test-threads=1
 ```
 
 ## P5 夹具、宿主封套与回执

@@ -82,23 +82,44 @@ fn enum_and_other(v: &Value) -> Option<((&str, &str), &Value)> {
         .or_else(|| enum_test(b).map(|test| (test, a)))
 }
 
-/// 只识别输入字段决定的单键存在要求。else 为真，绝不把未要求出现解释为禁止出现。
+/// 按输入条件查单键，可在查到后要求字段相等。else 为真，未要求出现也不禁止出现。
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub(super) struct Presence<'a> {
     input: &'a str,
     output: &'a str,
     key: &'a str,
     test: (&'a str, &'a str),
     positive: Option<&'a str>,
+    /// (输入字段, 输出字段)，不依赖 eq 规范化后的左右顺序。
+    equality: Option<(&'a str, &'a str)>,
 }
 
 impl Presence<'_> {
     pub(super) fn adds_positive_guard(&self, original: &Self) -> bool {
         self.positive.is_some()
             && original.positive.is_none()
-            && self.input == original.input
-            && self.output == original.output
-            && self.key == original.key
-            && self.test == original.test
+            && Self {
+                positive: None,
+                ..*self
+            } == *original
+    }
+
+    pub(super) fn adds_equality(&self, original: &Self) -> bool {
+        self.equality.is_some()
+            && original.equality.is_none()
+            && Self {
+                equality: None,
+                ..*self
+            } == *original
+    }
+
+    pub(super) fn matches(&self, req: &FieldPreservationRequirement<'_>) -> bool {
+        self.input == req.input
+            && self.output == req.output
+            && self.key == req.key
+            && self.test == (req.condition_field, req.condition_member)
+            && self.positive.is_none()
+            && self.equality == Some((req.field, req.field))
     }
 
     fn write(&self, out: &mut Report) -> fmt::Result {
@@ -111,11 +132,17 @@ impl Presence<'_> {
         if let Some(name) = self.positive {
             write!(out, " 且 {name:?} > 0")?;
         }
-        writeln!(
+        write!(
             out,
-            " 时，输出 {:?} 必须存在对应 {:?} 的行（then/subject 查键，then/none 为假）。其他情况不要求出现，也不禁止出现（else 为真）。",
+            " 时，输出 {:?} 必须存在对应 {:?} 的行（then/subject 查键，then/none 为假）。",
             self.output, self.key
-        )
+        )?;
+        if let Some((input, output)) = self.equality {
+            write!(out, "then/some 要求输出 {output:?} 等于输入 {input:?}。")?;
+        } else {
+            write!(out, "then/some 为真，查到键后不再检查字段值。")?;
+        }
+        writeln!(out, "其他情况不要求出现，也不禁止出现（else 为真）。")
     }
 }
 
@@ -137,9 +164,22 @@ pub(super) fn presence(d: &Value) -> Option<Presence<'_>> {
     }
     let yes = get(body, "then");
     let (output, key) = lookup(yes)?;
-    if !boolean(get(yes, "none"), false) || !boolean(get(yes, "some"), true) {
+    if !boolean(get(yes, "none"), false) {
         return None;
     }
+    let some = get(yes, "some");
+    let equality = if boolean(some, true) {
+        None
+    } else if text(some, "op") == "eq" {
+        let (l, r) = (get(some, "left"), get(some, "right"));
+        Some(
+            bound_field(l, "1")
+                .zip(bound_field(r, "0"))
+                .or_else(|| bound_field(r, "1").zip(bound_field(l, "0")))?,
+        )
+    } else {
+        return None;
+    };
     let condition = get(body, "condition");
     let (test, positive) = if let Some(test) = enum_test(condition) {
         (test, None)
@@ -153,6 +193,7 @@ pub(super) fn presence(d: &Value) -> Option<Presence<'_>> {
         key,
         test,
         positive,
+        equality,
     })
 }
 
@@ -236,6 +277,7 @@ fn predicate(v: &Value, out: &mut Report) -> Option<fmt::Result> {
 fn mapping(v: &Value, out: &mut Report) -> Option<fmt::Result> {
     let (x, op, y) = match text(v, "op") {
         "field" => return Some(writeln!(out, "{:?}", bound_field(v, "0")?)),
+        "literal_int" => return Some(writeln!(out, "常量 {}", text(v, "value"))),
         "int_add" => {
             let [a, b] = array(get(v, "values")) else {
                 return None;

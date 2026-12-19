@@ -11,6 +11,7 @@ use crate::{
     json::{self, Value},
     replay::{REPLAY_PROFILE, RowDiagnosis, RowIssue, array, get, string, text},
 };
+pub use change::FieldPreservationRequirement;
 pub use labels::{InputLabelRequirement, review_input_labels};
 use std::fmt::Write;
 

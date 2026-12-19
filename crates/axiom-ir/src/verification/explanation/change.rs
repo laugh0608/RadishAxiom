@@ -1,11 +1,60 @@
 //! 同一具体输入上的规范审查。只使用两个已完整重建的预览，不迁移旧目标或旧结论。
 use super::*;
 use crate::{
-    contracts::{ContractKind, FormulaRole},
+    contracts::{ContractKind, FormulaRole, InterfaceKind},
+    expressions::tables::Interfaces,
     nodes::NodeGraphAnalysis,
     replay::{DiagnosedReplay, ReplayOutcome},
 };
 use std::collections::BTreeSet;
+
+/// 调用方另给的要求。输入行满足枚举条件时，输出须按同名主键保留同名字段值。
+/// 只用于本机规范审查，不参与生成保证、求值或判定 Evidence。
+#[derive(Clone, Copy)]
+pub struct FieldPreservationRequirement<'a> {
+    pub input: &'a str,
+    pub output: &'a str,
+    pub key: &'a str,
+    pub condition_field: &'a str,
+    pub condition_member: &'a str,
+    pub field: &'a str,
+}
+
+impl FieldPreservationRequirement<'_> {
+    fn bind(
+        &self,
+        graph: &NodeGraphAnalysis,
+        rule: Option<claims::Presence<'_>>,
+        out: &mut Report,
+    ) -> Result<(), ExplanationError> {
+        let ports = Interfaces::new(graph);
+        if !rule.is_some_and(|r| r.matches(self))
+            || ![
+                (InterfaceKind::Input, self.input),
+                (InterfaceKind::Output, self.output),
+            ]
+            .into_iter()
+            .all(|(kind, name)| {
+                ports
+                    .get(kind, name)
+                    .is_some_and(|(_, t)| t.primary_key == [self.key])
+            })
+        {
+            return Err(ExplanationError::Binding("field preservation requirement"));
+        }
+        writeln!(
+            out,
+            "外部要求（调用方提供，来源未经认证）· 输入 {:?} 中 {:?} = {:?} 时，输出 {:?} 须按 {:?} 保留原 {:?} 值。",
+            self.input,
+            self.condition_field,
+            self.condition_member,
+            self.output,
+            self.key,
+            self.field
+        )?;
+        Ok(())
+    }
+}
 
 fn contracts<'a>(p: &'a VerificationPreview<'_>, role: FormulaRole) -> BTreeSet<&'a str> {
     p.document()
@@ -102,17 +151,44 @@ fn guarantee<'a>(p: &'a VerificationPreview<'_>) -> Option<&'a DiagnosedReplay> 
 fn finding(
     before: &VerificationPreview<'_>,
     after: &VerificationPreview<'_>,
-    original: &Value,
-    candidate: &Value,
+    original: Option<claims::Presence<'_>>,
+    candidate: Option<claims::Presence<'_>>,
     delta: &Changes,
+    requirement: Option<&FieldPreservationRequirement<'_>>,
 ) -> Option<&'static str> {
     if delta.types || delta.interfaces {
         return None;
     }
-    let rule = single_requirement(original)?;
-    let changed = single_requirement(candidate)?;
+    let rule = original?;
+    let changed = candidate?;
     let old = guarantee(before)?;
     let new = guarantee(after)?;
+    let mismatch = |r: &DiagnosedReplay| {
+        matches!(&r.diagnosis, RowDiagnosis::Explained(row)
+            if row.path == ["expression", "body", "then", "some"]
+                && matches!(row.issue, RowIssue::FieldMismatch { .. }))
+    };
+    if !delta.assumptions
+        && !delta.implementation
+        && delta.guarantees
+        && changed.adds_equality(&rule)
+        && old.observation.outcome() == ReplayOutcome::TargetNotViolated
+        && mismatch(new)
+    {
+        return Some(if requirement.is_some() {
+            "对照外部要求，原保证遗漏字段相等约束。原保证只要求键出现，本次未违反。相同实现和输入违反补充后的保证。"
+        } else {
+            "原保证只要求键出现，本次未违反。相同实现和输入违反新增的字段相等约束。缺少外部要求，是否遗漏业务约束未确定。"
+        });
+    }
+    if delta.implementation
+        && !delta.assumptions
+        && !delta.guarantees
+        && mismatch(old)
+        && new.observation.outcome() == ReplayOutcome::TargetNotViolated
+    {
+        return Some("实现修正 · 原前提与保证未变。同一输入下原键的输出值已与要求的输入字段相等。");
+    }
     let RowDiagnosis::Explained(row) = &old.diagnosis else {
         return None;
     };
@@ -177,10 +253,29 @@ impl VerificationPreview<'_> {
         Ok(())
     }
 
-    /// 对照两份预览各自的 P2 和观察。只对可定位的单键存在要求给出见证级归因。
+    /// 对照两份预览各自的 P2 和观察。只对可定位的单键要求给出见证级归因。
     pub fn explain_change(
         &self,
         candidate: &VerificationPreview<'_>,
+        max_output_bytes: usize,
+    ) -> Result<String, ExplanationError> {
+        self.compare(candidate, None, max_output_bytes)
+    }
+
+    /// 对照独立要求。公开候选的唯一保证须精确对应所给要求，错绑时拒绝。
+    pub fn explain_change_with_requirement(
+        &self,
+        candidate: &VerificationPreview<'_>,
+        requirement: &FieldPreservationRequirement<'_>,
+        max_output_bytes: usize,
+    ) -> Result<String, ExplanationError> {
+        self.compare(candidate, Some(requirement), max_output_bytes)
+    }
+
+    fn compare(
+        &self,
+        candidate: &VerificationPreview<'_>,
+        requirement: Option<&FieldPreservationRequirement<'_>>,
         max_output_bytes: usize,
     ) -> Result<String, ExplanationError> {
         if self.world_bytes() != candidate.world_bytes() {
@@ -241,8 +336,23 @@ impl VerificationPreview<'_> {
                 }
             }
         }
-        let conclusion = finding(self, candidate, &original, &changed, &delta)
-            .unwrap_or("归因未确定 · 没有可单独归因的缺行见证，仅列差异与观察。");
+        let rule = single_requirement(&changed);
+        if let Some(req) = requirement {
+            req.bind(
+                candidate.document().components().analysis().graph(),
+                rule,
+                &mut out,
+            )?;
+        }
+        let conclusion = finding(
+            self,
+            candidate,
+            single_requirement(&original),
+            rule,
+            &delta,
+            requirement,
+        )
+        .unwrap_or("归因未确定 · 没有可单独归因的区分见证，仅列差异与观察。");
         writeln!(
             out,
             "{conclusion}\n仅限本次输入，未判定全局等价或全输入正确性，未取得实际后端结果。"

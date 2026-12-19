@@ -102,6 +102,53 @@ fn zero_stock_hand_expectations_check_the_computed_output_not_just_the_formula()
 }
 
 #[test]
+fn stock_value_guarantee_does_not_change_the_computed_catalog() {
+    use ReplayOutcome::{TargetNotViolated, TargetViolated};
+    for (name, expected, first) in [
+        ("stock-value-presence", TargetNotViolated, "0"),
+        ("stock-value-equality", TargetViolated, "0"),
+        ("stock-value-fixed", TargetNotViolated, "7"),
+    ] {
+        inspect_guarantee(name, |e, outcome| {
+            assert_eq!(outcome, expected, "{name}");
+            let items = e.interfaces[&("input", "items")];
+            let catalog = e.interfaces[&("output", "catalog")];
+            let check = |node: &str, rows: &[(&str, &str, &str)]| {
+                let actual = &e.computed[node].rows;
+                assert_eq!(actual.len(), rows.len());
+                for (&row, &(sku, status, stock)) in actual.iter().zip(rows) {
+                    assert!(matches!(&e.values[e.field(row,"sku")],engine::Val::Text(k) if k==sku));
+                    assert!(
+                        matches!(&e.values[e.field(row,"status")],engine::Val::Enum(ty,i) if e.enums[ty].members[*i]==status)
+                    );
+                    assert!(
+                        matches!(&e.values[e.field(row,"stock")],engine::Val::Int(n) if n.as_str()==stock)
+                    );
+                }
+            };
+            check(
+                items,
+                &[
+                    ("A", "listed", "7"),
+                    ("B", "listed", "0"),
+                    ("C", "withdrawn", "9"),
+                ],
+            );
+            check(catalog, &[("A", "listed", first), ("B", "listed", "0")]);
+        });
+        let (d, s, w) = hand(name);
+        let id = guarantee(&s);
+        let original = replay(&d, &s, id, &w, limits()).unwrap();
+        let diagnosed = diagnose(&d, &s, id, &w, limits()).unwrap();
+        assert_eq!(
+            original.canonical_bytes(),
+            diagnosed.observation.canonical_bytes()
+        );
+        assert_eq!(original.usage(), diagnosed.observation.usage());
+    }
+}
+
+#[test]
 fn ax_b01_guarantee_observations_keep_their_original_bytes() {
     // e25b16d 的直接 world、手算材料、测试身份与原 limits。任何 P4-B 收费漂移都改变摘要。
     for (name, pin) in [
@@ -465,7 +512,13 @@ fn faults_take_precedence_even_after_a_false_row() {
 
 #[test]
 fn diagnosis_cannot_exceed_the_remaining_budget() {
-    let (d, s, w) = hand("ax-b01-wrong-add");
+    for name in ["ax-b01-wrong-add", "stock-value-equality"] {
+        check_diagnosis_budget(name);
+    }
+}
+
+fn check_diagnosis_budget(name: &str) {
+    let (d, s, w) = hand(name);
     let id = guarantee(&s);
     let run = |l| diagnose(&d, &s, id, &w, l);
     let full = run(limits()).unwrap();

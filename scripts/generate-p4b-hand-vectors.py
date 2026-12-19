@@ -39,16 +39,24 @@ def stock_review(dest):
     # 零库存减一超出声明范围，前提求值错误不能算作成功得到假值。
     previous = Q["arithmetic"]("int_sub", access("stock"), Q["literal"](1, count), count)
 
-    def candidate(predicate, required, *assumptions, output="catalog", stock_label="public"):
+    def candidate(predicate, required, *assumptions, output="catalog", stock_label="public",
+                  stock_expression=None, preserve_stock=False):
         row = IR["record_type"]([field("sku", IR["TEXT"]), field("stock", count, stock_label),
                                  field("status", {"kind": "enum", "enum_type": status["id"]})])
         table = identify("table-type", {"record_type": row["id"], "primary_key": ["sku"], "capacity": "3"})
         source = identify("node", {"kind": "input", "port": "items", "table_type": table["id"]})
         filtered = identify("node", normal({"kind": "filter", "source": source["id"],
                                             "predicate": predicate, "table_type": table["id"]}))
+        nodes = [source, filtered]
+        if stock_expression is not None:
+            fields = {"sku": access("sku"), "status": access("status"), "stock": stock_expression}
+            nodes.append(identify("node", normal({
+                "kind": "map", "source": filtered["id"], "table_type": table["id"],
+                "fields": [{"name": name, "expression": expr} for name, expr in sorted(fields.items())]})))
         lookup = {"op": "lookup", "table": {"kind": "output", "name": output}, "keys": [access("sku")]}
+        some = Q["compare"]("eq", access("stock"), access("stock", "1")) if preserve_stock else IR["YES"]
         present = {"op": "match_option", "subject": lookup, "none": IR["NO"],
-                   "some": IR["YES"], "result_type": IR["BOOL"]}
+                   "some": some, "result_type": IR["BOOL"]}
         # 未要求的行可以存在也可以缺席。
         body = Q["choose"](required, present, IR["YES"], IR["BOOL"])
         formulas = [("guarantee", body)]
@@ -59,7 +67,7 @@ def stock_review(dest):
             "format": "axiom-ir", "ir_version": "0.2", "digest_algorithm": "sha-256",
             "semantics": {"name": "keyed-finite-table-semantics", "sha256": IR["SEMANTICS"]},
             "effects": [], "enum_types": [status], "record_types": [row], "table_types": [table],
-            "nodes": [source, filtered], "outputs": [{"name": output, "node": filtered["id"]}],
+            "nodes": nodes, "outputs": [{"name": output, "node": nodes[-1]["id"]}],
             "contracts": contracts})
 
     def at_most(n):
@@ -85,6 +93,21 @@ def stock_review(dest):
         ("renamed", candidate(listed, listed, output="published")),
     ]:
         write_review(name, doc, zero)
+
+    # 与零库存案例分开。先只改查到键后的保证，再只改 map 的库存表达式。
+    inventory = {"items": [{"active": True, "row": {"sku": sku, "status": state, "stock": n}}
+                           for sku, state, n in [("A", 1, 7), ("B", 1, 0), ("C", 0, 9)]]}
+    overwrite = Q["literal"](0, count)
+    for name, doc in [
+        ("presence", candidate(listed, listed, stock_expression=overwrite)),
+        ("equality", candidate(listed, listed, stock_expression=overwrite, preserve_stock=True)),
+        ("fixed", candidate(listed, listed, stock_expression=access("stock"), preserve_stock=True)),
+        ("guarded", candidate(listed, both, stock_expression=overwrite, preserve_stock=True)),
+        ("sensitive-presence", candidate(listed, listed, stock_label="sensitive", stock_expression=overwrite)),
+        ("sensitive", candidate(listed, listed, stock_label="sensitive",
+                                stock_expression=overwrite, preserve_stock=True)),
+    ]:
+        write_review("value-" + name, doc, inventory)
 
     # 两张同型表只有 reserve 有行。改变上界作用的表，检验冲突是否限于对应输入。
     for name, port in [("separate", "reserve"), ("local-conflict", "items")]:

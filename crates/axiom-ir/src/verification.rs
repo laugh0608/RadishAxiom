@@ -1,7 +1,9 @@
 //! 从规范 IR 审阅输入标签、准备整份验证计划或本机预览。不执行外部工具，不产生 Evidence。
 mod explanation;
 mod preview;
-pub use explanation::{ExplanationError, InputLabelRequirement, review_input_labels};
+pub use explanation::{
+    ExplanationError, FieldPreservationRequirement, InputLabelRequirement, review_input_labels,
+};
 #[cfg(test)]
 pub(crate) mod tests;
 pub use preview::{

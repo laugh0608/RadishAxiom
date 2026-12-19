@@ -20,6 +20,30 @@ pub(crate) fn selected(world: &[u8], indices: &[usize]) -> Vec<u8> {
 }
 
 #[test]
+fn field_mismatch_keeps_the_key_and_both_values_when_reduced() {
+    let (d, s, w) = hand("stock-value-equality");
+    let g = generator();
+    let input = provided(&d, &s, guarantee(&s), &w, &g);
+    let result = reduce_witness(PROFILE, input, budget()).unwrap();
+    let reduced = result.reduced.unwrap();
+    assert_eq!(reduced.world, selected(&w, &[0]));
+    assert_eq!(reduced.removed_rows, 2);
+    assert_eq!(reduced.replay.diagnosis, result.original.diagnosis);
+    assert_ne!(
+        reduced.replay.observation.artifact_digest(),
+        result.original.observation.artifact_digest()
+    );
+    let RowDiagnosis::Explained(row) = reduced.replay.diagnosis else {
+        panic!()
+    };
+    assert_eq!(row.key, "A");
+    assert!(
+        matches!(row.issue, RowIssue::FieldMismatch { expected, actual, .. }
+        if expected.as_str() == "7" && actual.as_str() == "0")
+    );
+}
+
+#[test]
 fn both_wrong_candidates_keep_only_the_original_failing_order() {
     let g = generator();
     for name in ["ax-b01-wrong-add", "ax-b01-wrong-drop-zero"] {

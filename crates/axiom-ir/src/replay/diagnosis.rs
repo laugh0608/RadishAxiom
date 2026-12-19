@@ -63,6 +63,13 @@ pub struct RowViolation {
 #[derive(Debug, Eq, PartialEq)]
 pub enum RowIssue {
     MissingRow,
+    /// lookup 返回的整数字段与外层输入行的整数字段直接比较。
+    FieldMismatch {
+        input_field: String,
+        output_field: String,
+        expected: Integer,
+        actual: Integer,
+    },
     ValueMismatch {
         field: String,
         /// 契约中整数减法的两个输入字段，依次为被减数和减数。
@@ -84,6 +91,19 @@ impl fmt::Display for RowViolation {
         )?;
         match &self.issue {
             RowIssue::MissingRow => write!(f, "输出 {:?} 缺少该键对应的行", self.output),
+            RowIssue::FieldMismatch {
+                input_field,
+                output_field,
+                expected,
+                actual,
+            } => write!(
+                f,
+                "{input_field:?} = {}\n输出 {:?} 的 {output_field:?} 应为 {}，实际为 {}",
+                expected.as_str(),
+                self.output,
+                expected.as_str(),
+                actual.as_str()
+            ),
             RowIssue::ValueMismatch {
                 field,
                 operands: [(x, a), (y, b)],
@@ -298,6 +318,22 @@ impl<'a> Engine<'a> {
         } else {
             return Ok(None);
         };
+        if let Some(input_field) = bound_field(sub, "1") {
+            let (Val::Int(expected), Val::Int(actual)) =
+                (&self.values[expected], &self.values[actual])
+            else {
+                return Ok(None);
+            };
+            for n in [expected, actual] {
+                b.charge(R::ValueCells, n.as_str().len())?;
+            }
+            return Ok(Some(RowIssue::FieldMismatch {
+                input_field: b.copy(input_field)?,
+                output_field: b.copy(field)?,
+                expected: expected.clone(),
+                actual: actual.clone(),
+            }));
+        }
         if text(sub, "op") != "int_sub" {
             return Ok(None);
         }
