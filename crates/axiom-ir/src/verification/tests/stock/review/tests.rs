@@ -97,6 +97,73 @@ pub(super) fn check_links(review: &Review) {
 }
 
 #[test]
+fn review_explains_the_project_example_and_limits_before_technical_details() {
+    let review = stock_review();
+    let page = |name: &str| std::str::from_utf8(&review.files[name]).unwrap();
+    let (intro, rest) = page(INDEX).split_once("| 案例 |").unwrap();
+    for term in ["RadishAxiom", "AI", "Rust", "Go", "虚构", "库存"] {
+        assert!(intro.contains(term), "{term}");
+    }
+    let (summary, _) = rest.split_once("## 技术核对").unwrap();
+    assert!(summary.contains("规则没有变") && summary.contains("所有输入"));
+    for name in ["input.md", "mismatch.md", "fixed.md"] {
+        let (intro, _) = page(name).split_once("## 直接输入").unwrap();
+        assert!(
+            intro.contains("RadishAxiom") && intro.contains("虚构") && intro.contains("保留原库存")
+        );
+    }
+    let change = page("change.txt");
+    let (before, after) = change.split_once("候选规范与实现").unwrap();
+    assert!(before.contains(r#""stock" = 常量 0"#));
+    assert!(after.contains(r#""stock" = "stock""#));
+}
+
+#[test]
+fn input_table_preserves_rows_and_separates_supplied_stock_from_diagnosis() {
+    let review = stock_review();
+    let page = |name: &str| std::str::from_utf8(&review.files[name]).unwrap();
+    let duplicate = page("input.md");
+    let mismatch = page("mismatch.md");
+    let fixed = page("fixed.md");
+    let heading = "| 行号 | 商品编号 `sku` | 销售状态 `status` | 输入库存 `stock` |";
+    for report in [duplicate, mismatch, fixed] {
+        assert!(
+            report
+                .split_once("## 本次使用的原件")
+                .unwrap()
+                .0
+                .contains(heading)
+        );
+        assert!(report.contains("直接输入原件（单行 JSON）"));
+    }
+    assert!(duplicate.contains("| 1 | A | 在售 | 7 |\n| 2 | A | 在售 | 7 |\n"));
+    for report in [mismatch, fixed] {
+        assert!(
+            report.contains("| 1 | A | 在售 | 7 |\n| 2 | B | 在售 | 0 |\n| 3 | C | 已下架 | 9 |\n")
+        );
+    }
+    assert!(mismatch.contains("商品 **A** 的库存应为 **7**，实际输出为 **0**"));
+    assert!(!fixed.contains("实际输出为") && !duplicate.contains("实际输出为"));
+
+    // 换键、换库存并只保留一行，排除按案例名或原始行号填值。
+    let (_, _, world) = hand("stock-value-equality");
+    let changed = String::from_utf8(selected(&world, &[0]))
+        .unwrap()
+        .replace(r#""value":"A""#, r#""value":"D""#)
+        .replace(r#""value":"7""#, r#""value":"12""#);
+    let mut other = Review::default();
+    other.case(
+        &preview("value-equality", changed.as_bytes()),
+        "case.md",
+        "case",
+    );
+    let report = std::str::from_utf8(&other.files["case.md"]).unwrap();
+    assert!(report.contains("| 1 | D | 在售 | 12 |"));
+    assert!(report.contains("商品 **D** 的库存应为 **12**，实际输出为 **0**"));
+    assert!(!report.contains("| 2 | B |"));
+}
+
+#[test]
 fn observations_from_other_inputs_targets_and_implementations_are_rejected() {
     let (doc, set, world) = hand("stock-value-equality");
     let duplicate = selected(&world, &[0, 0]);

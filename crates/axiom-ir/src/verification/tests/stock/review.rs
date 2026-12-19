@@ -9,10 +9,53 @@ mod tests;
 
 const INDEX: &str = "review.md";
 const REPORT_BYTES: usize = 64_000;
+const EXAMPLE: &str =
+    "这里用一张虚构的商品表做例子。程序要列出在售商品，每件在售商品都必须出现，且保留原库存。";
 
 #[derive(Default)]
 struct Review {
     files: BTreeMap<String, Vec<u8>>,
+}
+
+// 只展示本组公开合成输入。依原件顺序逐行读取，不按键去重，也不从实现推算输出。
+fn write_input_table(page: &mut String, bytes: &[u8]) {
+    use crate::{
+        json,
+        replay::{array, get, text},
+    };
+    let limits = replay_limits();
+    let world = json::parse(
+        bytes,
+        json::JsonLimits {
+            max_input_bytes: limits.world_bytes,
+            max_values: limits.world_nodes,
+            max_nesting: limits.world_depth,
+        },
+    )
+    .unwrap();
+    let [items] = array(&world) else {
+        panic!("expected one stock input")
+    };
+    assert_eq!(text(items, "interface"), "items");
+    page.push_str("## 直接输入 · 商品清单\n\n| 行号 | 商品编号 `sku` | 销售状态 `status` | 输入库存 `stock` |\n| ---: | --- | --- | ---: |\n");
+    for (i, row) in array(get(items, "rows")).iter().enumerate() {
+        let [sku, status, stock] = array(get(row, "fields")) else {
+            panic!("unexpected stock row")
+        };
+        assert_eq!(
+            [sku, status, stock].map(|f| text(f, "name")),
+            ["sku", "status", "stock"]
+        );
+        let key = text(get(sku, "value"), "value");
+        let state = match text(get(status, "value"), "member") {
+            "listed" => "在售",
+            "withdrawn" => "已下架",
+            _ => panic!("unknown stock status"),
+        };
+        let count = text(get(stock, "value"), "value");
+        writeln!(page, "| {} | {key} | {state} | {count} |", i + 1).unwrap();
+    }
+    page.push('\n');
 }
 
 impl Review {
@@ -38,14 +81,57 @@ impl Review {
         let detail = p.explain(REPORT_BYTES).unwrap();
         let focus = observed(p);
         let result = observation_description(focus.observation.outcome());
-        let mut page = format!("[返回总览]({INDEX})\n\n# {title}\n\n");
-        if focus.observation.outcome() == ReplayOutcome::InputRejected {
-            writeln!(page, "**{result}** · 未执行转换，未判定业务保证。\n").unwrap();
-        } else {
-            writeln!(page, "**业务保证 · {result}**\n").unwrap();
-        }
+        let mut page = format!(
+            "[返回总览]({INDEX})\n\n# {title}\n\nRadishAxiom 检查程序有没有遵守事先写下的规则。{EXAMPLE}\n\n"
+        );
+        let explanation = match focus.observation.outcome() {
+            ReplayOutcome::InputRejected => {
+                "商品编号必须唯一。同一编号出现了两次，程序还没开始生成商品清单就停了。"
+            }
+            ReplayOutcome::TargetViolated => {
+                "商品仍在结果里，但库存数字变了。下面可以对照原值和程序给出的值。"
+            }
+            ReplayOutcome::TargetNotViolated => {
+                "这份输入中的在售商品都保留了原库存。其他输入还需验证。"
+            }
+            ReplayOutcome::PreRejected => {
+                panic!("unexpected precondition rejection in stock review")
+            }
+        };
+        writeln!(page, "**{result}** · {explanation}\n").unwrap();
+        write_input_table(&mut page, p.world_bytes());
         if let RowDiagnosis::Explained(row) = &focus.diagnosis {
-            writeln!(page, "```text\n{row}\n```\n").unwrap();
+            let RowIssue::FieldMismatch {
+                input_field,
+                output_field,
+                expected,
+                actual,
+            } = &row.issue
+            else {
+                panic!("expected a stock field mismatch")
+            };
+            assert_eq!(
+                (
+                    row.key_field.as_str(),
+                    input_field.as_str(),
+                    output_field.as_str()
+                ),
+                ("sku", "stock", "stock")
+            );
+            writeln!(
+                page,
+                "**本机逐行诊断** · 商品 **{}** 的库存应为 **{}**，实际输出为 **{}**。\n",
+                row.key,
+                expected.as_str(),
+                actual.as_str()
+            )
+            .unwrap();
+            writeln!(
+                page,
+                "检查位置 `{}`。输入表只显示原值，输出值来自本次重放。\n",
+                row.path.join("/")
+            )
+            .unwrap();
         } else if let Some(reason) = focus.reason {
             writeln!(
                 page,
@@ -54,11 +140,11 @@ impl Review {
             )
             .unwrap();
         }
-        writeln!(page, "## 本次使用的原件\n").unwrap();
+        writeln!(page, "## 本次使用的原件\n\n以下材料供开发者追溯检查过程。上面的商品清单已按行展开了输入文件。\n").unwrap();
         for (role, digest, path) in [
             ("规范 IR", set.ir_artifact(), &ir),
             ("P2 义务全集", set.artifact_digest(), &p2),
-            ("直接输入", p.world_digest(), &world),
+            ("直接输入原件（单行 JSON）", p.world_digest(), &world),
         ] {
             assert!(detail.contains(digest));
             writeln!(page, "- [{role}]({path}) · `{digest}`").unwrap();
@@ -136,33 +222,36 @@ fn stock_review() -> Review {
         change.contains("前提未变") && change.contains("保证未变") && change.contains("实现修正")
     );
     let mut review = Review::default();
-    let mut index = String::from(
-        "# 在售商品的库存是否保留？\n\n公开合成案例 · 本机直接重放 · 无后端结果\n\n\
-         对在售商品，要求输出表 `catalog` 按 `sku` 保留输入表 `items` 中的 `stock` 值。\n\n\
-         先看输入是否有效。输入有效后，再沿业务保证的观察检查商品 A。\n\n\
-         | 逐项报告 | 本次观察 | 直接依据 |\n| --- | --- | --- |\n",
+    let mut index = format!(
+        "# RadishAxiom 如何发现程序改错了数据\n\n\
+         我们正在开发一门给 AI 写程序用的语言，以及检查这些程序是否遵守规则的工具。核心检查工具和这份报告的生成器用 Rust 编写。另有一个用 Go 编写的独立检查器，本次没有运行。\n\n\
+         ## 为什么用商品举例\n\n\
+         {EXAMPLE}我们故意让示例程序把库存写成 0，看看检查工具能否发现数字被改错。这里没有使用或更改真实商品数据。\n\n\
+         ## 检查发现了什么\n\n\
+         左栏可打开逐行商品清单。只想了解结果，读中间一栏就够了。\n\n\
+         | 案例 | 发生了什么 | 技术原件 |\n| --- | --- | --- |\n",
     );
     use ReplayOutcome::{InputRejected, TargetNotViolated, TargetViolated};
     for (p, file, title, summary, guarantee_result) in [
         (
             &invalid,
             "input.md",
-            "1 · 重复键",
-            "两行的 `sku` 都为 A，输入被拒绝，未执行转换",
+            "1 · 商品编号重复",
+            "两行的商品编号都是 A。工具在检查输入时发现重复，程序没有生成结果。",
             InputRejected,
         ),
         (
             &mismatch,
             "mismatch.md",
             "2 · 库存被改写",
-            "A 的键仍在，库存应为 7，实际为 0，违反业务保证",
+            "商品 A 仍在清单里，但库存从 7 变成了 0。只查商品编号就会漏掉这个错误。",
             TargetViolated,
         ),
         (
             &fixed,
             "fixed.md",
-            "3 · 修正映射",
-            "同一合法输入，复制库存原值后，7 项观察均未见违反",
+            "3 · 保留原库存",
+            "用相同的数据再试一次，修正后的程序保留了 A 的库存 7。这次没有发现差异。",
             TargetNotViolated,
         ),
     ] {
@@ -181,16 +270,15 @@ fn stock_review() -> Review {
         let focus = review.case(p, file, title);
         writeln!(
             index,
-            "| [{title}]({file}) | {summary} | [保证目标的观察]({focus}) |"
+            "| [{title}]({file}) | {summary} | [观察文件]({focus}) |"
         )
         .unwrap();
     }
     index.push_str(
-        "\n## 如何核对\n\n\
-         1. 前两份报告共用 IR 和 P2。打开两份直接输入，核对重复键为何使所有目标都止于输入检查。\n\
-         2. 后两份报告共用直接输入。沿 `contract-guarantee` 查看 `expression/body/then/some`，再[对照修正前后的契约和映射](change.txt)。前提和保证保持不变。\n\
-         3. 在逐项报告中按义务 ID 查 P2，再打开该行的结构材料或 P4-B 观察。文件名是原始字节的 SHA-256，文档 ID 和义务 ID 另列。\n\n\
-         ## 结论范围\n\n\
+        "\n**改了什么？** 示例程序原来把每件商品的库存都写成 0，现在逐件复制输入表里的库存。检查规则没有变。\n\n\
+         **能确定什么？** 检查工具发现了这个例子里的错误，修正后用同一张表检查，错误没有再出现。还不能据此断定程序对所有输入都正确。\n\n\
+         ## 技术核对\n\n\
+         前两案使用相同的程序和义务集。后两案使用相同的输入，可[对照修正前后的契约和映射](change.txt)。逐项报告列出规范 IR、P2 义务集及各项结构材料或 P4-B 观察。原件文件名使用原始字节的 SHA-256，文档 ID 和义务 ID 另列。\n\n\
          每份报告有 5 项结构材料和 7 项本机观察，仍缺 7 项实际后端结果。这里使用合成生成器声明，依赖本机实现和给定契约。未提供实际 Evidence、同摘要独立复核或证明。一次输入未违反不能推出所有输入都正确。\n"
     );
     review

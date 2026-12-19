@@ -497,7 +497,13 @@ cargo test -p radishaxiom-ir --lib --release --locked --offline -- verification:
 
 ## 库存案例离线审阅
 
-[审阅入口](src/verification/tests/stock/review.rs)只使用上一节的公开合成材料。打开 `review.md`，从三份报告进入逐项解释。按 P2 顺序查找义务 ID，点击同一行的摘要即可打开结构材料或 P4-B 观察原件。报告顶部另有规范 IR、P2 全集和直接输入的链接。`change.txt` 是后两份预览的 `explain_change` 原文。
+RadishAxiom 在开发给 AI 编写程序用的语言和检查工具。这组例子演示程序照常输出了商品，却把库存数字改错时，工具能否发现问题。[审阅入口](src/verification/tests/stock/review.rs)由 Rust 测试生成，只使用上一节的虚构商品。独立的 Go 检查器未参与本次重放。
+
+打开 `review.md` 可了解三种结果、修正内容和结论范围。左栏链接到逐项报告，如「1 · 商品编号重复」。每份报告开头都按输入顺序展示商品编号、销售状态和库存。表格行号从 1 开始，观察原件的行下标从 0 开始。
+
+商品清单直接读取本次 `items` 的输入字节，保留重复行和已下架商品。表中的“在售”和“已下架”分别对应 `listed` 和 `withdrawn`。库存不符时，表下单列本机逐行诊断给出的期望值与实际输出。输入表只展示原值。
+
+如需核对原件，在表下打开规范 IR、P2 全集或直接输入的链接。输入原件保留单行 JSON。按 P2 顺序查找义务 ID，点击同一行的摘要即可打开结构材料或 P4-B 观察原件。`change.txt` 是后两份预览的 `explain_change` 原文。试读过程与依据见[库存案例审阅记录](../../docs/records/2026-12-19-stock-review.md)。
 
 | 报告 | 可核对的变化 | 本机观察 |
 | --- | --- | --- |
