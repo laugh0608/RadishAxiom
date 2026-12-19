@@ -138,6 +138,59 @@ net_orders = map kept as o
 
 上表来自[已有订单报告](../../crates/axiom-ir/README.md#ax-b01-验证结果解释)。只检查第二行无法发现第一笔订单被漏掉。原保证从输入查输出，不自动增加从输出查回输入的新保证。
 
+<a id="order-bindings"></a>
+
+### 从订单草案定位到 IR
+
+先找**谁在遍历哪张表**，再找查键成功后能读哪些字段。下表对照现有 [v0.2 原件](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b01-correct.jcs)。A、B 用原文定位，C 的数组下标从 0 开始。IR 路径从相应契约或节点的 `definition` 起算。此处只核对预期对应关系，尚无前端生成或核验来源区间。
+
+| A 的位置 | B 的位置 | C 的位置 | 预期绑定和 IR 位置 |
+| --- | --- | --- | --- |
+| `requires` 内的 `forall` | `require each` | `requires/0` | `assume` 的 `expression` 遍历输入 `orders`。`body` 的 `le` 两端都取绑定 0 的字段，允许折扣等于小计 |
+| `ensures` 内的 `forall` 与 `if` | `ensure each` 与 `if` | `ensures/0/3/1` | `guarantee` 另从 `orders` 绑定 `o`。`expression/body/condition` 比较绑定 0 的 `state` 与枚举常量 `settled`，不能改成遍历 `kept` |
+| 第一个 `match` | `must find … as n` | `ensures/0/3/2` | `expression/body/then/subject` 查命名输出 `net_orders`，`keys/0` 取 `o.order_id`。`none` 为假。`some` 内环境为 `[n, o]`，等式左侧读 0 的 `net_cents`，右侧 `int_sub` 依次读 1 的小计和折扣 |
+| 第二个 `match` | `must miss` | `ensures/0/3/3` | `expression/body/else/subject` 同样用绑定 0 的订单号查输出。`none` 为真，`some` 为假。命中时虽引入输出行，常量假不读取它。两次 `match` 的局部名字互不相通 |
+| `orders.filter` | `filter orders as o` | `steps/0/1/3` | `filter.predicate` 中绑定 0 是当前输入行。这里的状态比较与保证中的条件结构相同，来源位置各自保留 |
+| `kept.map` | `map kept as o` | `steps/1/1/3` | `map` 中绑定 0 是筛选后的源行。按字段名规范排序后，`fields/0/expression` 计算净额，`fields/1/expression` 直接投影订单号。输出 `net_orders` 指向该节点 |
+
+两处减法的范围分别取自等式中的 `n.net_cents` 和映射目标字段 `net_cents`。两者都声明为 `Money`，对应 `int` 闭区间 0 至 100000。C 的两处 `["sub", "Money", …]` 都须与相应声明一致。查找尚未命中时，`n` 不在作用域内，不能在 `subject` 或 `none` 中读它。参见 [IR 绑定环境](../ir/axiom-ir-v0.2.md#绑定环境)。
+
+#### 只改筛选条件
+
+在 A 的 `orders.filter` 或 B 的 `where` 中，把原来的状态判断替换为以下条件。其余声明、前提、保证和映射表达式不动。
+
+```text
+(o.state == OrderState.settled) and not (o.discount_cents == o.subtotal_cents)
+```
+
+C 只替换 `steps/0/1/3`。
+
+```json
+["and",
+  ["eq", "o.state", ["enum", "OrderState", "settled"]],
+  ["not", ["eq", "o.discount_cents", "o.subtotal_cents"]]]
+```
+
+在 [`wrong-drop-zero`](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b01-wrong-drop-zero.jcs) 中，`predicate/values/1/value` 是两个金额字段的相等比较，外层 `not` 把零净额订单排除。`map.source` 随筛选节点改变，`map` 和输出引用也须重新定位。只留 `a`，保证仍按输入状态进入 `then/none`，两处减法都未执行。只留 `b`，两处各算一次，都得到 15。两次的行覆盖只检查各自实际选中的键。见[逐目标观察](../../crates/axiom-ir/README.md#同一程序换输入后的逐目标观察)。
+
+另一个 [`wrong-add`](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b01-wrong-add.jcs) 保留原筛选，只把 `map` 的净额表达式换成 `int_add`。三份原件的保证契约 ID 均以 `91ff1d1c` 开头。下表为各自 13 项义务中的三个目标，分别绑定整份 IR。八位前缀只供找行，完整身份见各集合和[清单](../../contracts/ir-derived-obligations-v0.2/cases.tsv)。
+
+| P2 集合 | 整条保证 | 保证内 `expression/body/then/some/right` 的范围 | 映射内 `fields/0/expression` 的范围 |
+| --- | --- | --- | --- |
+| [`correct`](../../contracts/ir-derived-obligations-v0.2/sets/ax-b01-correct.jcs) | `b4ad73cf` | `4b054af7` | `34666d2d` |
+| [`wrong-add`](../../contracts/ir-derived-obligations-v0.2/sets/ax-b01-wrong-add.jcs) | `4916b2ef` | `64c36594` | `ec715795` |
+| [`wrong-drop-zero`](../../contracts/ir-derived-obligations-v0.2/sets/ax-b01-wrong-drop-zero.jcs) | `45a27925` | `2cde7cc5` | `cc4ad579` |
+
+#### 哪些读法会改变判断？
+
+| 原文或改动 | 可能的误读 | 区分用例与预期处理 |
+| --- | --- | --- |
+| `ensure each o in orders` | 只检查经过 `filter` 的行 | 仅给 `wrong-drop-zero` 输入 `a`。按原文要检查这一行，误读会让违反消失。若草案直接写实现局部名 `kept`，应在契约名字解析时拒绝 |
+| `must find … as n` | 查不到时把 `n.net_cents` 填作 0 | 同一输入会让错误的补值恰好等于期望值。必须在 `none` 返回假，不能进入等式。把 `n` 写进缺行分支应在绑定时拒绝 |
+| `must miss net_orders[o.order_id]` | 未结算行可有可无 | 只给[放行全部订单的合成实现](../../crates/axiom-ir/src/verification/tests/explanation/unexpected.rs)输入 `c`。输出包含 `c`，`else/some` 必须为假 |
+| `o.subtotal_cents - o.discount_cents` | 外层订单仍指绑定 0，或减法两端可交换 | 在 `then/some` 中绑定 0 的输出行没有这两个字段，错绑应拒绝。交换操作数仍能通过类型检查，但 `b` 会算成 −15，触发[公式求值故障](../../crates/axiom-ir/src/replay/tests_diagnosis.rs) |
+| `o.discount_cents <= o.subtotal_cents` | 用严格小于排除零净额，或把前提当筛选条件 | `a` 在原前提下合法。小计 4、折扣 5 时前提拒绝整份输入，不产生转换结果。改成严格小于须报告前提变更 |
+
 <a id="ax-b02"></a>
 
 ## AX-B02 · 客户等级连接
