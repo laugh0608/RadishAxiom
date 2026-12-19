@@ -330,6 +330,10 @@ fn run(
     Ok(DiagnosedReplay {
         observation,
         has_input_rows: engine.has_input_rows,
+        rejected_assumption: match result {
+            engine::Observation::Pre { contract_index, .. } => Some(contract_index),
+            _ => None,
+        },
         reason: result.reason(),
         excluded_by_filter: engine.excluded_by_filter(&diagnosis, &mut b)?,
         diagnosis,

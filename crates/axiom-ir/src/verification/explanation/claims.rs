@@ -40,15 +40,34 @@ fn boolean(v: &Value, expected: bool) -> bool {
     text(v, "op") == "literal_bool" && matches!(get(v,"value"), Value::Bool(b) if *b == expected)
 }
 
+pub(super) enum Limit<'a> {
+    Above(&'a str),
+    AtMost(&'a str),
+}
+
+pub(super) fn integer_bound(v: &Value) -> Option<(&str, Limit<'_>)> {
+    let op = text(v, "op");
+    if !matches!(op, "gt" | "le") {
+        return None;
+    }
+    let value = get(v, "right");
+    if text(value, "op") != "literal_int" {
+        return None;
+    }
+    let literal = text(value, "value");
+    let bound = if op == "gt" {
+        Limit::Above(literal)
+    } else {
+        Limit::AtMost(literal)
+    };
+    Some((bound_field(get(v, "left"), "0")?, bound))
+}
+
 fn positive(v: &Value) -> Option<&str> {
-    if text(v, "op") != "gt" {
-        return None;
+    match integer_bound(v)? {
+        (field, Limit::Above("0")) => Some(field),
+        _ => None,
     }
-    let zero = get(v, "right");
-    if text(zero, "op") != "literal_int" || text(zero, "value") != "0" {
-        return None;
-    }
-    bound_field(get(v, "left"), "0")
 }
 
 fn enum_and_other(v: &Value) -> Option<((&str, &str), &Value)> {
@@ -100,15 +119,19 @@ impl Presence<'_> {
     }
 }
 
-pub(super) fn presence(d: &Value) -> Option<Presence<'_>> {
-    if text(d, "kind") != "formula" || text(d, "role") != "guarantee" {
-        return None;
-    }
+pub(super) fn input_rows(d: &Value) -> Option<(&str, &Value)> {
     let root = get(d, "expression");
     if text(root, "op") != "forall_rows" || text(get(root, "table"), "kind") != "input" {
         return None;
     }
-    let body = get(root, "body");
+    Some((text(get(root, "table"), "name"), get(root, "body")))
+}
+
+pub(super) fn presence(d: &Value) -> Option<Presence<'_>> {
+    if text(d, "kind") != "formula" || text(d, "role") != "guarantee" {
+        return None;
+    }
+    let (input, body) = input_rows(d)?;
     if text(body, "op") != "if" || !boolean(get(body, "else"), true) {
         return None;
     }
@@ -125,7 +148,7 @@ pub(super) fn presence(d: &Value) -> Option<Presence<'_>> {
         (test, Some(positive(other)?))
     };
     Some(Presence {
-        input: text(get(root, "table"), "name"),
+        input,
         output,
         key,
         test,
@@ -134,20 +157,20 @@ pub(super) fn presence(d: &Value) -> Option<Presence<'_>> {
 }
 
 fn formula(d: &Value, out: &mut Report) -> Option<fmt::Result> {
-    let root = get(d, "expression");
-    if text(root, "op") != "forall_rows" || text(get(root, "table"), "kind") != "input" {
-        return None;
+    let (input, body) = input_rows(d)?;
+    if text(d, "role") == "assume"
+        && let Some((field, bound)) = integer_bound(body)
+    {
+        let (op, value) = match bound {
+            Limit::Above(v) => (">", v),
+            Limit::AtMost(v) => ("<=", v),
+        };
+        return Some(writeln!(
+            out,
+            "前提 expression/body · 输入 {input:?} 每行 {field:?} {op} {value}。"
+        ));
     }
-    let input = text(get(root, "table"), "name");
-    let body = get(root, "body");
     match (text(d, "role"), text(body, "op")) {
-        ("assume", "gt") => {
-            let field = positive(body)?;
-            Some(writeln!(
-                out,
-                "前提 expression/body · 输入 {input:?} 每行 {field:?} > 0。"
-            ))
-        }
         ("assume", "le") => {
             let (x, y) = fields(body, "0")?;
             Some(writeln!(
@@ -232,21 +255,25 @@ fn show(result: Option<fmt::Result>, out: &mut Report) -> fmt::Result {
     result.unwrap_or_else(|| writeln!(out, "表达式超出当前可解释范围，保留原位置。"))
 }
 
+pub(super) fn write_contract(c: &Value, out: &mut Report) -> fmt::Result {
+    let d = get(c, "definition");
+    write!(out, "契约 {} ", text(c, "id"))?;
+    if text(d, "kind") == "formula" {
+        write!(out, "{} ", text(d, "role"))?;
+        if let Some(result) = formula(d, out) {
+            result
+        } else {
+            write!(out, "expression ")?;
+            show(None, out)
+        }
+    } else {
+        writeln!(out, "未展开 {:?}", text(d, "kind"))
+    }
+}
+
 pub(super) fn write(ir: &Value, out: &mut Report, label: &str) -> fmt::Result {
     for c in array(get(ir, "contracts")) {
-        let d = get(c, "definition");
-        write!(out, "契约 {} ", text(c, "id"))?;
-        if text(d, "kind") == "formula" {
-            write!(out, "{} ", text(d, "role"))?;
-            if let Some(result) = formula(d, out) {
-                result?;
-            } else {
-                write!(out, "expression ")?;
-                show(None, out)?;
-            }
-        } else {
-            writeln!(out, "未展开 {:?}", text(d, "kind"))?;
-        }
+        write_contract(c, out)?;
     }
     writeln!(out, "{label}实际转换")?;
     for n in array(get(ir, "nodes")) {

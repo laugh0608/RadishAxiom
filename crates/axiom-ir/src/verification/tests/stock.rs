@@ -2,6 +2,8 @@
 use super::*;
 use crate::replay::tests::selected;
 
+mod preconditions;
+
 fn preview<'a>(variant: &str, world: &'a [u8]) -> VerificationPreview<'a> {
     let (doc, _, _) = hand(&format!("stock-{variant}"));
     preview_verification(doc.canonical_bytes(), world, &generator(), None, limits()).unwrap()

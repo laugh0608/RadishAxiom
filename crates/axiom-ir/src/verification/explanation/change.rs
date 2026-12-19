@@ -236,13 +236,7 @@ impl VerificationPreview<'_> {
             } else {
                 // 输入检查和前提先于具体目标，且对同一份预览的所有目标一致。
                 for (label, t) in [("原始", a), ("候选", b)] {
-                    let status = match t.replay.observation.outcome() {
-                        ReplayOutcome::InputRejected => "输入检查未通过",
-                        ReplayOutcome::PreRejected => "前提检查未通过",
-                        ReplayOutcome::TargetNotViolated | ReplayOutcome::TargetViolated => {
-                            "有合法非空输入见证"
-                        }
-                    };
+                    let status = preconditions::admission(&t.replay).description();
                     writeln!(out, "{label}契约 · {status}")?;
                 }
             }

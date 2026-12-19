@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | [首域语义 v0.2](semantics/keyed-finite-table-semantics-v0.2.md)、[IR v0.2](ir/axiom-ir-v0.2.md) | P1；[支持边界与矩阵](ir/p1-support-boundary-review.md)、[显式迁移](ir/ir-v0.1-to-v0.2-migration.md) | 管线输入、独立复核 |
 | [IR 派生义务 v0.2](evidence/ir-derived-obligations-v0.2.md) | P2；[义务审阅](evidence/p2-obligation-profile-review.md)、[独立材料](../contracts/ir-derived-obligations-v0.2/README.md) | 查询编码、Evidence |
-| [规范质量与资源可行性](development-plan.md#规范质量与资源可行性) | [零库存见证与契约差异](../crates/axiom-ir/README.md#零库存见证与契约差异)覆盖修正实现、收窄前提与削弱保证。非空性另验，正式变化须另行版本化决定 | 实验评估、管线 |
+| [规范质量与资源可行性](development-plan.md#规范质量与资源可行性) | [零库存见证与契约差异](../crates/axiom-ir/README.md#零库存见证与契约差异)、[逐行前提冲突与非空见证](../crates/axiom-ir/README.md#逐行前提冲突与非空见证)。正式变化须另行版本化决定 | 实验评估、管线 |
 
 完成条件沿原版本 / 矩阵，覆盖正常、拒绝、迁移及独立期望；已绑定原文字节保持。P1 / P2 内部组件完成不等于完整生产阶段或 Evidence v0.2 已交付。
 

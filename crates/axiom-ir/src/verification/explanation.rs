@@ -1,6 +1,7 @@
 //! 本机审阅文本。只接受不可变预览和经本次读回的合成材料，不生成新的规范制品。
 mod change;
 mod claims;
+mod preconditions;
 mod simulation;
 use super::*;
 use crate::{
@@ -130,6 +131,9 @@ impl VerificationPreview<'_> {
             let ir = json::parse(self.document().canonical_bytes(), self.ir_limits)
                 .map_err(ExplanationError::Json)?;
             claims::write(&ir, &mut out, "候选")?;
+            if self.pending_targets().next().is_some() {
+                self.write_preconditions(&ir, &[], &mut out)?;
+            }
         } else {
             writeln!(out, "含非公开字段，省略表达式、字段与行详情。")?;
         }

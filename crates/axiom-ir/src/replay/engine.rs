@@ -64,6 +64,7 @@ pub(super) enum Observation<'a> {
         reason: &'static str,
     },
     Pre {
+        contract_index: usize,
         contract: &'a str,
         reason: &'static str,
         location: usize,
@@ -891,7 +892,7 @@ impl<'a> Engine<'a> {
         }
         b.stage = ReplayStage::Pre;
         let mut first = None;
-        for c in array(get(self.ir, "contracts")) {
+        for (contract_index, c) in array(get(self.ir, "contracts")).iter().enumerate() {
             b.step()?;
             let def = get(c, "definition");
             if text(def, "kind") != "formula" || text(def, "role") != "assume" {
@@ -912,6 +913,7 @@ impl<'a> Engine<'a> {
                     Ok(_) => {
                         let location = self.location(anchor, &path, b)?;
                         first = Some(Observation::Pre {
+                            contract_index,
                             contract: anchor,
                             reason: "false",
                             location,
@@ -920,6 +922,7 @@ impl<'a> Engine<'a> {
                     Err(c) => {
                         let location = self.root_location(c);
                         first = Some(Observation::Pre {
+                            contract_index,
                             contract: anchor,
                             reason: "fault",
                             location,

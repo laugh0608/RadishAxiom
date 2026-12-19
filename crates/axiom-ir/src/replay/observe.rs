@@ -178,6 +178,7 @@ impl Engine<'_> {
                 contract,
                 reason,
                 location,
+                ..
             } => vec![
                 ("kind", j.s("pre-rejected", b)?),
                 ("contract", j.s(contract, b)?),

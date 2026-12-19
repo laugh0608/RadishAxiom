@@ -43,7 +43,7 @@ def stock_review(dest):
     # 零库存减一超出声明范围，前提求值错误不能算作成功得到假值。
     previous = Q["arithmetic"]("int_sub", access("stock"), Q["literal"](1, count), count)
 
-    def candidate(predicate, required, assume=None, output="catalog"):
+    def candidate(predicate, required, *assumptions, output="catalog"):
         filtered = identify("node", normal({"kind": "filter", "source": source["id"],
                                             "predicate": predicate, "table_type": table["id"]}))
         lookup = {"op": "lookup", "table": {"kind": "output", "name": output}, "keys": [access("sku")]}
@@ -52,8 +52,7 @@ def stock_review(dest):
         # 未要求的行可以存在也可以缺席。
         body = Q["choose"](required, present, IR["YES"], IR["BOOL"])
         formulas = [("guarantee", body)]
-        if assume is not None:
-            formulas.append(("assume", assume))
+        formulas.extend(("assume", assume) for assume in assumptions)
         contracts = [identify("contract", normal({"kind": "formula", "role": role,
                      "expression": Q["forall"](expr, name="items")})) for role, expr in formulas]
         return IR["ordered_document"]({
@@ -63,18 +62,37 @@ def stock_review(dest):
             "nodes": [source, filtered], "outputs": [{"name": output, "node": filtered["id"]}],
             "contracts": contracts})
 
+    def at_most(n):
+        return Q["compare"]("le", access("stock"), Q["literal"](n, count))
+
+    def write_review(name, doc, world):
+        (dest / f"stock-{name}.ir.jcs").write_bytes(canonical(doc))
+        (dest / f"stock-{name}.world.jcs").write_bytes(world_bytes(doc, world))
+
     zero = {"items": [{"active": True, "row": {"sku": "A", "status": 1, "stock": 0}}]}
     for name, doc in [
         ("baseline", candidate(both, listed)),
         ("fixed", candidate(listed, listed)),
         ("narrow", candidate(both, listed, positive)),
+        # 两个独立的逐行前提仅上限不同。空表上两条 forall_rows 都为真。
+        ("conflict", candidate(both, listed, positive, at_most(0))),
+        ("bounded", candidate(both, listed, positive, at_most(7))),
         ("pre-fault", candidate(both, listed, Q["compare"]("gt", previous, Q["literal"](0, count)))),
         ("weak", candidate(both, both)),
         ("fixed-weak", candidate(listed, both)),
         ("renamed", candidate(listed, listed, output="published")),
     ]:
-        (dest / f"stock-{name}.ir.jcs").write_bytes(canonical(doc))
-        (dest / f"stock-{name}.world.jcs").write_bytes(world_bytes(doc, zero))
+        write_review(name, doc, zero)
+
+    # 两张同型表只有 reserve 有行。改变上界作用的表，检验冲突是否限于对应输入。
+    reserve = identify("node", {"kind": "input", "port": "reserve", "table_type": table["id"]})
+    for name, port in [("separate", "reserve"), ("local-conflict", "items")]:
+        doc = candidate(both, listed, positive)
+        doc["nodes"].append(reserve)
+        doc["outputs"].append({"name": "remaining", "node": reserve["id"]})
+        doc["contracts"].append(identify("contract", {"kind": "formula", "role": "assume",
+                                  "expression": Q["forall"](at_most(0), name=port)}))
+        write_review(name, IR["ordered_document"](doc), {"items": [], "reserve": zero["items"]})
 
 
 def deep_world(doc):

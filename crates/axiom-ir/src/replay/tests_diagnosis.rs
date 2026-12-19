@@ -275,11 +275,33 @@ fn input_pre_and_binding_failures_cannot_supply_a_row() {
         Value::String("11".into());
     let r = diagnose(&d, &s, id, &encoded(&world), limits()).unwrap();
     assert_eq!(r.observation.outcome(), ReplayOutcome::PreRejected);
+    let original = result(&r.observation);
+    assert_eq!(
+        r.rejected_assumption
+            .map(|i| d.components().analysis().contracts()[i].supplied_id()),
+        Some(text(&original, "contract"))
+    );
+    let mut limited = limits();
+    limited.value_cells = r.observation.usage().value_cells;
+    let input = encoded(&world);
+    // limits 也写入观察，完整字节只在相同预算下比较。
+    let plain = replay(&d, &s, id, &input, limits()).unwrap();
+    assert_eq!(plain.canonical_bytes(), r.observation.canonical_bytes());
+    let tight = replay(&d, &s, id, &input, limited).unwrap();
+    let diagnosed = diagnose(&d, &s, id, &input, limited).unwrap();
+    assert_eq!(tight.usage(), &diagnosed.usage);
+    assert_eq!(
+        tight.canonical_bytes(),
+        diagnosed.observation.canonical_bytes()
+    );
+    assert_eq!(tight.result_bytes(), plain.result_bytes());
+    assert_ne!(tight.artifact_digest(), plain.artifact_digest());
     assert_eq!(r.diagnosis, RowDiagnosis::NotApplicable);
     let rows = array_mut(member_mut(&mut array_mut(&mut world)[0], "rows"));
     rows.insert(1, copy(&rows[0]));
     let r = diagnose(&d, &s, id, &encoded(&world), limits()).unwrap();
     assert_eq!(r.observation.outcome(), ReplayOutcome::InputRejected);
+    assert!(r.rejected_assumption.is_none());
     assert_eq!(text(&result(&r.observation), "reason"), "duplicate-key");
     assert_eq!(r.diagnosis, RowDiagnosis::NotApplicable);
     let (other, _, _) = hand("ax-b01-correct");
@@ -379,6 +401,16 @@ fn sensitive_declarations_suppress_row_details() {
         .unwrap()
     };
     let (before, after) = (preview(&original), preview(&d));
+    let preconditions = after.explain_preconditions(&[], 64_000).unwrap();
+    assert!(preconditions.contains("含非公开字段"));
+    for hidden in [
+        "discount_cents",
+        "subtotal_cents",
+        "有合法非空输入见证",
+        after.world_digest(),
+    ] {
+        assert!(!preconditions.contains(hidden));
+    }
     for (a, b) in [(&before, &after), (&after, &before)] {
         let diff = a.explain_change(b, 64_000).unwrap();
         assert!(diff.contains("类型及字段标签有变化") && diff.contains("归因未确定"));

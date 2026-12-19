@@ -12,6 +12,8 @@ pub struct DiagnosedReplay {
     pub diagnosis: RowDiagnosis,
     /// 至少一张输入表有行。是否合法、是否通过前提仍由本次观察决定。
     pub(crate) has_input_rows: bool,
+    /// 首个拒绝前提在规范 IR 的 contracts 数组中的下标。仅供同一候选的本机诊断。
+    pub(crate) rejected_assumption: Option<usize>,
     /// 仅供本机解释，保留原观察的原因或适用性，不改变删行时比较的诊断身份。
     pub reason: Option<&'static str>,
     /// 缺行时若能从实际选择定位，记录直接筛掉该输入行的节点。

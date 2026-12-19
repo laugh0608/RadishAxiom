@@ -419,6 +419,33 @@ cargo test -p radishaxiom-ir --lib --release --locked --offline verification::te
 
 这些本机诊断不加入正式题集，不产生新的义务或 Evidence 状态，不能推出全输入正确性、契约等价或不存在合法输入。
 
+## 逐行前提冲突与非空见证
+
+沿用[零库存案例](#零库存见证与契约差异)的 `narrow`。两份审查候选都保留逐行前提 `stock > 0`，分别增加 `stock <= 0` 和 `stock <= 7`。这两条上限仅用于合成对照。原业务要求仍允许零库存。这些输入限制是否合理，需要所有者另行判断。
+
+下表是[测试](src/verification/tests/stock/preconditions.rs)独立给出的手算期望。非空样例只有一行，商品 `A` 为在售状态。两份候选各自重建 9 项义务，保持原筛选和业务保证。
+
+| 输入 | `conflict` 要求大于 0 且不超过 0 | `bounded` 要求大于 0 且不超过 7 |
+| --- | --- | --- |
+| 空表 | 通过，两个逐行全称条件均为真 | 通过，两个逐行全称条件均为真 |
+| 库存 0 | 下限为假 | 下限为假 |
+| 库存 7 | 上限为假 | 通过，见证合法非空输入 |
+| 库存 8 | 上限为假 | 上限为假 |
+
+仅凭库存 0 和 8 被拒绝，无法判断 `bounded` 是否存在合法输入。补入空表后能确认前提可满足，非空性仍未确定。再补入库存 7 才有非空见证。`conflict` 的“仅空表可满足”来自单输入表、同字段的互斥上下界和空表实际通过全部前提这三项依据。
+
+[`preview.explain_preconditions(&[&other_preview], max_output_bytes)`](src/verification/explanation/preconditions.rs) 合并同一规范 IR、完整 P2 和生成器声明下的直接输入观察。传入空切片只审阅当前输入。`preview.explain(...)` 也包含单次诊断。报告按调用顺序列出输入摘要、首个拒绝前提及原因，引用该输入首个重放目标和观察摘要。输入检查与前提先于目标求值，同一份输入的四项目标只提供一次输入观察。预算按 UTF-8 字节计算，超限或错绑时不返回部分报告。
+
+- 结构检查仅识别输入表的顶层 `forall_rows` 前提，左侧是当前行的直接整数字段，右侧是整数常量。按表和字段取最严格的 `>` 下限与 `<=` 上限，用数学整数比较。下限大于或等于上限时，该表不能有行。多表契约不能由一张表的冲突推出所有输入表都必须为空。
+- 非空指至少一张输入表有行，且模式与全部前提检查通过。业务保证被违反仍可提供合法非空见证。重复键、前提为假和求值失败分别保留原因。只有结构材料时不推断见证，含非公开字段时省略前提和输入详情。
+- 空表可能因查键等其他前提被拒绝。未识别出冲突也不能据此声称前提可满足。遵循 [P4-B 的输入与前提规则](../../docs/query/p4-concrete-target-replay-v0.1.md)，仅在本机引用原观察，不修改其规范字节，不增加正式义务或改变 Evidence 状态。
+
+在仓库根目录可复现完整对照和只提供部分样例时的报告。
+
+```sh
+cargo test -p radishaxiom-ir --lib --release --locked --offline verification::tests::stock::preconditions -- --nocapture --test-threads=1
+```
+
 ## P5 夹具、宿主封套与回执
 
 `fixtures::check_fixture` 按实际规范 IR 检查 AX-B01 夹具的接口、值类型、键、容量和适用前置。 `host_data::convert_fixture` 使用固定清单、槽位与夹具原字节生成 `axiom-host-data` v0.2，`check_host_data` 从原材料重建并比较字节。输入和黄金使用不同角色，`execute_fixture_case` 保留输入先于黄金的实际尝试顺序，只有两槽均通过才返回同案封套对。 [ADR 0032](../../docs/adr/0032-ax-b01-p5-component-entry.md) · [ADR 0033](../../docs/adr/0033-p5-host-data-ir-v02-pairing.md)
