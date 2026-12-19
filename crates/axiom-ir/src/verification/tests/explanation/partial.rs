@@ -6,28 +6,15 @@ fn order_ir(name: &str) -> Value {
     json::parse(hand(name).0.canonical_bytes(), limits().obligations.ir_json).unwrap()
 }
 
-fn map(ir: &mut Value) -> &mut Value {
-    array_mut(member_mut(ir, "nodes"))
-        .iter_mut()
-        .find(|n| text(get(n, "definition"), "kind") == "map")
-        .unwrap()
-}
-
 fn amount(ir: &mut Value) -> &mut Value {
-    let node = map(ir);
+    let node = order_node(ir, "map");
     let fields = array_mut(member_mut(member_mut(node, "definition"), "fields"));
     assert_eq!(text(&fields[0], "name"), "net_cents");
     member_mut(&mut fields[0], "expression")
 }
 
 fn changed_map(mut ir: Value) -> Vec<u8> {
-    let node = map(&mut ir);
-    let id = content_id(
-        &IrVersion::V0_2.domain(ContentKind::Node),
-        &encoded(get(node, "definition")),
-    );
-    *member_mut(node, "id") = Value::String(id.clone());
-    *member_mut(&mut array_mut(member_mut(&mut ir, "outputs"))[0], "node") = Value::String(id);
+    rebind_map(&mut ir);
     normalize_document(&encoded(&ir), limits().obligations.ir_json)
         .unwrap()
         .canonical_bytes()

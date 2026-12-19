@@ -143,6 +143,7 @@ impl VerificationPreview<'_> {
             let ir = json::parse(self.document().canonical_bytes(), self.ir_limits)
                 .map_err(ExplanationError::Json)?;
             claims::write(&ir, &mut out, "候选")?;
+            self.write_output_keys(&ir, &mut out)?;
             if self.pending_targets().next().is_some() {
                 self.write_preconditions(&ir, &[], &mut out)?;
             }

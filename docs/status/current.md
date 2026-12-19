@@ -1,6 +1,6 @@
 # RadishAxiom 当前状态
 
-更新日期：2026-12-19（AX-B01 本机分析四项、订单按保证和按键的修正归因、合成库存五类规范审查和离线审阅材料关联已限定验证，库存清单已做引导试读。首题真实结果和同摘要独立验收仍缺。G0 暂停，C3 受阻，P6 关闭）
+更新日期：2026-12-19（AX-B01 本机分析四项、订单修正归因与输出键来源、合成库存五类规范审查和离线审阅材料关联已限定验证，库存清单已做引导试读。首题真实结果和同摘要独立验收仍缺。G0 暂停，C3 受阻，P6 关闭）
 
 用途：供日常协作者读取现状、顺位、停止线和验证入口。整体目标见[开发计划](../development-plan.md)，归属与任务来源见[能力专题地图](../topics.md)；历史流水见[整理前快照](../records/status-before-planning-alignment-2026-11-01.md)与[早期归档](../records/status-through-2026-09-03.md)。
 
@@ -87,9 +87,11 @@ Evidence v0.2 的结构材料与合成回执已分批核对，不能替代真实
 
 `7ca9193` 已提交[混合错误归因](../../crates/axiom-ir/README.md#同一保证下缺行与净额错误并存)。[回归](../../crates/axiom-ir/src/verification/tests/explanation/mixed.rs)让 `a` 缺行、`b` 算错。只修好其中一行或补回 `a` 却算成 20 分，均保留一项保证违反。换成 `correct` 后两处均恢复。
 
-[未结算订单被错误列出](../../crates/axiom-ir/README.md#未结算订单被错误列出)已按[验收用例](../development-plan.md#claim-review)完成本机自动核对。[合成回归](../../crates/axiom-ir/src/verification/tests/explanation/unexpected.rs)定位 `c` 的 `else/some`，区分移除、仍列出和新增多余行，同时保留 `a`、`b` 的错误。只留 `c` 时确认修正后输出为空，去掉 `c` 时原本未触发。每侧 13 项义务仍缺 9 项实际后端结果。未改变首题基准，未做人工试读。
+`654e753` 已提交[未结算订单被错误列出](../../crates/axiom-ir/README.md#未结算订单被错误列出)的定位与对照。[合成回归](../../crates/axiom-ir/src/verification/tests/explanation/unexpected.rs)定位 `c` 的 `else/some`，区分移除、仍列出和新增多余行，同时保留 `a`、`b` 的错误。只留 `c` 时确认修正后输出为空，去掉 `c` 时原本未触发。
 
-**下一步建议**按[规范质量审查](../development-plan.md#规范质量与资源可行性)核对输出中出现输入不存在的键。用独立合成候选把 `c` 映射成新键 `x`，比较实际输出、按输入键查找的原保证和行覆盖观察。明确区分“输出里没有 `c`”与“输出为空”，不直接改变原契约。首题实际验证仍按下列条件恢复。
+[输出键来源与保证的查找范围](../../crates/axiom-ir/README.md#输出键来源与保证的查找范围)已按[验收用例](../development-plan.md#claim-review)完成本机自动核对。单输入把 `c` 映射为常量 `x` 在 P1 即被 `InvalidKeyProjection` 拒绝，没有输出或覆盖观察。[独立双输入回归](../../crates/axiom-ir/src/verification/tests/explanation/output_keys.rs)固定 `orders` 只有未结算的 `c`、`other` 只有已结算的 `x`。仅切换筛选来源即可分别得到空表和 `x=8`。两侧原保证与行覆盖均未违反。报告列出实际行数、键来源和原保证未查的键。每侧 13 项义务仍缺 9 项实际后端结果。未改变首题基准，未做人工试读。
+
+**下一步建议**按[规范质量审查](../development-plan.md#规范质量与资源可行性)在独立双输入案例中另给“输出键须在 `orders` 中存在”的合成要求。先固定从 `other` 取行的实现和输入，单独补充逐输出键查回 `orders` 的保证，再保持保证不变、只改筛选来源。区分原保证未查、补充保证违反和实现修正。撤去独立要求后不判定业务遗漏。首题实际验证仍按下列条件恢复。
 
 #### 实际验证恢复条件
 

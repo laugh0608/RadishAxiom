@@ -114,6 +114,10 @@ fn unexpected_order_repairs_on_the_same_input() {
         }
         let report = old.explain_change(&fixed, 64_000).unwrap();
         orders::check_targets(&report, &old, &fixed, triggered, false);
+        if world == &c {
+            assert!(report.contains(r#"原始输出 "net_orders" 共 1 行，键来自输入 "orders""#));
+            assert!(report.contains(r#"候选输出 "net_orders" 共 0 行，键来自输入 "orders""#));
+        }
         for phrase in [
             "前提未变",
             "保证未变",
@@ -127,7 +131,7 @@ fn unexpected_order_repairs_on_the_same_input() {
         assert_eq!(report.contains("实现修正"), triggered);
         assert_eq!(
             report.contains(
-                r#""order_id" = "c" 本应省略，原程序却列出该行，候选已移除该行（else/some → else/none）"#
+                r#""order_id" = "c" 本应省略，原程序却列出该行，候选不再列出该键（else/some → else/none）"#
             ),
             triggered
         );
@@ -165,7 +169,7 @@ fn removing_a_forbidden_key_does_not_repair_amounts_or_missing_rows() {
     let pending = pending_only(&w);
     let only_extra = include_all(AX_B01[0], &w);
     let fixed = orders::preview(AX_B01[0], &w);
-    let removed = r#"部分修正 · "order_id" = "c" 本应省略，原程序却列出该行，候选已移除该行"#;
+    let removed = r#"部分修正 · "order_id" = "c" 本应省略，原程序却列出该行，候选不再列出该键"#;
     let a_wrong = r#"仍算错 · "order_id" = "a""#;
     let b_wrong = r#"仍算错 · "order_id" = "b""#;
     assert!(orders::summary(&extra).contains("| `c` | 未结算 | 8 | 0 | 不列出 | **8** |"));
@@ -211,7 +215,7 @@ fn removing_a_forbidden_key_does_not_repair_amounts_or_missing_rows() {
         for key in ["a", "b", "c"] {
             assert!(summary.contains(&format!(r#""order_id" = "{key}""#)));
         }
-        assert!(summary.contains("候选已移除该行") && !report.contains("候选仍有"));
+        assert!(summary.contains("候选不再列出该键") && !report.contains("候选仍有"));
         orders::check_targets(&report, old, &fixed, true, false);
     }
 }

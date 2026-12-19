@@ -195,7 +195,7 @@ pub(super) fn presence(d: &Value) -> Option<Presence<'_>> {
 
 /// 条件和差值只引用输入行。相同输入上，改变输出不能改变分支或期望值。
 pub(super) struct Difference<'a> {
-    input: &'a str,
+    pub(super) input: &'a str,
     pub(super) output: &'a str,
     pub(super) key: &'a str,
     test: (&'a str, &'a str),
@@ -273,7 +273,7 @@ fn formula(d: &Value, out: &mut Report) -> Option<fmt::Result> {
             } = difference(d)?;
             Some(writeln!(
                 out,
-                "保证 expression/body · 对 {input:?} 每行，用 {key:?} 在 {output:?} 查找（then/subject 与 else/subject）。\n  condition 为 {field:?} = {member:?} 时，必须有行（then/none 为假），且 then/some 要求 {net:?} = {x:?} - {y:?}，即使结果为零也要保留。\n  其余行必须缺席（else/none 为真，else/some 为假）。"
+                "保证 expression/body · 对 {input:?} 每行，用 {key:?} 在 {output:?} 查找（then/subject 与 else/subject）。\n  condition 为 {field:?} = {member:?} 时，必须有行（then/none 为假），且 then/some 要求 {net:?} = {x:?} - {y:?}，即使结果为零也要保留。\n  其余行必须缺席（else/none 为真，else/some 为假）。这条保证只检查上述输入行的查找结果，不遍历输出表。"
             ))
         }
         _ => None,

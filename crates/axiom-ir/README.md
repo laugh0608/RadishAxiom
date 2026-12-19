@@ -502,11 +502,34 @@ cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offli
 
 只有实际查到该键且该分支的 `some` 是常量假、`none` 是常量真时，才诊断为多余行。两臂结构相同也须核对实际执行的位置。原三行可缩减至 `c`，保留对应的目标、路径、键和问题类型，输入与观察摘要随缩减而变化。
 
-另用错误加法和只保留未结算订单的筛选核对混合错误。移除 `c` 后仍可能算错 `a`、`b` 或缺行。只改对净额也可能仍列出 `c`。反向对照会指出新增多余行。每侧各有 13 项义务，仍缺 9 项实际后端结果。对照限于本次输入中的键，不能由某个键缺席推出输出表为空。表中空表结论另核对实际输出。
+另用错误加法和只保留未结算订单的筛选核对混合错误。移除 `c` 后仍可能算错 `a`、`b` 或缺行。只改对净额也可能仍列出 `c`。反向对照会指出新增多余行。每侧各有 13 项义务，仍缺 9 项实际后端结果。表中空表结论来自实际输出行数，不能由某个键缺席推出。
 
 ```sh
 cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offline \
   verification::tests::explanation::unexpected::unexpected_order_repairs_on_the_same_input -- --exact --nocapture
+```
+
+### 输出键来源与保证的查找范围
+
+**原题的单张输入表不能凭空产生新键。** [合成回归](src/verification/tests/explanation/output_keys.rs)先放行全部订单，再尝试在 `map` 中保留已结算订单号、把未结算的 `c` 改为常量 `x`。[IR v0.2](../../docs/ir/axiom-ir-v0.2.md#map)要求输出主键直接读取源主键，允许一一改名，禁止用条件表达式计算键值。`filter` 只能删行。[P1](src/nodes/typing.rs) 在 `/nodes/0/definition/fields/1/expression` 返回 `InvalidKeyProjection`。即使去掉 `c` 也会拒绝。该候选没有义务集、输出或行覆盖观察。
+
+**另一张表可以提供保证未查的键。** 另建两份独立的双输入程序，都声明 `orders` 和 `other`。两侧的前提、保证、接口、类型和标签一致。前提与保证沿用原题，只遍历 `orders`。同一次对照中输入原件相同，程序只改变筛选来源。两张表共有的 `a`、`b` 内容相同。`orders` 的 `c` 未结算，`other` 的 `x` 已结算，两笔都是小计 8 分、折扣 0 分。下表按手算期望核对另一次实际执行读回的完整输出，金额单位为分。
+
+| `orders` | `other` | 从 `other` 取行 | 从 `orders` 取行 | 原保证查不到的输出键 |
+| --- | --- | --- | --- | --- |
+| `a,b,c` | `a,b,x` | `a=0,b=15,x=8` | `a=0,b=15` | 仅前者有 `x` |
+| `c` | `x` | `x=8` | 空表 | 仅前者有 `x` |
+| `a,b` | `a,b` | `a=0,b=15` | `a=0,b=15` | 均无 |
+
+三组对照每侧各重建 13 项义务，9 项本机观察均未违反，仍缺 9 项实际后端结果。保证只按 `orders` 中的键查找 `net_orders`。两项 `row-coverage` 分别核对本侧实际筛选、映射的键，均双向匹配。`x` 有来源，但原保证未检查它。是否要求所有输出键都能在 `orders` 中找到，须另有业务依据。不能把它计作原保证违反或据此认定原题漏写了约束。
+
+对支持的公开单文本主键差值保证，[`explain` 和 `explain_change`](src/verification/explanation/change.rs)在程序和保证均求值成功时按本侧目标[再次重放](src/replay/diagnosis.rs)。先固定规范观察，再沿 `filter`、`map` 追溯来源并读取实际行数。来源不同时按主键顺序核对输出表与保证遍历的表，逐项列出未查的键。重放须与预览的规范观察字节和诊断一致，使用本侧重放上限，诊断或报告超限时拒绝整份解释。该检查不增加观察、义务或独立复核次数。
+
+另测原程序列出 `c`、候选只列出 `x`。报告指出候选不再违反原保证，保留未查的 `x`，整体修正未确定。只给 `orders` 留下 `b` 而输出只有 `a` 时，缺少 `b` 仍违反原保证。被遍历的表为空时，另一张表有行也不能据此声称原错误未触发。
+
+```sh
+cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offline \
+  verification::tests::explanation::output_keys:: -- --nocapture
 ```
 
 ## 零库存见证与契约差异

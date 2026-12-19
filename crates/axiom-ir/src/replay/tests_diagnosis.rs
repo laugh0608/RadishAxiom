@@ -527,10 +527,18 @@ fn check_sensitive_declarations(d: CanonicalDocument, w: &[u8]) {
         let diff = a.explain_change(b, 64_000).unwrap();
         assert!(diff.contains("类型及字段标签有变化") && diff.contains("归因未确定"));
         assert!(!diff.contains("order_id") && !diff.contains("实际为"));
+        assert!(!diff.contains("键来自输入") && !diff.contains("输出键"));
     }
     let report = explanation(&d, w);
     assert!(report.contains("含非公开字段"));
-    for hidden in ["order_id", "settled", "net_cents", "实际为"] {
+    for hidden in [
+        "order_id",
+        "settled",
+        "net_cents",
+        "实际为",
+        "键来自输入",
+        "输出键",
+    ] {
         assert!(!report.contains(hidden));
     }
     let s = obligations(&d);

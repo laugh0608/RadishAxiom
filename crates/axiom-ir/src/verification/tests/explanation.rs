@@ -15,6 +15,7 @@ use std::fmt::Write;
 mod guarantees;
 mod mixed;
 mod orders;
+mod output_keys;
 mod partial;
 mod unexpected;
 
@@ -152,6 +153,34 @@ fn pending_only(w: &[u8]) -> VerificationPreview<'_> {
     })
 }
 
+fn order_node<'a>(ir: &'a mut Value, kind: &str) -> &'a mut Value {
+    array_mut(member_mut(ir, "nodes"))
+        .iter_mut()
+        .find(|n| text(get(n, "definition"), "kind") == kind)
+        .unwrap()
+}
+
+fn rebind_node(node: &mut Value) -> String {
+    let id = content_id(
+        &IrVersion::V0_2.domain(ContentKind::Node),
+        &encoded(get(node, "definition")),
+    );
+    *member_mut(node, "id") = Value::String(id.clone());
+    id
+}
+
+fn rebind_map(ir: &mut Value) {
+    let id = rebind_node(order_node(ir, "map"));
+    *member_mut(&mut array_mut(member_mut(ir, "outputs"))[0], "node") = Value::String(id);
+}
+
+fn rebind_filter(ir: &mut Value) {
+    let source = rebind_node(order_node(ir, "filter"));
+    let map = member_mut(order_node(ir, "map"), "definition");
+    *member_mut(map, "source") = Value::String(source);
+    rebind_map(ir);
+}
+
 fn with_filter<'a>(
     name: &str,
     w: &'a [u8],
@@ -159,22 +188,9 @@ fn with_filter<'a>(
 ) -> VerificationPreview<'a> {
     let (d, _, _) = hand(name);
     let mut ir = json::parse(d.canonical_bytes(), limits().obligations.ir_json).unwrap();
-    let mut source = String::new();
-    for kind in ["filter", "map"] {
-        let node = array_mut(member_mut(&mut ir, "nodes"))
-            .iter_mut()
-            .find(|n| text(get(n, "definition"), "kind") == kind)
-            .unwrap();
-        let def = member_mut(node, "definition");
-        if kind == "filter" {
-            change(member_mut(def, "predicate"));
-        } else {
-            *member_mut(def, "source") = Value::String(source);
-        }
-        source = content_id(&IrVersion::V0_2.domain(ContentKind::Node), &encoded(def));
-        *member_mut(node, "id") = Value::String(source.clone());
-    }
-    *member_mut(&mut array_mut(member_mut(&mut ir, "outputs"))[0], "node") = Value::String(source);
+    let filter = member_mut(order_node(&mut ir, "filter"), "definition");
+    change(member_mut(filter, "predicate"));
+    rebind_filter(&mut ir);
     let changed = normalize_document(&encoded(&ir), limits().obligations.ir_json).unwrap();
     preview_verification(changed.canonical_bytes(), w, &generator(), None, limits()).unwrap()
 }

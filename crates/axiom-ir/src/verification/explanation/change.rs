@@ -6,7 +6,7 @@ use crate::{
     nodes::NodeGraphAnalysis,
     replay::{
         DiagnosedReplay, ReplayInput, ReplayOutcome, ReplayWorldInput,
-        diagnosis::{ComparedRow, RowCheck, comparison_rows},
+        diagnosis::{ComparedRow, ComparedTable, KeyLookup, RowCheck, compare_table},
     },
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -193,9 +193,22 @@ fn guarantees<'a>(
 }
 
 impl Guarantee<'_> {
-    fn compared_rows(&self) -> Result<Vec<ComparedRow>, ExplanationError> {
+    fn review_table(
+        &self,
+        rule: &claims::Difference<'_>,
+        label: &str,
+        collect_rows: bool,
+        out: &mut Report,
+    ) -> Result<ComparedTable, ExplanationError> {
         let p = self.preview;
-        comparison_rows(
+        if !matches!(
+            (self.replay.observation.outcome(), self.replay.reason),
+            (ReplayOutcome::TargetNotViolated, None)
+                | (ReplayOutcome::TargetViolated, Some("false"))
+        ) {
+            return Ok(ComparedTable::default());
+        }
+        let table = compare_table(
             ReplayInput {
                 document: p.document(),
                 obligations: p.obligations(),
@@ -205,11 +218,40 @@ impl Guarantee<'_> {
             },
             p.replay_limits,
             self.replay,
+            KeyLookup {
+                input: rule.input,
+                key: rule.key,
+                output: rule.output,
+            },
+            collect_rows && self.difference_failure(),
         )
         .map_err(|source| ExplanationError::Replay {
             obligation: self.target.to_owned(),
             source,
-        })
+        })?;
+        if let Some(keys) = &table.keys {
+            writeln!(
+                out,
+                "{label}输出 {:?} 共 {} 行，键来自输入 {:?}。保证按 {:?} 的 {} 行查找（目标 {}）。",
+                rule.output,
+                keys.output_rows,
+                keys.source,
+                rule.input,
+                keys.input_rows,
+                self.target
+            )?;
+            for key in &keys.outside {
+                writeln!(
+                    out,
+                    "  输出键 {key:?} 不在 {:?} 中，该保证未查此键。",
+                    rule.input
+                )?;
+            }
+            if !keys.outside.is_empty() {
+                writeln!(out, "  是否应排除这些键须另核对业务要求。")?;
+            }
+        }
+        Ok(table)
     }
 
     fn difference_failure(&self) -> bool {
@@ -233,13 +275,11 @@ impl Guarantee<'_> {
 // 同一输入的同一 forall_rows 按原输入顺序求值。缺行的一侧没有执行等式，
 // 只能用实际命中一侧的比较值判断该行是否满足保证，不能给另一侧补值。
 fn write_partial_difference(
-    before: &Guarantee<'_>,
-    after: &Guarantee<'_>,
+    old: &[ComparedRow],
+    new: &[ComparedRow],
     rule: claims::Difference<'_>,
     out: &mut Report,
 ) -> Result<(), ExplanationError> {
-    let old = before.compared_rows()?;
-    let new = after.compared_rows()?;
     if old.len() != new.len() || old.is_empty() {
         return Err(ExplanationError::Binding("comparison rows"));
     }
@@ -249,7 +289,7 @@ fn write_partial_difference(
         rule.output
     )?;
     let (key_field, field) = (rule.key, rule.result);
-    for (a, b) in old.iter().zip(&new) {
+    for (a, b) in old.iter().zip(new) {
         if a.key != b.key {
             return Err(ExplanationError::Binding("comparison row key"));
         }
@@ -260,7 +300,7 @@ fn write_partial_difference(
                 match (x, y) {
                     (true, false) => writeln!(
                         out,
-                        "  部分修正 · {key_field:?} = {key:?} 本应省略，原程序却列出该行，候选已移除该行。"
+                        "  部分修正 · {key_field:?} = {key:?} 本应省略，原程序却列出该行，候选不再列出该键。"
                     )?,
                     (true, true) => writeln!(
                         out,
@@ -337,25 +377,21 @@ fn write_partial_difference(
 // 一侧满足同一全称保证时，该侧所有要求保留的键均符合等式，禁止的键均未出现。
 // 重放违反侧的全部输入行，避免先出现的缺行或金额错误遮住后面的多余行。
 fn write_difference_finding(
-    failed: &Guarantee<'_>,
+    rows: &[ComparedRow],
     rule: claims::Difference<'_>,
     repaired: bool,
     out: &mut Report,
 ) -> Result<(), ExplanationError> {
     let (key_field, field) = (rule.key, rule.result);
-    if repaired {
-        writeln!(out, "实现修正 · 按同一输入和保证，候选未违反该保证。")?;
-    }
-    let rows = failed.compared_rows()?;
     for row in rows {
-        let key = row.key;
-        match row.check {
+        let key = &row.key;
+        match &row.check {
             RowCheck::Forbidden { present: false } => {}
             RowCheck::Forbidden { present: true } => {
                 if repaired {
                     writeln!(
                         out,
-                        "  {key_field:?} = {key:?} 本应省略，原程序却列出该行，候选已移除该行（else/some → else/none）。"
+                        "  {key_field:?} = {key:?} 本应省略，原程序却列出该行，候选不再列出该键（else/some → else/none）。"
                     )?;
                 } else {
                     writeln!(
@@ -482,24 +518,43 @@ fn write_finding(
             _ => {}
         }
         if let Some(rule) = claims::difference(before.definition) {
+            let old = before.review_table(&rule, "原始", true, out)?;
+            let new = after.review_table(&rule, "候选", true, out)?;
             match outcomes {
-                (TargetNotViolated, TargetNotViolated) if before.replay.has_input_rows => {
-                    writeln!(
-                        out,
-                        "归因未确定 · 两侧均未违反该保证。本次输入原本未触发错误，不能据此认定修正。"
-                    )?;
+                (TargetNotViolated, TargetNotViolated) => {
+                    let covered = [&old, &new].iter().all(|t| {
+                        t.keys
+                            .as_ref()
+                            .is_some_and(|k| k.input_rows > 0 && k.outside.is_empty())
+                    });
+                    if covered {
+                        writeln!(
+                            out,
+                            "归因未确定 · 两侧均未违反该保证。该输入原本未触发保证所检查的错误，不能据此认定修正。"
+                        )?;
+                    } else {
+                        writeln!(out, "归因未确定 · 两侧均未违反该保证，无法据此认定修正。")?;
+                    }
                     return Ok(());
                 }
                 (TargetViolated, TargetNotViolated) if before.difference_failure() => {
-                    return write_difference_finding(before, rule, true, out);
+                    if new.keys.as_ref().is_some_and(|k| !k.outside.is_empty()) {
+                        writeln!(
+                            out,
+                            "候选已不再违反原保证，但仍有该保证未查的输出键，整体修正未确定。"
+                        )?;
+                    } else {
+                        writeln!(out, "实现修正 · 按同一输入和保证，候选未违反该保证。")?;
+                    }
+                    return write_difference_finding(&old.rows, rule, true, out);
                 }
                 (TargetNotViolated, TargetViolated) if after.difference_failure() => {
-                    return write_difference_finding(after, rule, false, out);
+                    return write_difference_finding(&new.rows, rule, false, out);
                 }
                 (TargetViolated, TargetViolated)
                     if before.difference_failure() && after.difference_failure() =>
                 {
-                    return write_partial_difference(before, after, rule, out);
+                    return write_partial_difference(&old.rows, &new.rows, rule, out);
                 }
                 _ => {}
             }
@@ -539,6 +594,19 @@ fn write_guarantee_pair(
 }
 
 impl VerificationPreview<'_> {
+    pub(super) fn write_output_keys(
+        &self,
+        ir: &Value,
+        out: &mut Report,
+    ) -> Result<(), ExplanationError> {
+        for g in guarantees(self, ir)?.values() {
+            if let Some(rule) = claims::difference(g.definition) {
+                g.review_table(&rule, "本次", false, out)?;
+            }
+        }
+        Ok(())
+    }
+
     fn write_comparison_header(&self, label: &str, out: &mut Report) -> fmt::Result {
         writeln!(
             out,

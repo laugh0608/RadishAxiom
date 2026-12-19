@@ -5,8 +5,12 @@ use super::{
     engine::{Detail, Engine, Observation, Val},
     get, text,
 };
-use crate::{declarations::Label, integer::Integer, json::Value};
-use std::{fmt, ptr};
+use crate::{
+    declarations::{Label, ValueType},
+    integer::Integer,
+    json::Value,
+};
+use std::{cmp::Ordering, fmt, ptr};
 
 pub struct DiagnosedReplay {
     pub observation: TargetReplayObservation,
@@ -148,24 +152,50 @@ pub(crate) struct Comparison {
     pub expected: Integer,
 }
 
-pub(crate) fn comparison_rows(
+/// 仅在公开的单键差值保证上，按原保证的输入、查找字段及输出核对实际键集。
+pub(crate) struct KeyLookup<'a> {
+    pub input: &'a str,
+    pub key: &'a str,
+    pub output: &'a str,
+}
+
+pub(crate) struct OutputKeys {
+    pub source: String,
+    pub input_rows: usize,
+    pub output_rows: usize,
+    pub outside: Vec<String>,
+}
+
+#[derive(Default)]
+pub(crate) struct ComparedTable {
+    pub rows: Vec<ComparedRow>,
+    pub keys: Option<OutputKeys>,
+}
+
+pub(crate) fn compare_table(
     input: ReplayInput<'_>,
     limits: ReplayLimits,
     original: &DiagnosedReplay,
-) -> Result<Vec<ComparedRow>> {
-    let mut rows = Vec::new();
+    lookup: KeyLookup<'_>,
+    collect_rows: bool,
+) -> Result<ComparedTable> {
+    let mut table = ComparedTable::default();
     let replay = super::run(
         ReplayProfile::MapFilterV0_1,
         input,
         limits,
-        Trace::Comparison(&mut rows),
+        Trace::Comparison {
+            lookup,
+            table: &mut table,
+            collect_rows,
+        },
     )?;
     if replay.observation.canonical_bytes() != original.observation.canonical_bytes()
         || replay.diagnosis != original.diagnosis
     {
         return Err(ReplayError::BindingMismatch);
     }
-    Ok(rows)
+    Ok(table)
 }
 
 // 普通诊断只冻结首个 false 的现场，后续故障仍优先。变更对照另记每行的
@@ -278,6 +308,17 @@ impl<'a> Engine<'a> {
             .filter(|t| (t.first.is_none() || t.rows.is_some()) && anchor == self.target_anchor)
     }
 
+    // 不能仅凭输出标签推断控制路径上没有敏感输入。
+    fn public_fields(&self, b: &mut Budget) -> Result<bool> {
+        for record in self.records.values() {
+            b.charge(R::EvaluationSteps, record.fields.len())?;
+            if record.fields.iter().any(|f| f.label != Label::Public) {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
     pub(super) fn diagnose(
         &self,
         result: &Observation<'_>,
@@ -307,12 +348,8 @@ impl<'a> Engine<'a> {
         if text(table, "kind") != "input" || text(body, "op") != "if" {
             return Ok(RowDiagnosis::Unavailable);
         }
-        // 限定公开字段。不能仅凭输出标签推断控制路径上没有敏感输入。
-        for record in self.records.values() {
-            b.charge(R::EvaluationSteps, record.fields.len())?;
-            if record.fields.iter().any(|f| f.label != Label::Public) {
-                return Ok(RowDiagnosis::Unavailable);
-            }
+        if !self.public_fields(b)? {
+            return Ok(RowDiagnosis::Unavailable);
         }
         let input = text(table, "name");
         let node = self.interfaces[&("input", input)];
@@ -370,6 +407,82 @@ impl<'a> Engine<'a> {
             })));
         }
         Ok(RowDiagnosis::Unavailable)
+    }
+
+    /// P1 限制 map 直接投影全部源键，filter 只删行。沿这条链定位实际来源，
+    /// 再对照保证遍历的输入表。两张成功表均按主键有序，按相同标量规则归并。
+    pub(super) fn output_keys(
+        &self,
+        lookup: KeyLookup<'_>,
+        b: &mut Budget,
+    ) -> Result<Option<OutputKeys>> {
+        b.stage = ReplayStage::Diagnosis;
+        if !self.public_fields(b)? {
+            return Ok(None);
+        }
+        let port = |kind, name| {
+            self.interfaces
+                .get(&(kind, name))
+                .copied()
+                .ok_or(ReplayError::BindingMismatch)
+        };
+        let input = port("input", lookup.input)?;
+        let output = port("output", lookup.output)?;
+        let [key] = self.table_type(output).primary_key.as_slice() else {
+            return Ok(None);
+        };
+        let record = self.records[self.table_type(input).record_type.as_str()];
+        if self.table_type(input).primary_key != [lookup.key]
+            || !record
+                .fields
+                .iter()
+                .any(|f| f.name == lookup.key && f.value_type == ValueType::Text)
+        {
+            return Ok(None);
+        }
+        let mut source = output;
+        let port = loop {
+            b.step()?;
+            let node = self.node_definition(source);
+            match text(node, "kind") {
+                "input" => break text(node, "port"),
+                "map" | "filter" => source = text(node, "source"),
+                _ => return Ok(None),
+            }
+        };
+        let (left, right) = (&self.computed[input], &self.computed[output]);
+        if !left.ok || !right.ok {
+            return Err(ReplayError::BindingMismatch);
+        }
+        let mut keys = OutputKeys {
+            source: b.copy(port)?,
+            input_rows: left.rows.len(),
+            output_rows: right.rows.len(),
+            outside: Vec::new(),
+        };
+        if source != input {
+            let mut rows = left.rows.iter().peekable();
+            'output: for &row in right.rows.iter() {
+                b.step()?;
+                let id = self.field(row, key);
+                let Val::Text(value) = &self.values[id] else {
+                    return Ok(None);
+                };
+                while let Some(&&other) = rows.peek() {
+                    b.step()?;
+                    match self.scalar_cmp(self.field(other, lookup.key), id, b)? {
+                        Ordering::Less => {
+                            rows.next();
+                        }
+                        Ordering::Equal => continue 'output,
+                        Ordering::Greater => break,
+                    }
+                }
+                b.charge(R::ValueCells, 1)?;
+                keys.outside.push(b.text_copy(value)?);
+            }
+        }
+        Ok(Some(keys))
     }
 
     pub(super) fn compared_rows(

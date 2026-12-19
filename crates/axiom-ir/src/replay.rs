@@ -214,7 +214,11 @@ pub fn diagnose_target(
 enum Trace<'a> {
     Off,
     First,
-    Comparison(&'a mut Vec<diagnosis::ComparedRow>),
+    Comparison {
+        lookup: diagnosis::KeyLookup<'a>,
+        table: &'a mut diagnosis::ComparedTable,
+        collect_rows: bool,
+    },
 }
 
 fn run(
@@ -296,7 +300,10 @@ fn run(
     if diagnose && target.kind() == ObligationKind::ContractGuarantee {
         engine.trace = Some(diagnosis::RowTrace::new(matches!(
             trace,
-            Trace::Comparison(_)
+            Trace::Comparison {
+                collect_rows: true,
+                ..
+            }
         )));
     }
     let (result, outcome) = engine.run(&world_json, root, &mut b)?;
@@ -338,8 +345,16 @@ fn run(
         RowDiagnosis::NotApplicable
     };
     let excluded_by_filter = engine.excluded_by_filter(&diagnosis, &mut b)?;
-    if let Trace::Comparison(rows) = trace {
-        engine.compared_rows(&diagnosis, rows, &mut b)?;
+    if let Trace::Comparison {
+        lookup,
+        table,
+        collect_rows,
+    } = trace
+    {
+        if collect_rows {
+            engine.compared_rows(&diagnosis, &mut table.rows, &mut b)?;
+        }
+        table.keys = engine.output_keys(lookup, &mut b)?;
     }
     Ok(DiagnosedReplay {
         observation,
