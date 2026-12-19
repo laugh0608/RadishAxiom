@@ -32,10 +32,6 @@ def stock_review(dest):
     field, access = IR["field"], IR["access"]
     count = {"kind": "int", "lower": "0", "upper": "100"}
     status = identify("enum-type", {"name": "SaleStatus", "members": ["withdrawn", "listed"]})
-    row = IR["record_type"]([field("sku", IR["TEXT"]), field("stock", count),
-                             field("status", {"kind": "enum", "enum_type": status["id"]})])
-    table = identify("table-type", {"record_type": row["id"], "primary_key": ["sku"], "capacity": "3"})
-    source = identify("node", {"kind": "input", "port": "items", "table_type": table["id"]})
     listed = Q["compare"]("eq", access("status"),
                           {"op": "literal_enum", "enum_type": status["id"], "member": "listed"})
     positive = Q["compare"]("gt", access("stock"), Q["literal"](0, count))
@@ -43,7 +39,11 @@ def stock_review(dest):
     # 零库存减一超出声明范围，前提求值错误不能算作成功得到假值。
     previous = Q["arithmetic"]("int_sub", access("stock"), Q["literal"](1, count), count)
 
-    def candidate(predicate, required, *assumptions, output="catalog"):
+    def candidate(predicate, required, *assumptions, output="catalog", stock_label="public"):
+        row = IR["record_type"]([field("sku", IR["TEXT"]), field("stock", count, stock_label),
+                                 field("status", {"kind": "enum", "enum_type": status["id"]})])
+        table = identify("table-type", {"record_type": row["id"], "primary_key": ["sku"], "capacity": "3"})
+        source = identify("node", {"kind": "input", "port": "items", "table_type": table["id"]})
         filtered = identify("node", normal({"kind": "filter", "source": source["id"],
                                             "predicate": predicate, "table_type": table["id"]}))
         lookup = {"op": "lookup", "table": {"kind": "output", "name": output}, "keys": [access("sku")]}
@@ -72,6 +72,8 @@ def stock_review(dest):
     zero = {"items": [{"active": True, "row": {"sku": "A", "status": 1, "stock": 0}}]}
     for name, doc in [
         ("baseline", candidate(both, listed)),
+        # 只改字段声明并重建引用身份。外部要求不从候选或本脚本生成。
+        ("sensitive", candidate(both, listed, stock_label="sensitive")),
         ("fixed", candidate(listed, listed)),
         ("narrow", candidate(both, listed, positive)),
         # 两个独立的逐行前提仅上限不同。空表上两条 forall_rows 都为真。
@@ -85,9 +87,10 @@ def stock_review(dest):
         write_review(name, doc, zero)
 
     # 两张同型表只有 reserve 有行。改变上界作用的表，检验冲突是否限于对应输入。
-    reserve = identify("node", {"kind": "input", "port": "reserve", "table_type": table["id"]})
     for name, port in [("separate", "reserve"), ("local-conflict", "items")]:
         doc = candidate(both, listed, positive)
+        reserve = identify("node", {"kind": "input", "port": "reserve",
+                                    "table_type": doc["table_types"][0]["id"]})
         doc["nodes"].append(reserve)
         doc["outputs"].append({"name": "remaining", "node": reserve["id"]})
         doc["contracts"].append(identify("contract", {"kind": "formula", "role": "assume",

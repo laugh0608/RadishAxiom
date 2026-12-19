@@ -49,6 +49,13 @@ impl<'a> Interfaces<'a> {
         Self { inputs, outputs }
     }
 
+    /// 按输入端口名遍历。节点下标仍指向图分析中的原位置。
+    pub(crate) fn inputs(&self) -> impl Iterator<Item = (&'a str, usize, &'a TableType)> + '_ {
+        self.inputs
+            .iter()
+            .map(|(&name, &(index, table))| (name, index, table))
+    }
+
     pub(crate) fn get(&self, kind: InterfaceKind, name: &str) -> Option<(usize, &'a TableType)> {
         let index = match kind {
             InterfaceKind::Input => &self.inputs,

@@ -446,6 +446,31 @@ cargo test -p radishaxiom-ir --lib --release --locked --offline verification::te
 cargo test -p radishaxiom-ir --lib --release --locked --offline verification::tests::stock::preconditions -- --nocapture --test-threads=1
 ```
 
+## 输入字段标签审查
+
+在读取业务输入之前，可将已检查的 `CanonicalDocument` 和独立给定的字段要求交给 [`verification::review_input_labels`](src/verification/explanation/labels.rs)。每项 `InputLabelRequirement` 由输入端口 `input`、顶层字段 `field` 和要求的显式标签 `expected` 组成。入口只需要这两份材料和报告字节上限，无需输入行、验证计划或后端结果。
+
+[合成回归](src/verification/tests/labels.rs)只在本组审查中要求 `items.sku` 和 `items.status` 公开、`items.stock` 敏感。要求按此顺序手写，独立于[候选生成脚本](../../scripts/generate-p4b-hand-vectors.py)。`stock-sensitive` 相对 `stock-baseline` 只修改库存字段标签并重建引用身份。筛选输出与输入共用记录类型，审查只计输入字段。上一节的业务保证和筛选逻辑均保持不变。
+
+| 候选 | 对库存字段的外部要求 | IR 声明 | 本机审查结果 |
+| --- | --- | --- | --- |
+| `stock-sensitive` | `sensitive` | `sensitive` | 三项声明一致 |
+| `stock-baseline` | `sensitive` | `public` | 第 3 项漏标，定位到 `/record_types/0/definition/fields/2/label` |
+| 同一份 `stock-baseline` | 未给出 | `public` | 两项一致，库存字段未确定 |
+| `stock-sensitive` | `public` | `sensitive` | 声明更严格，保留标签并交由所有者确认 |
+
+缺少必填 `label` 成员会在 IR 读取时被拒绝。这里的漏标指显式声明为 `public`，同时独立要求为 `sensitive`。两个候选的图分析都没有字段赋值缺口。筛选读取库存，因而行存在性的保守控制标签随库存声明改变。已有来源与标签推导基于给定声明，无法自行补出遗漏的外部要求。
+
+- 按输入端口和字段原文精确匹配。同型表各自核对，名称不折叠大小写或 Unicode 组合形式。只看直接声明，嵌套记录的子字段不在本入口的审查范围内。
+- 报告引用规范 IR 身份、规范字节摘要、输入节点 ID、规范字段位置和从 1 开始的要求序号。未覆盖的字段逐项保留未确定。重复要求、未知输入、找不到的字段或 UTF-8 输出超限会拒绝整份报告。报告和错误均不回显调用方提供的名称。
+- 本入口不接收业务输入，不展示行、表达式或输入摘要，不修改标签，也不认证外部要求的来源与完整性。其他预览入口继续依据 IR 自身的声明展示信息，不能用逐行报告代替漏标审查。声明一致不能推出真实数据的敏感性、非干扰或数据披露许可。
+
+在仓库根目录复现三组对照报告和边界测试可运行
+
+```sh
+cargo test -p radishaxiom-ir --lib --release --locked --offline verification::tests::labels -- --nocapture --test-threads=1
+```
+
 ## P5 夹具、宿主封套与回执
 
 `fixtures::check_fixture` 按实际规范 IR 检查 AX-B01 夹具的接口、值类型、键、容量和适用前置。 `host_data::convert_fixture` 使用固定清单、槽位与夹具原字节生成 `axiom-host-data` v0.2，`check_host_data` 从原材料重建并比较字节。输入和黄金使用不同角色，`execute_fixture_case` 保留输入先于黄金的实际尝试顺序，只有两槽均通过才返回同案封套对。 [ADR 0032](../../docs/adr/0032-ax-b01-p5-component-entry.md) · [ADR 0033](../../docs/adr/0033-p5-host-data-ir-v02-pairing.md)

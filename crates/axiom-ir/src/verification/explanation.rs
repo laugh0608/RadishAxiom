@@ -1,6 +1,7 @@
-//! 本机审阅文本。只接受不可变预览和经本次读回的合成材料，不生成新的规范制品。
+//! 本机审阅文本。输入标签直接对照规范 IR，其余报告使用不可变预览和本次读回的材料。
 mod change;
 mod claims;
+mod labels;
 mod preconditions;
 mod simulation;
 use super::*;
@@ -10,6 +11,7 @@ use crate::{
     json::{self, Value},
     replay::{REPLAY_PROFILE, RowDiagnosis, RowIssue, array, get, string, text},
 };
+pub use labels::{InputLabelRequirement, review_input_labels};
 use std::fmt::Write;
 
 #[derive(Debug)]
@@ -18,6 +20,7 @@ pub enum ExplanationError {
     Json(json::JsonError),
     Review(ReviewError),
     Binding(&'static str),
+    InputLabelRequirement { number: usize, reason: &'static str },
 }
 
 impl fmt::Display for ExplanationError {
