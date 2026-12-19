@@ -779,13 +779,13 @@ impl VerificationPreview<'_> {
             .map_err(ExplanationError::Json)?;
         let left = guarantees(self, &original)?;
         let right = guarantees(candidate, &changed)?;
-        let before = left.first_key_value().filter(|_| left.len() == 1);
+        let before = left.values().next().filter(|_| left.len() == 1);
         let after = right.values().next().filter(|_| right.len() == 1);
         let rule = after.and_then(|g| claims::presence(g.definition));
         // 仅对原有单键存在要求保留精简报告。其他目标有违反时必须展开。
         let detailed = rule.is_none()
             || before
-                .and_then(|(_, g)| claims::presence(g.definition))
+                .and_then(|g| claims::presence(g.definition))
                 .is_none()
             || sides.iter().any(|(_, p)| {
                 p.pending_targets().any(|(o, t)| {
@@ -793,11 +793,11 @@ impl VerificationPreview<'_> {
                         && t.replay.observation.outcome() == ReplayOutcome::TargetViolated
                 })
             });
-        let mut faults = Vec::new();
-        for (label, p) in sides {
+        let mut faults = [Vec::new(), Vec::new()];
+        for ((label, p), local) in sides.into_iter().zip(&mut faults) {
             p.write_comparison_header(label, &mut out)?;
             p.write_observations(&mut out, detailed)?;
-            faults.extend(p.write_range_faults(&mut out)?);
+            *local = p.write_range_faults(&mut out)?;
         }
         if let (Some((_, a)), Some((_, b))) = (
             self.pending_targets().next(),
@@ -829,30 +829,29 @@ impl VerificationPreview<'_> {
             }
             None => (None, None),
         };
-        if let (Some((contract, before)), Some(after)) = (before, after) {
-            if !delta.implementation_only()
-                || !arithmetic::write_change(
-                    contract,
-                    (&original, before),
-                    (&changed, after),
-                    &faults,
-                    &mut out,
-                )?
-            {
+        let explained = delta.implementation_only()
+            && faults.iter().any(|side| !side.is_empty())
+            && arithmetic::write_change(
+                (&original, &left, &faults[0]),
+                (&changed, &right, &faults[1]),
+                &mut out,
+            )?;
+        if !explained {
+            if let (Some(before), Some(after)) = (before, after) {
                 write_finding(before, after, &delta, field, &mut out)?;
+            } else if left.len() > 1 && delta.implementation_only() {
+                for (id, before) in left {
+                    let after = right
+                        .get(id)
+                        .ok_or(ExplanationError::Binding("comparison guarantee"))?;
+                    writeln!(out, "\n保证对照 {id}")?;
+                    before.write_observation("原始", &mut out)?;
+                    after.write_observation("候选", &mut out)?;
+                    write_finding(&before, after, &delta, None, &mut out)?;
+                }
+            } else if !output_keys::write_contract_change(&left, &right, &delta, key, &mut out)? {
+                writeln!(out, "{UNDETERMINED}")?;
             }
-        } else if left.len() > 1 && delta.implementation_only() {
-            for (id, before) in left {
-                let after = right
-                    .get(id)
-                    .ok_or(ExplanationError::Binding("comparison guarantee"))?;
-                writeln!(out, "\n保证对照 {id}")?;
-                before.write_observation("原始", &mut out)?;
-                after.write_observation("候选", &mut out)?;
-                write_finding(&before, after, &delta, None, &mut out)?;
-            }
-        } else if !output_keys::write_contract_change(&left, &right, &delta, key, &mut out)? {
-            writeln!(out, "{UNDETERMINED}")?;
         }
         writeln!(
             out,

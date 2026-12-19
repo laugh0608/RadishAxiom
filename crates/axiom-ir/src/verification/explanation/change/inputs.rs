@@ -180,7 +180,7 @@ fn write_transition(old: &DiagnosedReplay, new: &DiagnosedReplay, out: &mut Repo
 }
 
 impl Guarantee<'_> {
-    fn write_input_observation(
+    pub(super) fn write_input_observation(
         &self,
         before: Option<&ComparedTable>,
         out: &mut Report,

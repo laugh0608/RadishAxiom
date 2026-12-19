@@ -5,7 +5,7 @@ use ReplayOutcome::{TargetNotViolated, TargetViolated};
 
 pub(super) struct RangeFault<'a> {
     pub(super) target: &'a str,
-    digest: &'a str,
+    pub(super) digest: &'a str,
     pub(super) key: String,
     // 仅包含本侧原观察明确指向这一完整位置的目标。
     pub(super) linked: Vec<&'a str>,

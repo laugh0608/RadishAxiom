@@ -2,6 +2,8 @@
 use super::*;
 use ReplayOutcome::{TargetNotViolated, TargetViolated};
 
+mod faults;
+
 fn paired<'a>(first: &str, second: &str, world: &'a [u8]) -> VerificationPreview<'a> {
     paired_with(first, &hand(second).0, world)
 }
@@ -44,18 +46,22 @@ fn paired_with<'a>(
     preview_verification(doc.canonical_bytes(), world, &generator(), None, limits()).unwrap()
 }
 
-#[test]
-fn two_maps_with_the_same_amount_path_keep_separate_range_witnesses() {
+fn overflow_worlds() -> [Vec<u8>; 2] {
     let (_, _, w) = hand(AX_B01[1]);
     let both = String::from_utf8(selected(&w, &[0, 1]))
         .unwrap()
         .replace(r#""value":"10""#, r#""value":"60000""#)
         .replace(r#""value":"20""#, r#""value":"99996""#);
     let b = selected(both.as_bytes(), &[1]);
+    [both.into_bytes(), b]
+}
+
+#[test]
+fn two_maps_with_the_same_amount_path_keep_separate_range_witnesses() {
+    let [both, b] = overflow_worlds();
     // 两个 map 都做加法，但第二张表先筛掉了零净额的 a，故第一处越界分别在 a、b。
     let mixed = partial::mixed(&b);
-    let [all, one] =
-        [both.as_bytes(), &b].map(|world| paired_with(AX_B01[1], mixed.document(), world));
+    let [all, one] = [&both, &b].map(|world| paired_with(AX_B01[1], mixed.document(), world));
     let report = all.explain_input_changes(&[&one], 64_000).unwrap();
     inputs::check_series(&report, &[&all, &one]);
     let summary = report.split_once("\n保证 sha256:").unwrap().0;
