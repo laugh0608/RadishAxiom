@@ -149,7 +149,7 @@ aside h3 { margin: 0 0 8px; font-size: 13px; }
 {
   "reviewed": "2026-12-19",
   "statusDate": "2026-12-19",
-  "focus": ["spec-review", "result-explanation", "local-preview", "witness-reduction", "local-diagnosis", "first", "g0", "c3", "actual"],
+  "focus": ["feedback", "spec-review", "result-explanation", "local-preview", "witness-reduction", "local-diagnosis", "first", "g0", "c3", "actual"],
   "overview": ["p2", "result-explanation", "m1", "linux", "prereg", "ci"],
   "states": {
     "部分交付": ["partial","子项已有交付，完整范围仍待验收。"],
@@ -162,7 +162,7 @@ aside h3 { margin: 0 0 8px; font-size: 13px; }
     "后置": ["deferred","已列入后续范围，按专题的恢复条件推进。"]
   },
   "nodes": [
-    {"id": "axiom","parent": "","title": "RadishAxiom","status": "部分交付","stage": "受控实现","note": "AX-B01 已能解释契约与转换，定位订单错误、缩减反例，核对具体观察与复核范围。独立库存案例已对照契约变更、逐行前提、非空见证、输入字段漏标与业务约束遗漏。首题仍缺实际验证结果、完整 Evidence 与同摘要独立复核。","sources": ["docs/status/current.md","docs/topics.md","docs/development-plan.md","docs/records/2026-12-13-closeout.md"],"upstream": []},
+    {"id": "axiom","parent": "","title": "RadishAxiom","status": "部分交付","stage": "受控实现","note": "AX-B01 已能解释契约与转换，定位订单错误、缩减反例，核对具体观察与复核范围。合成库存案例已完成五类规范审查，三份离线报告可查原件，维护者体验待验。首题仍缺实际验证结果、完整 Evidence 与同摘要独立复核。","sources": ["docs/status/current.md","docs/topics.md","docs/development-plan.md","docs/records/2026-12-13-closeout.md"],"upstream": []},
     {"id": "sem","parent": "axiom","title": "语义、IR 与义务","status": "部分交付","stage": "首域 · P1 / P2","note": "从候选字节得到有类型的规范 IR、内容身份和义务全集，向查询编码与独立复核提供版本化输入。","sources": ["docs/topics.md","crates/axiom-ir/README.md"],"upstream": []},
     {"id": "pipe","parent": "axiom","title": "验证管线与反例","status": "部分交付","stage": "raxc · P0–P9","note": "Rust 生产管线先验证再生成目标。查询、模型解码、重放和夹具已有局部验收，真实后端和完整纵向验收仍待完成。","sources": ["docs/axiom-pipeline-first-slice-dependency-review.md","docs/status/current.md"],"upstream": ["p2"]},
     {"id": "evidence","parent": "axiom","title": "Evidence 与独立 Checker","status": "部分交付","stage": "v0.1 → v0.2","note": "主仓装配可导出的证据，独立 Go Checker 离线核对。合成首题已完成限定交接，实际结果与公共读取仍待验收。","sources": ["docs/status/current.md","docs/records/2026-11-22-ax-b01-checker-and-solver-path-review.md"],"upstream": ["p2"]},
@@ -275,7 +275,7 @@ aside h3 { margin: 0 0 8px; font-size: 13px; }
     {"id": "prereg","parent": "eval","title": "三表示对照预注册","status": "已定规范","stage": "H1 / H4 · 72 组","note": "固定 SQL、JSON plan、Axiom projection，按两模型、四任务、三次重复登记。分别检验严格首答和反馈修复收益。","sources": ["docs/experiments/agent-representation-preregistration-v0.md","experiments/agent-representation-v0.1/registration.json"],"upstream": ["corpus"]},
     {"id": "harness","parent": "eval","title": "实验装置与执行锁","status": "待验收","stage": "execution lock","note": "需锁定模型修订、提示、任务卡、表示适配、评分器及独立检查器，并审计泄漏、预算和失败保留。","sources": ["docs/experiments/agent-representation-preregistration-v0.md","docs/development-plan.md"],"upstream": ["prereg","independent"]},
     {"id": "models","parent": "eval","title": "正式模型试验与分析","status": "后置","stage": "H1 表示 / H4 反馈","note": "按锁定协议运行后才能报告分层成功率、修复率和成本。当前尚无正式收益结论。","sources": ["docs/experiments/agent-representation-preregistration-v0.md","docs/status/current.md"],"upstream": ["harness"]},
-    {"id": "feedback","parent": "eval","title": "维护者审阅与资源曲线","status": "后置","stage": "人类反馈 · 成本","note": "参考 Rattle 的契约审阅问题，评估维护者能否定位义务、行、键、字段、契约变化与剩余信任。沿容量和图结构记录实际时间、内存与重放成本。","sources": ["docs/development-plan.md","docs/product-definition.md","docs/research/agent-oriented-language-design-evidence.md"],"upstream": ["v02","actual"]},
+    {"id": "feedback","parent": "eval","title": "维护者审阅与资源曲线","status": "部分交付","stage": "离线材料已核对 · 体验与成本待验","note": "三个库存案例已关联 IR、P2、输入、结构材料和 21 份本机观察。待由维护者沿引用定位失败、核对修正与剩余信任。资源曲线仍待实际后端结果。","sources": ["docs/development-plan.md","docs/product-definition.md","docs/research/agent-oriented-language-design-evidence.md","crates/axiom-ir/README.md","crates/axiom-ir/src/verification/tests/stock/review.rs","crates/axiom-ir/src/verification/tests/stock/review/files.rs","crates/axiom-ir/src/verification/tests/stock/review/tests.rs"],"upstream": ["spec-review","result-explanation","v02","actual"]},
     {"id": "digest","parent": "shared","title": "共享 SHA-256","status": "限定已验","stage": "digest · 内容身份","note": "Rust 组件共用仓内摘要实现与增量输入测试，独立 Go Checker 保持独立实现。","sources": ["crates/digest/README.md"],"upstream": []},
     {"id": "versions","parent": "shared","title": "版本与兼容层","status": "已定规范","stage": "ADR 0003","note": "分别管理语言、IR、Evidence、工具与运行身份，保留旧制品读取和版本拒绝边界。","sources": ["docs/adr/0003-version-identities-and-compatibility-layers.md"],"upstream": []},
     {"id": "ci","parent": "shared","title": "仓库治理与工程回归","status": "部分交付","stage": "Linux amd64 PR CI · Darwin 本机回归","note": "PR #9 四项检查通过，Rust 测试用时 19 分 23 秒。测试步骤已启用一级优化，保留调试断言、溢出检查和 20 分钟上限。新配置的 Linux 耗时待实测。Darwin 原生存储和进程恢复在本机复核。","sources": ["docs/status/current.md","docs/governance/repository-governance.md",".github/workflows/pr-check.yml","scripts/check-repo.py"],"upstream": []},

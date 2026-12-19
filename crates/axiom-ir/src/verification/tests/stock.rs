@@ -3,6 +3,7 @@ use super::*;
 use crate::replay::tests::selected;
 
 mod preconditions;
+mod review;
 mod values;
 
 fn preview<'a>(variant: &str, world: &'a [u8]) -> VerificationPreview<'a> {

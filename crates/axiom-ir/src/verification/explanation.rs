@@ -78,7 +78,7 @@ fn requirement(kind: ObligationKind) -> &'static str {
     }
 }
 
-fn describe_reason(reason: &str) -> &str {
+pub(super) fn describe_reason(reason: &str) -> &str {
     match reason {
         "false" => "公式求值成功，结果为假（false）",
         "fault" => "前提求值失败（fault）",
@@ -95,7 +95,7 @@ impl VerificationPreview<'_> {
         Ok(self.local_report(max_output_bytes)?.body)
     }
 
-    fn public_fields(&self) -> bool {
+    pub(super) fn public_fields(&self) -> bool {
         self.document()
             .components()
             .analysis()

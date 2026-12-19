@@ -495,6 +495,32 @@ cargo test -p radishaxiom-ir --lib --release --locked --offline verification::te
 cargo test -p radishaxiom-ir --lib --release --locked --offline -- verification::tests::stock::values stock_value_guarantee field_mismatch_keeps --nocapture --test-threads=1
 ```
 
+## 库存案例离线审阅
+
+[审阅入口](src/verification/tests/stock/review.rs)只使用上一节的公开合成材料。打开 `review.md`，从三份报告进入逐项解释。按 P2 顺序查找义务 ID，点击同一行的摘要即可打开结构材料或 P4-B 观察原件。报告顶部另有规范 IR、P2 全集和直接输入的链接。`change.txt` 是后两份预览的 `explain_change` 原文。
+
+| 报告 | 可核对的变化 | 本机观察 |
+| --- | --- | --- |
+| `input.md` | 从 `stock-value-equality` 选两次原第 1 行，主键 A 重复 | 7 个目标都止于输入检查，未执行转换，未判定保证 |
+| `mismatch.md` | 保留同一 IR 和 P2，换回原三行输入 | 6 项未违反。业务保证在 `expression/body/then/some` 被违反，A 的库存应为 7，实际为 0 |
+| `fixed.md` | 保留合法输入和保证，换成 `stock-value-fixed` 的库存映射 | 重新生成 P2，7 项均未见违反 |
+
+每份报告引用 12 项义务的材料。35 份不重复的原件包括 2 份 IR、2 份 P2、2 份输入、2 份空效果推导、6 份字段来源推导和 21 份具体观察。IR 结构义务引用规范 IR 本身。加上总览、三份逐项报告和一份修正对照，共 40 个文件。原件以完整原始字节摘要的十六进制部分命名，扩展名为 `.jcs`。表中缩写只用于显示，文档 ID、义务 ID 与文件摘要各有用途。
+
+### 导出与复核
+
+在仓库根目录运行。示例创建 `.tmp/stock-review-first`。换批次时把两处 `first` 换成相同的新名称，只用英文字母、数字和连字符，最多 64 个字符。目录存在时导出会停止。第二条 Cargo 命令只读核对指定的审阅目录。
+
+```sh
+mkdir -p .tmp
+RADISHAXIOM_STOCK_REVIEW=export:first cargo test -p radishaxiom-ir --lib --release --locked --offline verification::tests::stock::review::files::offline_stock_review -- --ignored --exact --nocapture
+RADISHAXIOM_STOCK_REVIEW=check:first cargo test -p radishaxiom-ir --lib --release --locked --offline verification::tests::stock::review::files::offline_stock_review -- --ignored --exact --nocapture
+```
+
+[文件核对](src/verification/tests/stock/review/files.rs)从当前代码、合成输入和测试身份重建预期目录。[关联检查](src/verification/tests/stock/review/tests.rs)在新生成的报告中逐项核对链接、原件摘要和目标绑定，并对全部观察调用 `check_target_replay`。随后按预期文件名和字节核对磁盘内容，不跟随外来报告中的链接。缺件、多件、链接替换、内容变化、符号链接和非普通文件都会被拒绝。旧版报告的文字发生变化也会导致不匹配，历史材料应使用对应代码版本核对。
+
+常规回归使用临时目录测试拒绝路径，不保留导出目录。显式导出与核对不接收外部业务输入。该入口复用本机实现和合成生成器声明，不能认证来源或代替独立 Checker。三案均缺实际后端结果，也没有产生新的 Evidence 或实验评分。实际可读性按[维护者审阅目标](../../docs/development-plan.md#agent-装置与人类反馈)单独验收。
+
 ## P5 夹具、宿主封套与回执
 
 `fixtures::check_fixture` 按实际规范 IR 检查 AX-B01 夹具的接口、值类型、键、容量和适用前置。 `host_data::convert_fixture` 使用固定清单、槽位与夹具原字节生成 `axiom-host-data` v0.2，`check_host_data` 从原材料重建并比较字节。输入和黄金使用不同角色，`execute_fixture_case` 保留输入先于黄金的实际尝试顺序，只有两槽均通过才返回同案封套对。 [ADR 0032](../../docs/adr/0032-ax-b01-p5-component-entry.md) · [ADR 0033](../../docs/adr/0033-p5-host-data-ir-v02-pairing.md)

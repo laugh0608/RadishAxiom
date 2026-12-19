@@ -259,6 +259,15 @@ impl fmt::Display for VerificationPreview<'_> {
     }
 }
 
+pub(super) fn observation_description(outcome: ReplayOutcome) -> &'static str {
+    match outcome {
+        ReplayOutcome::InputRejected => "输入被拒绝",
+        ReplayOutcome::PreRejected => "输入未通过前置条件检查",
+        ReplayOutcome::TargetNotViolated => "本次输入未违反目标",
+        ReplayOutcome::TargetViolated => "本次输入违反目标",
+    }
+}
+
 impl VerificationPreview<'_> {
     pub(super) fn write_step(
         &self,
@@ -277,12 +286,7 @@ impl VerificationPreview<'_> {
             }
             PreviewStep::Solve(pending) => {
                 let replay = &pending.replay;
-                let outcome = match replay.observation.outcome() {
-                    ReplayOutcome::InputRejected => "输入被拒绝",
-                    ReplayOutcome::PreRejected => "输入未通过前置条件检查",
-                    ReplayOutcome::TargetNotViolated => "本次输入未违反目标",
-                    ReplayOutcome::TargetViolated => "本次输入违反目标",
-                };
+                let outcome = observation_description(replay.observation.outcome());
                 write!(f, "{outcome}，缺少实际后端结果")?;
                 if let Some(request) = pending.request {
                     write!(f, "，已有请求 {}", request.artifact_digest())?;

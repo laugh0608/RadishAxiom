@@ -80,7 +80,7 @@
 | 子专题 / 设计来源 | 实施与验收来源 | 协同 |
 | --- | --- | --- |
 | [首域四题语料](benchmarks/keyed-finite-table-corpus-v0.md)、[Agent 预注册](experiments/agent-representation-preregistration-v0.md) | 原 execution lock、H1 / H4、模型 / 任务分层与失败保留；正式任务与后续泛化材料分别管理 | 管线、Checker |
-| [装置与人类反馈](development-plan.md#agent-装置与人类反馈) | 装置审计、[维护者审阅](product-definition.md#维护者如何审阅一次修正)与逐目标修复反馈，不改 `strict_success` | 产品结果消费 |
+| [装置与人类反馈](development-plan.md#agent-装置与人类反馈) | 装置审计、[维护者审阅](product-definition.md#维护者如何审阅一次修正)、[库存案例离线审阅](../crates/axiom-ir/README.md#库存案例离线审阅)与逐目标修复反馈，不改 `strict_success` | 产品结果消费 |
 | [Rattle 与 AnTT 长期技术对标](research/agent-oriented-language-design-evidence.md#rattle) | [开发计划](development-plan.md#rattle-plan)将研究问题分配到现有专题，上游案例不计入本项目验收 | 语义、管线、独立复核 |
 
 只有对应注册 / 样本 / 版本范围内的实际证据能支撑结论；正式模型调用、跨模型或跨领域验证另行确认。历史注册与绑定字节不因导航改动而更新。
