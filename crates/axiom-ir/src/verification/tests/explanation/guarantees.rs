@@ -1,0 +1,252 @@
+//! 两个输出沿用相同的订单规则。只在本机组合现有图，不向 AX-B01 基准添加用例。
+use super::*;
+use ReplayOutcome::{TargetNotViolated, TargetViolated};
+
+fn paired<'a>(first: &str, second: &str, world: &'a [u8]) -> VerificationPreview<'a> {
+    let budget = limits().obligations.ir_json;
+    let read = |name| json::parse(hand(name).0.canonical_bytes(), budget).unwrap();
+    let mut ir = read(first);
+    let mut other = read(second);
+    let nodes = array_mut(member_mut(&mut ir, "nodes"));
+    for node in array_mut(member_mut(&mut other, "nodes")).drain(..) {
+        if !nodes.iter().any(|n| text(n, "id") == text(&node, "id")) {
+            nodes.push(node);
+        }
+    }
+    let mut output = array_mut(member_mut(&mut other, "outputs")).pop().unwrap();
+    *member_mut(&mut output, "name") = Value::String("net_copy".into());
+    array_mut(member_mut(&mut ir, "outputs")).push(output);
+
+    let mut entry = array_mut(member_mut(&mut other, "contracts"))
+        .drain(..)
+        .find(|c| text(get(c, "definition"), "role") == "guarantee")
+        .unwrap();
+    let def = member_mut(&mut entry, "definition");
+    let body = member_mut(member_mut(def, "expression"), "body");
+    for arm in ["then", "else"] {
+        let lookup = member_mut(member_mut(body, arm), "subject");
+        *member_mut(member_mut(lookup, "table"), "name") = Value::String("net_copy".into());
+    }
+    let id = content_id(
+        &IrVersion::V0_2.domain(ContentKind::Contract),
+        &encoded(def),
+    );
+    *member_mut(&mut entry, "id") = Value::String(id);
+    array_mut(member_mut(&mut ir, "contracts")).push(entry);
+    let doc = normalize_document(&encoded(&ir), budget).unwrap();
+    preview_verification(doc.canonical_bytes(), world, &generator(), None, limits()).unwrap()
+}
+
+// 从实际 P4-B 观察读取契约，独立于对照报告用来匹配两侧的 P2 subject。
+fn observed<'a>(p: &'a VerificationPreview<'_>) -> Vec<(String, &'a str, &'a str)> {
+    p.pending_targets()
+        .filter(|(o, _)| o.kind() == ObligationKind::ContractGuarantee)
+        .map(|(o, t)| {
+            let obs = &t.replay.observation;
+            let result = json::parse(obs.result_bytes(), limits().obligations.ir_json).unwrap();
+            let detail = match obs.outcome() {
+                TargetViolated => "witness",
+                TargetNotViolated => "observation",
+                _ => panic!("expected an admitted input"),
+            };
+            (
+                text(get(&result, detail), "contract").to_owned(),
+                o.id(),
+                obs.artifact_digest(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn one_repaired_guarantee_does_not_clear_the_other() {
+    let [correct, add, drop_zero] = AX_B01;
+    let (_, _, w) = hand(correct);
+    let before = paired(add, drop_zero, &w);
+    let old = observed(&before);
+    assert_eq!(old.len(), 2);
+    assert_eq!(before.steps().len(), 24);
+    for (first, second, repaired, total) in [
+        (correct, drop_zero, "net_orders", 24),
+        (add, correct, "net_copy", 21),
+    ] {
+        let after = paired(first, second, &w);
+        let new = observed(&after);
+        assert_eq!(new.len(), 2);
+        // 修复漏行后共用筛选节点，少三项目标。两条保证在 P2 中也恰好交换了位置。
+        if repaired == "net_copy" {
+            assert_ne!(old[0].0, new[0].0);
+        }
+        assert_eq!(after.steps().len(), total);
+        let report = before.explain_change(&after, 64_000).unwrap();
+        for expected in [
+            "前提未变",
+            "保证未变",
+            "接口未变",
+            "类型及字段标签未变",
+            "候选仍有 1 项违反",
+        ] {
+            assert!(report.contains(expected));
+        }
+        assert_eq!(report.matches("保证对照 ").count(), 2);
+        assert_eq!(report.matches("实现修正").count(), 1);
+        assert_eq!(report, before.explain_change(&after, report.len()).unwrap());
+        assert!(matches!(
+            before.explain_change(&after, report.len() - 1),
+            Err(ExplanationError::OutputLimit)
+        ));
+        let (a, b) = report.split_once("候选规范与实现").unwrap();
+        for (p, section) in [
+            (&before, a.split_once("原始义务与观察").unwrap().1),
+            (&after, b),
+        ] {
+            let pending = p.steps().len() - 6;
+            assert_eq!(p.pending_targets().count(), pending);
+            assert!(section.contains(&format!("{pending} 项缺少实际后端结果")));
+            assert!(section.contains(&format!("具体输入独立复核 0/{pending}")));
+            for (o, step) in p.steps() {
+                assert!(section.contains(o.id()));
+                if let PreviewStep::Solve(t) = step {
+                    assert!(section.contains(t.replay.observation.artifact_digest()));
+                    if o.kind() != ObligationKind::ContractGuarantee {
+                        assert_eq!(t.replay.observation.outcome(), TargetNotViolated);
+                    }
+                }
+            }
+        }
+        let summary = report.split_once("仅限本次输入").unwrap().0;
+        for (contract, target, digest) in &old {
+            let (_, next, updated) = new.iter().find(|(id, _, _)| id == contract).unwrap();
+            assert_ne!(target, next);
+            let (_, PreviewStep::Solve(t)) = before.step(target).unwrap() else {
+                panic!()
+            };
+            let RowDiagnosis::Explained(row) = &t.replay.diagnosis else {
+                panic!()
+            };
+            assert_eq!(row.contract, *contract);
+            let section = summary
+                .split_once(&format!("保证对照 {contract}\n"))
+                .unwrap()
+                .1
+                .split("\n保证对照 ")
+                .next()
+                .unwrap();
+            assert!(section.contains(&format!("原始目标 {target}，观察 {digest}")));
+            assert!(section.contains(&format!("候选目标 {next}，观察 {updated}")));
+            assert!(section.contains(&format!("输出 {:?}", row.output)));
+            let (_, PreviewStep::Solve(candidate)) = after.step(next).unwrap() else {
+                panic!()
+            };
+            if row.output == repaired {
+                assert_eq!(candidate.replay.observation.outcome(), TargetNotViolated);
+                assert!(section.contains("实现修正"));
+                assert!(section.contains(if repaired == "net_orders" {
+                    "从 20 恢复为 0"
+                } else {
+                    "的行已恢复"
+                }));
+            } else {
+                assert_eq!(candidate.replay.observation.outcome(), TargetViolated);
+                assert!(section.contains("候选仍违反该保证") && !section.contains("实现修正"));
+                let RowDiagnosis::Explained(unresolved) = &candidate.replay.diagnosis else {
+                    panic!()
+                };
+                assert_eq!(unresolved.output, row.output);
+                assert_eq!(unresolved.issue, row.issue);
+            }
+        }
+        eprintln!("\n## 只修正 {repaired}\n\n```text\n{report}```");
+    }
+}
+
+#[test]
+fn a_new_violation_is_distinct_from_an_untriggered_guarantee() {
+    let [correct, add, drop_zero] = AX_B01;
+    let (_, _, w) = hand(correct);
+    let b = selected(&w, &[1]);
+    for input in [&w, &b] {
+        let before = paired(add, correct, input);
+        let after = paired(correct, drop_zero, input);
+        let report = before.explain_change(&after, 64_000).unwrap();
+        assert_eq!(report.matches("实现修正").count(), 1);
+        assert!(!report.contains("候选仍违反该保证"));
+        if input == &w {
+            assert!(report.contains("候选新增违反") && report.contains("候选仍有 1 项违反"));
+            assert!(report.contains(r#"输出 "net_copy" 缺少该键对应的行"#));
+        } else {
+            assert!(report.contains("从 25 恢复为 15") && report.contains("原本未触发"));
+            assert!(!report.contains("候选新增违反") && !report.contains("候选仍有"));
+        }
+    }
+}
+
+#[test]
+fn same_number_of_guarantees_does_not_mean_same_contracts() {
+    let [correct, add, drop_zero] = AX_B01;
+    let (_, _, world) = hand(correct);
+    let before = paired(add, drop_zero, &world);
+    let after = paired(correct, correct, &world);
+    let report = before.explain_change(&after, 64_000).unwrap();
+    assert_eq!(report.matches("实现修正").count(), 2);
+    assert!(!report.contains("候选仍有"));
+
+    // 仅把一条保证改成恒真，保留两个端口、两个保证目标和相同的候选实现。
+    let budget = limits().obligations.ir_json;
+    let mut ir = json::parse(after.document().canonical_bytes(), budget).unwrap();
+    let entry = array_mut(member_mut(&mut ir, "contracts"))
+        .iter_mut()
+        .find(|c| text(get(c, "definition"), "role") == "guarantee")
+        .unwrap();
+    let def = member_mut(entry, "definition");
+    *member_mut(def, "expression") =
+        json::parse(br#"{"op":"literal_bool","value":true}"#, budget).unwrap();
+    let id = content_id(
+        &IrVersion::V0_2.domain(ContentKind::Contract),
+        &encoded(def),
+    );
+    *member_mut(entry, "id") = Value::String(id);
+    let doc = normalize_document(&encoded(&ir), budget).unwrap();
+    let weakened =
+        preview_verification(doc.canonical_bytes(), &world, &generator(), None, limits()).unwrap();
+    assert_eq!(observed(&weakened).len(), 2);
+    let report = before.explain_change(&weakened, 64_000).unwrap();
+    assert!(report.contains("保证有变化") && report.contains("接口未变"));
+    assert!(report.contains("归因未确定") && !report.contains("实现修正"));
+    assert!(!report.contains("保证对照 "));
+}
+
+#[test]
+fn rejected_inputs_faults_and_different_scopes_do_not_supply_a_repair() {
+    let [correct, add, drop_zero] = AX_B01;
+    let (doc, _, w) = hand(correct);
+    let original = paired(add, drop_zero, &w);
+    let single =
+        preview_verification(doc.canonical_bytes(), &w, &generator(), None, limits()).unwrap();
+    let report = original.explain_change(&single, 64_000).unwrap();
+    assert!(report.contains("保证有变化") && report.contains("接口有变化"));
+    assert!(!report.contains("保证对照 ") && !report.contains("实现修正"));
+    let b = selected(&w, &[1]);
+    assert!(matches!(
+        original.explain_change(&paired(correct, correct, &b), 64_000),
+        Err(ExplanationError::Binding("comparison world"))
+    ));
+
+    let replace = |v: &str| {
+        std::str::from_utf8(&w)
+            .unwrap()
+            .replace(r#""value":"20""#, &format!(r#""value":"{v}""#))
+            .into_bytes()
+    };
+    for (input, reason) in [
+        (selected(&w, &[0, 0]), "duplicate-key"),
+        (replace("4"), "输入未通过前置条件检查"),
+        (replace("100000"), "program-fault"),
+    ] {
+        let before = paired(add, drop_zero, &input);
+        let fixed = paired(correct, correct, &input);
+        let report = before.explain_change(&fixed, 64_000).unwrap();
+        assert!(report.contains(reason) && report.contains("归因未确定"));
+        assert!(!report.contains("实现修正") && !report.contains("原本未触发"));
+    }
+}

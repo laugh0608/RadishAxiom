@@ -422,11 +422,30 @@ cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offli
 
 分别用 [`preview_verification`](src/verification/preview.rs) 从各自的规范 IR 重建 P2，再调用 [`original.explain_change(&candidate, max_output_bytes)`](src/verification/explanation/change.rs)。四组对照中前提、保证、输入输出接口、类型和字段标签均未变，变化在实现。直接输入字节或生成器声明不同会拒绝对照。相同契约不代表两侧义务 ID 相同，须按本侧的 IR、P2、目标和观察摘要追溯。
 
-订单归因复用[保证的结构识别](src/verification/explanation/claims.rs)。唯一保证按输入字段选择分支、按键查输出，要求命中时的字段等于两个输入字段之差。输入相同且只改实现时，原失败行的分支和期望值固定。原诊断定位到 `then/some` 的差值不符或 `then/none` 的缺行，候选在该输入上满足同一保证，才可判断该键已恢复。逐行表另用本侧程序执行，能核对第二处错误及恢复行的实际值。通用解释不读取样例名，也不为缺行补值。
+订单归因复用[保证的结构识别](src/verification/explanation/claims.rs)。订单保证按输入字段选择分支、按键查输出，要求命中时的字段等于两个输入字段之差。输入相同且只改实现时，原失败行的分支和期望值固定。原诊断定位到 `then/some` 的差值不符或 `then/none` 的缺行，候选在该输入上满足同一保证，才可判断该键已恢复。逐行表另用本侧程序执行，能核对第二处错误及恢复行的实际值。通用解释不读取样例名，也不为缺行补值。
 
 交换两种错误、改变前提或保证、增加输出接口、另有一项保证为假，都不能据此宣称修正。把 `b` 的小计改为 100000 后，加法结果超出声明范围，候选分别违反数值范围、总性和业务保证。报告保留 `program-fault` 和不适用的关系检查。
 
 四组对照每侧均有 4 项结构材料和 9 项本机观察，仍缺 9 项实际后端结果。按[直接输入的覆盖口径](#ax-b01-验证结果解释)，具体输入独立复核为 0/9，依赖后端声明、独立规则或证书验证各为 0/12。
+
+### 多项保证的修正归因
+
+[双输出回归](src/verification/tests/explanation/guarantees.rs)只在测试中组合 AX-B01 的规范 IR。两份输出都应保留已结算订单，净额为小计减折扣。基线的 `net_orders` 使用 `wrong-add`，`net_copy` 使用 `wrong-drop-zero`。同一张三行表上，两条保证的首个失败键都是 `a`。
+
+| 实现 | `net_orders` 的保证 | `net_copy` 的保证 | 结构材料 + 本机观察 |
+| --- | --- | --- | --- |
+| 双错误基线 | `a` 净额为 20 分，应为 0 分 | `a` 缺行 | 6 + 18 |
+| 只修正 `net_orders` | `a` 恢复为 0 分，本次未违反 | `a` 仍缺行 | 6 + 18 |
+| 只修正 `net_copy` | `a` 仍算成 20 分 | `a` 恢复且符合等式，本次未违反 | 6 + 15 |
+
+只修正 `net_copy` 后，两份输出共用筛选节点，少一组总性、键与容量、行覆盖义务。两条保证在 P2 中的排列顺序也发生了反转。[变更解释](src/verification/explanation/change.rs)在每侧只取 `contract-guarantee` 目标，用 `subject.id` 对应本侧的规范保证，再按契约 ID 关联两侧的目标和观察。测试另从 P4-B 观察正文核对契约 ID。两侧各自按完整义务集计数，仍缺与本机观察等量的实际后端结果。
+
+多项保证只在两侧前提、保证集合、接口、类型和字段标签均未变且实现有变化时逐项归因。报告区分修正、仍违反、新增违反和原本未触发。仅剩相同数量的保证不能支持归因，把一项换成恒真也会报告保证变化。输入或前提拒绝、原程序求值故障均不足以认定某行恢复。全程使用直接输入，不改变原 AX-B01 题集和三候选的 13 项义务。
+
+```sh
+cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offline \
+  verification::tests::explanation::guarantees::one_repaired_guarantee_does_not_clear_the_other -- --exact --nocapture
+```
 
 ## 零库存见证与契约差异
 

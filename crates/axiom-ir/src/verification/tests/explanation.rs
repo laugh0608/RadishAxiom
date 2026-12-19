@@ -12,6 +12,7 @@ use crate::{
 };
 use std::fmt::Write;
 
+mod guarantees;
 mod orders;
 
 #[test]

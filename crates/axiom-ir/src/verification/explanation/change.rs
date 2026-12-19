@@ -6,7 +6,7 @@ use crate::{
     nodes::NodeGraphAnalysis,
     replay::{DiagnosedReplay, ReplayOutcome},
 };
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// 调用方另给的要求。输入行满足枚举条件时，输出须按同名主键保留同名字段值。
 /// 只用于本机规范审查，不参与生成保证、求值或判定 Evidence。
@@ -101,6 +101,14 @@ struct Changes {
 }
 
 impl Changes {
+    fn implementation_only(&self) -> bool {
+        self.implementation
+            && !self.assumptions
+            && !self.guarantees
+            && !self.types
+            && !self.interfaces
+    }
+
     fn between(before: &VerificationPreview<'_>, after: &VerificationPreview<'_>) -> Self {
         let a = before.document().components();
         let b = after.document().components();
@@ -133,39 +141,58 @@ impl Changes {
     }
 }
 
-fn single_guarantee(ir: &Value) -> Option<&Value> {
-    let mut guarantees = array(get(ir, "contracts"))
+struct Guarantee<'a> {
+    definition: &'a Value,
+    target: &'a str,
+    replay: &'a DiagnosedReplay,
+}
+
+// P2 目标 ID 绑定整个 IR。先在各自的预览内按 subject.id 一一对应保证和观察，
+// 再按契约 ID 跨侧对照。排序位置、相同的行键及同一契约下的数值范围目标均不能代替。
+fn guarantees<'a>(
+    p: &'a VerificationPreview<'_>,
+    ir: &'a Value,
+) -> Result<BTreeMap<&'a str, Guarantee<'a>>, ExplanationError> {
+    let mut formulas: BTreeMap<_, _> = array(get(ir, "contracts"))
         .iter()
-        .map(|c| get(c, "definition"))
-        .filter(|d| text(d, "kind") == "formula" && text(d, "role") == "guarantee");
-    let rule = guarantees.next()?;
-    guarantees.next().is_none().then_some(rule)
+        .filter_map(|c| {
+            let d = get(c, "definition");
+            (text(d, "kind") == "formula" && text(d, "role") == "guarantee")
+                .then(|| (text(c, "id"), d))
+        })
+        .collect();
+    let mut bound = BTreeMap::new();
+    for (o, t) in p
+        .pending_targets()
+        .filter(|(o, _)| o.kind() == ObligationKind::ContractGuarantee)
+    {
+        let def =
+            json::parse(o.canonical_definition(), p.ir_limits).map_err(ExplanationError::Json)?;
+        let subject = get(&def, "subject");
+        let (id, definition) = formulas
+            .remove_entry(text(subject, "id"))
+            .ok_or(ExplanationError::Binding("guarantee target"))?;
+        bound.insert(
+            id,
+            Guarantee {
+                definition,
+                target: o.id(),
+                replay: &t.replay,
+            },
+        );
+    }
+    if !formulas.is_empty() {
+        return Err(ExplanationError::Binding("missing guarantee target"));
+    }
+    Ok(bound)
 }
 
-fn guarantee<'a>(p: &'a VerificationPreview<'_>) -> Option<&'a DiagnosedReplay> {
-    p.pending_targets()
-        .find(|(o, _)| o.kind() == ObligationKind::ContractGuarantee)
-        .map(|(_, t)| &t.replay)
-}
-
-// 仅当两侧唯一保证完全相同，且只改变了实现，才把新观察用于解释原键。
 // 候选的全称保证成立时，同一输入行必然走原分支，查到该键且满足原减法等式。
 fn write_difference_finding(
-    before: &VerificationPreview<'_>,
-    after: &VerificationPreview<'_>,
-    delta: &Changes,
+    old: &DiagnosedReplay,
+    new: &DiagnosedReplay,
     out: &mut Report,
 ) -> Option<fmt::Result> {
-    if !delta.implementation
-        || delta.assumptions
-        || delta.guarantees
-        || delta.types
-        || delta.interfaces
-    {
-        return None;
-    }
-    let old = guarantee(before)?;
-    let new = guarantee(after)?;
     if new.observation.outcome() != ReplayOutcome::TargetNotViolated {
         return None;
     }
@@ -203,20 +230,17 @@ fn write_difference_finding(
 }
 
 fn presence_finding(
-    before: &VerificationPreview<'_>,
-    after: &VerificationPreview<'_>,
-    original: Option<claims::Presence<'_>>,
-    candidate: Option<claims::Presence<'_>>,
+    before: &Guarantee<'_>,
+    after: &Guarantee<'_>,
     delta: &Changes,
     requirement: Option<&FieldPreservationRequirement<'_>>,
 ) -> Option<&'static str> {
     if delta.types || delta.interfaces {
         return None;
     }
-    let rule = original?;
-    let changed = candidate?;
-    let old = guarantee(before)?;
-    let new = guarantee(after)?;
+    let rule = claims::presence(before.definition)?;
+    let changed = claims::presence(after.definition)?;
+    let (old, new) = (before.replay, after.replay);
     let mismatch = |r: &DiagnosedReplay| {
         matches!(&r.diagnosis, RowDiagnosis::Explained(row)
             if row.path == ["expression", "body", "then", "some"]
@@ -235,9 +259,7 @@ fn presence_finding(
             "原保证只要求键出现，本次未违反。相同实现和输入违反新增的字段相等约束。缺少外部要求，是否遗漏业务约束未确定。"
         });
     }
-    if delta.implementation
-        && !delta.assumptions
-        && !delta.guarantees
+    if delta.implementation_only()
         && mismatch(old)
         && new.observation.outcome() == ReplayOutcome::TargetNotViolated
     {
@@ -269,6 +291,61 @@ fn presence_finding(
             )
         }
         _ => None,
+    }
+}
+
+const UNDETERMINED: &str = "归因未确定 · 没有可单独归因的区分见证，仅列差异与观察。";
+
+fn write_finding(
+    before: &Guarantee<'_>,
+    after: &Guarantee<'_>,
+    delta: &Changes,
+    requirement: Option<&FieldPreservationRequirement<'_>>,
+    out: &mut Report,
+) -> fmt::Result {
+    if delta.implementation_only()
+        && claims::difference(before.definition).is_some()
+        && let Some(result) = write_difference_finding(before.replay, after.replay, out)
+    {
+        return result;
+    }
+    let conclusion = presence_finding(before, after, delta, requirement).unwrap_or(UNDETERMINED);
+    writeln!(out, "{conclusion}")
+}
+
+fn write_guarantee_pair(
+    id: &str,
+    before: &Guarantee<'_>,
+    after: &Guarantee<'_>,
+    delta: &Changes,
+    out: &mut Report,
+) -> fmt::Result {
+    use ReplayOutcome::{TargetNotViolated, TargetViolated};
+    writeln!(out, "\n保证对照 {id}")?;
+    for (label, g) in [("原始", before), ("候选", after)] {
+        let obs = &g.replay.observation;
+        write!(
+            out,
+            "  {label}目标 {}，观察 {}，{}",
+            g.target,
+            obs.artifact_digest(),
+            preview::observation_description(obs.outcome())
+        )?;
+        if let Some(reason) = g.replay.reason {
+            write!(out, "，{}", describe_reason(reason))?;
+        }
+        writeln!(out)?;
+        if let RowDiagnosis::Explained(row) = &g.replay.diagnosis {
+            writeln!(out, "  {label}诊断 · {row}")?;
+        }
+    }
+    match (
+        before.replay.observation.outcome(),
+        after.replay.observation.outcome(),
+    ) {
+        (TargetViolated, TargetViolated) => writeln!(out, "候选仍违反该保证。"),
+        (TargetNotViolated, TargetViolated) => writeln!(out, "原程序未违反该保证，候选新增违反。"),
+        _ => write_finding(before, after, delta, None, out),
     }
 }
 
@@ -379,13 +456,16 @@ impl VerificationPreview<'_> {
             .map_err(ExplanationError::Json)?;
         let changed = json::parse(candidate.document().canonical_bytes(), candidate.ir_limits)
             .map_err(ExplanationError::Json)?;
-        let left = single_guarantee(&original);
-        let right = single_guarantee(&changed);
-        let original_rule = left.and_then(claims::presence);
-        let rule = right.and_then(claims::presence);
+        let left = guarantees(self, &original)?;
+        let right = guarantees(candidate, &changed)?;
+        let before = left.values().next().filter(|_| left.len() == 1);
+        let after = right.values().next().filter(|_| right.len() == 1);
+        let rule = after.and_then(|g| claims::presence(g.definition));
         // 仅对原有单键存在要求保留精简报告。其他目标有违反时必须展开。
-        let detailed = original_rule.is_none()
-            || rule.is_none()
+        let detailed = rule.is_none()
+            || before
+                .and_then(|g| claims::presence(g.definition))
+                .is_none()
             || sides.iter().any(|(_, p)| {
                 p.pending_targets().any(|(o, t)| {
                     o.kind() != ObligationKind::ContractGuarantee
@@ -418,16 +498,17 @@ impl VerificationPreview<'_> {
                 &mut out,
             )?;
         }
-        if left.and_then(claims::difference).is_some()
-            && right.and_then(claims::difference).is_some()
-            && let Some(result) = write_difference_finding(self, candidate, &delta, &mut out)
-        {
-            result?;
+        if let (Some(before), Some(after)) = (before, after) {
+            write_finding(before, after, &delta, requirement, &mut out)?;
+        } else if left.len() > 1 && delta.implementation_only() {
+            for (id, before) in left {
+                let after = right
+                    .get(id)
+                    .ok_or(ExplanationError::Binding("comparison guarantee"))?;
+                write_guarantee_pair(id, &before, after, &delta, &mut out)?;
+            }
         } else {
-            let conclusion =
-                presence_finding(self, candidate, original_rule, rule, &delta, requirement)
-                    .unwrap_or("归因未确定 · 没有可单独归因的区分见证，仅列差异与观察。");
-            writeln!(out, "{conclusion}")?;
+            writeln!(out, "{UNDETERMINED}")?;
         }
         writeln!(
             out,
