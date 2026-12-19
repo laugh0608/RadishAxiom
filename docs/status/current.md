@@ -1,6 +1,6 @@
 # RadishAxiom 当前状态
 
-更新日期：2026-12-13（AX-B01 诊断、缩减和预览已完成本机限定验证，下一步开发验证结果解释。G0 暂停，C3 受阻，P6 关闭）
+更新日期：2026-12-19（AX-B01 诊断、缩减和预览已完成本机限定验证，下一步解释实际命题与验证结果。G0 暂停，C3 受阻，P6 关闭）
 
 用途：供日常协作者读取现状、顺位、停止线和验证入口。整体目标见[开发计划](../development-plan.md)，归属与任务来源见[能力专题地图](../topics.md)；历史流水见[整理前快照](../records/status-before-planning-alignment-2026-11-01.md)与[早期归档](../records/status-through-2026-09-03.md)。
 
@@ -33,7 +33,7 @@
 | 1 | [具体错误诊断](../../crates/axiom-ir/README.md#ax-b01-本机逐行诊断)（本机限定已验） | 三候选已核对契约、表达式路径、订单键与原观察摘要。能区分净额不符与整行缺失 |
 | 2 | [反例缩减](../../crates/axiom-ir/README.md#ax-b01-反例缩减)（本机限定已验） | 两个错误候选均从三行缩到订单 `a`。保留原输入、来源与观察，删行后仅按直接输入重放，不声称最小性 |
 | 3 | [本地验证预览](../../crates/axiom-ir/README.md#ax-b01-本地验证预览)（本机限定已验） | 三候选各按 P2 顺序列出 13 项义务。已核对四项结构材料、九项具体观察及可选计划绑定，九项实际结果仍缺 |
-| 4 | **验证结果解释**（下一步） | 分清本次输入上的发现、待求解项、剩余信任和独立复核覆盖范围 |
+| 4 | **验证结果解释**（下一步） | 读懂实际检查的命题，分清本次输入上的发现、待求解项、剩余信任和独立复核覆盖范围 |
 
 2026-11-10 确定的[两级验收目标](../axiom-pipeline-first-slice-dependency-review.md#收口顺序与两级出口2026-11-10)保持不变。AX-B01 仍须取得实际验证结果、装配完整 Evidence 并由独立 Checker 复核同一摘要，随后接通完整 P0–P9。本地诊断不产生实际求解记录，不改变 Evidence 五态或 P6 门控。
 
@@ -61,7 +61,7 @@ Evidence v0.2 的结构材料与合成回执已分批核对，不能替代真实
 
 #### 下次开发顺位
 
-**下一步做 AX-B01 验证结果解释。** 复用 [`verification::preview_verification`](../../crates/axiom-ir/src/verification/preview.rs) 和[预览测试](../../crates/axiom-ir/src/verification/tests.rs)。即使没有验证计划或后端结果，也要能逐项解释给定输入上的发现与缺口。
+**下一步做 AX-B01 验证结果解释。** 复用 [`verification::preview_verification`](../../crates/axiom-ir/src/verification/preview.rs) 和[预览测试](../../crates/axiom-ir/src/verification/tests.rs)。按[命题与观察的验收用例](../development-plan.md#claim-review)，从规范 IR 说明前提、已结算订单的保留要求及候选的实际筛选条件，标出契约、节点和表达式依据。即使没有验证计划或后端结果，也要能逐项解释给定输入上的发现与缺口。
 
 1. 按候选的 IR、P2、义务 ID 和输入摘要关联观察。对照三个候选的[手算输入](../../scripts/generate-p4b-hand-vectors.py)与两份缩减见证，区分业务保证和 `row-coverage`。同一目标的不同输入保留各自观察。每个候选分别列出 4 项结构材料、9 项具体观察和仍缺的 9 项实际后端结果。
 2. 对照[本仓 Evidence 读回](../../crates/axiom-ir/README.md#evidence-v02-候选读回)与[回执绑定](#ax-b01-evidence-v02)，逐项说明材料来源、工具和剩余信任。区分程序结论、消费策略与独立 Checker 判定。缺件要指出所缺材料，错绑要明确拒绝。合成包和历史回执不能替本次输入或另一份 Evidence 作证。

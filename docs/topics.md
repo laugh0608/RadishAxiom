@@ -1,6 +1,6 @@
 # 能力专题地图
 
-日期：2026-11-01。用途：将整体目标、长期能力、现有子专题与实施 / 验收来源连接起来。读者为项目所有者、实现者与复核者；本文不定义语义、信任、公共格式、运行资格或新的执行授权，也不复制任务结果。
+更新日期：2026-12-19。用途：将整体目标、长期能力、现有子专题与实施 / 验收来源连接起来。读者为项目所有者、实现者与复核者；本文不定义语义、信任、公共格式、运行资格或新的执行授权，也不复制任务结果。
 
 [产品定义](product-definition.md)与[开发目标与验收计划](development-plan.md)承载整体规划；本页是五条能力主线的归属地图；[当前状态](status/current.md)只维护当前顺位、阻塞和停止线。逻辑层级不要求目录搬迁：规范、ADR、实施方案和独立材料继续保留原路径。P、E、F、C、G、L 与 A1–A10 均保留原义；阶段、切片与验收矩阵不是平行产品主线。
 
@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | [首域语义 v0.2](semantics/keyed-finite-table-semantics-v0.2.md)、[IR v0.2](ir/axiom-ir-v0.2.md) | P1；[支持边界与矩阵](ir/p1-support-boundary-review.md)、[显式迁移](ir/ir-v0.1-to-v0.2-migration.md) | 管线输入、独立复核 |
 | [IR 派生义务 v0.2](evidence/ir-derived-obligations-v0.2.md) | P2；[义务审阅](evidence/p2-obligation-profile-review.md)、[独立材料](../contracts/ir-derived-obligations-v0.2/README.md) | 查询编码、Evidence |
-| [规范质量与资源可行性](development-plan.md#规范质量与资源可行性) | 原计划中的后续诊断与规范审查，正式变化须另行版本化决定 | 实验评估、管线 |
+| [规范质量与资源可行性](development-plan.md#规范质量与资源可行性) | 用独立合成案例审阅契约差异、过弱保证和非空性，正式变化须另行版本化决定 | 实验评估、管线 |
 
 完成条件沿原版本 / 矩阵，覆盖正常、拒绝、迁移及独立期望；已绑定原文字节保持。P1 / P2 内部组件完成不等于完整生产阶段或 Evidence v0.2 已交付。
 
@@ -33,8 +33,8 @@
 | [空效果结构推导](query/core-empty-effects-v0.1.md)、[字段来源](query/core-field-origin-v0.1.md) | P3-E / F；原规则、独立材料及有限观察范围 | 语义与标签 |
 | [P4-A v0.2](query/p4-request-response-model-v0.2.md)、[P4-B 重放](query/p4-concrete-target-replay-v0.1.md) | 原模型解析 / 具体重放矩阵；[P4-B 本机证据](records/2026-10-13-p4b-validation.md) | solver 执行、独立 Checker |
 | [验证计划](../crates/axiom-ir/README.md#本地验证计划)与[诊断宿主](query/solver-execution-implementation-plan.md#验证计划与单目标启动声明) | 按 P2 顺序准备结构材料和请求，整批核对义务、正文与查询原字节。宿主独立指定身份和预算，离线重建单目标声明 | P1–P4-A、工具与运行资格 |
-| [具体输入的反例分析](semantics/keyed-finite-table-semantics-v0.2.md#反例要求) | [逐行诊断](../crates/axiom-ir/README.md#ax-b01-本机逐行诊断) · [反例缩减](../crates/axiom-ir/README.md#ax-b01-反例缩减) · [本地验证预览](../crates/axiom-ir/README.md#ax-b01-本地验证预览) · [结果解释与验收标准](development-plan.md#ax-b01-本地诊断与验证预览) | P2、P4-B、Evidence 与证明覆盖 |
-| [P5 夹具与宿主封套](adr/0033-p5-host-data-ir-v02-pairing.md)、[同案回执 v0.2](../contracts/pipeline-artifacts-v0.2/README.md) | [受保护的 Darwin 本机接受](records/2026-11-07-ax-b01-p5-darwin-release-review.md#本机生产接受)；P6 按完整管线门控 | 输入、后续宿主执行 |
+| [具体输入的反例分析](semantics/keyed-finite-table-semantics-v0.2.md#反例要求) | [逐行诊断](../crates/axiom-ir/README.md#ax-b01-本机逐行诊断) · [反例缩减](../crates/axiom-ir/README.md#ax-b01-反例缩减) · [本地验证预览](../crates/axiom-ir/README.md#ax-b01-本地验证预览) · [契约与结果解释验收](development-plan.md#claim-review) | P2、P4-B、Evidence 与证明覆盖 |
+| [P5 夹具与宿主封套](adr/0033-p5-host-data-ir-v02-pairing.md)、[同案回执 v0.2](../contracts/pipeline-artifacts-v0.2/README.md) | [受保护的 Darwin 本机接受](records/2026-11-07-ax-b01-p5-darwin-release-review.md#本机生产接受)。[目标执行一致性](development-plan.md#target-comparison)仍须满足 P6 门控 | 输入、后续宿主执行 |
 | [窄入口执行清单](query/solver-execution-implementation-plan.md) | E0–E6 的逻辑入口与退出；E3 所需宿主 / 原生实现由运行交付提供，E5 的原容量校准保持原范围 | 运行交付 |
 
 完成需逐层区分真实工具、有限重放、完整制品与独立证明；旧尺寸拒绝、资源限制、错误 / timeout / 篡改路径仍按原合同。一次校准不能代签完整四题或 P0–P9。
@@ -49,7 +49,7 @@
 | --- | --- | --- |
 | [Evidence v0.1](evidence/axiom-evidence-v0.md)、[验证说明](evidence/axiom-evidence-v0-validation.md) | [ADR 0009 迁移边界](adr/0009-axiom-evidence-v0-drift-and-migration.md)；新旧义务、格式与旧结果不得混配 | 语义、管线 |
 | [AX-B01 Evidence v0.2 候选](evidence/evidence-v0.2-machine-contract/README.md) | [结构与合成后端读回](../crates/axiom-ir/README.md#evidence-v02-候选读回) · [回执逐义务核对](records/2026-11-07-ax-b01-evidence-m1-preflight.md#后端回执逐义务覆盖复核) · [原件与程序结论](records/2026-11-07-ax-b01-evidence-m1-preflight.md#后端回执的原件与结论绑定) · [M1 恢复条件](records/2026-11-07-ax-b01-evidence-m1-preflight.md#阻断与恢复顺序) | P2、P4、运行资格 |
-| [独立 Checker 交接](development-plan.md#独立-checker-语义验收与跨仓交接) | 原计划中的目标归因、同域新题、正向证明与结果解释；实现状态沿其指向的独立仓库维护 | 运行交付、实验评估 |
+| [独立 Checker 交接](development-plan.md#独立-checker-语义验收与跨仓交接) | 目标归因、同域新题、正向证明、旧材料复用边界与结果解释。实现状态沿其指向的独立仓库维护 | 运行交付、实验评估 |
 | [结果消费切片](checker-runtime-result-consumer-slice-review.md) | 原消费范围及程序结论 / 接受状态 / 覆盖 / 外层运行保证的分开验收 | 产品 runtime |
 
 生产 `proved`、Evidence 接受、结构一致、后端声明与独立证明不可合并。源码或文档改变不自动重绑既有 payload / Release / acceptance；新制品另行验收。
@@ -80,7 +80,8 @@
 | 子专题 / 设计来源 | 实施与验收来源 | 协同 |
 | --- | --- | --- |
 | [首域四题语料](benchmarks/keyed-finite-table-corpus-v0.md)、[Agent 预注册](experiments/agent-representation-preregistration-v0.md) | 原 execution lock、H1 / H4、模型 / 任务分层与失败保留；正式任务与后续泛化材料分别管理 | 管线、Checker |
-| [装置与人类反馈](development-plan.md#agent-装置与人类反馈) | 原装置审计、合成失败场景与结果定位依据，不改 `strict_success` | 产品结果消费 |
+| [装置与人类反馈](development-plan.md#agent-装置与人类反馈) | 装置审计、[维护者审阅](product-definition.md#维护者如何审阅一次修正)与逐目标修复反馈，不改 `strict_success` | 产品结果消费 |
+| [Rattle 与 AnTT 长期技术对标](research/agent-oriented-language-design-evidence.md#rattle) | [开发计划](development-plan.md#rattle-plan)将研究问题分配到现有专题，上游案例不计入本项目验收 | 语义、管线、独立复核 |
 
 只有对应注册 / 样本 / 版本范围内的实际证据能支撑结论；正式模型调用、跨模型或跨领域验证另行确认。历史注册与绑定字节不因导航改动而更新。
 
