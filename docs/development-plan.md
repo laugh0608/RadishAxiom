@@ -38,7 +38,7 @@ ADR 0007 的完整管线入口与 ADR 0011–0014 的 launcher / isolation 边�
 
 | 工作 | 交付与判断依据 | 暂停或退回条件 |
 | --- | --- | --- |
-| 比较写法 | 用[四题对照稿](research/surface-syntax-examples.md)固定类型、标签、键、容量、效果和契约。按[订单绑定与筛选变体](research/surface-syntax-examples.md#order-bindings)核对原文、局部名字、表达式路径及受影响目标，再审连接、分组、非干扰 | 一段写法存在多种绑定或暗含额外假设时，保留能区分读法的反例并修改草案 |
+| 比较写法 | 用[四题对照稿](research/surface-syntax-examples.md)固定类型、标签、键、容量、效果和契约。按[订单绑定与筛选变体](research/surface-syntax-examples.md#order-bindings)、[嵌套查找与连接投影](research/surface-syntax-examples.md#customer-bindings)核对原文、局部名字、表达式路径及受影响目标，再审分组与非干扰 | 一段写法存在多种绑定或暗含额外假设时，保留能区分读法的反例并修改草案 |
 | 核对翻译 | 按[源码与 IR 对照要求](research/surface-syntax.md#mapping)列出正例、错误实现与拒绝用例。后续若批准原型，核对相同程序的规范字节、完整义务、反向定位和错绑拒绝 | 误译、静默补值或丢失契约时停止该方案的收益评估，不能用样例输出相同抵消差异 |
 | 比较使用成本 | 另行登记[生成、修复和人工审阅对照](research/surface-syntax.md#evaluation)。分别报告首答、修复轮数、token、时间、误读与提示 | 样本污染、证据不完整或未达预先登记的判据时，保留未决或淘汰方案。不改原 H1 / H4 注册 |
 | 评审是否定稿 | 汇总映射一致性、失败样本、使用成本、剩余信任与版本迁移方案。若考虑 A 与 B 组合或 C 单独供 Agent 使用，须有对应对照 | 根据信息不足之处继续研究或放弃候选。正式语法、前端接入与公共兼容承诺另行决策 |

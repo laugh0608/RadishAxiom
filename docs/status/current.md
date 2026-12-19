@@ -41,7 +41,7 @@
 
 宿主可用性在验证前实查。需要容器或模拟器时先核对授权、隔离范围和空间，结束或中止只清理本批资源，保留共享卷、原文件和已有模拟器。
 
-[`.rax` 表面语法研究](../development-plan.md#surface-syntax)可并行做纸面设计。`543eeb0` 已提交四题三种写法的草案。[AX-B01 查键与筛选变体](../research/surface-syntax-examples.md#order-bindings)已对照现有 IR、绑定与义务位置，下一步核对 AX-B02 的嵌套查找与连接。尚未实现源码翻译或验证写法之间的等价性，不改变 AX-B01 开发顺位和现有实验注册。
+[`.rax` 表面语法研究](../development-plan.md#surface-syntax)可并行做纸面设计。`543eeb0` 已提交四题三种写法的草案，`863ee1f` 已提交 [AX-B01 查键与筛选变体](../research/surface-syntax-examples.md#order-bindings)。[AX-B02 嵌套查找与连接投影](../research/surface-syntax-examples.md#customer-bindings)已对照三份 IR 与各 8 项义务，区分错误连接和固定等级。下一步核对 AX-B03 的分组、计数和求和绑定。尚未实现源码翻译或验证写法之间的等价性，不改变 AX-B01 开发顺位和现有实验注册。
 
 后置：通用 guest/runner 产品化、安装/更新与额外平台，非当前实际构建所需的来源链，新领域/IR 扩展，表面语法定稿与前端实现、SDK/IDE 与正式 Agent 实验。首条独立正向证明单列研究成果，不额外阻塞允许 attestation 的首个流程；独立复核仍必需，accepted-with-trust 不等于独立 proof，certificate-required 对缺支持材料仍拒绝。
 

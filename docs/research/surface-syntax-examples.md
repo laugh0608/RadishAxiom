@@ -286,6 +286,60 @@ order_tiers = lookup_join orders as o with customers as c
 
 **回读重点。** [目标 IR](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b02-correct.jcs) 中，前提和保证分别查客户。保证再按订单号查输出。实现的连接字段对与输出映射是两个检查点。改按 `region` 连接可能出现多匹配，不能静默挑第一行。
 
+<a id="customer-bindings"></a>
+
+### 嵌套查找与连接投影
+
+**先确定每次查找绑定了哪一行。** 契约内每进入一个 `some`，新行插到[绑定环境](../ir/axiom-ir-v0.2.md#绑定环境)最前面。实现的 `lookup_join` 单独从左右行起算。下表从各自的 `definition` 读回，C 的下标从 0 开始。
+
+| A 的位置 | B 的位置 | C 的位置 | 预期绑定和 IR 位置 |
+| --- | --- | --- | --- |
+| `requires` 中的 `match` | `require each` 下的 `must find` | `requires/0/3` | `assume` 从 `orders` 绑定 `[o]`。`expression/body/subject` 查 `customers`，`keys/0` 取 0 的 `customer_id`。缺失为假，命中为真 |
+| `ensures` 的外层 `match` | `ensure each` 下第一次 `must find` | `ensures/0/3` | `guarantee` 重新遍历 `orders`，独立按 0 的 `customer_id` 查输入客户。`body/none` 为假，`body/some` 得到 `[c, o]` |
+| `some(c)` 中的 `match` | 缩进一级的 `must find order_tiers` | `ensures/0/3/3/2` | `expression/body/some/subject` 查输出 `order_tiers`，`keys/0` 取 **1** 的 `order_id`。缺失为假，命中才绑定 `r` |
+| `some(r)` 的等式 | 两次查找之下的等式 | `ensures/0/3/3/2/3/2` | `expression/body/some/some` 中为 `[r, c, o]`，`left` 读 0 的输出等级，`right` 读 1 的客户等级 |
+| 第一个 `(o, c)` | `on` | `steps/0/1/5/0` | `left` 指向 `orders`，`right` 指向 `customers`。`pairs/0` 记录左右字段名 `customer_id`，不引入契约中的查找绑定 |
+| 第二个 `(o, c)` | `order_id = …`、`tier = …` | `steps/0/1/6` | 投影环境是 `[o, c]`。`fields/0/expression` 从 0 直接取订单主键，`fields/1/expression` 从 1 读客户等级 |
+
+#### 两处只改一项的错误实现
+
+| 变体 | A、B 替换处 | C 替换处 | 规范 IR 的差异 |
+| --- | --- | --- | --- |
+| [同地区连接](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b02-wrong-region-join.jcs) | 只将连接条件改成 `o.region == c.region` | `steps/0/1/5/0` 改为 `["o.region", "c.region"]` | `pairs/0` 两端都变成 `region`。字段同为文本，可以表达，仍须对每笔订单[恰好匹配一次](../semantics/keyed-finite-table-semantics-v0.2.md#恰好一次等值连接) |
+| [固定等级](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b02-wrong-constant-tier.jcs) | 只将输出投影的 `c.tier` 改成 `CustomerTier.silver` | `steps/0/1/6/tier` 改为 `["enum", "CustomerTier", "silver"]` | `fields/1/expression` 改为 `literal_enum`。保证中的 `c.tier` 不变，仍须与按编号找到的客户比较 |
+
+两个变体都保持原输入、输出类型与接口、前提、保证和空效果。连接节点和输出引用改变。三份原件的前提 ID 前缀均为 `79085e46`，保证均为 `9e901693`。下表列出每份 8 项义务中的 4 项，按本侧的节点与契约定位，完整身份见[清单](../../contracts/ir-derived-obligations-v0.2/cases.tsv)。
+
+| P2 集合 | 连接总性 | 键与容量 | 行覆盖 | 业务保证 |
+| --- | --- | --- | --- | --- |
+| [`correct`](../../contracts/ir-derived-obligations-v0.2/sets/ax-b02-correct.jcs) | `5970af13` | `b0820761` | `a26aa9f0` | `ad668830` |
+| [`wrong-region-join`](../../contracts/ir-derived-obligations-v0.2/sets/ax-b02-wrong-region-join.jcs) | `c8d2f8f5` | `cbc60732` | `80e6e33e` | `6f8efbda` |
+| [`wrong-constant-tier`](../../contracts/ir-derived-obligations-v0.2/sets/ax-b02-wrong-constant-tier.jcs) | `fa856a22` | `adf93a95` | `30c01775` | `3387a67c` |
+
+其余四项为结构、空效果和两个输出字段的来源。[P2 v0.2](../evidence/ir-derived-obligations-v0.2.md#精确生成位置与目标)按左键检查连接覆盖，按 `contract-guarantee` 检查等级等式。旧基准对[错误连接](../../benchmarks/keyed-finite-table-v0.1/ax-b02/expected/wrong-region-join.json)和[固定等级](../../benchmarks/keyed-finite-table-v0.1/ax-b02/expected/wrong-constant-tier.json)分别有 `key-cardinality` 和 `field-origin` 的预期失败。它们只描述旧验收场景，不给上表任何目标填结果。
+
+#### 哪些输入能区分这些读法？
+
+[基础输入](../../benchmarks/keyed-finite-table-v0.1/ax-b02/fixtures/base.input.json)中，`O1` 引用 `C1`，`O2` 引用 `C2`。两位客户都在 `north`，等级分别为 `gold`、`silver`。[参考输出](../../benchmarks/keyed-finite-table-v0.1/ax-b02/fixtures/base.golden.json)按订单号保留两行。下表前两行只取基础输入的一笔订单，保留两个客户。第三、四行是纸面变体，均不修改基准。
+
+| 输入 | 按编号连接 | 按地区连接 | 按编号连接但固定 `silver` |
+| --- | --- | --- | --- |
+| 只取 `O1` | `C1`，应得 `gold` | 匹配 `C1`、`C2`，不能取第一行 | 给出 `silver`，等级不符 |
+| 只取 `O2` | `C2`，应得 `silver` | 仍有两个匹配 | 恰好相符，这笔订单没有触发等级错误 |
+| 只取 `O1`，将订单地区改为 `south` | 仍为 `C1`，应得 `gold` | 零匹配，不能补一条默认等级 | 等级不符 |
+| 只取 `O1`，仅将 `C1` 地区改为 `south` | 仍为 `C1`，应得 `gold` | 唯一匹配 `C2`，得到 `silver`，等级不符 | 等级不符 |
+
+最后一行说明即使每个左键都恰好出现一次，也可能关联了错误的客户。反过来，[边界输入](../../benchmarks/keyed-finite-table-v0.1/ax-b02/fixtures/boundary.input.json)只有同地区的 `O3`、`C3`，两种连接都会给出 [`gold`](../../benchmarks/keyed-finite-table-v0.1/ax-b02/fixtures/boundary.golden.json)，无法区分连接字段。
+
+| 原文或改动 | 另一种读法 | 区分依据与预期处理 |
+| --- | --- | --- |
+| `must find customers[o.customer_id]` | 按地区挑一位客户，或把找不到的订单滤掉 | [无效输入](../../benchmarks/keyed-finite-table-v0.1/ax-b02/fixtures/invalid.input.json)中 `OX` 引用不存在的 `C404`。即使有同区客户，前提仍拒绝整份输入，不检查转换结果 |
+| `order_tiers[o.order_id]` | 在 `some(c)` 中用绑定 0 取订单号，或用同为文本的 `c.customer_id` 查输出 | 客户行没有 `order_id`，前一种应拒绝。后一种可表达，但改变保证。在基础输入与参考输出中，查 `O1` 命中，查 `C1` 缺失 |
+| `r.tier == c.tier` | 输出与自身比较，或把等式移到第二次查找之外 | 固定等级时 `O1` 的 `silver` 与自身相等，与 `C1` 的 `gold` 不等。离开内层 `some` 后 `r` 无绑定，应拒绝 |
+| `on o.customer_id == c.customer_id` | 省略两端限定名，写成 `customer_id == customer_id` | 两表都有该字段。不得默认为左右各取一列或两次读同一行，应要求显式限定。投影主键改用 `c.customer_id` 也违反左键直接投影要求 |
+
+以上只核对草案、IR 原件、义务身份和合成输入下的预期读法。[P4-B 当前范围](../query/p4-concrete-target-replay-v0.1.md)不支持 `lookup_join`，这里没有连接重放结果或源码翻译结论。
+
 <a id="ax-b03"></a>
 
 ## AX-B03 · 账户用量汇总

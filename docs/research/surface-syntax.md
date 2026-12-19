@@ -66,7 +66,9 @@
 
 ## 怎样选择，何时停止
 
-**第一步只做离线审阅。** [订单查键的四种结果](surface-syntax-examples.md#order-lookup)和[仅改筛选的变体](surface-syntax-examples.md#order-bindings)列出三份写法的绑定、IR 路径、预期差异和目标定位。下一题按同一方法审查[客户等级连接](surface-syntax-examples.md#ax-b02)，区分契约中嵌套查找的绑定与实现中左右表的绑定，用同地区的两个客户检查错误连接。随后处理聚合与非干扰。每个歧义保留原文、两种读法、能区分它们的输入、预期拒绝或唯一解释。不能唯一还原的写法退回修改。
+**第一步只做离线审阅。** [订单查键的四种结果](surface-syntax-examples.md#order-lookup)和[仅改筛选的变体](surface-syntax-examples.md#order-bindings)列出三份写法的绑定、IR 路径、预期差异和目标定位。[客户等级连接](surface-syntax-examples.md#customer-bindings)对照了嵌套查找与左右行投影，用同地区的两个客户和修改地区的输入区分多匹配、零匹配、唯一但关联错误，以及等级恰好相符。
+
+下一题审查[账户汇总](surface-syntax-examples.md#ax-b03)。按输入事件查分组，在 `count_where`、`sum_where` 中分别定位当前事件、汇总行、外层事件。用同一账户多条记录和另一账户的记录，区分分组键、计数与求和错误。随后处理非干扰。每个歧义保留原文、两种读法、能区分它们的输入、预期拒绝或唯一解释。不能唯一还原的写法退回修改。
 
 **第二步另行设计对照实验。** 既有 [H1 / H4 预注册](../experiments/agent-representation-preregistration-v0.md)比较 SQL、JSON 计划和 `axiom-projection-v0.1`，其 72 组试验、阈值和评分不变。C 与该历史投影分别管理。若要运行新比较，须先登记独立版本，固定模型修订、任务卡、示例量、预算、顺序、反馈、评分、失败处理、最低可接受差异与停止条件。控制提示信息量，分别比较书写方式和反馈，避免把额外提示当作语法收益。
 
