@@ -1,7 +1,15 @@
-//! 只关联一份直接输入的原观察。不同目标可能各自保留不同的首个故障。
+//! 每次只关联一份预览的原观察。不同目标可能各自保留不同的首个故障。
 use super::*;
 use ObligationKind::{ContractGuarantee, KeyCardinality, NumericRange, RowCoverage, Totality};
 use ReplayOutcome::{TargetNotViolated, TargetViolated};
+
+pub(super) struct RangeFault<'a> {
+    pub(super) target: &'a str,
+    digest: &'a str,
+    pub(super) key: String,
+    // 仅包含本侧原观察明确指向这一完整位置的目标。
+    pub(super) linked: Vec<&'a str>,
+}
 
 fn location_key(location: &Value) -> Vec<u8> {
     // 完整位置包含锚点、路径及上下文中每个节点和有类型的键，不能只按字段或行号合并。
@@ -11,7 +19,7 @@ fn location_key(location: &Value) -> Vec<u8> {
 }
 
 impl VerificationPreview<'_> {
-    fn read_fault_result(
+    pub(super) fn read_result(
         &self,
         o: &Obligation,
         replay: &DiagnosedReplay,
@@ -26,13 +34,16 @@ impl VerificationPreview<'_> {
         })
     }
 
-    pub(super) fn write_range_faults(&self, out: &mut Report) -> Result<(), ExplanationError> {
+    pub(super) fn write_range_faults(
+        &self,
+        out: &mut Report,
+    ) -> Result<Vec<RangeFault<'_>>, ExplanationError> {
         let mut witnesses = BTreeMap::new();
         for (o, t) in self.pending_targets() {
             if o.kind() != NumericRange || t.replay.observation.outcome() != TargetViolated {
                 continue;
             }
-            let result = self.read_fault_result(o, &t.replay)?;
+            let result = self.read_result(o, &t.replay)?;
             let witness = get(&result, "witness");
             let ty = get(witness, "result_type");
             let loc = get(witness, "location");
@@ -50,7 +61,13 @@ impl VerificationPreview<'_> {
                 return Err(ExplanationError::Binding("range operands"));
             };
             let digest = t.replay.observation.artifact_digest();
-            if witnesses.insert(location_key(loc), digest).is_some() {
+            let fault = RangeFault {
+                target: o.id(),
+                digest,
+                key: text(key, "value").to_owned(),
+                linked: Vec::new(),
+            };
+            if witnesses.insert(location_key(loc), fault).is_some() {
                 return Err(ExplanationError::Binding("duplicate range location"));
             }
             write!(
@@ -75,7 +92,7 @@ impl VerificationPreview<'_> {
             )?;
         }
         if witnesses.is_empty() {
-            return Ok(());
+            return Ok(Vec::new());
         }
 
         for (o, t) in self.pending_targets() {
@@ -91,7 +108,7 @@ impl VerificationPreview<'_> {
                 (KeyCardinality | RowCoverage, TargetNotViolated, _) => "不适用",
                 _ => continue,
             };
-            let result = self.read_fault_result(o, r)?;
+            let result = self.read_result(o, r)?;
             let detail = if outcome == TargetViolated {
                 get(&result, "witness")
             } else {
@@ -113,7 +130,9 @@ impl VerificationPreview<'_> {
                 }
                 get(cause, "location")
             };
-            if let Some(digest) = witnesses.get(&location_key(loc)) {
+            if let Some(fault) = witnesses.get_mut(&location_key(loc)) {
+                fault.linked.push(o.id());
+                let digest = fault.digest;
                 writeln!(
                     out,
                     "      {} {} · {status}，指向范围见证所在的观察 {digest}。",
@@ -122,6 +141,6 @@ impl VerificationPreview<'_> {
                 )?;
             }
         }
-        Ok(())
+        Ok(witnesses.into_values().collect())
     }
 }

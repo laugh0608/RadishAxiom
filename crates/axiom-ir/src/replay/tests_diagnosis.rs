@@ -609,6 +609,21 @@ fn faults_take_precedence_even_after_a_false_row() {
     assert!(fault.contains("formula-fault") && !fault.contains("差值不符"));
     assert_eq!(guarantee.matches("违反原因与上次不同").count(), 2);
     assert!(again.contains("差值不符") && !again.contains("首处诊断与上次相同"));
+
+    // 改回正确等式和实现，不能据此把前一侧的公式故障归给映射加法。
+    let (correct, _, _) = hand("ax-b01-correct");
+    let fixed = preview_verification(
+        correct.canonical_bytes(),
+        &w,
+        &generator(),
+        None,
+        preview_limits(),
+    )
+    .unwrap();
+    let comparison = all.explain_change(&fixed, 64_000).unwrap();
+    assert!(comparison.contains("保证有变化") && comparison.contains("归因未确定"));
+    assert!(comparison.contains("formula-fault，指向范围见证"));
+    assert!(!comparison.contains("实现修正") && !comparison.contains("加法越界"));
 }
 
 #[test]

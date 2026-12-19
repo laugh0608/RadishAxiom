@@ -403,13 +403,17 @@ pub(super) fn check_range_instances(
     assert_eq!(kinds, ["contract-path", "node-path"]);
 }
 
+pub(super) fn boundary_orders() -> [String; 2] {
+    let (_, _, w) = hand(AX_B01[1]);
+    let b = String::from_utf8(selected(&w, &[1])).unwrap();
+    ["99995", "99996"]
+        .map(|subtotal| b.replace(r#""value":"20""#, &format!(r#""value":"{subtotal}""#)))
+}
+
 #[test]
 fn one_cent_changes_the_failure_from_a_false_equality_to_a_map_fault() {
     use crate::replay::array;
-    let (_, _, w) = hand(AX_B01[1]);
-    let b = String::from_utf8(selected(&w, &[1])).unwrap();
-    let [limit, over] = ["99995", "99996"]
-        .map(|subtotal| b.replace(r#""value":"20""#, &format!(r#""value":"{subtotal}""#)));
+    let [limit, over] = boundary_orders();
     let [before, after] = [&limit, &over].map(|s| orders::preview(AX_B01[1], s.as_bytes()));
     let report = before.explain_input_changes(&[&after], 64_000).unwrap();
     check_series(&report, &[&before, &after]);

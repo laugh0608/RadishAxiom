@@ -193,7 +193,7 @@ pub(super) struct Difference<'a> {
     pub(super) key: &'a str,
     test: (&'a str, &'a str),
     pub(super) result: &'a str,
-    operands: (&'a str, &'a str),
+    pub(super) operands: (&'a str, &'a str),
 }
 
 impl<'a> Difference<'a> {
@@ -313,7 +313,7 @@ fn predicate(v: &Value, out: &mut Report) -> Option<fmt::Result> {
     ))
 }
 
-fn arithmetic(v: &Value) -> Option<(&str, &'static str, &str)> {
+pub(super) fn arithmetic(v: &Value) -> Option<(&str, &'static str, &str)> {
     match text(v, "op") {
         "int_add" => {
             let [a, b] = array(get(v, "values")) else {

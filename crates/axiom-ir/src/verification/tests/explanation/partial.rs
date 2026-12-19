@@ -263,6 +263,9 @@ fn row_comparison_keeps_the_preview_budget_and_target() {
     let both = mixed(&w);
     let extra = unexpected::include_all(AX_B01[0], &w);
     let fixed = orders::preview(AX_B01[0], &w);
+    let [_, over] = inputs::boundary_orders();
+    let fault = orders::preview(AX_B01[1], over.as_bytes());
+    let recovered = orders::preview(AX_B01[0], over.as_bytes());
     for (p, other, is_before) in [
         (&before, &after, true),
         (&after, &before, false),
@@ -270,6 +273,8 @@ fn row_comparison_keeps_the_preview_budget_and_target() {
         (&both, &before, false),
         (&extra, &fixed, true),
         (&extra, &fixed, false),
+        (&recovered, &fault, true),
+        (&recovered, &fault, false),
     ] {
         let mut budget = limits();
         budget.replay.evaluation_steps = p
@@ -279,7 +284,7 @@ fn row_comparison_keeps_the_preview_budget_and_target() {
             .unwrap();
         let limited = preview_verification(
             p.document().canonical_bytes(),
-            &w,
+            p.world_bytes(),
             &generator(),
             None,
             budget,

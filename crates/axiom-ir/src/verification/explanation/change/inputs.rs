@@ -1,6 +1,4 @@
 //! 同一程序的直接输入按提供顺序排列。不同输入之间只比较观察，不推断实现变化。
-mod range;
-
 use super::*;
 
 impl VerificationPreview<'_> {
@@ -285,7 +283,7 @@ fn row_at<'a>(rows: &'a [ComparedRow], key: &str) -> Option<&'a RowCheck> {
     Some(&rows[i].check)
 }
 
-fn write_rows(
+pub(super) fn write_rows(
     before: Option<&[ComparedRow]>,
     now: &[ComparedRow],
     rule: &claims::Difference<'_>,

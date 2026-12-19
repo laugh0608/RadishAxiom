@@ -18,6 +18,7 @@ mod mixed;
 mod orders;
 mod output_keys;
 mod partial;
+mod range;
 mod unexpected;
 
 #[test]
