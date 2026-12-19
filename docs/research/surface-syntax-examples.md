@@ -425,6 +425,64 @@ account_usage = group usage_events by account_id
 
 **回读重点。** [目标 IR](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b03-correct.jcs) 的一条保证从每个输入事件 `e` 查汇总行 `g`。进入计数和求和的谓词时，当前事件 `u`、汇总行 `g`、外层事件 `e` 分别在绑定 0、1、2。把量词改成只遍历输出，就无法单靠这条保证发现某个账户整组消失。分组覆盖与守恒仍有各自的内建义务。
 
+<a id="usage-bindings"></a>
+
+### 分组、计数与求和的绑定
+
+**从输入事件出发。** [四题映射概述](../ir/axiom-ir-v0.2.md#四个基准的-ir-映射)要求各组的计数与总量正确，每笔事件都能找到所属组。核对[迁移清单](../../crates/axiom-ir/tests/fixtures/v0.2/migrations.tsv)中的三份 AX-B03 原件，迁移前后各只有一条保证。它量化输入 `usage_events`，查到输出组才比较两个值。没有第二条遍历输出的公式，不能给草案补上一条，也不能仅凭这条保证排除未被输入查到的额外组。另查[分组覆盖和守恒](../evidence/ir-derived-obligations-v0.2.md#group-覆盖守恒与归因区分)。
+
+下表从 `definition` 起算。C 的 `ensures/0/3/3/2` 是查找成功后的 `and`，第 1、2 个参数依次为两个等式。规范 IR 按表达式字节排序，表中 `values` 的下标以原件为准。
+
+| A 的位置 | B 的位置 | C 的位置 | 预期绑定和 IR 位置 |
+| --- | --- | --- | --- |
+| `forall e` 与 `match` | `ensure each e` 与 `must find` | `ensures/0/3` | `expression/body/subject` 用 `[e]` 中 0 的 `account_id` 查 `account_usage`。`none` 为假，`some` 进入 `[g, e]` |
+| `g.event_count`、`g.total_units` | 两个等式左侧 | `ensures/0/3/3/2/1/1`、`ensures/0/3/3/2/2/1` | `expression/body/some/values/0/left` 和 `…/1/left` 都读 0 的汇总行。此处没有绑定 `u` |
+| `count_where` | `count u in usage_events where …` | `ensures/0/3/3/2/1/2` | `…/values/0/right` 从原输入计数。`predicate` 中为 `[u, g, e]`，比较 0 与 2 的账户。`Count` 为 0 至 100 |
+| `sum_where` | `sum u.units for u in usage_events where …` | `ensures/0/3/3/2/2/2` | `…/values/1/right` 重新绑定当前事件。`predicate` 仍比较 0 与 2，`value` 读取 0 的 `units`。`Total` 为 0 至 100000 |
+| `group(by: account_id, …)` | `group usage_events by account_id` | `steps/0/1/2` | `keys/0/source_field` 为 `account_id`，输出主键为 `account_id`。输入事件主键是 `event_id`，允许同一账户有多笔事件 |
+| `count()` 与 `sum(units)` | 两个聚合赋值 | `steps/0/1/3` | `aggregates/0` 按组计行，`aggregates/1` 对直接来源的 `units` 求和。范围分别从输出的 `event_count`、`total_units` 取得 |
+
+A 的 `sum_where` 有两个局部参数，都代表同一轮遍历的当前事件。第二个参数即使改名，也须改掉相应的字段引用。B 先写 `u.units`，它由本句的 `for u` 绑定，不能从前一句 `count` 借用 `u`。C 只声明一次求和变量，作用域同时覆盖谓词和取值。参见[绑定环境](../ir/axiom-ir-v0.2.md#绑定环境)。
+
+#### 两种错误都发生在分组之前
+
+对照 [`correct`](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b03-correct.jcs) 时，A 在 `return` 前增加 `let prepared = usage_events.map(v => …)`，B 增加 `prepared = map usage_events as v`，C 在 `steps` 开头增加 `["prepared", ["map", "usage_events", "v", …]]`。这里指定 `prepared` 的行类型、键、容量和字段标签与 `Events` 相同。两种变体都保留 `event_id = v.event_id`，其余字段只替换一处，未改字段直接取自 `v`。将后续 `group` 的直接来源换成 `prepared`，其他声明、契约、分组键和两个聚合保持不变。
+
+| 变体 | A 的投影 | B 的赋值 | C 插入步骤的投影字段 | 规范 IR 的最早差异 |
+| --- | --- | --- | --- | --- |
+| [合并全部账户](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b03-wrong-single-group.jcs) | `account_id: "ALL"` | `account_id = "ALL"` | `steps/0/1/3/account_id` 取 `["text", "ALL"]` | `map.fields/0/expression` 变成 `literal_text`。分组收到的账户名全是 `ALL` |
+| [把用量改为 1](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b03-wrong-unit-sum.jcs) | `units: 1` | `units = 1` | `steps/0/1/3/units` 取 `["int", "Units", "1"]` | `map.fields/2/expression` 变成 `literal_int`，范围为 0 至 1000。`sum` 仍读取 `units` |
+
+表中 `text`、`int` 只在 C 的纸面变体中标明字面量。A、B 的 1 从 `Events.units` 取得范围，无法确定范围时不能自行挑选。C 的分组移至 `steps/1`。三份 IR 的保证 ID 前缀都是 `a32cb2ae`。两份错误实现在原来的 14 项义务之外，各增加上游 `map` 的总性、键与容量和行覆盖，合计 17 项。
+
+| P2 集合 | 业务保证 | 保证内计数 / 求和范围 | 分组计数 / 求和范围 | 分组覆盖 / 守恒 |
+| --- | --- | --- | --- | --- |
+| [`correct`](../../contracts/ir-derived-obligations-v0.2/sets/ax-b03-correct.jcs) | `ff7a2353` | `1843b340` / `f3fa67fc` | `5d3edd0e` / `3a5cf79d` | `6c331b23` / `42b663a0` |
+| [`wrong-single-group`](../../contracts/ir-derived-obligations-v0.2/sets/ax-b03-wrong-single-group.jcs) | `0def59e4` | `0bb841b7` / `5c816716` | `295c073e` / `ddce9c6a` | `eac61213` / `fddc387a` |
+| [`wrong-unit-sum`](../../contracts/ir-derived-obligations-v0.2/sets/ax-b03-wrong-unit-sum.jcs) | `68eaf44c` | `21b2384f` / `adc2c14c` | `33e2ff19` / `d7ed61b4` | `63817ef5` / `db6c286b` |
+
+定位时用本集合的完整 ID。四个 `numeric-range` 分别绑定保证的两个 `right` 和分组的两个 `aggregates` 位置。错误候选还有上游映射的 `row-coverage`，不能只按同名义务找分组覆盖。
+
+#### 用原输入区分分组与保证
+
+[基础输入](../../benchmarks/keyed-finite-table-v0.1/ax-b03/fixtures/base.input.json)有三笔事件。`A1` 的 `E1`、`E2` 分别用 4 和 6 单位，`A2` 的 `E3` 用 3 单位。以下用 `账户(事件数, 总用量)` 手算。
+
+| 实现 | 按分组直接来源推算的输出 | 按保证从原始事件查回 |
+| --- | --- | --- |
+| 原实现 | `A1(2,10)`、`A2(1,3)`，与[参考输出](../../benchmarks/keyed-finite-table-v0.1/ax-b03/fixtures/base.golden.json)相同 | `E1`、`E2` 查同一组，`E3` 查另一组。三次查找都须核对两个等式 |
+| 合并全部账户 | `ALL(3,13)` | 按 `A1` 或 `A2` 均查不到组，`none` 为假。各组事件数之和仍为 3，用量之和仍为 13，不能只核对全局总量 |
+| 用量改为 1 | `A1(2,2)`、`A2(1,1)` | 按账户都能命中，计数相符。两组用量分别应为 10、3，求和等式均不符 |
+
+按各自直接来源，两个错误变体的分组都可能覆盖全部键并正确守恒。[旧合并场景](../../benchmarks/keyed-finite-table-v0.1/ax-b03/expected/wrong-single-group.json)指定 `group-conservation` 失败，[旧求和场景](../../benchmarks/keyed-finite-table-v0.1/ax-b03/expected/wrong-unit-sum.json)指定 `contract-guarantee` 失败。这些旧预期不能移给 v0.2 的新目标。上表仅列手算差异，[P4-B](../query/p4-concrete-target-replay-v0.1.md)尚不支持 `group`、`count_where` 或 `sum_where`。
+
+| 原文或改动 | 另一种读法 | 区分用例与预期处理 |
+| --- | --- | --- |
+| `u.account_id == e.account_id` | 误写成 `u.account_id == u.account_id` | 对 `E1` 会计入全部 3 笔并求得 13。若写成 `u.account_id == g.account_id`，命中时两个账户值恰好相同，样例分不出，仍须从 IR 检查右端是 2 还是 1 |
+| `sum u.units` | 反复加外层的 `e.units` | `E1` 得 8，`E2` 得 12，原式都应得到 10。若写成 `g.units`，汇总表没有该字段，应在绑定与类型检查时拒绝 |
+| `must find account_usage[e.account_id]` | 只遍历输出，或者查不到就跳过 | 从参考输出中去掉 `A2`。仅检查现有输出会漏掉这一处，原保证在 `E3` 查找失败。此为区分公式的假设输出 |
+| `sum(units)` | 组内求和可用计数代替 | 同一账户的用量为 0、2 时，两项恰好都等于 2。改为 0、3 可分辨。单笔用量为 0 的事件也应产生一组，计数 1、总量 0 |
+| `group … by account_id` | 空表也生成一条零值汇总，或先按事件号去重 | [空输入](../../benchmarks/keyed-finite-table-v0.1/ax-b03/fixtures/boundary.input.json)应得到[空输出](../../benchmarks/keyed-finite-table-v0.1/ax-b03/fixtures/boundary.golden.json)。[重复事件号](../../benchmarks/keyed-finite-table-v0.1/ax-b03/fixtures/invalid.input.json)中两个账户都有 `EX`，输入主键冲突须在分组前拒绝 |
+
 <a id="ax-b04"></a>
 
 ## AX-B04 · 工单最小化导出
