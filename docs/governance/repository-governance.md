@@ -111,6 +111,8 @@
 
 两个 Rust job 独立执行。`Rust Quality` 运行格式检查和 Clippy，warnings 视为错误。`Rust Tests` 运行 Linux amd64 上的 workspace 全 target 测试，包括该平台启用的合成进程测试。聚合使用 `if: always()` 等待三个组件，只有三个结果全部为 `success` 才通过。失败、取消、跳过或缺失结果均阻塞门禁。
 
+为缩短 IR 和查询回归的执行时间，仅在 `Rust Tests` 的测试步骤设置 Cargo `test` 配置的 `opt-level=1`，显式保留 `debug-assertions=true` 和 `overflow-checks=true`。仓库检查器将这三项与完整测试命令一起核对。本机默认测试、Clippy 和交付构建沿用各自配置。比较耗时时需计入编译开销，并核对测试范围与跳过项。
+
 改动涉及 Darwin Store、Checker 的 Darwin 持久化或相关进程恢复路径时，在受支持的本机 macOS arm64 环境执行[原生回归](../status/current.md#验证入口与本次审阅)，在 PR 记录宿主版本、结果和未覆盖项。独占重命名、跨进程并发和崩溃恢复以这份本机结果为准。GitHub 上的 macOS runner 仅用于必须在其上执行的 macOS 安装包构建。
 
 平台与工具准备由仓库内的 [Rust setup composite action](../../.github/actions/setup-rust/action.yml) 复用：

@@ -164,8 +164,13 @@ Checker 语义线的目标归因、同域泛化与独立证明链仍待独立验
 ```bash
 cargo +1.97.1-x86_64-unknown-linux-gnu fmt --all --check
 cargo +1.97.1-x86_64-unknown-linux-gnu clippy --workspace --all-targets --all-features --locked --offline -- -D warnings
-cargo +1.97.1-x86_64-unknown-linux-gnu test --workspace --all-targets --locked --offline
+CARGO_PROFILE_TEST_OPT_LEVEL=1 CARGO_PROFILE_TEST_DEBUG_ASSERTIONS=true CARGO_PROFILE_TEST_OVERFLOW_CHECKS=true \
+  cargo +1.97.1-x86_64-unknown-linux-gnu test --workspace --all-targets --locked --offline
 ```
+
+[PR #9](https://github.com/laugh0608/RadishAxiom/pull/9) 四项检查通过，合并提交 `2918186` 已回流至 `dev`。原配置下 [Linux amd64 测试任务](https://github.com/laugh0608/RadishAxiom/actions/runs/50448283470/job/155660327602) 耗时 19 分 23 秒，其中 IR 单元测试 677.42 秒、查询集成测试 369.09 秒。12 月 19 日调整仅作用于测试步骤，保留全部目标、调试断言、溢出检查和 20 分钟上限。下一次 PR 需核对 Linux 上的编译、两项主要测试及任务总耗时，确认 `Candidate Quality` 聚合结果。
+
+本机对照使用 macOS 27.3 arm64、Rust 1.97.1，将上面测试命令的工具链替换为 `1.97.1-aarch64-apple-darwin`。调整前后均有 609 项通过，1 项旧材料导出按配置跳过。IR 单元测试从 435.41 秒降至 88.24 秒，查询集成测试从 304.93 秒降至 18.88 秒。新配置从空 `CARGO_TARGET_DIR` 起共 153.90 秒，含编译 40.69 秒。两轮编译缓存不同，仅比较测试目标用时。
 
 涉及 Darwin Store、Checker 的 Darwin 持久化或进程恢复时，在已验收的本机 macOS arm64 环境复跑原生测试，并在 PR 登记实际宿主和结果。 [Darwin 文件系统审阅](../checker-runtime-darwin-filesystem-review.md)
 

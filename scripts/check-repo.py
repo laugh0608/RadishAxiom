@@ -521,22 +521,26 @@ def check_workflow_contract(errors: list[str]) -> None:
         if re.findall(r"^    runs-on: (.+)$", body, re.M) != ["ubuntu-24.04"]:
             errors.append(f"{job} must run on ubuntu-24.04 Linux amd64")
 
-    rust_commands = {
+    rust_steps = {
         "rust-quality": (
-            "cargo +1.97.1-x86_64-unknown-linux-gnu fmt --all --check",
-            "cargo +1.97.1-x86_64-unknown-linux-gnu clippy --workspace --all-targets --all-features --locked --offline -- -D warnings",
+            "        run: cargo +1.97.1-x86_64-unknown-linux-gnu fmt --all --check\n",
+            "        run: cargo +1.97.1-x86_64-unknown-linux-gnu clippy --workspace --all-targets --all-features --locked --offline -- -D warnings\n",
         ),
         "rust-tests": (
-            "cargo +1.97.1-x86_64-unknown-linux-gnu test --workspace --all-targets --locked --offline",
+            "        env:\n"
+            '          CARGO_PROFILE_TEST_OPT_LEVEL: "1"\n'
+            '          CARGO_PROFILE_TEST_DEBUG_ASSERTIONS: "true"\n'
+            '          CARGO_PROFILE_TEST_OVERFLOW_CHECKS: "true"\n'
+            "        run: cargo +1.97.1-x86_64-unknown-linux-gnu test --workspace --all-targets --locked --offline\n",
         ),
     }
-    for job, commands in rust_commands.items():
+    for job, steps in rust_steps.items():
         body = jobs.get(job, "")
         for fragment in (
             "    timeout-minutes: 20\n",
             "        uses: ./.github/actions/setup-rust\n",
             "          ref: ${{ github.event.pull_request.head.sha || github.sha }}\n",
-            *(f"        run: {command}\n" for command in commands),
+            *steps,
         ):
             if fragment not in body:
                 errors.append(f"{job} is missing contract fragment: {fragment.strip()}")
