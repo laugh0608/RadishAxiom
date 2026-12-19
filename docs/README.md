@@ -9,6 +9,7 @@
 | 任务 | 入口 |
 | --- | --- |
 | 现状、下一步、停止线、验证命令 | [当前状态](status/current.md) |
+| 用一份订单定位错误、缩减反例和核对修正 | [本地验证预览](../crates/axiom-ir/README.md#ax-b01-本地验证预览) · [结果解释](../crates/axiom-ir/README.md#ax-b01-验证结果解释) · [同输入换程序](../crates/axiom-ir/README.md#ax-b01-订单修正前后对照) · [同程序换输入](../crates/axiom-ir/README.md#同一程序换输入后的逐目标观察) |
 | 全局架构树、模块上下游、阶段与验收依据 | [架构与进度图（离线 HTML）](architecture/architecture-map.html) |
 | 能力主线、子专题、任务与验收来源 | [能力专题地图](topics.md) |
 | 产品定位、首批工作流与价值验收 | [产品定义](product-definition.md) |
@@ -165,6 +166,8 @@ ADR 定义决策和重评条件，不表示相关生产能力已完成；实现�
 | 2026-12-08 日终回顾 | [PR #8 回流、10 笔提交、F2 / L5、Evidence、P7 和 C2 交接](records/2026-12-08-closeout.md) |
 | 2026-12-13 G0 分段步长与私有回执 v2 | [批次、工作进程摘要、分段计数与离线构建复核](records/2026-12-13-ax-b01-g0-block-segmented-v2.md) · [实际准入评审与暂停决定](records/2026-12-13-ax-b01-g0-block-segmented-v2.md#实际准入评审与暂停决定) |
 | 2026-12-13 日终回顾 | [AX-B01 验证计划、逐行诊断、反例缩减与本地预览](records/2026-12-13-closeout.md) |
+| 2026-12-19 库存审阅 | [三份合成报告、原件关联和引导试读的范围](records/2026-12-19-stock-review.md) |
+| 2026-12-19 日终回顾 | [订单修正归因、规范审查、表面语法研究与本机回归](records/2026-12-19-closeout.md) |
 | Rust Linux 与静态目标输入 | [签名 / 归档盘点、安装候选与 kernel 许可审阅](records/rust-linux-input-review/README.md) |
 | 2026-10-17 日终回顾 | [紧凑查询、监督组件与 C0 全天提交、代码 / 文档复核及接续事项](records/2026-10-17-closeout.md) |
 | 2026-10-08 日终回顾 | [P3-B–F 全天提交、代码与文档核对及明日交接](records/2026-10-08-closeout.md) |

@@ -34,7 +34,8 @@
 | [空效果结构推导](query/core-empty-effects-v0.1.md)、[字段来源](query/core-field-origin-v0.1.md) | P3-E / F；原规则、独立材料及有限观察范围 | 语义与标签 |
 | [P4-A v0.2](query/p4-request-response-model-v0.2.md)、[P4-B 重放](query/p4-concrete-target-replay-v0.1.md) | 原模型解析 / 具体重放矩阵；[P4-B 本机证据](records/2026-10-13-p4b-validation.md) | solver 执行、独立 Checker |
 | [验证计划](../crates/axiom-ir/README.md#本地验证计划)与[诊断宿主](query/solver-execution-implementation-plan.md#验证计划与单目标启动声明) | 按 P2 顺序准备结构材料和请求，整批核对义务、正文与查询原字节。宿主独立指定身份和预算，离线重建单目标声明 | P1–P4-A、工具与运行资格 |
-| [具体输入的反例分析](semantics/keyed-finite-table-semantics-v0.2.md#反例要求) | [逐行诊断](../crates/axiom-ir/README.md#ax-b01-本机逐行诊断) · [反例缩减](../crates/axiom-ir/README.md#ax-b01-反例缩减) · [本地验证预览](../crates/axiom-ir/README.md#ax-b01-本地验证预览) · [验证结果解释](../crates/axiom-ir/README.md#ax-b01-验证结果解释) · [验收用例](development-plan.md#claim-review) | P2、P4-B、Evidence 与证明覆盖 |
+| [具体输入的反例分析](semantics/keyed-finite-table-semantics-v0.2.md#反例要求) | [逐行诊断](../crates/axiom-ir/README.md#ax-b01-本机逐行诊断) · [反例缩减](../crates/axiom-ir/README.md#ax-b01-反例缩减) · [双输入缩减](../crates/axiom-ir/README.md#双输入下的反例缩减) · [双输出缩减验收要求](development-plan.md#dual-output-reduction) | P2、P4-B、输入来源 |
+| [本地验证预览](../crates/axiom-ir/README.md#ax-b01-本地验证预览)与[结果解释](../crates/axiom-ir/README.md#ax-b01-验证结果解释) | [同输入核对修正](../crates/axiom-ir/README.md#ax-b01-订单修正前后对照) · [双输出局部恢复](../crates/axiom-ir/README.md#双输出越界的分步修正) · [换输入对照](../crates/axiom-ir/README.md#同一程序换输入后的逐目标观察) · [验收用例](development-plan.md#claim-review) | P2、P4-B、Evidence 与证明覆盖 |
 | [P5 夹具与宿主封套](adr/0033-p5-host-data-ir-v02-pairing.md)、[同案回执 v0.2](../contracts/pipeline-artifacts-v0.2/README.md) | [受保护的 Darwin 本机接受](records/2026-11-07-ax-b01-p5-darwin-release-review.md#本机生产接受)。[目标执行一致性](development-plan.md#target-comparison)仍须满足 P6 门控 | 输入、后续宿主执行 |
 | [窄入口执行清单](query/solver-execution-implementation-plan.md) | E0–E6 的逻辑入口与退出；E3 所需宿主 / 原生实现由运行交付提供，E5 的原容量校准保持原范围 | 运行交付 |
 

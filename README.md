@@ -30,6 +30,8 @@ RadishAxiom 是 Radish 家族中面向 AI Agent 的语言与可信语义项目�
 
 首题 AX-B01 的[本地验证计划](crates/axiom-ir/README.md#本地验证计划)能从三个候选各自的规范 IR 生成 13 项义务、4 项结构材料和 9 份后端请求。使用紧凑查询 v0.5 与 P4-A v0.2 时，27 份原容量查询均在 1 MiB 限额内。[诊断宿主](docs/query/solver-execution-implementation-plan.md#验证计划与单目标启动声明)已用合成身份离线核对整批原件和单目标声明。实际求解、完整 Evidence 与同一摘要的独立复核仍待验收。
 
+给定一份订单输入，可以从[本地验证预览](crates/axiom-ir/README.md#ax-b01-本地验证预览)定位出错的行，按目标[缩减反例](crates/axiom-ir/README.md#ax-b01-反例缩减)，并[对照修正前后的结果](crates/axiom-ir/README.md#ax-b01-订单修正前后对照)。例如，只保留订单 `b` 时，能核对净额从 25 分恢复为 15 分。丢失零净额行的错误在这份输入上原本就没有触发。报告分别列出本机观察、所缺的实际结果和独立复核范围。
+
 AX-B01 的 P5 已在指定 Darwin arm64 宿主上用精确 release 制品完成[七案验收](docs/records/2026-11-07-ax-b01-p5-darwin-release-review.md#本机生产接受)。P6 保持关闭。主仓提供 [Evidence v0.2 候选读回](crates/axiom-ir/README.md#evidence-v02-候选读回)及 checker runtime 的身份、归档、存储与结果消费组件。分仓 Go Checker 提供受限范围的离线复核和 CLI，已完成[合成首题的逐义务复核](docs/records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核)。
 
 求解器执行层已有 E1–E3 模拟与离线组件、F1 共享纯规则和 F2 原生监督源码。诊断启动器已有 [L3 构建与 L4 离线交付记录](docs/records/2026-11-22-closeout.md)。cvc5 无 Poly 候选的[固定输入和许可](docs/records/2026-11-22-cvc5-no-poly-c1-acceptance.md)已获限定接受。[构建宿主资格](docs/records/2026-12-13-ax-b01-g0-block-segmented-v2.md#实际准入评审与暂停决定)、实际链接组成与求解器执行资格仍待验收。

@@ -1,6 +1,6 @@
 # RadishAxiom 当前状态
 
-更新日期：2026-12-19（AX-B01 本机分析四项、订单修正归因与双输入输出键保证、合成库存五类规范审查和离线审阅材料关联已限定验证，库存清单已做引导试读。首题真实结果和同摘要独立验收仍缺。G0 暂停，C3 受阻，P6 关闭）
+更新日期：2026-12-19（AX-B01 本机分析四项、双输出修正归因和库存五类规范审查已限定验证。首题仍缺实际结果、完整 Evidence 和同摘要独立复核。G0 暂停，C3 受阻，P6 关闭）
 
 用途：供日常协作者读取现状、顺位、停止线和验证入口。整体目标见[开发计划](../development-plan.md)，归属与任务来源见[能力专题地图](../topics.md)；历史流水见[整理前快照](../records/status-before-planning-alignment-2026-11-01.md)与[早期归档](../records/status-through-2026-09-03.md)。
 
@@ -41,7 +41,7 @@
 
 宿主可用性在验证前实查。需要容器或模拟器时先核对授权、隔离范围和空间，结束或中止只清理本批资源，保留共享卷、原文件和已有模拟器。
 
-[`.rax` 表面语法研究](../development-plan.md#surface-syntax)可并行做纸面设计。`543eeb0` 已提交四题三种写法，`863ee1f`、`d243e2b` 分别提交 [AX-B01 查键与筛选](../research/surface-syntax-examples.md#order-bindings)、[AX-B02 嵌套查找与连接投影](../research/surface-syntax-examples.md#customer-bindings)。[AX-B03 分组、计数和求和](../research/surface-syntax-examples.md#usage-bindings)已核对三份 IR 与 14、17、17 项义务，区分上游改写和分组本身的守恒。下一步核对 AX-B04 逐行等式与非干扰。未实现翻译或验证写法等价性，不改变 AX-B01 顺位与现有实验注册。
+[`.rax` 表面语法研究](../development-plan.md#surface-syntax)已完成四题三种候选写法的草案，并按现有 IR 与 P2 核对 [AX-B01 查键与筛选](../research/surface-syntax-examples.md#order-bindings)、[AX-B02 嵌套查找与连接投影](../research/surface-syntax-examples.md#customer-bindings)和 [AX-B03 分组与聚合](../research/surface-syntax-examples.md#usage-bindings)。仍限纸面设计，未实现翻译或验证等价性，不改变首题顺位和实验注册。
 
 后置：通用 guest/runner 产品化、安装/更新与额外平台，非当前实际构建所需的来源链，新领域/IR 扩展，表面语法定稿与前端实现、SDK/IDE 与正式 Agent 实验。首条独立正向证明单列研究成果，不额外阻塞允许 attestation 的首个流程；独立复核仍必需，accepted-with-trust 不等于独立 proof，certificate-required 对缺支持材料仍拒绝。
 
@@ -53,6 +53,8 @@
 
 ### AX-B01 当前交付
 
+[本机分析](../../crates/axiom-ir/README.md#ax-b01-验证结果解释)已覆盖原题三候选的逐行诊断、缩减、预览和修正对照。每侧 13 项义务中有 4 项结构材料、9 项本机观察，仍缺 9 项实际后端结果。直接输入的三类覆盖为 0/9、0/12、0/12。[双输出测试](../../crates/axiom-ir/README.md#双输出越界的分步修正)另用合成图区分局部恢复、整图恢复与剩余违反，未改动原题。
+
 AX-B01 的 P5 已有输入检查、宿主封套 v0.2 和同案公开回执。所有者已批准精确 Darwin arm64 release 制品及本机 macOS 27.0.1（26A434）宿主范围。受保护入口从仓库外独立受信配置读取接受摘要，实际七案通过独立规范字节重建、Schema 与 Rust 读回。本地 P5 工具为 `accepted`，P6 保持 `closed / p6-not-evaluated`。Evidence 和 P7 / P8 各自审阅。 [本机生产接受](../records/2026-11-07-ax-b01-p5-darwin-release-review.md#本机生产接受)
 
 Evidence v0.2 的结构材料与合成回执已分批核对，不能替代真实后端结果或产品 payload 接受。按需追溯[分仓交接与早期准备](../records/2026-12-13-ax-b01-handoff-history.md)及[合成交接判定](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md)。
@@ -63,47 +65,14 @@ Evidence v0.2 的结构材料与合成回执已分批核对，不能替代真实
 
 #### 下次开发顺位
 
-四项本机分析已按[命题与观察的验收用例](../development-plan.md#claim-review)核对。三候选各有 4 项结构材料、9 项具体观察，仍各缺 9 项实际后端结果。两份错误候选均已对照原输入与缩减见证。对于缺行候选，筛选未选中订单 `a`，违反业务保证，两项 `row-coverage` 的双向键匹配成立。只保留 `b` 时未见缺行。改键、只改筛选、敏感字段和预算边界见[解释测试](../../crates/axiom-ir/src/verification/tests/explanation.rs)与[诊断测试](../../crates/axiom-ir/src/replay/tests_diagnosis.rs)。
+**1. AX-B01 双输出反例缩减。** 复用[双输出组合](../../crates/axiom-ir/src/verification/tests/explanation/guarantees.rs)与[混合错误候选](../../crates/axiom-ir/src/verification/tests/explanation/partial.rs)。从原始三行出发，`net_orders` 对已结算行使用加法，`net_copy` 还排除零净额订单。两条保证首次都在 `a` 失败，前者要求 0 分、实际 20 分，后者缺行。两份输出都把 `b` 算成 25 分，应为 15 分。
 
-[合成读回](../../crates/axiom-ir/src/verification/explanation/simulation.rs)和[回执绑定](../../scripts/check-evidence-exchange-result.py)分开核对。只读复查 15 份留存回执，8 份 `accepted-with-trust`、5 份 `incomplete`、2 份 `rejected`。错换同候选的历史回执或互换两个错误候选的回执均遭拒绝。本轮未重新运行独立 Checker。每份直接输入的独立复核、实际后端声明、独立规则或证书覆盖分别为 0/9、0/12、0/12。
+- 分别用两条 `contract-guarantee` 的完整目标 ID 调用 [`reduce_witness`](../../crates/axiom-ir/src/replay/reduction.rs)。按[缩减验收要求](../development-plan.md#dual-output-reduction)核对各自的契约、输入来源、键、失败分支及可用的比较值。即使两次都缩到只留 `a`，也要按目标分别核对观察和诊断，拒绝互换。
+- 对缩减输入按直接输入重建预览，用 [`explain_input_changes`](../../crates/axiom-ir/README.md#同一程序换输入后的逐目标观察)核对两条保证和其余目标。删去 `b` 后没有再检查该行，不能据此认定算式已修正。另查 `program-fault` 没有可缩减的逐行诊断和预算不足的情形。保留原始见证，不声称最小性。
 
-[`c387e2d` 的零库存见证与契约差异](../../crates/axiom-ir/README.md#零库存见证与契约差异)已按独立手算期望完成本机对照。在售零库存商品 `A` 被原筛选遗漏。修正筛选恢复原行，收窄前提排除原输入，削弱保证则仍漏行。四份 IR 各自重建 5 项结构材料和 4 项具体观察。前提求值错误、混合变更或缺少区分见证时不作单项归因。
+**2. 并行纸面研究 AX-B04。** 接续 [`.rax` 工单导出](../research/surface-syntax-examples.md#ax-b04)，分别定位逐行保证和非干扰契约。用两份公开字段相同、仅敏感字段不同的输入，区分按邮箱筛掉工单和按邮箱改写优先级。按[研究计划](../research/surface-syntax.md#evaluation)核对三种写法、三份 IR 和对应义务，保留不触发差异的对照。不启动前端实现或正式实验。
 
-`a2754ee` 已提交[逐行前提冲突与非空见证](../../crates/axiom-ir/README.md#逐行前提冲突与非空见证)诊断。单表逐行要求 `stock > 0` 且 `stock <= 0` 时上下界冲突，只有空表通过。把上限改为 7 后，库存 7 提供合法非空见证。仅给库存 0 和 8 时保留未确定。多表冲突限于对应表，空表仍须通过其他前提。
-
-`e49c8ad` 已提交[输入字段标签审查](../../crates/axiom-ir/README.md#输入字段标签审查)。对同一份声明为 `public` 的库存 IR，要求库存为 `sensitive` 时定位到漏标，撤去该要求时保留未确定。另核对声明一致与声明更严格。审查只读规范 IR 和外部要求，不读取业务输入或自动改标签。
-
-`32989ee` 已提交[库存值与遗漏的业务约束](../../crates/axiom-ir/README.md#库存值与遗漏的业务约束)审查。本组另给在售商品须保留库存原值的合成要求。商品 `A` 的键保留，库存由 7 改为 0。只要求键出现时未违反，增加值相等检查后定位到 `then/some`，只修正映射后原差异不再重现。三份候选各重建 5 项结构材料和 7 项本机观察。撤去独立要求时保留差异，是否遗漏业务约束未确定。原零库存案例的要求不变。
-
-`f0ff291` 已提交[库存案例离线审阅](../../crates/axiom-ir/README.md#库存案例离线审阅)入口。三案共引用 35 份不同的原件，已核对 36 行义务与 21 份观察。换错输入、候选、同结果的其他目标或报告链接均遭拒绝。[审阅依据](../records/2026-12-19-stock-review.md)区分了观察中的公式根与本机诊断中的行、键和值。该核对不计入独立复核。
-
-**维护者引导试读已结束。** [试读记录](../records/2026-12-19-stock-review.md#维护者体验)显示，分步提示后维护者能识别重复键导致输入被拒绝，但单行 JSON 难以阅读。补充商品清单后能读出 A 的库存从 7 变为 0。因缺少项目和案例背景，修正内容和结论范围的理解仍未验收。`4ae713b` 已提交项目背景、逐行输入及试读记录。最终版仅自动核对，未计入正式实验。
-
-`47f9374` 已在 [AX-B01 三份订单报告](../../crates/axiom-ir/README.md#ax-b01-验证结果解释)的技术说明前列出项目用途、规则、原始金额、手算要求、本机输出和覆盖缺口。三份技术说明各自与改动前逐字节一致，保留 27 项观察摘要。
-
-`6f88b56` 已提交[订单修正前后对照](../../crates/axiom-ir/README.md#ax-b01-订单修正前后对照)。两种错误候选分别与 `correct` 对照，前提、保证、接口、类型和字段标签均未变。原始三行中，加法错误的 `a`、`b` 从 20、25 分恢复为 0、15 分，漏行候选缺失的 `a` 恢复且为 0 分。只留 `b` 仍能核实加法修正，漏行原本未触发。[对照回归](../../crates/axiom-ir/src/verification/tests/explanation/orders.rs)另核对了输入错绑、契约或接口变化、换错候选、加法越界和额外保证失败。每侧 13 项义务分别重建，仍各缺 9 项实际后端结果。未做人工试读。
-
-`835f685` 已提交[多项保证的修正归因](../../crates/axiom-ir/README.md#多项保证的修正归因)。[双输出测试](../../crates/axiom-ir/src/verification/tests/explanation/guarantees.rs)在订单 `a` 同时复现净额错误和缺行。只修缺行时共用筛选节点，义务从 24 项变为 21 项，两条保证顺序反转，按契约 ID 仍能识别修正和剩余违反。
-
-`cc0d166` 已提交[同一条保证下的部分修正](../../crates/axiom-ir/README.md#同一条保证下的部分修正)。只修 `a` 时，净额从 20 恢复为 0 分，`b` 仍为 25 分，应为 15 分。只修 `b` 时首个失败键仍为 `a`。[回归](../../crates/axiom-ir/src/verification/tests/explanation/partial.rs)按键核对两侧实际比较值。
-
-`7ca9193` 已提交[混合错误归因](../../crates/axiom-ir/README.md#同一保证下缺行与净额错误并存)。[回归](../../crates/axiom-ir/src/verification/tests/explanation/mixed.rs)让 `a` 缺行、`b` 算错。只修好其中一行或补回 `a` 却算成 20 分，均保留一项保证违反。换成 `correct` 后两处均恢复。
-
-`654e753` 已提交[未结算订单被错误列出](../../crates/axiom-ir/README.md#未结算订单被错误列出)的定位与对照。[合成回归](../../crates/axiom-ir/src/verification/tests/explanation/unexpected.rs)定位 `c` 的 `else/some`，区分移除、仍列出和新增多余行，同时保留 `a`、`b` 的错误。只留 `c` 时确认修正后输出为空，去掉 `c` 时原本未触发。
-
-`92a48e5` 已提交[输出键来源与保证的查找范围](../../crates/axiom-ir/README.md#输出键来源与保证的查找范围)。单输入把 `c` 映射为常量 `x` 在 P1 即被 `InvalidKeyProjection` 拒绝，没有输出或覆盖观察。[独立双输入回归](../../crates/axiom-ir/src/verification/tests/explanation/output_keys.rs)固定 `orders` 只有未结算的 `c`、`other` 只有已结算的 `x`。仅切换筛选来源即可分别得到空表和 `x=8`。两侧原保证与行覆盖均未违反。
-
-`b9a8123` 已提交[补充输出键保证与修正筛选来源](../../crates/axiom-ir/README.md#补充输出键保证与修正筛选来源)及[双输入反例缩减](../../crates/axiom-ir/README.md#双输入下的反例缩减)。单独补充保证不改变输出，只有新保证在 `x` 查回 `orders` 时违反。保持两条保证改从 `orders` 取行，输出只剩 `a=0,b=15`。三侧各重建 13、14、14 项义务，仍分别缺 9、10、10 项实际后端结果。
-
-`646fdd1` 已提交[同一程序换输入后的逐目标观察](../../crates/axiom-ir/README.md#同一程序换输入后的逐目标观察)和[算术越界归因](../../crates/axiom-ir/README.md#从算术越界定位关联目标)。[两轮删行](../../crates/axiom-ir/src/verification/tests/explanation/output_keys/reduction.rs)始终保留 `x` 的查找失败。首轮新增 `a,b` 缺行，第二轮 `orders` 为空，原保证不再检查这两行。三份输入各绑定 10 份观察，违反项数为 1、2、1。两次保证内减法均未执行，原因不同。换输入不计作实现修正，`explain_change` 仍要求同一输入。
-
-`7e26a8c` 已提交[同一输入下修正映射越界](../../crates/axiom-ir/README.md#同一输入下修正映射越界)。折扣 5 分，小计 99995 时，错误净额从 100000 分恢复为 99990 分。小计 99996 时，加法越界未产生净额，5 份观察指向同一位置，改用减法后得到 99991 分。两组各侧仍缺 9 项实际后端结果。[回归](../../crates/axiom-ir/src/verification/tests/explanation/range.rs)另查恢复求值后仍缺行或净额错误、反向变更和预算边界。
-
-[双输出越界的分步修正](../../crates/axiom-ir/README.md#双输出越界的分步修正)已按[验收要求](../development-plan.md#claim-review)做本机回归。仅 `b` 时两种修正顺序均从 6 项违反降到 4 项、再到 0 项。只恢复一张映射时两条保证均未执行。加入 `a` 后两处越界消失，`net_copy` 仍漏掉 `a`。各侧 24 项义务，仍缺 18 项实际结果。[共用映射拆分再合并](../../crates/axiom-ir/src/verification/tests/explanation/guarantees/faults.rs)时按节点核对故障、按契约核对保证，分别缺 11、15、11 项实际结果。
-
-另把 `b` 的小计改回 20 分，副表算式前后均在范围内。先改副表时两条保证仍未执行。先恢复主表再改副表时，能确认 `b` 从 25 分恢复为 15 分，`a` 仍缺行。固定两处加法，[只换输入再换回](../../crates/axiom-ir/README.md#同一程序换输入后的逐目标观察)时违反项为 2、4、2，故障期间未沿用逐行值，首尾 18 项观察逐项相同。
-
-**下一步建议**回到原始三行，用上述双输出错误程序分别对两条保证做[反例缩减](../../crates/axiom-ir/README.md#ax-b01-反例缩减)。两条保证均在 `a` 首次失败，主表为净额不符，副表为缺行。即使缩减后的输入相同，也须分别追溯原目标与诊断。核对删去 `b` 后不再观察到的金额错误，避免把删行写成实现修正。遇到 `program-fault` 时保持现有逐行诊断的适用条件。首题实际验证仍按下列条件恢复。
+[12 月 19 日日终回顾](../records/2026-12-19-closeout.md)记录逐笔提交、验证与未覆盖边界。[库存试读](../records/2026-12-19-stock-review.md#维护者体验)已结束，补充背景后的版本仅自动核对，尚未确认读者能否独立理解修正内容和结论范围。
 
 #### 实际验证恢复条件
 
@@ -208,7 +177,9 @@ CARGO_PROFILE_TEST_OPT_LEVEL=1 CARGO_PROFILE_TEST_DEBUG_ASSERTIONS=true CARGO_PR
 
 [PR #9](https://github.com/laugh0608/RadishAxiom/pull/9) 四项检查通过，合并提交 `2918186` 已回流至 `dev`。原配置下 [Linux amd64 测试任务](https://github.com/laugh0608/RadishAxiom/actions/runs/50448283470/job/155660327602) 耗时 19 分 23 秒，其中 IR 单元测试 677.42 秒、查询集成测试 369.09 秒。12 月 19 日调整仅作用于测试步骤，保留全部目标、调试断言、溢出检查和 20 分钟上限。下一次 PR 需核对 Linux 上的编译、两项主要测试及任务总耗时，确认 `Candidate Quality` 聚合结果。
 
-本机对照使用 macOS 27.3 arm64、Rust 1.97.1，将上面测试命令的工具链替换为 `1.97.1-aarch64-apple-darwin`。调整前后均有 609 项通过，1 项旧材料导出按配置跳过。IR 单元测试从 435.41 秒降至 88.24 秒，查询集成测试从 304.93 秒降至 18.88 秒。新配置从空 `CARGO_TARGET_DIR` 起共 153.90 秒，含编译 40.69 秒。两轮编译缓存不同，仅比较测试目标用时。
+`b717aec` 的优化前后对照使用 macOS 27.3 arm64、Rust 1.97.1，将上面测试命令的工具链替换为 `1.97.1-aarch64-apple-darwin`。调整前后均有 609 项通过，1 项旧材料导出按配置跳过。IR 单元测试从 435.41 秒降至 88.24 秒，查询集成测试从 304.93 秒降至 18.88 秒。新配置从空 `CARGO_TARGET_DIR` 起共 153.90 秒，含编译 40.69 秒。两轮编译缓存不同，仅比较测试目标用时。
+
+[12 月 19 日日终回归](../records/2026-12-19-closeout.md#本机验证)核对了 `7a26ac7` 的完整工作区。在同一 macOS 工具链上，`--workspace --all-targets` 通过 708 项，忽略 2 项显式导出，另跑 `--workspace --doc` 通过 3 项。早先的 609 项用于比较测试配置，两批源码和测试数量不同。
 
 Linux ARM64 musl 默认功能的测试代码改用目标平台的 `c_char` 读取 C 字符串。下列命令在 macOS arm64 上通过全工作区交叉 Clippy 和测试程序链接。该程序未在目标机运行。两个测试文件计入 Linux 通道的 53 份源码输入，已重新核对离线导出和合成报告。旧构建回执仅对应原源码，专用 `linux-channel-entry` 仍需单独核定编译输入。
 
