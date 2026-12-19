@@ -10,14 +10,25 @@ use crate::{
     },
     version::{ContentKind, IrVersion},
 };
+use std::fmt::Write;
+
+mod orders;
 
 #[test]
 fn claims_come_from_the_ir_and_findings_from_this_world_only() {
     let mut contract = None;
-    for name in AX_B01 {
+    let mut input = None;
+    let mut page = orders::INTRO.to_owned();
+    let mut details = String::new();
+    for (i, name) in AX_B01.into_iter().enumerate() {
+        let number = i + 1;
         let (d, s, w) = hand(name);
         let p =
             preview_verification(d.canonical_bytes(), &w, &generator(), None, limits()).unwrap();
+        assert_eq!(
+            input.get_or_insert_with(|| p.world_digest().to_owned()),
+            p.world_digest()
+        );
         let report = p.explain(64_000).unwrap();
         assert_eq!(report, p.explain(report.len()).unwrap());
         assert!(matches!(
@@ -74,8 +85,29 @@ fn claims_come_from_the_ir_and_findings_from_this_world_only() {
             assert_eq!(report.matches("双向键匹配均成立").count(), 2);
             assert!(!report.contains("实际为"));
         }
-        eprintln!("{name}\n{report}");
+        let summary = orders::summary(&p);
+        orders::check_case(name, &summary);
+        writeln!(page, "## 程序 {number} · `{name}`\n\n{summary}").unwrap();
+        writeln!(
+            details,
+            "### 程序 {number} · `{name}`\n\n```text\n{report}```\n"
+        )
+        .unwrap();
     }
+    for term in [
+        "RadishAxiom",
+        "AI",
+        "Rust",
+        "虚构",
+        "检查规则",
+        "小计减折扣",
+        "仍缺 9 项实际后端结果",
+        "没有运行 Go 独立检查器",
+        "不能证明",
+    ] {
+        assert!(orders::INTRO.contains(term), "{term}");
+    }
+    eprintln!("{page}## 开发者核对材料\n\n{details}");
 }
 
 #[test]
@@ -90,6 +122,16 @@ fn only_b_and_renamed_zero_do_not_reuse_a() {
             preview_verification(d.canonical_bytes(), world, &generator(), None, limits()).unwrap();
         let report = p.explain(64_000).unwrap();
         assert!(report.contains(guarantee(&s)) && report.contains(&raw_digest(world)));
+        let summary = orders::summary(&p);
+        assert!(!summary.contains("`a`"));
+        assert_eq!(
+            summary.contains("| `new` | 已结算 | 10 | 10 | 0 | **未列出** |"),
+            missing
+        );
+        assert_eq!(
+            summary.contains("| `b` | 已结算 | 20 | 5 | 15 | 15 |"),
+            !missing
+        );
         assert!(!report.contains(r#""order_id" = "a""#));
         assert_eq!(report.contains(r#""order_id" = "new""#), missing);
         assert_eq!(report.contains("缺少该键对应的行"), missing);

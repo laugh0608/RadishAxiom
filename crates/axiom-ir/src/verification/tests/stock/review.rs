@@ -19,26 +19,10 @@ struct Review {
 
 // 只展示本组公开合成输入。依原件顺序逐行读取，不按键去重，也不从实现推算输出。
 fn write_input_table(page: &mut String, bytes: &[u8]) {
-    use crate::{
-        json,
-        replay::{array, get, text},
-    };
-    let limits = replay_limits();
-    let world = json::parse(
-        bytes,
-        json::JsonLimits {
-            max_input_bytes: limits.world_bytes,
-            max_values: limits.world_nodes,
-            max_nesting: limits.world_depth,
-        },
-    )
-    .unwrap();
-    let [items] = array(&world) else {
-        panic!("expected one stock input")
-    };
-    assert_eq!(text(items, "interface"), "items");
+    use crate::replay::{array, get, text};
+    let items = hand_table(bytes, "items");
     page.push_str("## 直接输入 · 商品清单\n\n| 行号 | 商品编号 `sku` | 销售状态 `status` | 输入库存 `stock` |\n| ---: | --- | --- | ---: |\n");
-    for (i, row) in array(get(items, "rows")).iter().enumerate() {
+    for (i, row) in array(get(&items, "rows")).iter().enumerate() {
         let [sku, status, stock] = array(get(row, "fields")) else {
             panic!("unexpected stock row")
         };

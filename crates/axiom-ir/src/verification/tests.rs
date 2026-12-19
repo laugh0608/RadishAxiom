@@ -30,6 +30,27 @@ pub(crate) fn limits() -> PreviewLimits {
     }
 }
 
+// 仅供测试报告逐行展示固定的单表合成输入，读取预算与直接重放一致。
+fn hand_table(bytes: &[u8], interface: &str) -> crate::json::Value {
+    use crate::{json, replay::text};
+    let limits = replay_limits();
+    let json::Value::Array(mut tables) = json::parse(
+        bytes,
+        json::JsonLimits {
+            max_input_bytes: limits.world_bytes,
+            max_values: limits.world_nodes,
+            max_nesting: limits.world_depth,
+        },
+    )
+    .unwrap() else {
+        panic!("expected an input table list")
+    };
+    assert_eq!(tables.len(), 1);
+    let table = tables.pop().unwrap();
+    assert_eq!(text(&table, "interface"), interface);
+    table
+}
+
 #[test]
 fn ax_b01_preview_covers_the_complete_set_without_requests() {
     let g = generator();

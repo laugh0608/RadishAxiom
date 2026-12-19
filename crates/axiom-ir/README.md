@@ -362,12 +362,24 @@ if let Some((target, PreviewStep::Solve(pending))) = preview.step(id) {
 
 ## AX-B01 验证结果解释
 
-在上面的预览上调用 [`preview.explain(max_output_bytes)?`](src/verification/explanation.rs)，或运行以下命令查看[三候选报告](src/verification/tests/explanation.rs)。输出预算按 UTF-8 字节计算。超限时返回 `ExplanationError::OutputLimit`，不返回部分文本。
+RadishAxiom 用一组虚构订单检查三个程序是否遵守同一条规则。已结算订单须按订单号列出，净额为小计减折扣。折扣允许等于小计，因此净额为 0 的订单也要保留。未结算订单不应列出。
+
+在仓库根目录运行以下测试，查看[三候选报告](src/verification/tests/explanation.rs)。报告先给出规则与逐行对照，再附三份完整技术说明。
 
 ```sh
 cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --release --locked --offline \
-  verification::tests::explanation::claims_come_from_the_ir_and_findings_from_this_world_only -- --nocapture
+  verification::tests::explanation::claims_come_from_the_ir_and_findings_from_this_world_only -- --exact --nocapture
 ```
+
+| 订单 | 状态 | 小计（分） | 折扣（分） | 规则要求 | `correct` | `wrong-add` | `wrong-drop-zero` |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `a` | 已结算 | 10 | 10 | 0 | 0 | **20** | **未列出** |
+| `b` | 已结算 | 20 | 5 | 15 | 15 | **25** | 15 |
+| `c` | 未结算 | 8 | 0 | 不列出 | 未列出 | 未列出 | 未列出 |
+
+[订单表格](src/verification/tests/explanation/orders.rs)仅用于公开的合成样本。输入列直接读取本次原件，预期列按上述规则手算。输出列用同一 IR、义务集和输入[再执行一次](src/replay/tests_diagnosis.rs)，按订单号读取结果表。逐行诊断只定位首处错误，因此 `wrong-add` 对 `b` 算出的 25 来自这次额外执行。它没有增加规范观察或独立复核次数。
+
+通用 [`preview.explain(max_output_bytes)?`](src/verification/explanation.rs) 生成下方的技术说明，不展开调用方的整张输入或输出表。输出预算按 UTF-8 字节计算。超限时返回 `ExplanationError::OutputLimit`，不返回部分文本。
 
 先核对 [IR 中的命题](src/verification/explanation/claims.rs)。三候选的前提都允许折扣等于小计。保证要求按订单键查找输出，已结算订单即使净额为零也必须存在，净额为小计减折扣，未结算订单不得出现。候选的筛选条件和映射算式另列。契约和节点后的路径相对于对应的 `definition`。超出支持形状时保留定位和原因，含非公开字段时省略字段、表达式和行详情。
 

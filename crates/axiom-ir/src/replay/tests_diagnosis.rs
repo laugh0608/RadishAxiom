@@ -34,8 +34,12 @@ fn explained(r: &DiagnosedReplay) -> &RowViolation {
     row
 }
 
-fn inspect_guarantee(name: &str, inspect: impl FnOnce(&engine::Engine<'_>, ReplayOutcome)) {
-    let (d, s, w) = hand(name);
+fn inspect_tables<T>(
+    d: &CanonicalDocument,
+    s: &ObligationSet,
+    w: &[u8],
+    inspect: impl FnOnce(&engine::Engine<'_>, ReplayOutcome) -> T,
+) -> T {
     let ir = json::parse(d.canonical_bytes(), limits().ir_json).unwrap();
     let target = s
         .obligations()
@@ -44,10 +48,38 @@ fn inspect_guarantee(name: &str, inspect: impl FnOnce(&engine::Engine<'_>, Repla
         .unwrap();
     let def = json::parse(target.canonical_definition(), limits().ir_json).unwrap();
     let mut b = Budget::new(limits());
-    let mut e = engine::Engine::new(&d, &ir, &def, target.kind(), &mut b).unwrap();
-    let (j, root) = Json::parse(&w, &mut b).unwrap();
+    let mut e = engine::Engine::new(d, &ir, &def, target.kind(), &mut b).unwrap();
+    let (j, root) = Json::parse(w, &mut b).unwrap();
     let (_, outcome) = e.run(&j, root, &mut b).unwrap();
-    inspect(&e, outcome);
+    inspect(&e, outcome)
+}
+
+fn inspect_guarantee(name: &str, inspect: impl FnOnce(&engine::Engine<'_>, ReplayOutcome)) {
+    let (d, s, w) = hand(name);
+    inspect_tables(&d, &s, &w, inspect);
+}
+
+// 仅供公开合成订单的展示测试。规范观察不含整张输出表，另用相同材料执行一次。
+pub(crate) fn computed_net_orders(
+    d: &CanonicalDocument,
+    s: &ObligationSet,
+    w: &[u8],
+) -> (ReplayOutcome, std::collections::BTreeMap<String, String>) {
+    inspect_tables(d, s, w, |e, outcome| {
+        let table = &e.computed[e.interfaces[&("output", "net_orders")]];
+        assert!(table.ok);
+        let mut amounts = std::collections::BTreeMap::new();
+        for &row in table.rows.iter() {
+            let engine::Val::Text(key) = &e.values[e.field(row, "order_id")] else {
+                panic!("expected order key")
+            };
+            let engine::Val::Int(net) = &e.values[e.field(row, "net_cents")] else {
+                panic!("expected net amount")
+            };
+            assert!(amounts.insert(key.clone(), net.as_str().into()).is_none());
+        }
+        (outcome, amounts)
+    })
 }
 
 #[test]
