@@ -9,6 +9,7 @@ use crate::{
     document::check_canonical_document,
     obligations::{ObligationLimits, ObligationProfile, generate_obligations},
 };
+pub(crate) use reduction::selected;
 use std::path::PathBuf;
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -197,7 +198,7 @@ pub(crate) fn guarantee(s: &ObligationSet) -> &str {
         .unwrap()
         .id()
 }
-fn encoded(v: &Value) -> Vec<u8> {
+pub(crate) fn encoded(v: &Value) -> Vec<u8> {
     let mut bytes = Vec::new();
     json::encode(v, &mut bytes);
     bytes
@@ -205,13 +206,13 @@ fn encoded(v: &Value) -> Vec<u8> {
 fn result(o: &TargetReplayObservation) -> Value {
     json::parse(o.result_bytes(), limits().ir_json).unwrap()
 }
-fn member_mut<'a>(v: &'a mut Value, key: &str) -> &'a mut Value {
+pub(crate) fn member_mut<'a>(v: &'a mut Value, key: &str) -> &'a mut Value {
     let Value::Object(m) = v else {
         panic!("object")
     };
     &mut m.iter_mut().find(|(k, _, _)| k == key).unwrap().1
 }
-fn array_mut(v: &mut Value) -> &mut Vec<Value> {
+pub(crate) fn array_mut(v: &mut Value) -> &mut Vec<Value> {
     let Value::Array(a) = v else { panic!("array") };
     a
 }

@@ -74,6 +74,8 @@ pub struct VerificationPreview<'a> {
     obligations: ObligationSet,
     world: &'a [u8],
     world_digest: String,
+    pub(super) generator: GeneratorIdentity,
+    pub(super) ir_limits: crate::json::JsonLimits,
     steps: Vec<PreviewStep<'a>>,
     total_artifact_bytes: usize,
 }
@@ -225,6 +227,8 @@ pub fn preview_verification<'a>(
         obligations,
         world,
         world_digest: raw_digest(world),
+        generator: generator.clone(),
+        ir_limits: limits.obligations.ir_json,
         steps,
         total_artifact_bytes: limits.max_total_artifact_bytes - remaining,
     })
@@ -249,35 +253,45 @@ impl fmt::Display for VerificationPreview<'_> {
             writeln!(f, "仅有结构材料，未执行具体输入重放")?;
         }
         for (target, step) in self.steps() {
-            write!(f, "{} {}  ", target.id(), target.kind().as_str())?;
-            match step {
-                PreviewStep::IrStructure => {
-                    writeln!(f, "规范 IR {}", self.obligations.ir_artifact())?
+            self.write_step(f, target, step)?;
+        }
+        Ok(())
+    }
+}
+
+impl VerificationPreview<'_> {
+    pub(super) fn write_step(
+        &self,
+        f: &mut impl fmt::Write,
+        target: &Obligation,
+        step: &PreviewStep<'_>,
+    ) -> fmt::Result {
+        write!(f, "{} {}  ", target.id(), target.kind().as_str())?;
+        match step {
+            PreviewStep::IrStructure => writeln!(f, "规范 IR {}", self.obligations.ir_artifact())?,
+            PreviewStep::EmptyEffects(record) => {
+                writeln!(f, "空效果推导 {}", record.artifact_digest())?
+            }
+            PreviewStep::FieldOrigin(record) => {
+                writeln!(f, "字段来源推导 {}", record.artifact_digest())?
+            }
+            PreviewStep::Solve(pending) => {
+                let replay = &pending.replay;
+                let outcome = match replay.observation.outcome() {
+                    ReplayOutcome::InputRejected => "输入被拒绝",
+                    ReplayOutcome::PreRejected => "输入未通过前置条件检查",
+                    ReplayOutcome::TargetNotViolated => "本次输入未违反目标",
+                    ReplayOutcome::TargetViolated => "本次输入违反目标",
+                };
+                write!(f, "{outcome}，缺少实际后端结果")?;
+                if let Some(request) = pending.request {
+                    write!(f, "，已有请求 {}", request.artifact_digest())?;
                 }
-                PreviewStep::EmptyEffects(record) => {
-                    writeln!(f, "空效果推导 {}", record.artifact_digest())?
-                }
-                PreviewStep::FieldOrigin(record) => {
-                    writeln!(f, "字段来源推导 {}", record.artifact_digest())?
-                }
-                PreviewStep::Solve(pending) => {
-                    let replay = &pending.replay;
-                    let outcome = match replay.observation.outcome() {
-                        ReplayOutcome::InputRejected => "输入被拒绝",
-                        ReplayOutcome::PreRejected => "输入未通过前置条件检查",
-                        ReplayOutcome::TargetNotViolated => "本次输入未违反目标",
-                        ReplayOutcome::TargetViolated => "本次输入违反目标",
-                    };
-                    write!(f, "{outcome}，缺少实际后端结果")?;
-                    if let Some(request) = pending.request {
-                        write!(f, "，已有请求 {}", request.artifact_digest())?;
-                    }
-                    writeln!(f)?;
-                    match &replay.diagnosis {
-                        RowDiagnosis::Explained(row) => writeln!(f, "{row}")?,
-                        RowDiagnosis::Unavailable => writeln!(f, "保证为假，无法定位到具体行")?,
-                        RowDiagnosis::NotApplicable => {}
-                    }
+                writeln!(f)?;
+                match &replay.diagnosis {
+                    RowDiagnosis::Explained(row) => writeln!(f, "{row}")?,
+                    RowDiagnosis::Unavailable => writeln!(f, "保证为假，无法定位到具体行")?,
+                    RowDiagnosis::NotApplicable => {}
                 }
             }
         }

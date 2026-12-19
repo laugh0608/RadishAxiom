@@ -294,9 +294,20 @@ fn only_the_executed_arm_can_explain_failure() {
     let (literal, s) = changed_guarantee(&d, |body| {
         *member_mut(body, "else") = copy(get(get(body, "then"), "none"));
     });
+    let report = explanation(&literal, &w);
+    assert!(report.contains("表达式超出当前可解释范围"));
+    assert!(!report.contains("即使结果为零"));
     let r = diagnose(&literal, &s, guarantee(&s), &w, limits()).unwrap();
     assert_eq!(r.observation.outcome(), ReplayOutcome::TargetViolated);
     assert_eq!(r.diagnosis, RowDiagnosis::Unavailable);
+}
+
+fn explanation(d: &CanonicalDocument, w: &[u8]) -> String {
+    use crate::verification::{preview_verification, tests::limits};
+    preview_verification(d.canonical_bytes(), w, &generator(), None, limits())
+        .unwrap()
+        .explain(64_000)
+        .unwrap()
 }
 
 #[test]
@@ -315,6 +326,11 @@ fn sensitive_declarations_suppress_row_details() {
     *member_mut(&mut extra, "id") = Value::String(id);
     records.push(extra);
     let d = normalize_document(&encoded(&ir), limits().ir_json).unwrap();
+    let report = explanation(&d, &w);
+    assert!(report.contains("含非公开字段"));
+    for hidden in ["order_id", "settled", "net_cents", "实际为"] {
+        assert!(!report.contains(hidden));
+    }
     let s = obligations(&d);
     let r = diagnose(&d, &s, guarantee(&s), &w, limits()).unwrap();
     assert_eq!(r.observation.outcome(), ReplayOutcome::TargetViolated);

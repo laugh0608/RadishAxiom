@@ -15,13 +15,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_exchange_review as review
 
 
-def assert_binding(*arguments, outcome=None, error=None):
+def assert_binding(*arguments, outcome=None, error=None, contains=()):
     script = Path(__file__).with_name("check-evidence-exchange-result.py")
     command = [sys.executable, "-I", "-B", str(script), *map(str, arguments)]
     run = subprocess.run(command, capture_output=True, text=True, check=False, timeout=5)
     if error is None:
         expected = f"Evidence simulation result binding checked: {outcome}"
-        matches = run.returncode == 0 and not run.stderr and run.stdout.strip() == expected
+        if contains:
+            matches = (run.returncode == 0 and not run.stderr and run.stdout.strip().endswith(expected)
+                       and all(phrase in run.stdout for phrase in contains))
+        else:
+            matches = run.returncode == 0 and not run.stderr and run.stdout.strip() == expected
     else:
         expected = f"Evidence result check failed: {error}"
         matches = run.returncode == 1 and not run.stdout and run.stderr.strip() == expected
@@ -154,13 +158,26 @@ def check_backend_packet(packet):
         definitions = [d for d in shape if d["kind"] not in replaced] + bindings
         write_attestation_result(result_path, result, definitions)
         assert_binding(*pinned, *batch, outcome="accepted-with-trust")
+        ir = document["subject"]["ir_artifact"]
+        p2 = packet["batch"]["obligation_set"]
+        explain = ("--explain", ir, p2, expected["evidence_raw"])
+        assert_binding(*pinned, *batch, *explain, outcome="accepted-with-trust",
+                       contains=("程序结论 satisfied", "Checker 报告 accepted-with-trust",
+                                 "反例独立重放 0/0", "依赖后端声明 9/12", "独立规则或证书验证 3/12",
+                                 *[r["id"] for r in document["obligations"]
+                                   if r["definition"]["kind"] != "trust-boundary"]))
+        for index, replacement, error in ((1, p2, "explanation-ir-mismatch"),
+                                          (2, ir, "explanation-p2-mismatch"),
+                                          (3, other["evidence_raw"], "explanation-evidence-mismatch")):
+            changed = list(explain)
+            changed[index] = replacement
+            assert_binding(*pinned, *batch, *changed, error=error)
         assert_binding(*direct, "--request", bundle / "request.jcs", outcome="accepted-with-trust")
         assert_binding(*pinned, error="source-binding-mismatch")
         assert_binding(*pinned, *wrong_batch, error="source-binding-mismatch")
         write_attestation_result(result_path, {**result, "scope": "qualified"}, definitions)
         assert_binding(*pinned, *batch, error="unsupported-scope")
 
-        ir = document["subject"]["ir_artifact"]
         proof = next(d for d in bindings if d["kind"] == "proof-support" and d["outcome"] == "trusted")
         target = next(ref for ref in proof["refs"] if ref["kind"] == "obligation")
         trust = next(ref for ref in proof["refs"] if ref["kind"] == "trust")
@@ -242,6 +259,8 @@ def check_backend_packet(packet):
         missing = generator["missing_evidence_result"](request, document)
         result_path.write_bytes(review.encode(missing))
         assert_binding(*pinned, *batch, outcome="incomplete")
+        assert_binding(*pinned, *batch, *explain, outcome="incomplete",
+                       contains=("回执未接受，不计覆盖", f"缺少原件 {expected['evidence_raw']}"))
 
         # A consistent missing report cannot hide a second, corrupt artifact.
         source = blobs / expected["batch_raw"].removeprefix("sha256:")
@@ -293,6 +312,25 @@ class EvidenceExchangeResult(unittest.TestCase):
             with self.subTest(kind=kind):
                 core = {target: {"result": {"kind": state}} for target, state in states.items()}
                 self.assertEqual(aggregate(core), {"kind": kind, "refs": refs})
+
+    def test_replay_credit_requires_one_exact_target_world_observation_check(self):
+        script = Path(__file__).with_name("check-evidence-exchange-result.py")
+        bindings = runpy.run_path(str(script))["replay_bindings"]
+        target = {"kind": "obligation", "ref": "target"}
+        world = {"kind": "artifact", "ref": "world"}
+        observation = {"kind": "artifact", "ref": "observation"}
+        exact = (frozenset(["target"]), frozenset(["world", "observation"]))
+        check = {"kind": "counterexample-replay", "codes": ["verification-checked"], "outcome": "passed"}
+
+        def selected(*cases):
+            return bindings({"checks": [{"definition": {**check, **case}} for case in cases]})
+
+        refs = [target, world, observation]
+        self.assertIn(exact, selected({"refs": refs}))
+        self.assertNotIn(exact, selected({"refs": [target, world]}, {"refs": [target, observation]},
+                                         {"refs": [target, observation, {**world, "ref": "previous"}]},
+                                         {"refs": refs, "outcome": "incomplete"},
+                                         {"refs": refs, "kind": "concrete-check-replay"}))
 
     def test_result_cannot_upgrade_simulation_scope(self):
         for name, evidence in (("accepted", self.evidence), ("incomplete-missing-evidence", None),

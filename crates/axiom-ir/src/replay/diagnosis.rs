@@ -10,8 +10,29 @@ use std::{fmt, ptr};
 pub struct DiagnosedReplay {
     pub observation: TargetReplayObservation,
     pub diagnosis: RowDiagnosis,
+    /// 仅供本机解释，保留原观察的原因或适用性，不改变删行时比较的诊断身份。
+    pub reason: Option<&'static str>,
+    /// 缺行时若能从实际选择定位，记录直接筛掉该输入行的节点。
+    pub excluded_by_filter: Option<String>,
     /// 包含额外诊断开销。observation.usage() 仍只计原规范观察。
     pub usage: ReplayUsage,
+}
+
+impl Observation<'_> {
+    pub(super) fn reason(&self) -> Option<&'static str> {
+        let detail = match self {
+            Self::Input { reason, .. } | Self::Pre { reason, .. } => return Some(reason),
+            Self::Holds { detail } | Self::Violated { detail } => detail,
+        };
+        match detail {
+            Detail::Coverage { ready: false, .. } | Detail::Cardinality { ready: false, .. } => {
+                Some("来源或局部求值失败，关系检查不适用")
+            }
+            Detail::Coverage { direction, .. } => Some(direction.unwrap_or("双向键匹配均成立")),
+            Detail::Cardinality { reason, .. } | Detail::Guarantee { reason, .. } => *reason,
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -110,7 +131,7 @@ impl<'a> RowTrace<'a> {
     }
 }
 
-fn bound_field<'a>(expr: &'a Value, index: &str) -> Option<&'a str> {
+pub(crate) fn bound_field<'a>(expr: &'a Value, index: &str) -> Option<&'a str> {
     if text(expr, "op") != "field" {
         return None;
     }
@@ -119,6 +140,44 @@ fn bound_field<'a>(expr: &'a Value, index: &str) -> Option<&'a str> {
 }
 
 impl<'a> Engine<'a> {
+    /// 只沿已求值的 input → filter → map 查找。filter 保留原行索引，
+    /// 不根据缺行反推筛选结果，也不对输入重新求值。
+    pub(super) fn excluded_by_filter(
+        &self,
+        diagnosis: &RowDiagnosis,
+        b: &mut Budget,
+    ) -> Result<Option<String>> {
+        let RowDiagnosis::Explained(row) = diagnosis else {
+            return Ok(None);
+        };
+        if row.issue != RowIssue::MissingRow {
+            return Ok(None);
+        }
+        let Some((_, index)) = self.trace.as_ref().and_then(|t| t.first) else {
+            return Ok(None);
+        };
+        let input = self.interfaces[&("input", row.input.as_str())];
+        let output = self.node_definition(self.interfaces[&("output", row.output.as_str())]);
+        if text(output, "kind") != "map" {
+            return Ok(None);
+        }
+        let id = text(output, "source");
+        let filter = self.node_definition(id);
+        if text(filter, "kind") != "filter"
+            || text(filter, "source") != input
+            || !self.computed[id].ok
+        {
+            return Ok(None);
+        }
+        for &selected in self.computed[id].selected.iter() {
+            b.step()?;
+            if selected == index {
+                return Ok(None);
+            }
+        }
+        Ok(Some(b.copy(id)?))
+    }
+
     pub(super) fn active_trace(&mut self, anchor: &str) -> Option<&mut RowTrace<'a>> {
         self.trace
             .as_mut()

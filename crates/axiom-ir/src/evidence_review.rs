@@ -141,7 +141,23 @@ pub fn readback_v02_with_backend_v02<'a>(
     limits: ReviewLimits,
     context: BackendReviewContext<'_>,
 ) -> Result<Readback> {
-    readback(
+    Ok(reviewed_simulation(bytes, resolve, limits, context)?.summary)
+}
+
+/// 只在本次严格读回成功后向本机解释器交接同一棵树与重建的 P2。
+pub(crate) struct ReviewedDocument {
+    pub summary: Readback,
+    pub document: Value,
+    pub obligations: Option<ObligationSet>,
+}
+
+pub(crate) fn reviewed_simulation<'a>(
+    bytes: &[u8],
+    resolve: impl FnMut(&str) -> Option<&'a [u8]>,
+    limits: ReviewLimits,
+    context: BackendReviewContext<'_>,
+) -> Result<ReviewedDocument> {
+    review_document(
         bytes,
         resolve,
         limits,
@@ -151,10 +167,19 @@ pub fn readback_v02_with_backend_v02<'a>(
 
 fn readback<'a>(
     bytes: &[u8],
-    mut resolve: impl FnMut(&str) -> Option<&'a [u8]>,
+    resolve: impl FnMut(&str) -> Option<&'a [u8]>,
     limits: ReviewLimits,
     context: Option<(BackendReviewContext<'_>, backend::BackendContract)>,
 ) -> Result<Readback> {
+    Ok(review_document(bytes, resolve, limits, context)?.summary)
+}
+
+fn review_document<'a>(
+    bytes: &[u8],
+    mut resolve: impl FnMut(&str) -> Option<&'a [u8]>,
+    limits: ReviewLimits,
+    context: Option<(BackendReviewContext<'_>, backend::BackendContract)>,
+) -> Result<ReviewedDocument> {
     let value = strict(bytes, limits.evidence_json, "evidence")?;
     let root = shape(
         &value,
@@ -354,10 +379,15 @@ fn readback<'a>(
     if artifacts.0.values().any(|artifact| !artifact.used.get()) {
         return Err(invalid("artifacts", "unused"));
     }
-    Ok(Readback {
+    let summary = Readback {
         artifact_digest: raw_digest(bytes),
         document_digest: content_id(DOCUMENT, bytes),
         backend: backend.map(|b| b.readback),
+    };
+    Ok(ReviewedDocument {
+        summary,
+        obligations: subject.p2,
+        document: value,
     })
 }
 

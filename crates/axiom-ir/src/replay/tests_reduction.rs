@@ -12,7 +12,7 @@ fn budget() -> ReductionLimits {
 }
 
 // 小型手算输入的独立对照，直接选取原行。生产路径使用 P4-B 平坦解析与编码。
-fn selected(world: &[u8], indices: &[usize]) -> Vec<u8> {
+pub(crate) fn selected(world: &[u8], indices: &[usize]) -> Vec<u8> {
     let mut v = json::parse(world, limits().ir_json).unwrap();
     let rows = array_mut(member_mut(&mut array_mut(&mut v)[0], "rows"));
     *rows = indices.iter().map(|&i| copy(&rows[i])).collect();

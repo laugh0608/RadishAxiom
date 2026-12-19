@@ -1,7 +1,7 @@
 //! ADR 0026 的有限具体目标重放；不调用 SMT、进程或 Evidence gate。
 mod arithmetic;
 mod budget;
-mod diagnosis;
+pub(crate) mod diagnosis;
 mod engine;
 mod flat;
 mod input;
@@ -329,6 +329,8 @@ fn run(
     };
     Ok(DiagnosedReplay {
         observation,
+        reason: result.reason(),
+        excluded_by_filter: engine.excluded_by_filter(&diagnosis, &mut b)?,
         diagnosis,
         usage: b.usage,
     })
@@ -399,22 +401,22 @@ fn scan(ir: &Value, b: &mut Budget) -> Result<()> {
     }
     Ok(())
 }
-fn get<'a>(v: &'a Value, key: &str) -> &'a Value {
+pub(crate) fn get<'a>(v: &'a Value, key: &str) -> &'a Value {
     let Value::Object(m) = v else {
         unreachable!("P1/P2 object")
     };
     &m.iter().find(|(k, _, _)| k == key).expect("P1/P2 member").1
 }
-fn string(v: &Value) -> &str {
+pub(crate) fn string(v: &Value) -> &str {
     let Value::String(s) = v else {
         unreachable!("P1/P2 string")
     };
     s
 }
-fn text<'a>(v: &'a Value, key: &str) -> &'a str {
+pub(crate) fn text<'a>(v: &'a Value, key: &str) -> &'a str {
     string(get(v, key))
 }
-fn array(v: &Value) -> &[Value] {
+pub(crate) fn array(v: &Value) -> &[Value] {
     let Value::Array(a) = v else {
         unreachable!("P1/P2 array")
     };

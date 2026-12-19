@@ -360,6 +360,38 @@ if let Some((target, PreviewStep::Solve(pending))) = preview.step(id) {
 
 `PreviewLimits` 分别指定义务、空效果、字段来源和每次重放的预算。`max_total_artifact_bytes` 累计 IR、P2、输入各一次，以及各项推导和规范观察的字节。借用的已有计划不重复计费。超限、格式错误或不支持的目标均不返回部分清单。用[已缩减见证](#ax-b01-反例缩减)再次预览时，按相同义务 ID 对照，保留各自的输入与观察摘要。
 
+## AX-B01 验证结果解释
+
+在上面的预览上调用 [`preview.explain(max_output_bytes)?`](src/verification/explanation.rs)，或运行以下命令查看[三候选报告](src/verification/tests/explanation.rs)。输出预算按 UTF-8 字节计算。超限时返回 `ExplanationError::OutputLimit`，不返回部分文本。
+
+```sh
+cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --release --locked --offline \
+  verification::tests::explanation::claims_come_from_the_ir_and_findings_from_this_world_only -- --nocapture
+```
+
+先核对 [IR 中的命题](src/verification/explanation/claims.rs)。三候选的前提都允许折扣等于小计。保证要求按订单键查找输出，已结算订单即使净额为零也必须存在，净额为小计减折扣，未结算订单不得出现。候选的筛选条件和映射算式另列。契约和节点后的路径相对于对应的 `definition`。超出支持形状时保留定位和原因，含非公开字段时省略字段、表达式和行详情。
+
+再核对实际输入。报告以 IR 文档及原件、P2、义务 ID 关联输入和观察摘要。对 `wrong-drop-zero`，订单 `a` 的缺行违反业务保证。[逐行诊断](src/replay/diagnosis.rs)从已求值的筛选节点确认该行未被选中。两处 `row-coverage` 按实际选择及键映射检查，双向匹配均成立。只留 `a` 仍缺行，只留 `b` 则未见缺行。每次重放都保留各自的观察。未选中、关系检查不适用、输入拒绝和前提不成立须分开读。
+
+| 材料范围 | 具体输入或反例的独立复核 | 依赖后端声明 | 独立规则或证书验证 |
+| --- | --- | --- | --- |
+| 任一候选的直接输入，含附齐请求的情况 | 0/9，逐目标本机观察 | 0/12，无实际声明 | 0/12，无同摘要独立回执 |
+| 合成 `attestation` 包，仅本仓读回 | 0/0，无输入重放 | 9/12，仍依赖后端 | 0/12，三份结构推导仍待独立复核 |
+| 同一合成包，另核对已接受的回执 | 0/0 | 9/12，回执标为 `trusted` | 3/12，回执报告空效果及两个字段来源的规则重放 |
+
+第一列按目标与输入计。直接输入按预览中每项观察计，合成包只计结果所选、已完成的 P4-B 重放，含仍为 `unknown` 的尝试。后两列分母均为同一 P2 的全部 `prove` 目标。结构读取为 `check`，不计入三列。零分母表示不适用。三行各自解释其材料，不能相加或跨行转移结论。
+
+[`preview.explain_with_simulation(max_output_bytes, evidence_pin, bytes, resolve, limits, context)`](src/verification/explanation/simulation.rs) 用外部固定的原件和批次摘要执行 [Evidence v0.2 读回](#evidence-v02-候选读回)，比较重建的完整 P2 及 IR 绑定。缺件报告所缺摘要，错绑拒绝整份报告。合成区列出程序结论、消费策略、所选执行、工具声明和全部剩余信任。即使合成输入与直接输入摘要相同，来源也不合并。对 `satisfied` 的合成声明改用 `CertificateRequired` 时，消费结果为 `Incomplete`。
+
+另有回执时，使用[离线整包检查](../../scripts/check-evidence-exchange-result.py)的内部选项。五个摘要都由调用方在包外核定，`--explain` 依次接收 IR、P2 和 Evidence 的原件摘要。
+
+```sh
+python3 -I -B scripts/check-evidence-exchange-result.py --bundle-root "$bundle" --result "$receipt" \
+  --request-pin "$request_pin" --batch-pin "$batch_pin" --explain "$ir_pin" "$p2_pin" "$evidence_pin"
+```
+
+命令只读回模拟范围的报告和引用。只有已接受的回执才统计其报告的覆盖，具体重放须在同一条检查中绑定目标、输入和观察。缺件或拒绝时不推算覆盖。命令不运行 Checker，不认证其执行来源。回归见[合成包与消费策略](src/evidence_review/backend/tests/independent.rs)和[错绑及缺件](../../scripts/test-evidence-exchange-result.py)。本机解释不修改规范制品，不补实际后端结果，不开放 P6。
+
 ## P5 夹具、宿主封套与回执
 
 `fixtures::check_fixture` 按实际规范 IR 检查 AX-B01 夹具的接口、值类型、键、容量和适用前置。 `host_data::convert_fixture` 使用固定清单、槽位与夹具原字节生成 `axiom-host-data` v0.2，`check_host_data` 从原材料重建并比较字节。输入和黄金使用不同角色，`execute_fixture_case` 保留输入先于黄金的实际尝试顺序，只有两槽均通过才返回同案封套对。 [ADR 0032](../../docs/adr/0032-ax-b01-p5-component-entry.md) · [ADR 0033](../../docs/adr/0033-p5-host-data-ir-v02-pairing.md)

@@ -1,6 +1,6 @@
 # RadishAxiom 当前状态
 
-更新日期：2026-12-19（AX-B01 诊断、缩减和预览已完成本机限定验证，下一步解释实际命题与验证结果。G0 暂停，C3 受阻，P6 关闭）
+更新日期：2026-12-19（AX-B01 本机分析四项已限定验证，真实结果和同摘要独立验收仍缺。G0 暂停，C3 受阻，P6 关闭）
 
 用途：供日常协作者读取现状、顺位、停止线和验证入口。整体目标见[开发计划](../development-plan.md)，归属与任务来源见[能力专题地图](../topics.md)；历史流水见[整理前快照](../records/status-before-planning-alignment-2026-11-01.md)与[早期归档](../records/status-through-2026-09-03.md)。
 
@@ -15,7 +15,7 @@
 | 主线 | 已有基线与未关闭范围 | 任务 / 验收来源 |
 | --- | --- | --- |
 | 语义与 IR | P1 / P2 内部组件已有本机证据；不等于完整生产阶段或 Evidence v0.2 | [语义与义务来源](../topics.md#semantics-ir) |
-| 验证管线 | AX-B01 三候选均已从规范 IR 自动准备 P2 全集、结构推导与 P4-A 请求。诊断宿主已离线核对整批原件和逐目标启动声明。可在本机按义务预览结构材料、P4-B 观察与诊断。P5 已完成限定本机生产接受。真实 solver、P6 和完整 P0–P9 仍待验收 | [本地验证计划](../../crates/axiom-ir/README.md#本地验证计划) · [管线与反例来源](../topics.md#verification-pipeline) |
+| 验证管线 | AX-B01 三候选均已从规范 IR 自动准备 P2 全集、结构推导与 P4-A 请求。诊断宿主已离线核对整批原件和逐目标启动声明。本机报告可逐项核对契约、转换、P4-B 观察、结构材料与复核缺口。P5 已完成限定本机生产接受。真实 solver、P6 和完整 P0–P9 仍待验收 | [本地验证计划](../../crates/axiom-ir/README.md#本地验证计划) · [管线与反例来源](../topics.md#verification-pipeline) |
 | Evidence / Checker | v0.1 有受限离线消费。v0.2 已完成合成 AX-B01 的 P1 / P2、S1–S3、P4-A、五类 P4-B、attestation 历史与消费策略、结论聚合和三类结构化中止验收。真实结果的独立验收、M1 和公共读取待完成 | [独立复核来源](../topics.md#independent-checker) |
 | 运行交付 | G0 两批逐块写入都在耗尽前触及期限，当前路径暂停。11 月交付的 L4 静态启动器已离线验收，兼容第七项内存事件的新版仅完成 L1 源码验证。L5 的 Mac 端已在模拟端点验证创建前的 daemon 身份读回、单批编排、中断恢复、终值计量和清理顺序，镜像与真实宿主仍待验收 | [运行与交付来源](../topics.md#runtime-delivery) · [身份读回](../records/linux-channel-l5-runtime-2026-12-05/lifecycle.md#创建前的端点身份读回) |
 | 实验评估 | 三表示、两模型、四任务、72 个 trial bundle 已预注册；execution lock、完整装置、正式模型与收益未验收 | [实验来源](../topics.md#evaluation) |
@@ -26,14 +26,14 @@
 
 ## 近期顺位
 
-2026-12-13 所有者确认优先推进 AX-B01 本机分析。前三项已完成[本机限定验证](../records/2026-12-13-closeout.md#本机验证)，第四项无需等待 G0。实施入口见[下次开发顺位](#下次开发顺位)，验收标准见[开发计划](../development-plan.md#ax-b01-本地诊断与验证预览)。
+2026-12-13 所有者确认优先推进 AX-B01 本机分析。前三项见[12 月 13 日验证](../records/2026-12-13-closeout.md#本机验证)，第四项于 12 月 19 日完成[本机限定验证](../../crates/axiom-ir/README.md#ax-b01-验证结果解释)。后续见[下次开发顺位](#下次开发顺位)，验收标准见[开发计划](../development-plan.md#ax-b01-本地诊断与验证预览)。
 
 | 顺位 | 开发内容 | 开发者能核对的结果 |
 | --- | --- | --- |
 | 1 | [具体错误诊断](../../crates/axiom-ir/README.md#ax-b01-本机逐行诊断)（本机限定已验） | 三候选已核对契约、表达式路径、订单键与原观察摘要。能区分净额不符与整行缺失 |
 | 2 | [反例缩减](../../crates/axiom-ir/README.md#ax-b01-反例缩减)（本机限定已验） | 两个错误候选均从三行缩到订单 `a`。保留原输入、来源与观察，删行后仅按直接输入重放，不声称最小性 |
 | 3 | [本地验证预览](../../crates/axiom-ir/README.md#ax-b01-本地验证预览)（本机限定已验） | 三候选各按 P2 顺序列出 13 项义务。已核对四项结构材料、九项具体观察及可选计划绑定，九项实际结果仍缺 |
-| 4 | **验证结果解释**（下一步） | 读懂实际检查的命题，分清本次输入上的发现、待求解项、剩余信任和独立复核覆盖范围 |
+| 4 | [验证结果解释](../../crates/axiom-ir/README.md#ax-b01-验证结果解释)（本机限定已验） | 从 IR 区分契约与实际转换，按义务关联观察与缺件。分列直接输入、合成 Evidence 和回执报告的依据、信任及三类覆盖 |
 
 2026-11-10 确定的[两级验收目标](../axiom-pipeline-first-slice-dependency-review.md#收口顺序与两级出口2026-11-10)保持不变。AX-B01 仍须取得实际验证结果、装配完整 Evidence 并由独立 Checker 复核同一摘要，随后接通完整 P0–P9。本地诊断不产生实际求解记录，不改变 Evidence 五态或 P6 门控。
 
@@ -53,7 +53,7 @@
 
 AX-B01 的 P5 已有输入检查、宿主封套 v0.2 和同案公开回执。所有者已批准精确 Darwin arm64 release 制品及本机 macOS 27.0.1（26A434）宿主范围。受保护入口从仓库外独立受信配置读取接受摘要，实际七案通过独立规范字节重建、Schema 与 Rust 读回。本地 P5 工具为 `accepted`，P6 保持 `closed / p6-not-evaluated`。Evidence 和 P7 / P8 各自审阅。 [本机生产接受](../records/2026-11-07-ax-b01-p5-darwin-release-review.md#本机生产接受)
 
-Evidence v0.2 的结构材料与合成回执已分批核对，不能替代真实后端结果或产品 payload 接受。按需追溯[分仓交接与早期准备](../records/2026-12-13-ax-b01-handoff-history.md)及[合成交接判定](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md)。当前按下文的结果解释任务继续。
+Evidence v0.2 的结构材料与合成回执已分批核对，不能替代真实后端结果或产品 payload 接受。按需追溯[分仓交接与早期准备](../records/2026-12-13-ax-b01-handoff-history.md)及[合成交接判定](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md)。
 
 <a id="下一步"></a>
 
@@ -61,11 +61,11 @@ Evidence v0.2 的结构材料与合成回执已分批核对，不能替代真实
 
 #### 下次开发顺位
 
-**下一步做 AX-B01 验证结果解释。** 复用 [`verification::preview_verification`](../../crates/axiom-ir/src/verification/preview.rs) 和[预览测试](../../crates/axiom-ir/src/verification/tests.rs)。按[命题与观察的验收用例](../development-plan.md#claim-review)，从规范 IR 说明前提、已结算订单的保留要求及候选的实际筛选条件，标出契约、节点和表达式依据。即使没有验证计划或后端结果，也要能逐项解释给定输入上的发现与缺口。
+四项本机分析已按[命题与观察的验收用例](../development-plan.md#claim-review)核对。三候选各有 4 项结构材料、9 项具体观察，仍各缺 9 项实际后端结果。两份错误候选均已对照原输入与缩减见证。对于缺行候选，筛选未选中订单 `a`，违反业务保证，两项 `row-coverage` 的双向键匹配成立。只保留 `b` 时未见缺行。改键、只改筛选、敏感字段和预算边界见[解释测试](../../crates/axiom-ir/src/verification/tests/explanation.rs)与[诊断测试](../../crates/axiom-ir/src/replay/tests_diagnosis.rs)。
 
-1. 按候选的 IR、P2、义务 ID 和输入摘要关联观察。对照三个候选的[手算输入](../../scripts/generate-p4b-hand-vectors.py)与两份缩减见证，区分业务保证和 `row-coverage`。同一目标的不同输入保留各自观察。每个候选分别列出 4 项结构材料、9 项具体观察和仍缺的 9 项实际后端结果。
-2. 对照[本仓 Evidence 读回](../../crates/axiom-ir/README.md#evidence-v02-候选读回)与[回执绑定](#ax-b01-evidence-v02)，逐项说明材料来源、工具和剩余信任。区分程序结论、消费策略与独立 Checker 判定。缺件要指出所缺材料，错绑要明确拒绝。合成包和历史回执不能替本次输入或另一份 Evidence 作证。
-3. 按[证明覆盖口径](../development-plan.md#真实管线与证明覆盖)分别列出具体输入的独立复核、依赖后端声明的证明、独立规则或证书验证。各列给出分子、分母、目标 ID 和未覆盖原因。用缺少同摘要回执、跨候选替换及请求已齐但尚未求解的对照，验证不会把本机观察计为独立证明。
+[合成读回](../../crates/axiom-ir/src/verification/explanation/simulation.rs)和[回执绑定](../../scripts/check-evidence-exchange-result.py)分开核对。只读复查 15 份留存回执，8 份 `accepted-with-trust`、5 份 `incomplete`、2 份 `rejected`。错换同候选的历史回执或互换两个错误候选的回执均遭拒绝。本轮未重新运行独立 Checker。每份直接输入的独立复核、实际后端声明、独立规则或证书覆盖分别为 0/9、0/12、0/12。
+
+**下一项可在本机推进的工作**是按[规范质量与资源可行性](../development-plan.md#规范质量与资源可行性)设计独立的零库存见证。先用同一输入对照修正筛选、收窄前提和削弱保证，记录原要求、规范差异和独立期望。仅作规范审查，不扩展正式题集或义务。首题实际验证仍按下列条件恢复。
 
 #### 实际验证恢复条件
 

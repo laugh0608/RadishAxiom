@@ -1,7 +1,9 @@
 //! 从规范 IR 准备整份验证计划或本机预览。不执行外部工具，不产生 Evidence。
+mod explanation;
 mod preview;
+pub use explanation::ExplanationError;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 pub use preview::{
     PendingTarget, PreviewError, PreviewLimits, PreviewStep, VerificationPreview,
     preview_verification,
