@@ -161,7 +161,7 @@ fn nonpublic_input_is_refused_before_reading_either_table() {
     summary(&p);
 }
 
-fn preview<'a>(name: &str, world: &'a [u8]) -> VerificationPreview<'a> {
+pub(super) fn preview<'a>(name: &str, world: &'a [u8]) -> VerificationPreview<'a> {
     let (doc, set, _) = hand(name);
     let p =
         preview_verification(doc.canonical_bytes(), world, &generator(), None, limits()).unwrap();
@@ -255,28 +255,42 @@ fn order_repairs_on_the_same_input() {
                 original.explain_change(&fixed, report.len() - 1),
                 Err(ExplanationError::OutputLimit)
             ));
-            assert_ne!(
-                guarantee(original.obligations()),
-                guarantee(fixed.obligations())
-            );
-            let details = report.split_once("原始义务与观察").unwrap().1;
-            let (old, new) = details.split_once("候选规范与实现").unwrap();
-            for (p, section, failed) in [(&original, old, triggered), (&fixed, new, false)] {
-                assert!(report.contains(p.obligations().artifact_digest()));
-                assert!(section.contains("4 项结构材料，9 项具体观察"));
-                for (o, _) in p.steps() {
-                    assert!(section.contains(o.id()));
-                }
-                for (o, t) in p.pending_targets() {
-                    assert!(section.contains(t.replay.observation.artifact_digest()));
-                    let expected = if failed && o.kind() == ObligationKind::ContractGuarantee {
-                        ReplayOutcome::TargetViolated
-                    } else {
-                        ReplayOutcome::TargetNotViolated
-                    };
-                    assert_eq!(t.replay.observation.outcome(), expected);
-                }
-            }
+            check_targets(&report, &original, &fixed, triggered, false);
+        }
+    }
+}
+
+pub(super) fn check_targets(
+    report: &str,
+    original: &VerificationPreview<'_>,
+    candidate: &VerificationPreview<'_>,
+    triggered: bool,
+    still_violated: bool,
+) {
+    assert_ne!(
+        guarantee(original.obligations()),
+        guarantee(candidate.obligations())
+    );
+    let details = report.split_once("原始义务与观察").unwrap().1;
+    let (old, new) = details.split_once("候选规范与实现").unwrap();
+    for (p, section, failed) in [(original, old, triggered), (candidate, new, still_violated)] {
+        assert!(report.contains(p.obligations().artifact_digest()));
+        let observed = p.pending_targets().count();
+        assert!(section.contains(&format!(
+            "4 项结构材料，{observed} 项具体观察，{observed} 项缺少实际后端结果"
+        )));
+        assert!(section.contains(&format!("具体输入独立复核 0/{observed}")));
+        for (o, _) in p.steps() {
+            assert!(section.contains(o.id()));
+        }
+        for (o, t) in p.pending_targets() {
+            assert!(section.contains(t.replay.observation.artifact_digest()));
+            let expected = if failed && o.kind() == ObligationKind::ContractGuarantee {
+                ReplayOutcome::TargetViolated
+            } else {
+                ReplayOutcome::TargetNotViolated
+            };
+            assert_eq!(t.replay.observation.outcome(), expected);
         }
     }
 }
@@ -293,6 +307,7 @@ fn other_failures_are_identified_even_when_the_original_row_diagnosis_disappears
     let faulty = preview(add, overflow.as_bytes());
     let report = original.explain_change(&faulty, 64_000).unwrap();
     assert!(report.contains("归因未确定") && !report.contains("实现修正"));
+    assert!(!report.contains("部分修正"));
     let (_, candidate) = report.split_once("候选义务与观察").unwrap();
     assert!(candidate.contains("program-fault"));
     let mut failures = Vec::new();
@@ -331,6 +346,7 @@ fn mismatched_inputs_and_swapping_failures_do_not_show_a_repair() {
         assert!(report.contains("候选仍有 1 项违反"));
         assert!(report.contains("缺少该键对应的行") && report.contains("应为 0，实际为 20"));
         assert!(report.contains("归因未确定") && !report.contains("实现修正"));
+        assert!(!report.contains("部分修正"));
     }
 }
 
@@ -379,6 +395,7 @@ fn changing_the_scope_or_leaving_another_guarantee_false_blocks_attribution() {
         let report = original.explain_change(&p, 64_000).unwrap();
         assert!(report.contains(expected), "{change}");
         assert!(report.contains("归因未确定") && !report.contains("实现修正"));
+        assert!(!report.contains("部分修正"));
         if change == "extra-guarantee" {
             let (_, details) = report.split_once("候选义务与观察").unwrap();
             assert!(details.contains("contract-guarantee  本次输入违反目标"));

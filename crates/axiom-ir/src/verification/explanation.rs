@@ -19,9 +19,16 @@ use std::fmt::Write;
 pub enum ExplanationError {
     OutputLimit,
     Json(json::JsonError),
+    Replay {
+        obligation: String,
+        source: crate::replay::ReplayError,
+    },
     Review(ReviewError),
     Binding(&'static str),
-    InputLabelRequirement { number: usize, reason: &'static str },
+    InputLabelRequirement {
+        number: usize,
+        reason: &'static str,
+    },
 }
 
 impl fmt::Display for ExplanationError {
@@ -33,6 +40,7 @@ impl std::error::Error for ExplanationError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Json(e) => Some(e),
+            Self::Replay { source, .. } => Some(source),
             Self::Review(e) => Some(e),
             _ => None,
         }

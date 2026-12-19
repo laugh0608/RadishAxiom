@@ -1,6 +1,7 @@
 //! 本机逐行解释。只观察求值器本次实际走过的分支，不重新解释表达式。
 use super::{
-    Budget, ReplayResource as R, ReplayStage, ReplayUsage, Result, TargetReplayObservation, array,
+    Budget, ReplayError, ReplayInput, ReplayLimits, ReplayProfile, ReplayResource as R,
+    ReplayStage, ReplayUsage, Result, TargetReplayObservation, Trace, array,
     engine::{Detail, Engine, Observation, Val},
     get, text,
 };
@@ -124,33 +125,79 @@ impl fmt::Display for RowViolation {
     }
 }
 
-// 只保留原 IR 中的表达式引用和求值器的值索引。每行结束时丢弃无关事件，
-// 第一个 false 冻结现场，但严格求值仍会继续，后续故障优先于该现场。
-enum Event<'a> {
-    NoneArm(&'a Value),
-    Unequal(&'a Value, usize, usize),
+/// 只供已识别的差值保证对照。缺行时没有执行等式，不补造操作数。
+pub(crate) struct ComparedRow {
+    pub key: String,
+    pub comparison: Option<Comparison>,
 }
 
-#[derive(Default)]
+pub(crate) struct Comparison {
+    pub actual: Integer,
+    pub expected: Integer,
+}
+
+pub(crate) fn comparison_rows(
+    input: ReplayInput<'_>,
+    limits: ReplayLimits,
+    original: &DiagnosedReplay,
+) -> Result<Vec<ComparedRow>> {
+    let mut rows = Vec::new();
+    let replay = super::run(
+        ReplayProfile::MapFilterV0_1,
+        input,
+        limits,
+        Trace::Comparison(&mut rows),
+    )?;
+    if replay.observation.canonical_bytes() != original.observation.canonical_bytes()
+        || replay.diagnosis != original.diagnosis
+    {
+        return Err(ReplayError::BindingMismatch);
+    }
+    Ok(rows)
+}
+
+// 普通诊断只冻结首个 false 的现场，后续故障仍优先。变更对照另记每行的
+// 表达式引用和值索引，等全图和保证求值成功且通过公开字段检查后才读取值。
+#[derive(Clone, Copy)]
+enum Event<'a> {
+    NoneArm(&'a Value),
+    Equality(&'a Value, usize, usize),
+}
+
 pub(super) struct RowTrace<'a> {
     event: Option<Event<'a>>,
-    first: Option<(&'a Value, usize)>,
+    first: Option<(&'a Value, usize, Option<Event<'a>>)>,
+    rows: Option<Vec<(usize, Option<Event<'a>>)>>,
 }
 
 impl<'a> RowTrace<'a> {
+    pub(super) fn new(compare: bool) -> Self {
+        Self {
+            event: None,
+            first: None,
+            rows: compare.then(Vec::new),
+        }
+    }
+
     pub(super) fn none(&mut self, expr: &'a Value) {
         self.event = Some(Event::NoneArm(expr));
     }
 
-    pub(super) fn unequal(&mut self, expr: &'a Value, left: usize, right: usize) {
-        self.event = Some(Event::Unequal(expr, left, right));
+    pub(super) fn equality(&mut self, expr: &'a Value, left: usize, right: usize, equal: bool) {
+        if !equal || self.rows.is_some() {
+            self.event = Some(Event::Equality(expr, left, right));
+        }
     }
 
     pub(super) fn finish_row(&mut self, root: &'a Value, row: usize, holds: bool) {
-        if holds {
-            self.event = None;
-        } else {
-            self.first = Some((root, row));
+        let event = self.event.take();
+        if !holds && self.first.is_none() {
+            self.first = Some((root, row, event));
+        }
+        if let Some(rows) = &mut self.rows {
+            // 顶层 forall_rows 每个已计入 Rows 的输入行至多一个索引。
+            // 规范观察含 usage，额外诊断的开销统一在观察固定后计入。
+            rows.push((row, event));
         }
     }
 }
@@ -177,7 +224,7 @@ impl<'a> Engine<'a> {
         if row.issue != RowIssue::MissingRow {
             return Ok(None);
         }
-        let Some((_, index)) = self.trace.as_ref().and_then(|t| t.first) else {
+        let Some((_, index, _)) = self.trace.as_ref().and_then(|t| t.first) else {
             return Ok(None);
         };
         let input = self.interfaces[&("input", row.input.as_str())];
@@ -207,7 +254,7 @@ impl<'a> Engine<'a> {
     pub(super) fn active_trace(&mut self, anchor: &str) -> Option<&mut RowTrace<'a>> {
         self.trace
             .as_mut()
-            .filter(|t| t.first.is_none() && anchor == self.target_anchor)
+            .filter(|t| (t.first.is_none() || t.rows.is_some()) && anchor == self.target_anchor)
     }
 
     pub(super) fn diagnose(
@@ -228,8 +275,8 @@ impl<'a> Engine<'a> {
         };
         b.stage = ReplayStage::Diagnosis;
         let Some(RowTrace {
-            first: Some((root, row)),
-            event: Some(event),
+            first: Some((root, row, Some(event))),
+            ..
         }) = &self.trace
         else {
             return Ok(RowDiagnosis::Unavailable);
@@ -279,7 +326,7 @@ impl<'a> Engine<'a> {
                 {
                     ("none", RowIssue::MissingRow)
                 }
-                Event::Unequal(e, left, right) if ptr::eq(*e, get(branch, "some")) => {
+                Event::Equality(e, left, right) if ptr::eq(*e, get(branch, "some")) => {
                     let Some(issue) = self.mismatch(*row, e, *left, *right, b)? else {
                         return Ok(RowDiagnosis::Unavailable);
                     };
@@ -299,6 +346,57 @@ impl<'a> Engine<'a> {
             })));
         }
         Ok(RowDiagnosis::Unavailable)
+    }
+
+    pub(super) fn compared_rows(
+        &self,
+        diagnosis: &RowDiagnosis,
+        out: &mut Vec<ComparedRow>,
+        b: &mut Budget,
+    ) -> Result<()> {
+        let (
+            RowDiagnosis::Explained(first),
+            Some(RowTrace {
+                first: Some((root, _, _)),
+                rows: Some(rows),
+                ..
+            }),
+        ) = (diagnosis, &self.trace)
+        else {
+            return Err(ReplayError::BindingMismatch);
+        };
+        let then = get(get(root, "body"), "then");
+        b.charge(R::ValueCells, rows.len())?;
+        for &(row, event) in rows {
+            b.step()?;
+            // 只读 then/some 本身的等式或 then/none 的缺行。条件比较和 else 不参与。
+            let comparison = match event {
+                Some(Event::NoneArm(e)) if ptr::eq(e, then) => None,
+                Some(Event::Equality(e, left, right)) if ptr::eq(e, get(then, "some")) => {
+                    let (Val::Int(actual), Val::Int(expected)) =
+                        (&self.values[left], &self.values[right])
+                    else {
+                        return Err(ReplayError::BindingMismatch);
+                    };
+                    b.charge(R::ValueCells, actual.as_str().len())?;
+                    b.charge(R::ValueCells, expected.as_str().len())?;
+                    Some(Comparison {
+                        actual: actual.clone(),
+                        expected: expected.clone(),
+                    })
+                }
+                _ => continue,
+            };
+            let Val::Text(key) = &self.values[self.field(row, &first.key_field)] else {
+                return Err(ReplayError::BindingMismatch);
+            };
+            b.charge(R::ValueCells, 1)?;
+            out.push(ComparedRow {
+                key: b.text_copy(key)?,
+                comparison,
+            });
+        }
+        Ok(())
     }
 
     fn mismatch(

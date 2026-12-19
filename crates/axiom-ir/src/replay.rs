@@ -198,7 +198,7 @@ pub fn replay_target(
     input: ReplayInput<'_>,
     limits: ReplayLimits,
 ) -> Result<TargetReplayObservation> {
-    Ok(run(profile, input, limits, false)?.observation)
+    Ok(run(profile, input, limits, Trace::Off)?.observation)
 }
 
 /// 重放同一精确目标，并为支持的契约违例提供本机逐行解释。
@@ -208,14 +208,20 @@ pub fn diagnose_target(
     input: ReplayInput<'_>,
     limits: ReplayLimits,
 ) -> Result<DiagnosedReplay> {
-    run(profile, input, limits, true)
+    run(profile, input, limits, Trace::First)
+}
+
+enum Trace<'a> {
+    Off,
+    First,
+    Comparison(&'a mut Vec<diagnosis::ComparedRow>),
 }
 
 fn run(
     profile: ReplayProfile,
     input: ReplayInput<'_>,
     limits: ReplayLimits,
-    diagnose: bool,
+    trace: Trace<'_>,
 ) -> Result<DiagnosedReplay> {
     match profile {
         ReplayProfile::MapFilterV0_1 => {}
@@ -286,8 +292,12 @@ fn run(
     let (world_json, root) = Json::parse(world, &mut b)?;
     b.stage = ReplayStage::Input;
     let mut engine = engine::Engine::new(input.document, &ir, &definition, target.kind(), &mut b)?;
+    let diagnose = !matches!(trace, Trace::Off);
     if diagnose && target.kind() == ObligationKind::ContractGuarantee {
-        engine.trace = Some(diagnosis::RowTrace::default());
+        engine.trace = Some(diagnosis::RowTrace::new(matches!(
+            trace,
+            Trace::Comparison(_)
+        )));
     }
     let (result, outcome) = engine.run(&world_json, root, &mut b)?;
     drop(world_json);
@@ -327,6 +337,10 @@ fn run(
     } else {
         RowDiagnosis::NotApplicable
     };
+    let excluded_by_filter = engine.excluded_by_filter(&diagnosis, &mut b)?;
+    if let Trace::Comparison(rows) = trace {
+        engine.compared_rows(&diagnosis, rows, &mut b)?;
+    }
     Ok(DiagnosedReplay {
         observation,
         has_input_rows: engine.has_input_rows,
@@ -335,7 +349,7 @@ fn run(
             _ => None,
         },
         reason: result.reason(),
-        excluded_by_filter: engine.excluded_by_filter(&diagnosis, &mut b)?,
+        excluded_by_filter,
         diagnosis,
         usage: b.usage,
     })

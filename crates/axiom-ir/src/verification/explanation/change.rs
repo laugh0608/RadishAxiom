@@ -4,7 +4,10 @@ use crate::{
     contracts::{ContractKind, FormulaRole, InterfaceKind},
     expressions::tables::Interfaces,
     nodes::NodeGraphAnalysis,
-    replay::{DiagnosedReplay, ReplayOutcome},
+    replay::{
+        DiagnosedReplay, ReplayInput, ReplayOutcome, ReplayWorldInput,
+        diagnosis::{ComparedRow, comparison_rows},
+    },
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -142,6 +145,7 @@ impl Changes {
 }
 
 struct Guarantee<'a> {
+    preview: &'a VerificationPreview<'a>,
     definition: &'a Value,
     target: &'a str,
     replay: &'a DiagnosedReplay,
@@ -175,6 +179,7 @@ fn guarantees<'a>(
         bound.insert(
             id,
             Guarantee {
+                preview: p,
                 definition,
                 target: o.id(),
                 replay: &t.replay,
@@ -185,6 +190,101 @@ fn guarantees<'a>(
         return Err(ExplanationError::Binding("missing guarantee target"));
     }
     Ok(bound)
+}
+
+impl Guarantee<'_> {
+    fn compared_rows(&self) -> Result<Vec<ComparedRow>, ExplanationError> {
+        let p = self.preview;
+        comparison_rows(
+            ReplayInput {
+                document: p.document(),
+                obligations: p.obligations(),
+                obligation_id: self.target,
+                generator: &p.generator,
+                world: ReplayWorldInput::Provided(p.world_bytes()),
+            },
+            p.replay_limits,
+            self.replay,
+        )
+        .map_err(|source| ExplanationError::Replay {
+            obligation: self.target.to_owned(),
+            source,
+        })
+    }
+
+    fn value_mismatch(&self) -> bool {
+        matches!(&self.replay.diagnosis, RowDiagnosis::Explained(row)
+            if row.path == ["expression", "body", "then", "some"]
+            && matches!(row.issue, RowIssue::ValueMismatch { .. }))
+    }
+}
+
+// 两侧都算错时，首个失败键相同或不同都不能说明其他键的状态。
+// 同一输入的同一 forall_rows 按原输入顺序求值，逐行核对键和实际参与等式的值。
+fn write_partial_difference(
+    before: &Guarantee<'_>,
+    after: &Guarantee<'_>,
+    rule: claims::Difference<'_>,
+    out: &mut Report,
+) -> Result<(), ExplanationError> {
+    let old = before.compared_rows()?;
+    let new = after.compared_rows()?;
+    if old.len() != new.len() || old.is_empty() {
+        return Err(ExplanationError::Binding("comparison rows"));
+    }
+    writeln!(
+        out,
+        "按同一输入重放两侧保证，逐键核对输出 {:?} 的 then/some 等式。",
+        rule.output
+    )?;
+    let (key_field, field) = (rule.key, rule.result);
+    for (a, b) in old.iter().zip(&new) {
+        if a.key != b.key {
+            return Err(ExplanationError::Binding("comparison row key"));
+        }
+        let key = &a.key;
+        let (x, y) = match (&a.comparison, &b.comparison) {
+            (Some(x), Some(y)) => (x, y),
+            (x, y) => {
+                let missing = if x.is_some() {
+                    "候选缺行"
+                } else if y.is_some() {
+                    "原始缺行"
+                } else {
+                    "两侧均缺行"
+                };
+                writeln!(
+                    out,
+                    "  {key_field:?} = {key:?} {missing}，无法对照两侧的字段值。"
+                )?;
+                continue;
+            }
+        };
+        if x.expected != y.expected {
+            return Err(ExplanationError::Binding("comparison expected value"));
+        }
+        let (expected, original, candidate) =
+            (x.expected.as_str(), x.actual.as_str(), y.actual.as_str());
+        match (original == expected, candidate == expected) {
+            (false, true) => writeln!(
+                out,
+                "  部分修正 · {key_field:?} = {key:?} 的 {field:?} 从 {original} 恢复为 {candidate}。"
+            )?,
+            (was_correct, false) => {
+                let status = if was_correct {
+                    "新增错误"
+                } else {
+                    "仍算错"
+                };
+                writeln!(
+                    out,
+                    "  {status} · {key_field:?} = {key:?} 的 {field:?} 应为 {expected}，原始为 {original}，候选为 {candidate}。"
+                )?;
+            }
+            (true, true) => {}
+        }
+    }
+    Ok(())
 }
 
 // 候选的全称保证成立时，同一输入行必然走原分支，查到该键且满足原减法等式。
@@ -302,15 +402,27 @@ fn write_finding(
     delta: &Changes,
     requirement: Option<&FieldPreservationRequirement<'_>>,
     out: &mut Report,
-) -> fmt::Result {
+) -> Result<(), ExplanationError> {
     if delta.implementation_only()
-        && claims::difference(before.definition).is_some()
-        && let Some(result) = write_difference_finding(before.replay, after.replay, out)
+        && before.replay.observation.outcome() == ReplayOutcome::TargetViolated
+        && after.replay.observation.outcome() == ReplayOutcome::TargetViolated
     {
-        return result;
+        writeln!(out, "候选仍违反该保证。")?;
+    }
+    if delta.implementation_only()
+        && let Some(rule) = claims::difference(before.definition)
+    {
+        if let Some(result) = write_difference_finding(before.replay, after.replay, out) {
+            result?;
+            return Ok(());
+        }
+        if before.value_mismatch() && after.value_mismatch() {
+            return write_partial_difference(before, after, rule, out);
+        }
     }
     let conclusion = presence_finding(before, after, delta, requirement).unwrap_or(UNDETERMINED);
-    writeln!(out, "{conclusion}")
+    writeln!(out, "{conclusion}")?;
+    Ok(())
 }
 
 fn write_guarantee_pair(
@@ -319,7 +431,7 @@ fn write_guarantee_pair(
     after: &Guarantee<'_>,
     delta: &Changes,
     out: &mut Report,
-) -> fmt::Result {
+) -> Result<(), ExplanationError> {
     use ReplayOutcome::{TargetNotViolated, TargetViolated};
     writeln!(out, "\n保证对照 {id}")?;
     for (label, g) in [("原始", before), ("候选", after)] {
@@ -339,14 +451,13 @@ fn write_guarantee_pair(
             writeln!(out, "  {label}诊断 · {row}")?;
         }
     }
-    match (
-        before.replay.observation.outcome(),
-        after.replay.observation.outcome(),
-    ) {
-        (TargetViolated, TargetViolated) => writeln!(out, "候选仍违反该保证。"),
-        (TargetNotViolated, TargetViolated) => writeln!(out, "原程序未违反该保证，候选新增违反。"),
-        _ => write_finding(before, after, delta, None, out),
+    if before.replay.observation.outcome() == TargetNotViolated
+        && after.replay.observation.outcome() == TargetViolated
+    {
+        writeln!(out, "原程序未违反该保证，候选新增违反。")?;
+        return Ok(());
     }
+    write_finding(before, after, delta, None, out)
 }
 
 impl VerificationPreview<'_> {

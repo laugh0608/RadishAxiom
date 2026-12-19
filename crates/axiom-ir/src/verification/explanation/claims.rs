@@ -200,10 +200,10 @@ pub(super) fn presence(d: &Value) -> Option<Presence<'_>> {
 /// 条件和差值只引用输入行。相同输入上，改变输出不能改变分支或期望值。
 pub(super) struct Difference<'a> {
     input: &'a str,
-    output: &'a str,
-    key: &'a str,
+    pub(super) output: &'a str,
+    pub(super) key: &'a str,
     test: (&'a str, &'a str),
-    result: &'a str,
+    pub(super) result: &'a str,
     operands: (&'a str, &'a str),
 }
 
@@ -305,23 +305,44 @@ fn predicate(v: &Value, out: &mut Report) -> Option<fmt::Result> {
     ))
 }
 
-fn mapping(v: &Value, out: &mut Report) -> Option<fmt::Result> {
-    let (x, op, y) = match text(v, "op") {
-        "field" => return Some(writeln!(out, "{:?}", bound_field(v, "0")?)),
-        "literal_int" => return Some(writeln!(out, "常量 {}", text(v, "value"))),
+fn arithmetic(v: &Value) -> Option<(&str, &'static str, &str)> {
+    match text(v, "op") {
         "int_add" => {
             let [a, b] = array(get(v, "values")) else {
                 return None;
             };
-            (bound_field(a, "0")?, "+", bound_field(b, "0")?)
+            Some((bound_field(a, "0")?, "+", bound_field(b, "0")?))
         }
         "int_sub" => {
             let (a, b) = fields(v, "0")?;
-            (a, "-", b)
+            Some((a, "-", b))
         }
-        _ => return None,
-    };
-    Some(writeln!(out, "{x:?} {op} {y:?}"))
+        _ => None,
+    }
+}
+
+fn mapping(v: &Value, out: &mut Report) -> Option<fmt::Result> {
+    match text(v, "op") {
+        "field" => Some(writeln!(out, "{:?}", bound_field(v, "0")?)),
+        "literal_int" => Some(writeln!(out, "常量 {}", text(v, "value"))),
+        "if" => {
+            let condition = get(v, "condition");
+            if text(condition, "op") != "eq" {
+                return None;
+            }
+            let (x, y) = fields(condition, "0")?;
+            let (a, yes, b) = arithmetic(get(v, "then"))?;
+            let (c, no, d) = arithmetic(get(v, "else"))?;
+            Some(writeln!(
+                out,
+                "若 {x:?} = {y:?}，则取 {a:?} {yes} {b:?}（then），否则取 {c:?} {no} {d:?}（else）。"
+            ))
+        }
+        _ => {
+            let (x, op, y) = arithmetic(v)?;
+            Some(writeln!(out, "{x:?} {op} {y:?}"))
+        }
+    }
 }
 
 fn show(result: Option<fmt::Result>, out: &mut Report) -> fmt::Result {

@@ -76,6 +76,7 @@ pub struct VerificationPreview<'a> {
     world_digest: String,
     pub(super) generator: GeneratorIdentity,
     pub(super) ir_limits: crate::json::JsonLimits,
+    pub(super) replay_limits: ReplayLimits,
     steps: Vec<PreviewStep<'a>>,
     total_artifact_bytes: usize,
 }
@@ -229,6 +230,7 @@ pub fn preview_verification<'a>(
         world_digest: raw_digest(world),
         generator: generator.clone(),
         ir_limits: limits.obligations.ir_json,
+        replay_limits: limits.replay,
         steps,
         total_artifact_bytes: limits.max_total_artifact_bytes - remaining,
     })

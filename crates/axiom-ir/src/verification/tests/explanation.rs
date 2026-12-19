@@ -14,6 +14,7 @@ use std::fmt::Write;
 
 mod guarantees;
 mod orders;
+mod partial;
 
 #[test]
 fn claims_come_from_the_ir_and_findings_from_this_world_only() {

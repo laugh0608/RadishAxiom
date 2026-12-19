@@ -422,7 +422,7 @@ cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offli
 
 分别用 [`preview_verification`](src/verification/preview.rs) 从各自的规范 IR 重建 P2，再调用 [`original.explain_change(&candidate, max_output_bytes)`](src/verification/explanation/change.rs)。四组对照中前提、保证、输入输出接口、类型和字段标签均未变，变化在实现。直接输入字节或生成器声明不同会拒绝对照。相同契约不代表两侧义务 ID 相同，须按本侧的 IR、P2、目标和观察摘要追溯。
 
-订单归因复用[保证的结构识别](src/verification/explanation/claims.rs)。订单保证按输入字段选择分支、按键查输出，要求命中时的字段等于两个输入字段之差。输入相同且只改实现时，原失败行的分支和期望值固定。原诊断定位到 `then/some` 的差值不符或 `then/none` 的缺行，候选在该输入上满足同一保证，才可判断该键已恢复。逐行表另用本侧程序执行，能核对第二处错误及恢复行的实际值。通用解释不读取样例名，也不为缺行补值。
+订单归因复用[保证的结构识别](src/verification/explanation/claims.rs)。订单保证按输入字段选择分支、按键查输出，要求命中时的字段等于两个输入字段之差。输入相同且只改实现时，原失败行的分支和期望值固定。原诊断定位到 `then/some` 的差值不符或 `then/none` 的缺行，且候选在该输入上满足同一保证时，可据此判断原键已恢复。两侧都算错时还须[逐键核对实际比较值](#同一条保证下的部分修正)。逐行表另用本侧程序执行，能核对第二处错误及恢复行的实际值。通用解释不读取样例名，也不为缺行补值。
 
 交换两种错误、改变前提或保证、增加输出接口、另有一项保证为假，都不能据此宣称修正。把 `b` 的小计改为 100000 后，加法结果超出声明范围，候选分别违反数值范围、总性和业务保证。报告保留 `program-fault` 和不适用的关系检查。
 
@@ -445,6 +445,27 @@ cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offli
 ```sh
 cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offline \
   verification::tests::explanation::guarantees::one_repaired_guarantee_does_not_clear_the_other -- --exact --nocapture
+```
+
+### 同一条保证下的部分修正
+
+[合成对照](src/verification/tests/explanation/partial.rs)保留原始三行和订单契约，只替换 `wrong-add` 映射净额的表达式。条件取自漏行候选对折扣和小计的相等检查。两个分支分别复用原减法和错误加法，互换分支即可改变修正范围。单位为分，未结算的 `c` 在三份输出中都未列出。
+
+| 程序 | `a` 应为 0 | `b` 应为 15 | 首个失败键 | 同一保证的结论 |
+| --- | ---: | ---: | --- | --- |
+| `wrong-add` | 20 | 25 | `a` | 两行净额均错 |
+| 仅相等时减 | 0 | 25 | `b` | `a` 已恢复，`b` 仍算错 |
+| 仅不相等时减 | 20 | 15 | `a` | `b` 已恢复，`a` 仍算错 |
+
+首个失败键不变也可能修好后一行。从只修好 `a` 的候选换回 `wrong-add` 时，首个失败键从 `b` 变成 `a`，实际是 `a` 新增错误，`b` 仍算错。只给订单 `b` 对照这两份程序，两侧都是 25，未观察到修正。另用改键、改金额、移除前提、加法越界及诊断和报告预算不足核对归因边界。替换保证后，即使两侧都违反各自的保证，也不能按同一保证归因。
+
+[`explain_change`](src/verification/explanation/change.rs)仅在两侧都定位到同一差值保证的 `then/some` 数值不符、字段公开且只改实现时，按各自预览的原件、目标和预算各重放该保证一次。[本机诊断](src/replay/diagnosis.rs)保留等式实际比较的输出值与期望值，对照时按同一输入顺序逐行核对主键和期望值。重放生成的规范观察须与本侧预览逐字节相同，首处诊断也须相同。诊断开销使用剩余预算，超限时整份解释失败。普通预览仍只报告首处，缺行不补值，求值故障不作逐键修正归因。
+
+三个程序各有一项保证违反。原程序有 13 项义务，合成候选因多一个算术范围目标各有 14 项。分别缺 9 和 10 项实际后端结果，具体输入独立复核为 0/9 和 0/10，后端声明与独立规则或证书覆盖均为 0/12 和 0/13。重放未增加观察数，合成候选不加入首题基准。
+
+```sh
+cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offline \
+  verification::tests::explanation::partial::only_one_amount_is_repaired_under_the_same_guarantee -- --exact --nocapture
 ```
 
 ## 零库存见证与契约差异

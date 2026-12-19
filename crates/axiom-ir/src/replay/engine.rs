@@ -608,8 +608,8 @@ impl<'a> Engine<'a> {
                 };
                 let v = if op == "eq" {
                     let equal = self.equal(a, c, b)?;
-                    if !equal && let Some(trace) = self.active_trace(anchor) {
-                        trace.unequal(e, a, c);
+                    if let Some(trace) = self.active_trace(anchor) {
+                        trace.equality(e, a, c, equal);
                     }
                     equal
                 } else {
