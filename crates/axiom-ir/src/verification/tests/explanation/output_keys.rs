@@ -10,6 +10,46 @@ mod reduction;
 mod requirement;
 
 #[test]
+fn an_output_key_can_start_matching_or_disappear_on_another_input() {
+    let (doc, _, w) = hand(AX_B01[0]);
+    let c = selected(&w, &[2]);
+    let x = other_with_settled_x(&c);
+    let missing = two_tables(&c, x.as_bytes());
+    let found = two_tables(x.as_bytes(), x.as_bytes());
+    let absent = two_tables(&c, &selected(&w, &[]));
+    let base = two_inputs(&doc, &missing, true);
+    let strict = requirement::supplement(&base, |_| {});
+    let [hit, empty] = [&found, &absent].map(|world| {
+        preview_verification(
+            strict.document().canonical_bytes(),
+            world,
+            &generator(),
+            None,
+            limits(),
+        )
+        .unwrap()
+    });
+    let report = strict
+        .explain_input_changes(&[&hit, &strict, &empty], 64_000)
+        .unwrap();
+    inputs::check_series(&report, &[&strict, &hit, &strict, &empty]);
+    assert_eq!(
+        report
+            .matches(r#"输出键 "x" 本次在输入 "orders" 中查到（expression/body/some）"#)
+            .count(),
+        1
+    );
+    assert_eq!(
+        report
+            .matches(r#"输出键 "x" 本次未列出，没有执行该键的查找"#)
+            .count(),
+        1
+    );
+    assert!(report.contains(r#"新增查找失败 · 输出 "order_id" = "x""#));
+    assert!(!report.contains("候选不再列出") && !report.contains("仍查不到"));
+}
+
+#[test]
 fn changing_the_key_value_is_rejected_before_observation() {
     let (_, _, world) = hand(AX_B01[0]);
     let all = unexpected::include_all(AX_B01[0], &world);
@@ -271,6 +311,7 @@ fn key_review_requires_admission_and_the_remaining_diagnosis_budget() {
     for result in [
         limited.explain(64_000),
         original.explain_change(&limited, 64_000),
+        p.explain_input_changes(&[&limited], 64_000),
     ] {
         assert!(matches!(result, Err(ExplanationError::Replay {
             obligation, source: ReplayError::ResourceLimit {

@@ -496,6 +496,9 @@ fn structural_only_preview_has_no_fictitious_backend_target() {
     assert_eq!(preview.pending_targets().count(), 0);
     let report = preview.explain_preconditions(&[], 64_000).unwrap();
     assert!(report.contains("没有具体重放观察") && !report.contains("已有空表见证"));
+    let inputs = preview.explain_input_changes(&[&preview], 64_000).unwrap();
+    assert!(inputs.contains("仅有结构材料，未执行具体输入重放"));
+    assert!(!inputs.contains(preview.world_digest()) && !inputs.contains("输入 1"));
     assert!(preview.to_string().contains("未执行具体输入重放"));
     assert!(!preview.to_string().contains("本次输入未违反目标"));
 }

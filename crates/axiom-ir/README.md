@@ -291,7 +291,7 @@ match &result.diagnosis {
 - `Unavailable` 表示保证为假但不能可靠定位。只解释根为 `forall_rows` 的有限形状。从输入按单个文本主键查输出时，支持 `if` 与 `match_option` 中的缺行返回假、仅允许缺席、输出整数字段等于输入整数字段或输入两字段之差。从输出查输入时，仅支持按同名单文本主键直接查找并要求命中。任一记录声明含敏感字段时不提供行详情。
 - `NotApplicable` 表示未发生上述保证为假的情形。输入拒绝、前置拒绝、程序或公式故障、未违反及其他目标均以原观察为准。错绑、格式或资源错误沿用 `ReplayError`。
 
-求值器只暂存首个失败行的现场，仍按原顺序检查后续行。若后续求值发生故障，保留故障原因。诊断只用剩余预算，`DiagnosedReplay.usage` 包含额外的字段检查、值与文本复制用量。`output_bytes` 仍限制规范观察。诊断阶段超限返回 `ReplayStage::Diagnosis` 资源错误，无部分结果。[Evidence 中止映射](src/evidence_review/backend/interruption.rs)拒绝把诊断或缩减阶段的本机资源错误记为 P4-B 重放中止。
+普通诊断只暂存首个失败行的现场，仍按原顺序检查后续行。[逐目标对照](#同一程序换输入后的逐目标观察)需要核对整张表时，另按该目标重放，记录成功与失败分支。若后续求值发生故障，保留故障原因。诊断只用剩余预算，`DiagnosedReplay.usage` 包含额外的字段检查、值与文本复制用量。`output_bytes` 仍限制规范观察。诊断阶段超限返回 `ReplayStage::Diagnosis` 资源错误，无部分结果。[Evidence 中止映射](src/evidence_review/backend/interruption.rs)拒绝把诊断或缩减阶段的本机资源错误记为 P4-B 重放中止。
 
 诊断不写入规范制品，不增加 Evidence 或证明覆盖。[诊断回归](src/replay/tests_diagnosis.rs)另核对改键、分支、多个目标、拒绝路径、预算边界与改动前的三个观察摘要。
 
@@ -573,6 +573,42 @@ cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offli
 cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offline \
   verification::tests::explanation::output_keys::reduction:: -- --nocapture
 ```
+
+### 同一程序换输入后的逐目标观察
+
+要判断删行改变了哪些检查，先对原输入、首轮结果和第二轮结果分别调用 `preview_verification`，再用 [`original.explain_input_changes(&[&first, &last], 64_000)`](src/verification/explanation/change/inputs.rs) 按给定顺序读回。只给一份输入时不判断变化。每份预览的规范 IR 字节、完整 P2 和生成器声明须相同，输入可以不同。若要判断代码修正，仍须用[`explain_change`](#ax-b01-订单修正前后对照)在**同一份输入**上对照两个程序。
+
+[两轮删行](src/verification/tests/explanation/output_keys/reduction.rs)的三个输入分别绑定 10 份观察，按目标 ID 排列。下表的次数来自两个 `numeric-range` 目标各自的 [`instances`](../../docs/query/p4-concrete-target-replay-v0.1.md#内部观察身份与诊断)，表示到达该表达式的次数，不能据此断言操作数求值成功。越界见证、输入或前提拒绝均不补写次数。
+
+| 输入 | 实现减法 | 原保证减法 | 从 `orders` 查输出 | 从输出查回 `orders` | 本机违反 |
+| --- | ---: | ---: | --- | --- | ---: |
+| 原始 | 3 | 2 | `a`、`b` 净额相符，`c` 按要求缺席，未查 `x` | 两个键命中，`x` 查不到 | 1/10 |
+| 首轮后 | 1 | 0 | `a`、`b` 仍在输入中，均缺行，未进入比较净额的分支 | 只有 `x`，仍查不到 | 2/10 |
+| 第二轮后 | 1 | 0 | `orders` 已空，`a`、`b` 不再接受检查 | 只有 `x`，仍查不到 | 1/10 |
+
+后两份输入都没有执行保证里的减法。第二轮原保证未再违反，实际输出仍只有 `x=8`，没有补回任何订单。另给输入使 `x` 命中时，报告会区别于输出已不含 `x`、没有执行该键查找的情况。各轮两项 `row-coverage` 均按当轮实际选择和映射双向匹配。
+
+[原题回归](src/verification/tests/explanation/inputs.rs)也按同一候选对照原始三行、只留 `a`、只留 `b` 和空表。`wrong-add` 只留 `b` 时仍把 15 算成 25。`wrong-drop-zero` 只留 `a` 时两处减法都未执行，缺行违反保证。只留 `b` 时两处各执行一次，未检查 `a`。若保留已结算的 `a`，只将折扣从 10 改为 0，两种错误实现都得到 10。换回原输入就会重现错误。切换同一订单的结算状态，还须区分本次要求有行还是缺席。
+
+报告只对支持的公开单文本主键差值保证和反向查键保证展开整表对照。逐行信息来自该输入实际执行的分支，按该份预览的重放限额核对规范观察字节和首处诊断。拒绝或求值故障中断相邻两次的逐行比较，非公开字段不展开，超限不交付部分报告。输入顺序不证明缩减来源或最小性。单次重放、重复输入和附带请求均不增加独立复核或证明覆盖。原题仍各缺 9 项实际结果，双输入补充保证后仍缺 10 项。
+
+```sh
+cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offline \
+  verification::tests::explanation::inputs::
+```
+
+### 从算术越界定位关联目标
+
+[相差一分的输入](src/verification/tests/explanation/inputs.rs)只留已结算的 `b`，固定 `wrong-add` 和折扣 5 分。两次都满足输入前提，均有 13 项义务、9 项本机观察。
+
+| 小计 | 映射处的加法 | 保证 | 其余目标 |
+| ---: | --- | --- | --- |
+| 99995 | 100000，恰好在上界 | 实际 100000，应为 99990，等式为假 | 只有保证违反，两项行覆盖都适用 |
+| 99996 | 数学结果 100001，超过上界 | 程序故障 `program-fault`，没有输出净额可比较，保证内减法到达 0 次 | 映射处的范围目标、映射节点的总性和保证共 3 项违反。该节点的键与容量、行覆盖检查均不适用 |
+
+[关联逻辑](src/verification/explanation/change/inputs/range.rs)逐份读取预览已有的 P4-B 结果。仅展开公开字段、单层上下文、单文本键的整数越界。范围见证提供有序操作数、数学结果和声明范围。其他观察里的故障原因可沿 `dependency` 追溯，以锚点、路径和带类型键的完整上下文逐字节对照位置。只在本次输入的位置完全相同时引用对应的范围观察摘要。五份观察指向同一处越界，仍分别保留原目标结论。读回受该预览的重放 JSON 限额和整份文本预算约束。
+
+[公式故障对照](src/replay/tests_diagnosis.rs)交换保证内的减法操作数。`a` 先出现错误净额，随后 `b` 的 `5 - 20` 得到 −15，故障来自契约中的 `expression/body/then/some/right`。保证保留 `formula-fault`，不能把先前的等式为假当作整条保证的原因。[双输出对照](src/verification/tests/explanation/guarantees.rs)让两个映射都在 `fields/0/expression` 越界。即使行键也相同，节点不同就各有见证。两条保证按各自观察中的程序故障定位，不能按输出名分配根因。
 
 ## 零库存见证与契约差异
 

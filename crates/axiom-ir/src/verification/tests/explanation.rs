@@ -13,6 +13,7 @@ use crate::{
 use std::fmt::Write;
 
 mod guarantees;
+mod inputs;
 mod mixed;
 mod orders;
 mod output_keys;

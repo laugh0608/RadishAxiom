@@ -3,10 +3,17 @@ use super::*;
 use ReplayOutcome::{TargetNotViolated, TargetViolated};
 
 fn paired<'a>(first: &str, second: &str, world: &'a [u8]) -> VerificationPreview<'a> {
+    paired_with(first, &hand(second).0, world)
+}
+
+fn paired_with<'a>(
+    first: &str,
+    second: &CanonicalDocument,
+    world: &'a [u8],
+) -> VerificationPreview<'a> {
     let budget = limits().obligations.ir_json;
-    let read = |name| json::parse(hand(name).0.canonical_bytes(), budget).unwrap();
-    let mut ir = read(first);
-    let mut other = read(second);
+    let mut ir = json::parse(hand(first).0.canonical_bytes(), budget).unwrap();
+    let mut other = json::parse(second.canonical_bytes(), budget).unwrap();
     let nodes = array_mut(member_mut(&mut ir, "nodes"));
     for node in array_mut(member_mut(&mut other, "nodes")).drain(..) {
         if !nodes.iter().any(|n| text(n, "id") == text(&node, "id")) {
@@ -35,6 +42,58 @@ fn paired<'a>(first: &str, second: &str, world: &'a [u8]) -> VerificationPreview
     array_mut(member_mut(&mut ir, "contracts")).push(entry);
     let doc = normalize_document(&encoded(&ir), budget).unwrap();
     preview_verification(doc.canonical_bytes(), world, &generator(), None, limits()).unwrap()
+}
+
+#[test]
+fn two_maps_with_the_same_amount_path_keep_separate_range_witnesses() {
+    let (_, _, w) = hand(AX_B01[1]);
+    let both = String::from_utf8(selected(&w, &[0, 1]))
+        .unwrap()
+        .replace(r#""value":"10""#, r#""value":"60000""#)
+        .replace(r#""value":"20""#, r#""value":"99996""#);
+    let b = selected(both.as_bytes(), &[1]);
+    // 两个 map 都做加法，但第二张表先筛掉了零净额的 a，故第一处越界分别在 a、b。
+    let mixed = partial::mixed(&b);
+    let [all, one] =
+        [both.as_bytes(), &b].map(|world| paired_with(AX_B01[1], mixed.document(), world));
+    let report = all.explain_input_changes(&[&one], 64_000).unwrap();
+    inputs::check_series(&report, &[&all, &one]);
+    let summary = report.split_once("\n保证 sha256:").unwrap().0;
+    let (first, second) = summary.split_once("输入 2 · ").unwrap();
+    assert_eq!(first.matches(r#"行键 "a""#).count(), 1);
+    assert_eq!(first.matches(r#"行键 "b""#).count(), 1);
+    assert_eq!(second.matches(r#"行键 "b""#).count(), 2);
+    assert!(!second.contains("数学结果 120000"));
+    for (preview, part, other) in [(&all, first, second), (&one, second, first)] {
+        let mut counts = Vec::new();
+        for (o, t) in preview.pending_targets() {
+            if o.kind() != ObligationKind::NumericRange
+                || t.replay.observation.outcome() != TargetViolated
+            {
+                continue;
+            }
+            let result = json::parse(
+                t.replay.observation.result_bytes(),
+                limits().obligations.ir_json,
+            )
+            .unwrap();
+            let anchor = text(get(get(&result, "witness"), "location"), "anchor");
+            let digest = t.replay.observation.artifact_digest();
+            assert!(part.contains(&format!(
+                "范围见证来自观察 {digest} · numeric-range {} · {anchor}/fields/0/expression",
+                o.id()
+            )));
+            assert!(!other.contains(digest));
+            counts.push(
+                part.matches(&format!("指向范围见证所在的观察 {digest}"))
+                    .count(),
+            );
+        }
+        // 各自的总性、键容量及覆盖指向各自的越界。两条保证均引用全图首个程序故障。
+        counts.sort();
+        assert_eq!(counts, [3, 5]);
+        assert_eq!(part.matches("program-fault，指向范围见证").count(), 2);
+    }
 }
 
 // 从实际 P4-B 观察读取契约，独立于对照报告用来匹配两侧的 P2 subject。

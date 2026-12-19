@@ -39,6 +39,21 @@ impl OutputKeyRequirement<'_> {
     }
 }
 
+impl OutputKeys {
+    pub(super) fn write_lookup_counts(&self, out: &mut Report, indent: &str) -> fmt::Result {
+        if self.output_rows == 0 {
+            writeln!(out, "{indent}输出为空，没有执行逐行查找。")
+        } else {
+            writeln!(
+                out,
+                "{indent}查到 {} 行（some），未查到 {} 行（none）。",
+                self.output_rows - self.outside.len(),
+                self.outside.len()
+            )
+        }
+    }
+}
+
 impl Guarantee<'_> {
     pub(super) fn output_lookup(&self) -> Option<KeyLookup<'_>> {
         let rule = claims::output_lookup(self.definition)?;
@@ -46,13 +61,15 @@ impl Guarantee<'_> {
         same_primary_key(graph, rule.input, rule.output, rule.key).then_some(rule)
     }
 
-    pub(super) fn review_output_lookup(
+    pub(super) fn checked_output_lookup(
         &self,
         rule: KeyLookup<'_>,
-        label: &str,
-        out: &mut Report,
+        include_matches: bool,
     ) -> Result<Option<OutputKeys>, ExplanationError> {
-        let Some(keys) = self.replay_table(rule, TableReview::OutputRows)?.keys else {
+        let Some(keys) = self
+            .replay_table(rule, TableReview::OutputRows { include_matches })?
+            .keys
+        else {
             return Ok(None);
         };
         // 首个失败在普通诊断中冻结，整张表的分支由本次重放收集。二者须指向同一行。
@@ -70,21 +87,24 @@ impl Guarantee<'_> {
                     && &row.key == first => {}
             _ => return Err(ExplanationError::Binding("output key observation")),
         }
+        Ok(Some(keys))
+    }
+
+    pub(super) fn review_output_lookup(
+        &self,
+        rule: KeyLookup<'_>,
+        label: &str,
+        out: &mut Report,
+    ) -> Result<Option<OutputKeys>, ExplanationError> {
+        let Some(keys) = self.checked_output_lookup(rule, false)? else {
+            return Ok(None);
+        };
         writeln!(
             out,
             "{label}从输出 {:?} 查回输入 {:?}（目标 {}）。输出 {} 行，键来自 {:?}。",
             rule.output, rule.input, self.target, keys.output_rows, keys.source
         )?;
-        if keys.output_rows == 0 {
-            writeln!(out, "  输出为空，没有执行逐行查找。")?;
-        } else {
-            writeln!(
-                out,
-                "  查到 {} 行（some），未查到 {} 行（none）。",
-                keys.output_rows - keys.outside.len(),
-                keys.outside.len()
-            )?;
-        }
+        keys.write_lookup_counts(out, "  ")?;
         for key in &keys.outside {
             writeln!(
                 out,

@@ -138,20 +138,26 @@ fn shrinking_the_reverse_lookup_keeps_x_and_rechecks_the_forward_guarantee() {
     assert!(unchanged.reduced.is_none());
 
     // 缩减只保留所选目标的诊断。重新预览全部目标，第一轮另有原保证缺行。
-    let mut digest = run.original.observation.artifact_digest();
-    for (witness, failed) in [
-        (&reduced, &[contract.as_str(), original.as_str()][..]),
-        (&last, &[contract.as_str()]),
-    ] {
-        let p = preview_verification(
+    let [first, final_input] = [&reduced, &last].map(|witness| {
+        preview_verification(
             strict.document().canonical_bytes(),
             &witness.world,
             &generator(),
             None,
             limits(),
         )
-        .unwrap();
-        check_observations(&p, 2, failed);
+        .unwrap()
+    });
+    let mut digest = run.original.observation.artifact_digest();
+    for (witness, p, failed) in [
+        (
+            &reduced,
+            &first,
+            &[contract.as_str(), original.as_str()][..],
+        ),
+        (&last, &final_input, &[contract.as_str()]),
+    ] {
+        check_observations(p, 2, failed);
         let replay = &p
             .pending_targets()
             .find(|(o, _)| o.id() == target)
@@ -184,4 +190,43 @@ fn shrinking_the_reverse_lookup_keeps_x_and_rechecks_the_forward_guarantee() {
             failed.len()
         );
     }
+
+    let report = strict
+        .explain_input_changes(&[&first, &final_input], 64_000)
+        .unwrap();
+    inputs::check_series(&report, &[&strict, &first, &final_input]);
+    let reverse = inputs::target_section(&report, target);
+    assert_eq!(reverse.matches("expression/body/none/value").count(), 3);
+    assert_eq!(reverse.matches("首处诊断与上次相同").count(), 2);
+    assert_eq!(
+        reverse.matches(r#"查不到 · 输出 "order_id" = "x""#).count(),
+        3
+    );
+    assert_eq!(reverse.matches("仍查不到").count(), 2);
+    let (_, forward, _) = guarantees::observed(&strict)
+        .into_iter()
+        .find(|(id, _, _)| id == original)
+        .unwrap();
+    let forward = inputs::target_section(&report, forward);
+    let (a, tail) = forward.split_once("  输入 2 ·").unwrap();
+    let (b, c) = tail.split_once("  输入 3 ·").unwrap();
+    assert!(a.contains("未违反目标") && a.contains("expression/body/else/none"));
+    assert!(b.contains("新增违反") && b.contains("expression/body/then/none"));
+    assert!(c.contains(r#"输入表 "orders" 为空"#) && c.contains("上次违反"));
+    for key in ["a", "b"] {
+        assert!(b.contains(&format!(r#"新增缺行 · "order_id" = "{key}""#)));
+        assert!(c.contains(&format!(
+            r#""order_id" = "{key}" 已不在本次输入表 "orders" 中，本次未检查该键，上次缺行"#
+        )));
+    }
+    assert_eq!(report.matches("双向键匹配均成立").count(), 6);
+    // 实现对 other 计算净额，保证只对 orders 中实际命中的已结算订单计算应得值。
+    // 相同输入上的两个 numeric-range 目标都未违反，到达表达式的次数却不同。
+    inputs::check_range_instances(&[&strict, &first, &final_input], &[3, 1, 1], &[2, 0, 0]);
+    assert!(!report.contains("实现修正") && !report.contains("已恢复"));
+    assert!(matches!(
+        strict.explain_change(&first, 64_000),
+        Err(ExplanationError::Binding("comparison world"))
+    ));
+    eprintln!("{report}");
 }

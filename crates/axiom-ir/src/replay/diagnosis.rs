@@ -19,6 +19,8 @@ pub struct DiagnosedReplay {
     pub(crate) has_input_rows: bool,
     /// 首个拒绝前提在规范 IR 的 contracts 数组中的下标。仅供同一候选的本机诊断。
     pub(crate) rejected_assumption: Option<usize>,
+    /// 只保留未违反范围目标时写入本次观察的 instances。拒绝或越界时没有此项。
+    pub(crate) range_instances: Option<usize>,
     /// 仅供本机解释，保留原观察的原因或适用性，不改变删行时比较的诊断身份。
     pub reason: Option<&'static str>,
     /// 缺行时若能从实际选择定位，记录直接筛掉该输入行的节点。
@@ -172,7 +174,7 @@ pub(crate) struct KeyLookup<'a> {
 pub(crate) enum TableReview {
     Keys,
     InputRows,
-    OutputRows,
+    OutputRows { include_matches: bool },
 }
 
 #[derive(Eq, PartialEq)]
@@ -181,6 +183,8 @@ pub(crate) struct OutputKeys {
     pub input_rows: usize,
     pub output_rows: usize,
     pub outside: Vec<String>,
+    /// 仅在跨输入对照时需要区分原先查不到的键已命中、还是未再输出。
+    pub matched: Vec<String>,
 }
 
 #[derive(Default)]
@@ -226,7 +230,8 @@ enum Event<'a> {
 
 pub(super) struct RowTrace<'a> {
     event: Option<Event<'a>>,
-    first: Option<(&'a Value, usize, Option<Event<'a>>)>,
+    root: Option<&'a Value>,
+    first: Option<(usize, Option<Event<'a>>)>,
     rows: Option<Vec<(usize, Option<Event<'a>>)>>,
 }
 
@@ -234,6 +239,7 @@ impl<'a> RowTrace<'a> {
     pub(super) fn new(compare: bool) -> Self {
         Self {
             event: None,
+            root: None,
             first: None,
             rows: compare.then(Vec::new),
         }
@@ -255,8 +261,10 @@ impl<'a> RowTrace<'a> {
 
     pub(super) fn finish_row(&mut self, root: &'a Value, row: usize, holds: bool) {
         let event = self.event.take();
+        // 同一目标只记录顶层 forall_rows。全部行都通过时也需要定位实际查找分支。
+        self.root.get_or_insert(root);
         if !holds && self.first.is_none() {
-            self.first = Some((root, row, event));
+            self.first = Some((row, event));
         }
         if let Some(rows) = &mut self.rows {
             // 顶层 forall_rows 每个已计入 Rows 的行至多一个索引。
@@ -321,7 +329,7 @@ impl<'a> Engine<'a> {
         if row.issue != RowIssue::MissingRow {
             return Ok(None);
         }
-        let Some((_, index, _)) = self.trace.as_ref().and_then(|t| t.first) else {
+        let Some((index, _)) = self.trace.as_ref().and_then(|t| t.first) else {
             return Ok(None);
         };
         let input = self.interfaces[&("input", row.input.as_str())];
@@ -383,7 +391,8 @@ impl<'a> Engine<'a> {
         };
         b.stage = ReplayStage::Diagnosis;
         let Some(RowTrace {
-            first: Some((root, row, Some(event))),
+            root: Some(root),
+            first: Some((row, Some(event))),
             ..
         }) = &self.trace
         else {
@@ -529,12 +538,13 @@ impl<'a> Engine<'a> {
             input_rows: left.rows.len(),
             output_rows: right.rows.len(),
             outside: Vec::new(),
+            matched: Vec::new(),
         };
-        if review == TableReview::OutputRows {
+        if let TableReview::OutputRows { include_matches } = review {
             if key != lookup.key {
                 return Ok(None);
             }
-            keys.outside = self.missing_input_keys(&right.rows, key, b)?;
+            self.collect_output_lookups(&right.rows, key, include_matches, &mut keys, b)?;
         } else if source != input {
             let mut rows = left.rows.iter().peekable();
             'output: for &row in right.rows.iter() {
@@ -560,79 +570,87 @@ impl<'a> Engine<'a> {
         Ok(Some(keys))
     }
 
-    fn missing_input_keys(
+    // 先按本次被量化的表核对行号。空表没有执行 body，也不应沿用上次的分支。
+    fn visit_traced_rows(
         &self,
-        output: &[usize],
-        key: &str,
+        expected: &[usize],
         b: &mut Budget,
-    ) -> Result<Vec<String>> {
+        mut visit: impl FnMut(&'a Value, usize, Event<'a>, &mut Budget) -> Result<()>,
+    ) -> Result<()> {
         let Some(RowTrace {
             rows: Some(rows),
-            first,
+            root,
             ..
         }) = &self.trace
         else {
             return Err(ReplayError::BindingMismatch);
         };
-        if rows.len() != output.len() {
+        if rows.len() != expected.len() {
             return Err(ReplayError::BindingMismatch);
         }
+        if rows.is_empty() {
+            return Ok(());
+        }
+        let body = get(root.ok_or(ReplayError::BindingMismatch)?, "body");
         b.charge(R::ValueCells, rows.len())?;
-        let mut missing = Vec::new();
-        for (&(row, event), &actual) in rows.iter().zip(output) {
+        for (&(row, event), &actual) in rows.iter().zip(expected) {
             b.step()?;
             if row != actual {
                 return Err(ReplayError::BindingMismatch);
             }
-            // 首个 false 冻结了根表达式。每个失败都必须来自同一位置的 match_option。
-            match event {
-                Some(Event::SomeArm(e)) if boolean(get(e, "some"), true) => continue,
-                Some(Event::NoneArm(e))
-                    if first.is_some_and(|(root, _, _)| ptr::eq(e, get(root, "body")))
-                        && boolean(get(e, "none"), false) => {}
+            visit(body, row, event.ok_or(ReplayError::BindingMismatch)?, b)?;
+        }
+        Ok(())
+    }
+
+    fn collect_output_lookups(
+        &self,
+        output: &[usize],
+        key: &str,
+        include_matches: bool,
+        keys: &mut OutputKeys,
+        b: &mut Budget,
+    ) -> Result<()> {
+        self.visit_traced_rows(output, b, |body, row, event, b| {
+            // 命中与未命中都必须来自同一位置的 match_option。
+            let list = match event {
+                Event::SomeArm(e) if ptr::eq(e, body) && boolean(get(e, "some"), true) => {
+                    if !include_matches {
+                        return Ok(());
+                    }
+                    &mut keys.matched
+                }
+                Event::NoneArm(e) if ptr::eq(e, body) && boolean(get(e, "none"), false) => {
+                    &mut keys.outside
+                }
                 _ => return Err(ReplayError::BindingMismatch),
-            }
+            };
             let Val::Text(value) = &self.values[self.field(row, key)] else {
                 return Err(ReplayError::BindingMismatch);
             };
             b.charge(R::ValueCells, 1)?;
-            missing.push(b.text_copy(value)?);
-        }
-        Ok(missing)
+            list.push(b.text_copy(value)?);
+            Ok(())
+        })
     }
 
     pub(super) fn compared_rows(
         &self,
-        diagnosis: &RowDiagnosis,
+        lookup: KeyLookup<'_>,
         out: &mut Vec<ComparedRow>,
         b: &mut Budget,
     ) -> Result<()> {
-        let (
-            RowDiagnosis::Explained(first),
-            Some(RowTrace {
-                first: Some((root, _, _)),
-                rows: Some(rows),
-                ..
-            }),
-        ) = (diagnosis, &self.trace)
-        else {
-            return Err(ReplayError::BindingMismatch);
-        };
-        let body = get(root, "body");
-        let (then, otherwise) = (get(body, "then"), get(body, "else"));
-        b.charge(R::ValueCells, rows.len())?;
-        for &(row, event) in rows {
-            b.step()?;
+        let input = self.interfaces[&("input", lookup.input)];
+        self.visit_traced_rows(&self.computed[input].rows, b, |body, row, event, b| {
+            let (then, otherwise) = (get(body, "then"), get(body, "else"));
             // 必须对应本行实际执行的查找分支。条件比较不代表查到了输出行。
             let check = match event {
-                Some(Event::NoneArm(e)) if ptr::eq(e, otherwise) => {
+                Event::NoneArm(e) if ptr::eq(e, otherwise) => {
                     RowCheck::Forbidden { present: false }
                 }
-                Some(Event::SomeArm(e)) if ptr::eq(e, otherwise) => {
-                    RowCheck::Forbidden { present: true }
-                }
-                Some(Event::NoneArm(e)) if ptr::eq(e, then) => RowCheck::Required(None),
-                Some(Event::Equality(e, left, right)) if ptr::eq(e, get(then, "some")) => {
+                Event::SomeArm(e) if ptr::eq(e, otherwise) => RowCheck::Forbidden { present: true },
+                Event::NoneArm(e) if ptr::eq(e, then) => RowCheck::Required(None),
+                Event::Equality(e, left, right) if ptr::eq(e, get(then, "some")) => {
                     let (Val::Int(actual), Val::Int(expected)) =
                         (&self.values[left], &self.values[right])
                     else {
@@ -647,7 +665,7 @@ impl<'a> Engine<'a> {
                 }
                 _ => return Err(ReplayError::BindingMismatch),
             };
-            let Val::Text(key) = &self.values[self.field(row, &first.key_field)] else {
+            let Val::Text(key) = &self.values[self.field(row, lookup.key)] else {
                 return Err(ReplayError::BindingMismatch);
             };
             b.charge(R::ValueCells, 1)?;
@@ -655,8 +673,8 @@ impl<'a> Engine<'a> {
                 key: b.text_copy(key)?,
                 check,
             });
-        }
-        Ok(())
+            Ok(())
+        })
     }
 
     fn mismatch(

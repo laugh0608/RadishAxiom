@@ -584,6 +584,31 @@ fn faults_take_precedence_even_after_a_false_row() {
         text(get(&result(&r.observation), "witness"), "reason"),
         "formula-fault"
     );
+
+    // 只留 a 时可解释差值。加回 b 后不能把故障前的部分查找当成这次的保证结果。
+    use crate::verification::{preview_verification, tests::limits as preview_limits};
+    let a = selected(&w, &[0]);
+    let [one, all] = [&a, &w].map(|world| {
+        preview_verification(
+            changed.canonical_bytes(),
+            world,
+            &generator(),
+            None,
+            preview_limits(),
+        )
+        .unwrap()
+    });
+    let report = one.explain_input_changes(&[&all, &one], 64_000).unwrap();
+    assert!(report.contains("数学结果 -15 超出 [0, 100000]"));
+    assert!(report.contains("formula-fault，指向范围见证"));
+    assert_eq!(report.matches("指向范围见证").count(), 1);
+    assert!(!report.contains("program-fault"));
+    let guarantee = report.split_once("其余义务与结构材料").unwrap().0;
+    let (_, tail) = guarantee.split_once("  输入 2 ·").unwrap();
+    let (fault, again) = tail.split_once("  输入 3 ·").unwrap();
+    assert!(fault.contains("formula-fault") && !fault.contains("差值不符"));
+    assert_eq!(guarantee.matches("违反原因与上次不同").count(), 2);
+    assert!(again.contains("差值不符") && !again.contains("首处诊断与上次相同"));
 }
 
 #[test]

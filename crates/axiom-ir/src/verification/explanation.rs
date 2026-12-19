@@ -98,6 +98,27 @@ pub(super) fn describe_reason(reason: &str) -> &str {
 }
 
 impl VerificationPreview<'_> {
+    fn same_program(&self, other: &VerificationPreview<'_>) -> bool {
+        self.document().canonical_bytes() == other.document().canonical_bytes()
+            && self.obligations() == other.obligations()
+    }
+
+    fn input_report(&self, title: &str, limit: usize) -> Result<Report, ExplanationError> {
+        let mut out = Report {
+            body: String::new(),
+            limit,
+        };
+        writeln!(
+            out,
+            "{title} · IR {}，原件 {}，P2 {}，重放规则 {REPLAY_PROFILE}，生成器声明 {}",
+            self.document().document_id(),
+            self.obligations().ir_artifact(),
+            self.obligations().artifact_digest(),
+            self.generator.source_digest(),
+        )?;
+        Ok(out)
+    }
+
     /// 只展示本次直接输入。输出预算以 UTF-8 字节计，任何失败均不返回部分报告。
     pub fn explain(&self, max_output_bytes: usize) -> Result<String, ExplanationError> {
         Ok(self.local_report(max_output_bytes)?.body)
@@ -154,6 +175,41 @@ impl VerificationPreview<'_> {
         Ok(out)
     }
 
+    fn write_target_requirement(
+        &self,
+        target: &Obligation,
+        public: bool,
+        out: &mut Report,
+    ) -> Result<(), ExplanationError> {
+        let def = json::parse(target.canonical_definition(), self.ir_limits)
+            .map_err(ExplanationError::Json)?;
+        let subject = get(&def, "subject");
+        write!(
+            out,
+            "\n目标要求 {} · {}",
+            target.kind().expectation(),
+            text(subject, "kind")
+        )?;
+        match text(subject, "kind") {
+            "field" if public => write!(
+                out,
+                " {:?}.{:?}",
+                text(subject, "interface"),
+                text(subject, "name")
+            )?,
+            "node" | "contract" => write!(out, " {}", text(subject, "id"))?,
+            "node-path" | "contract-path" => {
+                write!(out, " {}", text(subject, "id"))?;
+                for p in array(get(subject, "path")) {
+                    write!(out, "/{}", string(p))?;
+                }
+            }
+            _ => {}
+        }
+        writeln!(out, "  {}", requirement(target.kind()))?;
+        Ok(())
+    }
+
     fn write_targets_and_coverage(
         &self,
         out: &mut Report,
@@ -161,10 +217,6 @@ impl VerificationPreview<'_> {
     ) -> Result<(), ExplanationError> {
         let total = self.steps().len();
         let observations = self.pending_targets().count();
-        let proofs = self
-            .steps()
-            .filter(|(t, _)| t.kind().expectation() == "prove")
-            .count();
         writeln!(
             out,
             "{total} 项义务，{} 项结构材料，{observations} 项具体观察，{observations} 项缺少实际后端结果",
@@ -179,32 +231,7 @@ impl VerificationPreview<'_> {
             )?;
         }
         for (target, step) in self.steps() {
-            let def = json::parse(target.canonical_definition(), self.ir_limits)
-                .map_err(ExplanationError::Json)?;
-            let subject = get(&def, "subject");
-            write!(
-                out,
-                "\n目标要求 {} · {}",
-                target.kind().expectation(),
-                text(subject, "kind")
-            )?;
-            match text(subject, "kind") {
-                "field" if public => write!(
-                    out,
-                    " {:?}.{:?}",
-                    text(subject, "interface"),
-                    text(subject, "name")
-                )?,
-                "node" | "contract" => write!(out, " {}", text(subject, "id"))?,
-                "node-path" | "contract-path" => {
-                    write!(out, " {}", text(subject, "id"))?;
-                    for p in array(get(subject, "path")) {
-                        write!(out, "/{}", string(p))?;
-                    }
-                }
-                _ => {}
-            }
-            writeln!(out, "  {}", requirement(target.kind()))?;
+            self.write_target_requirement(target, public, out)?;
             self.write_step(out, target, step)?;
             if let PreviewStep::Solve(pending) = step {
                 writeln!(
@@ -258,6 +285,15 @@ impl VerificationPreview<'_> {
                 }
             }
         }
+        self.write_missing_coverage(out)
+    }
+
+    fn write_missing_coverage(&self, out: &mut Report) -> Result<(), ExplanationError> {
+        let observations = self.pending_targets().count();
+        let proofs = self
+            .steps()
+            .filter(|(t, _)| t.kind().expectation() == "prove")
+            .count();
         writeln!(
             out,
             "\n实际程序结论、消费策略判定及独立 Checker 判定均缺失。未提供本次实际 Evidence 和同摘要回执。"

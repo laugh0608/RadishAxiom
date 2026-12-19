@@ -301,7 +301,8 @@ fn run(
         engine.trace = Some(diagnosis::RowTrace::new(matches!(
             trace,
             Trace::Comparison {
-                review: diagnosis::TableReview::InputRows | diagnosis::TableReview::OutputRows,
+                review: diagnosis::TableReview::InputRows
+                    | diagnosis::TableReview::OutputRows { .. },
                 ..
             }
         )));
@@ -351,16 +352,22 @@ fn run(
         review,
     } = trace
     {
-        if review == diagnosis::TableReview::InputRows {
-            engine.compared_rows(&diagnosis, &mut table.rows, &mut b)?;
-        }
         table.keys = engine.output_keys(lookup, review, &mut b)?;
+        if review == diagnosis::TableReview::InputRows && table.keys.is_some() {
+            engine.compared_rows(lookup, &mut table.rows, &mut b)?;
+        }
     }
     Ok(DiagnosedReplay {
         observation,
         has_input_rows: engine.has_input_rows,
         rejected_assumption: match result {
             engine::Observation::Pre { contract_index, .. } => Some(contract_index),
+            _ => None,
+        },
+        range_instances: match result {
+            engine::Observation::Holds {
+                detail: engine::Detail::RangeHolds,
+            } => Some(engine.instances),
             _ => None,
         },
         reason: result.reason(),

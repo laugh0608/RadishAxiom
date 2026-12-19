@@ -46,6 +46,21 @@ fn assumptions(ir: &Value) -> impl Iterator<Item = &Value> {
     })
 }
 
+pub(super) fn write_rejection(
+    ir: &Value,
+    replay: &DiagnosedReplay,
+    out: &mut Report,
+) -> fmt::Result {
+    if let Some(i) = replay.rejected_assumption {
+        let id = text(&array(get(ir, "contracts"))[i], "id");
+        write!(out, "  首个拒绝前提 {id} ·")?;
+    }
+    if let Some(reason) = replay.reason {
+        write!(out, "  {}", describe_reason(reason))?;
+    }
+    writeln!(out, "，未执行转换。")
+}
+
 #[derive(Default)]
 struct Bounds<'a> {
     above: Option<(Integer, &'a str)>,
@@ -105,27 +120,14 @@ impl VerificationPreview<'_> {
         max_output_bytes: usize,
     ) -> Result<String, ExplanationError> {
         for p in additional {
-            if self.document().canonical_bytes() != p.document().canonical_bytes()
-                || self.obligations() != p.obligations()
-            {
+            if !self.same_program(p) {
                 return Err(ExplanationError::Binding("preconditions IR / P2"));
             }
             if self.generator != p.generator {
                 return Err(ExplanationError::Binding("preconditions generator"));
             }
         }
-        let mut out = Report {
-            body: String::new(),
-            limit: max_output_bytes,
-        };
-        writeln!(
-            out,
-            "前提审查 · IR {}，原件 {}，P2 {}，重放规则 {REPLAY_PROFILE}，生成器声明 {}",
-            self.document().document_id(),
-            self.obligations().ir_artifact(),
-            self.obligations().artifact_digest(),
-            self.generator.source_digest()
-        )?;
+        let mut out = self.input_report("前提审查", max_output_bytes)?;
         if self.pending_targets().next().is_none() {
             writeln!(out, "没有具体重放观察，前提可满足性与非空性均未确定。")?;
             return Ok(out.body);
@@ -180,14 +182,7 @@ impl VerificationPreview<'_> {
                 Admission::Empty => empty = true,
                 Admission::Nonempty => nonempty = true,
                 Admission::Invalid | Admission::Rejected => {
-                    if let Some(i) = r.rejected_assumption {
-                        let id = text(&array(get(ir, "contracts"))[i], "id");
-                        write!(out, "  首个拒绝前提 {id} ·")?;
-                    }
-                    if let Some(reason) = r.reason {
-                        write!(out, "  {}", describe_reason(reason))?;
-                    }
-                    writeln!(out, "，未执行转换。")?;
+                    write_rejection(ir, r, out)?;
                 }
             }
             writeln!(

@@ -1,4 +1,5 @@
 //! 同一具体输入上的规范审查。只使用两个已完整重建的预览，不迁移旧目标或旧结论。
+mod inputs;
 mod output_keys;
 pub use output_keys::OutputKeyRequirement;
 
