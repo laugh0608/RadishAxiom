@@ -30,6 +30,19 @@ ADR 0007 的完整管线入口与 ADR 0011–0014 的 launcher / isolation 边�
 
 后续优先用[独立合成案例](#规范质量与资源可行性)检验规范缺口和修复时的契约变化。到[独立复核](#独立-checker-语义验收与跨仓交接)、[目标执行](#target-comparison)和[反馈实验](#agent-装置与人类反馈)各自的验收阶段，再分别检验材料复用、执行一致性和修复效果。证明内核与证书保留为长期研究。上述工作沿用原里程碑，不增加首题的运行前置，不引入 AnTT、Lean 或新的后端。
 
+<a id="surface-syntax"></a>
+
+### `.rax` 表面语法与程序表达设计
+
+[研究专题](research/surface-syntax.md)归属[语义、IR 与义务](topics.md#semantics-ir)。参考 [Rattle 的契约写法与前端风险](research/surface-syntax.md#rattle)，比较 A 类 Rust 契约、B 声明式数据流和 C 结构化 Agent 表示。先核对表达是否准确，再评估生成、修复与审阅成本。可与 AX-B01 并行做纸面研究，不增加首题或既有 P0–P9 的前置条件。
+
+| 工作 | 交付与判断依据 | 暂停或退回条件 |
+| --- | --- | --- |
+| 比较写法 | 用[四题对照稿](research/surface-syntax-examples.md)固定类型、标签、键、容量、效果和契约。先审 AX-B01 的缺行与减法，再审连接、分组、非干扰 | 一段写法存在多种绑定或暗含额外假设时，保留能区分读法的反例并修改草案 |
+| 核对翻译 | 按[源码与 IR 对照要求](research/surface-syntax.md#mapping)列出正例、错误实现与拒绝用例。后续若批准原型，核对相同程序的规范字节、完整义务、反向定位和错绑拒绝 | 误译、静默补值或丢失契约时停止该方案的收益评估，不能用样例输出相同抵消差异 |
+| 比较使用成本 | 另行登记[生成、修复和人工审阅对照](research/surface-syntax.md#evaluation)。分别报告首答、修复轮数、token、时间、误读与提示 | 样本污染、证据不完整或未达预先登记的判据时，保留未决或淘汰方案。不改原 H1 / H4 注册 |
+| 评审是否定稿 | 汇总映射一致性、失败样本、使用成本、剩余信任与版本迁移方案。若考虑 A 与 B 组合或 C 单独供 Agent 使用，须有对应对照 | 根据信息不足之处继续研究或放弃候选。正式语法、前端接入与公共兼容承诺另行决策 |
+
 ### 核心组件的分阶段入口
 
 [ADR 0016（Accepted）](adr/0016-core-semantic-slice-entry.md)已接受 P1–P2 的窄入口例外，仅替代 ADR 0007 的组件实施先后要求。先交付真实 P1 IR / 类型检查组件，再在义务版本入口闭合后交付 P2；P3 的限定切片已另经 [ADR 0019](adr/0019-map-filter-query-encoding.md) / [ADR 0020](adr/0020-map-filter-node-totality.md) / [ADR 0021](adr/0021-map-filter-key-cardinality.md) / [ADR 0022](adr/0022-map-filter-row-coverage.md) / [ADR 0023](adr/0023-core-empty-effect-derivation.md) / [ADR 0024](adr/0024-core-field-origin-derivation.md) 接受，完整 P0–P9 与产品运行仍按原标准验收。

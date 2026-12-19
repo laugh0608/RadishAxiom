@@ -12,6 +12,7 @@
 | 全局架构树、模块上下游、阶段与验收依据 | [架构与进度图（离线 HTML）](architecture/architecture-map.html) |
 | 能力主线、子专题、任务与验收来源 | [能力专题地图](topics.md) |
 | 产品定位、首批工作流与价值验收 | [产品定义](product-definition.md) |
+| `.rax` 将来怎样写，如何核对语义 | [表面语法与程序表达设计](research/surface-syntax.md) · [四题写法对照](research/surface-syntax-examples.md) · [研究计划](development-plan.md#surface-syntax) |
 | 核心闭环、运行能力、证明覆盖与实验验收 | [开发目标与验收计划](development-plan.md) |
 | 工作区、授权、实施、验证、实验留存与交接 | [Agent 协作与执行规则](governance/agent-collaboration.md) |
 | 分支、PR、CI 与 Rulesets | [仓库治理](governance/repository-governance.md) |

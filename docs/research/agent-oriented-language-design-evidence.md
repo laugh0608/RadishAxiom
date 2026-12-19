@@ -43,6 +43,7 @@ Rattle 面向通用系统程序，用 AnTT 表达契约与证明，在编译器�
 
 | 上游设计或已披露的限制 | 在 RadishAxiom 中如何检验 |
 | --- | --- |
+| [Rattle 语言指南](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/GUIDE.md)把前提与保证放在函数旁，另行表达终止和异常约束 | [`.rax` 设计研究](surface-syntax.md#rattle)比较契约位置、量词方向和绑定方式。以零净额订单区分前提拒绝、查不到行和净额算错。关键词相似时仍按本项目的具体输入检查和总定义性规则解读。 |
 | [威胁模型](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md)列出前端误译、容易误读的契约和陈旧缓存曾造成的错误接受 | 从规范 IR 回读条件、量词、键与结果。分别改变实现、前置条件和输出保证，观察维护者能否指出检查范围的变化。保留旧材料，验证新目标无法借用旧判定。 |
 | [AnTT 的可信基](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt/README.md#trusted-base)说明如何用新缓存和慢内核复查核心项，并查看展开后的命题 | 研究独立 Checker 如何从原件重建目标、列出假设、拒绝绑定到另一命题的有效证明。快慢内核与本项目的分仓独立实现具有不同的共享代码和信任范围。 |
 | [表达式编译器](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/examples/exprc/README.md)用解释器定义预期行为，[zlib](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/examples/zlib/README.md)让三种实现满足同一规范 | 固定有限表契约，先比较不同候选对同一业务输入的行为。目标执行具备资格后，再对同一 IR 比较参考求值、宿主结果与独立黄金输出。有限比较只覆盖实际输入。 |
