@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import check_block_exhaustion as review
 
@@ -122,6 +123,112 @@ class BlockExhaustionTest(unittest.TestCase):
         self.assertEqual(self.check(), hashlib.sha256(frame(self.receipt)).hexdigest())
         self.receipt["first_failure"].update(operation="fsync", written=4096)
         self.assertEqual(self.check(), hashlib.sha256(frame(self.receipt)).hexdigest())
+
+    def segmented_fixture(self):
+        # These expectations are independent of the bytes emitted by Go.
+        for row in (self.expected, self.collector):
+            row.update(batch="g0-block-segmented-01", worker_sha256="c" * 64)
+        raw = (Path(__file__).parent / "testdata/segmented-v2.json").read_bytes()
+        self.receipt = json.loads(raw)
+        return raw
+
+    def test_segmented_go_publication(self):
+        raw = self.segmented_fixture()
+        digest = hashlib.sha256(raw).hexdigest()
+        self.assertEqual(self.check(raw), digest)
+        self.assertEqual(self.check(raw, frame(self.readback_frame(raw)), readback_frame=True), digest)
+
+    def test_segmented_all_tail_positions_require_exact_step_counts(self):
+        self.segmented_fixture()
+        failure = self.receipt["first_failure"]
+        for tail, offset in enumerate(range(48 << 20, 64 << 20, 4096)):
+            self.receipt["completed_steps"]["tail_4k"] = tail
+            self.receipt["work"]["before"]["available_blocks"] = offset // 4096
+            for operation, written in (("write", 0), ("fsync", 4096)):
+                with self.subTest(tail=tail, operation=operation):
+                    failure.update(operation=operation, written=written, offset=offset)
+                    self.assertEqual(self.check(), hashlib.sha256(frame(self.receipt)).hexdigest())
+                    failure["offset"] -= 4096
+                    with self.assertRaisesRegex(ValueError, "offset differs from completed steps"):
+                        self.check()
+
+    def test_segmented_rejects_mixed_versions_and_worker_substitution(self):
+        for extra in ({"worker_sha256": "c" * 64}, {"completed_steps": {"prefix_16k": 3072, "tail_4k": 2440}}):
+            with mock.patch.dict(self.receipt, extra), self.assertRaisesRegex(ValueError, "unexpected fields"):
+                self.check()
+        v1 = frame(self.receipt)
+        raw = self.segmented_fixture()
+        with self.assertRaisesRegex(ValueError, "unexpected fields"):
+            self.check(v1)
+        for row, key, value, reason in (
+            (self.receipt, "format", review.RECEIPT_FORMAT, "wrong private receipt format"),
+            (self.receipt, "batch", "g0-block-01", "wrong batch"),
+            (self.receipt, "worker_sha256", "d" * 64, "wrong worker digest"),
+            (self.expected, "worker_sha256", "C" * 64, "expected worker SHA-256"),
+            (self.collector, "worker_sha256", "d" * 64, "collector: wrong worker digest"),
+            (self.collector, "worker_exit", 1, "worker_exit"),
+            (self.receipt["work"]["at_failure"], "available_blocks", 1, "did not exhaust"),
+            (self.receipt["first_failure"], "requested", 16384, "requested"),
+        ):
+            with self.subTest(key=key), mock.patch.dict(row, {key: value}), self.assertRaisesRegex(ValueError, reason):
+                self.check()
+        for row in (self.receipt, self.collector, self.expected):
+            with mock.patch.dict(row), self.assertRaisesRegex(ValueError, "unexpected fields"):
+                del row["worker_sha256"]
+                self.check()
+        with self.assertRaisesRegex(ValueError, "bytes differ"):
+            self.check(raw, frame(self.readback_frame(v1)), readback_frame=True)
+
+    def test_segmented_rejects_forged_progress_even_with_matching_readback(self):
+        self.segmented_fixture()
+        for steps in (
+            None, {}, {"prefix_16k": 3072}, {"prefix_16k": 3071, "tail_4k": 2444},
+            {"prefix_16k": 3072, "tail_4k": 2440, "extra": 0},
+            *({"prefix_16k": 3072, "tail_4k": n} for n in (-1, 4096, 2441, True, 2440.0, "2440")),
+        ):
+            with self.subTest(steps=steps), self.assertRaisesRegex(ValueError, "completed_steps|completed steps"):
+                self.receipt["completed_steps"] = steps
+                raw = frame(self.receipt)
+                self.check(raw, frame(self.readback_frame(raw)), readback_frame=True)
+
+    def test_only_observation_exit_can_confirm_exhaustion(self):
+        published = frame(self.receipt)
+        serial = frame(self.readback_frame(published))
+        for readback, framed in ((published, False), (serial, True)):
+            for code in (-1, 1, 3, 125, 255, True, 2.0, "2"):
+                with self.subTest(readback_frame=framed, worker_exit=code):
+                    self.collector["worker_exit"] = code
+                    with self.assertRaisesRegex(ValueError, r"collector\.worker_exit"):
+                        self.check(published, readback, readback_frame=framed)
+
+    def test_batches_without_block_readback_cannot_confirm_exhaustion(self):
+        for batch in ("g0-block-timing-01", "storage-01", "storage-02"):
+            for row in (self.expected, self.collector, self.receipt):
+                row["batch"] = batch
+            published = frame(self.receipt)
+            serial = frame(self.readback_frame(published))
+            for readback, framed in ((published, False), (serial, True)):
+                with self.subTest(batch=batch, framed=framed), self.assertRaisesRegex(ValueError, "batch.*block readback"):
+                    self.check(published, readback, readback_frame=framed)
+
+    def test_records_reserve_before_and_after_publication(self):
+        for segmented in (False, True):
+            if segmented:
+                self.segmented_fixture()
+            for available in (32768, 32769, 32770):
+                for stage in ("before", "at_failure"):
+                    self.receipt["records"][stage]["available_blocks"] = available
+                published = frame(self.receipt)
+                envelope = self.readback_frame(published)
+                envelope["result"]["partitions"][1]["statfs_available_blocks"] = 32768
+                for readback, framed in ((published, False), (frame(envelope), True)):
+                    with self.subTest(segmented=segmented, available=available, framed=framed):
+                        if available < 32770:
+                            with self.assertRaisesRegex(ValueError, "insufficient independent records reserve"):
+                                self.check(published, readback, readback_frame=framed)
+                        else:
+                            self.assertEqual(self.check(published, readback, readback_frame=framed),
+                                             hashlib.sha256(published).hexdigest())
 
     def test_attribution_uses_first_failure_and_partition_counts(self):
         work = self.receipt["work"]["at_failure"]

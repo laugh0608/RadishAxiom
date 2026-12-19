@@ -179,3 +179,48 @@ python3 -B scripts/cvc5-build-support/g0-storage/host/build_entry.py \
   scripts/cvc5-build-support/g0-storage/check_block_timing.py \
   .tmp/g0-block-timing-01-write-observed/block-write.out
 ```
+
+## 分段步长离线评审
+
+2026-12-13，项目所有者仅同意离线设计和合成验证一个候选。**保留候选，实际验收继续暂停。** 本轮只在内存中模拟写入，未启动 VM、接触样盘或改变工作进程、挂载参数和回执格式。原两批登记均已消耗。
+
+### 原步长的时间缺口
+
+重新核对[计时回执](2026-12-05-ax-b01-g0-block-timing-01-write-receipt.json)中 `block-write.out` 的长度和 SHA-256，从 8 个检查点复算。最后一个检查点的每步均耗为 `59.247709 s / 7,168 ≈ 8.266 ms`。假设每写 4 KiB 净消耗一块，初始 14,728 块需要约 121.736 秒。即使把 60 秒全给成功步，每步仍需节省约 4.192 ms。
+
+现有[挂载调用](../../scripts/cvc5-build-support/g0-storage/write_block_linux.go)沿用 ext4 默认批处理设置。上游 Linux 6.18 的 [ext4 选项](https://docs.kernel.org/6.18/admin-guide/ext4.html#options)给出的 15 ms 是批处理等待上限。[JBD2](https://github.com/torvalds/linux/blob/v6.18/fs/jbd2/transaction.c#L1766-L1796) 按同步写入任务等条件决定是否等待，[ext4 同步路径](https://github.com/torvalds/linux/blob/v6.18/fs/ext4/fsync.c#L120-L166)还包含数据写回和日志提交。没有该来宾逐次等待的观测，无法据此给 `max_batch_time=0` 计入所需的节省量。
+
+### 唯一候选与停止条件
+
+- 以原工作分区的 64 MiB 为上界，从文件偏移 0 开始连续写入。前 48 MiB 固定每步 16 KiB，共 3,072 步。到达偏移 50,331,648 后每步固定 4 KiB，最多再写 4,096 步。到达容量上界仍无目标首错即停止。工作期限仍为 60 秒。
+- 每步仅发起一次定位写入。写足后同步，同步成功后检查长度恰至本步末尾、分配扇区覆盖文件且未减少。三项均通过才登记成功。前段每四块有一次同步和分配观察，失去其中三个中间观察点。分别累计成功步数与完成的 4 KiB 块数，偏移按后者换算。
+- 第一处短写、错误、分配异常或到期即停止，不重试。前段的 `ENOSPC` 也不得改用小步重试。只有尾段原始 `write` 返回 `-1 / ENOSPC` 且写入 0 字节，或写足 4 KiB 后该步 `fsync` 返回 `-1 / ENOSPC`，才继续核对原判据。工作区可用块须归零、空闲 inode 正数且不变，留证区计数须不变且保留至少 128 MiB。身份与写别名、[退出码](2026-12-02-ax-b01-g0-storage-exhaustion-review.md#工作进程退出码复核)、独立发布及只读回查仍须逐项核对。
+
+### 合成预算与反例
+
+沿用每 4 KiB 净消耗一块的假设，前段覆盖 12,288 块，尾段还需 2,440 个成功步。共 5,512 个成功步，下一次在偏移 60,325,888 注入写入失败。尾段含失败尝试共按 2,441 次原均耗计，前段单步预算须低于约 12.963 ms，且还需为启动、访问探测和退出报告留时。
+
+| 假设每个 16 KiB 步耗时 | 到注入首错所需时间（含末次尝试） | 合成时钟结果 |
+| --- | ---: | --- |
+| 12 ms | 57.040 s | 期限内可观察到尾段首错 |
+| 13 ms | 60.112 s | 仅取得前 5,499 步结果，期限先到 |
+
+模型只使用严格早于截止的结果，恰好 60 秒也停止。16 KiB 步耗时、接近耗尽时的延迟、元数据占用和额外开销均未实测。表中数字只用于比较假设，不能给出真实耗尽位置或期限保证。
+
+合成反例在相同偏移注入同一首错。原 4 KiB 循环完成 14,728 次同步，分段模型完成 5,512 次，两者的 v1 工作观察逐字段相同。现有记录器可核对末次失败，无法从该观察复原步长。若继续，须由所有者另行评审前段观察粒度和版本化绑定方案，将分段规则、制品、批次及分段成功步数关联核对，避免把候选当成原方案验收。实际执行另需完成宿主准入并取得单次授权。G0 仍为 `evidence-insufficient-stop-before-wiring`，C3 继续受阻。
+
+### 离线复核入口
+
+macOS arm64，Go 1.26.7、Python 3.14.5。[分段模型](../../scripts/cvc5-build-support/g0-storage/block_work_segmented_test.go)只接受内存夹具，未加入来宾构建。四项测试覆盖切换前后首错、短写与中断、分配缺失、全部偏移与容量上界、v1 反例和期限。两个包的常规测试分别通过 19 项和 15 项，计时回归通过 4 项，`go vet` 通过，Python 测试通过 17 项。
+
+```sh
+(
+  set -e
+  export GO111MODULE=off GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off
+  cd scripts/cvc5-build-support/g0-storage
+  go test -count=1 -timeout=60s . ./host/entry
+  go test -count=1 -timeout=60s -tags g0blocktiming -run '^TestBlockTiming' .
+  go vet . ./host/entry
+  python3 -I -B -m unittest discover -s . -p 'test_*.py'
+)
+```

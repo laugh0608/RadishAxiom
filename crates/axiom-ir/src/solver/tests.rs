@@ -14,6 +14,7 @@ mod compact_replay;
 mod independent;
 mod legacy;
 mod resources;
+pub(crate) mod verification;
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -85,17 +86,20 @@ fn setup(path: &str, l: SolverLimits) -> (CanonicalDocument, ObligationSet, Enco
     (doc, set, q)
 }
 
+fn obligation_limits(ir_json: JsonLimits) -> ObligationLimits {
+    ObligationLimits {
+        ir_json,
+        max_obligations: 100000,
+        max_definition_bytes: 16000000,
+        max_path_bytes: 8000000,
+        max_output_bytes: 24000000,
+    }
+}
 fn obligation_set(document: &CanonicalDocument, ir_json: JsonLimits) -> ObligationSet {
     generate_obligations(
         document,
         ObligationProfile::VerificationV0_2,
-        ObligationLimits {
-            ir_json,
-            max_obligations: 100000,
-            max_definition_bytes: 16000000,
-            max_path_bytes: 8000000,
-            max_output_bytes: 24000000,
-        },
+        obligation_limits(ir_json),
     )
     .unwrap()
 }

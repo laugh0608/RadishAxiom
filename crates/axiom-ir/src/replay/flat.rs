@@ -78,6 +78,13 @@ impl Json {
             Err(self.error(id, "expected array"))
         }
     }
+    pub fn array_mut(&mut self, id: usize) -> Result<&mut Vec<usize>> {
+        let error = self.error(id, "expected array");
+        match &mut self.nodes[id] {
+            Node::Array(a) => Ok(a),
+            _ => Err(error),
+        }
+    }
     pub fn closed(&self, id: usize, keys: &[&str]) -> Result<()> {
         let Node::Object(m) = &self.nodes[id] else {
             return Err(self.error(id, "expected object"));

@@ -83,4 +83,6 @@ test-only 独立进程矩阵证明：
 
 仓库级生成、schema、文本与 Git 差异门禁的最终计数统一记录在[当前状态](status/current.md)，避免在本审阅单复制易漂移批次数字。
 
+2026-12-08，`7477af5` 将独占登记、追加、篡改与清单漂移用例限定在 macOS 的合成临时根。其他 Unix 走拒绝用例，验证两种写入均返回 `unsupported-store-capability`，且 `.locks`、`.staging` 为空，也未产生登记或尝试文件。Linux CI 覆盖拒绝路径，Darwin 上另行复跑持久化路径。 [平台用例](../crates/checker-runtime/src/store.rs) · [PR #8 验证记录](status/current.md#验证入口与本次审阅)
+
 `checker-runtime-store-v0.1` 的六项持久化 capability 至此已闭合，但完整 launcher policy 仍为 `specified-not-implemented`。后续本地切片应单独审阅两层业务 manifest 或单一 Rust Independent Check result consumer；真实 immutable asset fetch / install、产品绝对根、checker 获取 / 执行、spawn / isolation、qualification 协调与 `registered-inactive -> active` 继续分别验证、分别授权。

@@ -27,7 +27,6 @@ const blockWorkerPath = "/block-worker"
 var blockWriteBatch, blockWriteInputSHA, blockWriteWorkerSHA string
 
 var blockWriteBatchPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,47}$`)
-var blockWriteDigestPattern = regexp.MustCompile(`^[a-f0-9]{64}$`)
 
 func admitBlockWrite(disk *os.File) error {
 	if !blockWriteBatchPattern.MatchString(blockWriteBatch) || !blockWriteDigestPattern.MatchString(blockWriteInputSHA) ||
@@ -78,7 +77,7 @@ type blockWriteMount struct {
 
 func mountBlockWrite(ctx context.Context, i int, path string) (blockWriteMount, error) {
 	var mount blockWriteMount
-	if err := ctx.Err(); err != nil {
+	if err := blockContextError(ctx); err != nil {
 		return mount, err
 	}
 	f, err := partitionDevice(ctx, i)
@@ -180,18 +179,22 @@ func runRestrictedBlockWorker(ctx context.Context, file *os.File, st syscall.Sta
 	if _, _, errno := syscall.Syscall6(syscall.SYS_PRCTL, syscall.PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0, 0); errno != 0 {
 		return fmt.Errorf("set no_new_privs for work process: %w", errno)
 	}
+	if err := blockContextError(ctx); err != nil {
+		return fmt.Errorf("before starting block worker: %w", err)
+	}
 	err := cmd.Run()
 	out.WorkerFrame, out.WorkerStderr = stdout.data, stderr.data
 	if cmd.ProcessState != nil {
 		code := cmd.ProcessState.ExitCode()
 		out.WorkerExit, out.WorkerReaped = &code, true
 	}
+	waitErr := blockContextError(ctx)
 	if stdout.overflow || stderr.overflow {
-		return fmt.Errorf("worker pipe exceeded its capture limit")
+		return errors.Join(fmt.Errorf("worker pipe exceeded its capture limit"), waitErr, err)
 	}
 	var exit *exec.ExitError
-	if ctx.Err() != nil || !errors.As(err, &exit) || exit.ExitCode() != 2 {
-		return errors.Join(fmt.Errorf("worker did not exit with the observation status"), ctx.Err(), err)
+	if waitErr != nil || !errors.As(err, &exit) || exit.ExitCode() != 2 {
+		return errors.Join(fmt.Errorf("worker did not exit with the observation status"), waitErr, err)
 	}
 	return nil
 }
@@ -281,10 +284,10 @@ func runBlockWrite(ctx context.Context, boot string) (out blockWriteResult, err 
 	var workErr error
 	out.Work.AtFailure, workErr = work.counts()
 	out.Records.AtFailure, err = records.counts()
-	if err := errors.Join(runErr, workErr, err, ctx.Err()); err != nil {
+	if err := errors.Join(runErr, workErr, err, blockContextError(ctx)); err != nil {
 		return out, err
 	}
-	raw, err := makeBlockWriteReceipt(blockWriteBatch, boot, blockWriteInputSHA, out, st.Dev, st.Ino)
+	raw, err := makeBlockWriteReceipt(blockWriteBatch, boot, blockWriteInputSHA, blockWriteWorkerSHA, out, st.Dev, st.Ino)
 	if err != nil {
 		return out, err
 	}

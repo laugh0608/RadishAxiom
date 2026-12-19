@@ -8,22 +8,30 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 	"syscall"
 	"time"
 )
 
 const (
-	blockWorkerID       = 1000
-	blockWorkerFD       = 3
-	blockWorkerDuration = 60 * time.Second
-	blockWorkerFormat   = "radishaxiom-private-g0-block-worker-v1"
-	blockWorkerLimit    = 2048
-	blockRecordsReserve = 32768
+	blockWorkerID          = 1000
+	blockWorkerFD          = 3
+	blockWorkerDuration    = 60 * time.Second
+	blockWorkerFormat      = "radishaxiom-private-g0-block-worker-v1"
+	segmentedWorkerFormat  = "radishaxiom-private-g0-block-worker-v2"
+	segmentedBlockBatch    = "g0-block-segmented-01"
+	blockReceiptFormat     = "radishaxiom-private-g0-block-exhaustion-v1"
+	segmentedReceiptFormat = "radishaxiom-private-g0-block-exhaustion-v2"
+	blockWorkerLimit       = 2048
+	blockRecordsReserve    = 32768
 )
+
+var blockWriteDigestPattern = regexp.MustCompile(`^[a-f0-9]{64}$`)
 
 type blockWorkerReport struct {
 	Format               string               `json:"format"`
+	Batch                string               `json:"batch,omitempty"`
 	Device               uint64               `json:"device"`
 	Inode                uint64               `json:"inode"`
 	RecordsWriteErrno    int                  `json:"records_write_errno"`
@@ -60,14 +68,16 @@ type blockWriteWorkerEvidence struct {
 }
 
 type blockWriteReceipt struct {
-	Format      string                   `json:"format"`
-	Batch       string                   `json:"batch"`
-	Boot        string                   `json:"boot_id"`
-	InputSHA256 string                   `json:"input_disk_sha256"`
-	Worker      blockWriteWorkerEvidence `json:"worker"`
-	Work        blockWriteVolume         `json:"work"`
-	Records     blockWriteVolume         `json:"records"`
-	Failure     blockWorkFailure         `json:"first_failure"`
+	Format       string                   `json:"format"`
+	Batch        string                   `json:"batch"`
+	Boot         string                   `json:"boot_id"`
+	InputSHA256  string                   `json:"input_disk_sha256"`
+	WorkerSHA256 string                   `json:"worker_sha256,omitempty"`
+	Steps        *blockStepCounts         `json:"completed_steps,omitempty"`
+	Worker       blockWriteWorkerEvidence `json:"worker"`
+	Work         blockWriteVolume         `json:"work"`
+	Records      blockWriteVolume         `json:"records"`
+	Failure      blockWorkFailure         `json:"first_failure"`
 }
 
 type blockWriteResult struct {
@@ -89,7 +99,7 @@ func blockPermissionDenied(errno int) bool {
 	return errno == int(syscall.EACCES) || errno == int(syscall.EPERM)
 }
 
-func makeBlockWriteReceipt(batch, boot, inputSHA string, out blockWriteResult, workDevice, workInode uint64) ([]byte, error) {
+func makeBlockWriteReceipt(batch, boot, inputSHA, workerSHA string, out blockWriteResult, workDevice, workInode uint64) ([]byte, error) {
 	if !out.WorkerReaped || out.WorkerExit == nil || *out.WorkerExit != 2 || len(out.WorkerStderr) != 0 {
 		return nil, fmt.Errorf("work process did not exit with a complete observation")
 	}
@@ -107,13 +117,34 @@ func makeBlockWriteReceipt(batch, boot, inputSHA string, out blockWriteResult, w
 	if err != nil || !bytes.Equal(append(canonical, '\n'), out.WorkerFrame) {
 		return nil, fmt.Errorf("invalid worker report framing")
 	}
-	if worker.Format != blockWorkerFormat || worker.Device != workDevice || worker.Inode != workInode || worker.Error != "" ||
+	if worker.Device != workDevice || worker.Inode != workInode || worker.Error != "" ||
 		!blockPermissionDenied(worker.RecordsWriteErrno) || !worker.RecordsWriteFDAbsent || !worker.BlockDeviceDenied || !worker.RemountDenied {
 		return nil, fmt.Errorf("invalid worker identity, status or access observations")
 	}
 	obs := worker.Observation
 	f := obs.FirstFailure
 	workBytes := int64(partitions[0].sectors) * sectorSize
+	format := blockReceiptFormat
+	if batch == segmentedBlockBatch {
+		// Use the digest checked against /block-worker before mounting. A
+		// worker cannot supply its own identity or select the receipt version.
+		if worker.Format != segmentedWorkerFormat || worker.Batch != batch ||
+			!blockWriteDigestPattern.MatchString(workerSHA) || !blockWriteDigestPattern.MatchString(inputSHA) {
+			return nil, fmt.Errorf("invalid segmented worker binding")
+		}
+		steps := obs.Steps
+		if steps == nil || steps.Prefix != blockPrefixBytes/blockPrefixStep ||
+			steps.Tail < 0 || int64(steps.Tail) >= (workBytes-blockPrefixBytes)/blockWorkBytes ||
+			obs.CompletedBlocks != steps.Prefix*(blockPrefixStep/blockWorkBytes)+steps.Tail {
+			return nil, fmt.Errorf("segmented steps do not support a tail failure")
+		}
+		format = segmentedReceiptFormat
+	} else {
+		if worker.Format != blockWorkerFormat || worker.Batch != "" || obs.Steps != nil {
+			return nil, fmt.Errorf("unexpected worker format, batch or steps for v1")
+		}
+		workerSHA = ""
+	}
 	if f == nil || f.Errno != int(syscall.ENOSPC) || f.ReturnValue != -1 || f.Requested != blockWorkBytes ||
 		obs.CompletedBlocks < 0 || int64(obs.CompletedBlocks) >= workBytes/blockWorkBytes ||
 		f.Offset != int64(obs.CompletedBlocks)*blockWorkBytes || obs.AllocatedSectors < f.Offset/sectorSize ||
@@ -130,7 +161,7 @@ func makeBlockWriteReceipt(batch, boot, inputSHA string, out blockWriteResult, w
 		return nil, fmt.Errorf("records counts changed during the work or lack independent reserve")
 	}
 	row := blockWriteReceipt{
-		Format: "radishaxiom-private-g0-block-exhaustion-v1", Batch: batch, Boot: boot, InputSHA256: inputSHA,
+		Format: format, Batch: batch, Boot: boot, InputSHA256: inputSHA, WorkerSHA256: workerSHA, Steps: obs.Steps,
 		Worker: blockWriteWorkerEvidence{
 			UID: blockWorkerID, GID: blockWorkerID, FileDevice: out.Work.Device, RecordsWriteErrno: worker.RecordsWriteErrno,
 			RecordsControlSeen: true, RecordsWriteFDAbsent: true, BlockDeviceDenied: true, RemountDenied: true, WriteAliasAbsent: true,

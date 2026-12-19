@@ -27,7 +27,7 @@
 
 ELF 检查限定 ELF64 / little-endian / AArch64、受界 program header、文件范围、非 W+X 可执行映射、入口位于可执行 LOAD、无解释器、无 dynamic segment 和无可执行 GNU_STACK。对 dynamic segment 的保守拒绝也排除需要该段的 static PIE，未据此扩展支持范围。每次有界复制、header 读取和 seals 操作均核对同一个准备期限；静态检查不能代替精确 CLI 接受或资源适用性。
 
-`Resources` 和 `FrozenChild` 使用显式 ownership，没有靠 Drop 自动关闭 raw FD。close 消费一次，即使 EINTR 也不按同一数字重试。prepare 的错误保留 primary、所有已取得资源的清理错误及已读取的 cgroup 原事实；固定文件 / inventory 的读取错误与同时发生的 close 错误一并保留。
+`Resources` 和 `FrozenChild` 使用显式 ownership，没有靠 Drop 自动关闭 raw FD。close 消费一次，即使 EINTR 也不按同一数字重试。prepare 的错误保留 primary、所有已取得资源的清理错误及已读取的 cgroup 原事实；固定文件 / inventory 的读取错误与同时发生的 close 错误一并保留。暂存描述符的校验或 clone 失败时保留原错误及全部关闭错误。clone 已成功时，父进程先记录 child 与准确的 pidfd，再清理暂存描述符。若关闭出错，首个关闭错误为 primary，后续清理仍按已记录的 pidfd 终止并尝试回收该 child。
 
 ## 通知、传输与退出
 
@@ -42,6 +42,8 @@ S6 对 stdin 短写按成功字节前进，完整写入后唯一关闭 stdin；s
 ## 原生观察与退出竞争
 
 `NativeCgroupRead` 保存十二份原始文件字节、逐文件 BOOTTIME 区间、每文件读取完整标记及前后 child 状态。部分读取或错误也保留，不用后一次覆盖前一次。所有相邻时钟读数比较，文件内部的倒退不能被较早 start 掩盖。
+
+准备、监督循环与 cgroup 采样共用同一个绝对期限和末次有效 BOOTTIME。进入采样时首先比较监督端的末次读数，完成 child 状态读回后再核对期限。到期或倒退立即失败，已取得的文件、完成标记和回收事实仍留在本次记录。
 
 core 新增 `ParsedCgroup::parse_values` / `ParsedCgroupValues::check_stage`，先严格检查全部字段，再单独核对生命周期成员 / count；原 `ParsedCgroup::parse` 路径和首错顺序保留。cgroup.events 的 populated/frozen、所有语法 / 配置、oom.group、资源事件和计数 / peak 回退均在考虑重读前检查，不能因先遇到 Membership 错误而遗漏。
 

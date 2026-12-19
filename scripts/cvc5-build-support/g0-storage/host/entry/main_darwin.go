@@ -452,7 +452,8 @@ func checkStorageRegistration(role, root string) error {
 	if prepareForBlockBatch == "" {
 		return checkBlockRegistration(role, root)
 	}
-	if role != "prepare" || blockBatch != "" || !blockBatchPattern.MatchString(prepareForBlockBatch) ||
+	if role != "prepare" || blockBatch != "" || blockWorkerSHA != "" || prepareForBlockBatch == blockSegmentedBatch ||
+		!blockBatchPattern.MatchString(prepareForBlockBatch) ||
 		filepath.Base(root) != prepareForBlockBatch+"-prepare" || !blockSHA.MatchString(prepareVM) {
 		return fmt.Errorf("fresh disk entry requires its fixed preparation role, batch and worker")
 	}

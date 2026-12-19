@@ -6,7 +6,7 @@ mod order;
 mod protocol;
 mod request;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod world;
 
 use crate::{

@@ -167,6 +167,21 @@ pub struct QueryBinding {
     generator: GeneratorIdentity,
 }
 impl QueryBinding {
+    /// 调用方已核对 P2 全集与文档。比较目标绑定，不认证工具或响应来源。
+    pub(crate) fn matches_target(
+        &self,
+        document: &CanonicalDocument,
+        obligations: &ObligationSet,
+        id: &str,
+    ) -> bool {
+        self.ir_artifact() == obligations.ir_artifact()
+            && self.ir_document_digest() == document.document_id()
+            && self.obligation_set_artifact() == obligations.artifact_digest()
+            && self.obligation() == id
+            && self.semantics_digest()
+                == format!("sha256:{}", document.version().semantics_sha256())
+    }
+
     pub fn ir_artifact(&self) -> &str {
         &self.ir_artifact
     }

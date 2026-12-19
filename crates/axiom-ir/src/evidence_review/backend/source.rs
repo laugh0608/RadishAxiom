@@ -333,6 +333,7 @@ pub(super) fn capture<'a>(
     }
     if !started
         && (primary != Some("tool-unavailable")
+            || seen.contains("memory")
             || exit != ProcessExit::Unavailable
             || kind(stdin)? != "absent"
             || kind(member(observation, "stdout"))? != "absent"

@@ -67,7 +67,7 @@ Mac 在 create 前检查 resolved source 祖先、无 symlink / 未知条目、�
 
 readonly bind 只能限制诊断者写入，不能阻止 Mac 同用户的写别名 / 替换。**独占无并行写入与可信宿主 / daemon 是这次有限诊断的执行前置**，需要明确接受与实际关联；chmod、前后摘要相同或持有 Mac FD 不等于 Linux 不可变挂载认证，不能据此取得 G0 冻结 / quota 资格。不能接受这一范围时保持不交付，不自动改派生镜像、提权或更改宿主权限。清理仍只针对已确认停止、身份一致的单个 CID；不删原镜像、build / delivery 材料或全局卷，不 prune。此方案不承担 daemon 失联时的独立回收。
 
-12 月 5 日已从 Mac 文件系统根两次核对旧 L4 的实际路径、目录成员和 ELF 摘要。宿主 UID 501 对用户目录至摘要目录的六级父目录有写与搜索权限。实际批次仍须确认同 UID 任务的独占窗口，并将源与同一 CID 的挂载配置对回。 [逐级权限与观测范围](../records/linux-channel-l5-runtime-2026-12-05/host-mounts.md#mac-交付源与本批独占)
+12 月 5 日已从 Mac 文件系统根两次核对旧 L4 的实际路径、目录成员和 ELF 摘要。宿主 UID 501 对用户目录至摘要目录的六级父目录有写与搜索权限。新版交付可使用调用方独立核定的 ELF 和回执两项摘要复用同一个读回入口。实际批次仍须确认同 UID 任务的独占窗口，并将源与同一 CID 的挂载配置对回。 [逐级权限](../records/linux-channel-l5-runtime-2026-12-05/host-mounts.md#mac-交付源与本批独占) · [指定交付的读回入口](../records/linux-channel-l5-runtime-2026-12-05/host-mounts.md#按指定的-l4-交付读回)
 
 ## 报告导出：PID 1 独占外部 stdout
 

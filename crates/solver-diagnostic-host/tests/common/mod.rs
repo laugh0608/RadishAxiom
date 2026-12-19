@@ -154,6 +154,15 @@ pub struct Case {
     pub obligations: ObligationSet,
     pub request: SolverRequest,
 }
+pub fn obligation_limits() -> ObligationLimits {
+    ObligationLimits {
+        ir_json: json_limits(),
+        max_obligations: 100_000,
+        max_definition_bytes: 16_000_000,
+        max_path_bytes: 8_000_000,
+        max_output_bytes: 24_000_000,
+    }
+}
 pub fn case(path: &str, exact_target: Option<&str>) -> Case {
     let limits = solver_limits();
     let document =
@@ -162,13 +171,7 @@ pub fn case(path: &str, exact_target: Option<&str>) -> Case {
     let obligations = generate_obligations(
         &document,
         ObligationProfile::VerificationV0_2,
-        ObligationLimits {
-            ir_json: json_limits(),
-            max_obligations: 100_000,
-            max_definition_bytes: 16_000_000,
-            max_path_bytes: 8_000_000,
-            max_output_bytes: 24_000_000,
-        },
+        obligation_limits(),
     )
     .unwrap();
     let target = exact_target.unwrap_or_else(|| {

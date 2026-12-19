@@ -69,6 +69,10 @@ pub(crate) struct Deadline {
     pub until: u64,
     last: u64,
 }
+pub(crate) enum DeadlineViolation {
+    Expired,
+    ClockRollback,
+}
 impl Deadline {
     pub fn from_entry(entry: u64, window: u64) -> Result<Self, SetupError> {
         Ok(Self {
@@ -82,14 +86,21 @@ impl Deadline {
     }
     pub fn check<K: Kernel>(&mut self, linux: &mut Linux<K>) -> Result<u64, SetupError> {
         let now = linux.boottime_ns()?;
+        self.observe(now).map_err(|violation| match violation {
+            DeadlineViolation::Expired => SetupError::Deadline,
+            DeadlineViolation::ClockRollback => SetupError::ClockRollback,
+        })?;
+        Ok(now)
+    }
+    pub fn observe(&mut self, now: u64) -> Result<(), DeadlineViolation> {
         if now < self.last {
-            return Err(SetupError::ClockRollback);
+            return Err(DeadlineViolation::ClockRollback);
         }
         self.last = now;
         if now >= self.until {
-            return Err(SetupError::Deadline);
+            return Err(DeadlineViolation::Expired);
         }
-        Ok(now)
+        Ok(())
     }
     pub fn narrow(&mut self, now: u64, deadline: u64) -> Result<(), SetupError> {
         if deadline > self.until || deadline <= now {
@@ -209,6 +220,7 @@ pub(crate) fn prepare<K: Kernel>(
     let mut resources = Resources::new();
     let mut observations = ObservationLog::new();
     let mut frozen = None;
+    let mut cleanup = Vec::new();
     let result = (|| {
         let fd = resources.add(linux.timer()?);
         let timer = resources.move_to(linux, fd, 13)?;
@@ -312,7 +324,7 @@ pub(crate) fn prepare<K: Kernel>(
                 linux,
                 &cgroup,
                 configuration.cgroup,
-                until,
+                &mut deadline,
                 &mut child_fact,
                 None,
             )
@@ -361,7 +373,12 @@ pub(crate) fn prepare<K: Kernel>(
             resources.take(scratch[3])?,
             resources.take(scratch[4])?,
         ];
-        frozen = Some(FrozenChild::new(scratch, arguments, linux)?);
+        frozen = Some(
+            FrozenChild::new(scratch, arguments, linux).map_err(|failure| {
+                cleanup.extend(failure.close_errors);
+                failure.primary
+            })?,
+        );
 
         deadline.check(linux)?;
         Ok((
@@ -413,11 +430,8 @@ pub(crate) fn prepare<K: Kernel>(
             exec_grant: crate::supervisor::ExecGrant::Awaiting,
         }),
         Err(e) => {
-            let mut cleanup = Vec::new();
-            if let Some(mut frozen) = frozen
-                && let Err(error) = frozen.close_parent_fds(linux)
-            {
-                cleanup.push(error);
+            if let Some(mut frozen) = frozen {
+                cleanup.extend(frozen.close_parent_fds(linux));
             }
             cleanup.extend(resources.cleanup_all(linux));
             Err(SetupError::Preparation {

@@ -61,3 +61,30 @@ python3 scripts/test-check-solver-simulation-export.py
 E1–E2 仅完成纯组件与模拟接续，不是可启动的生产 executor。E0 仍缺实际系统库版本、完整链接库存及配方到精确 CLI 的认证关联；E3 仍缺控制端失联后的独立终止拓扑，以及实际 cgroup / OOM / 整树清理和固定 ELF / syscall 能力。详见[实施清单](../query/solver-execution-implementation-plan.md)；E4 镜像与负向探针、E5 八份校准、E6 单次目标尝试仍须各自具体范围与授权。
 
 本批没有构建镜像、启动容器 / VM / 服务、运行探针或 solver、修改系统配置、执行 CI / 其他平台、push 或其他远程写入。没有新增真实接受记录、host qualification、认证 capture、Evidence 状态或 proved 声明。临时合成导出与日志保留在已忽略的 `.tmp/solver-e12-root-export`、`.tmp/solver-e12-root-legacy`、`.tmp/solver-e12-root-validation` 及代理模拟导出目录，不删除既有来源材料。所有本批构建 / 测试与导出进程已结束，无新增长期运行进程。收口时工作区为 `dev`、ahead 7（本地远端引用未刷新），本批 27 个文件未提交，暂存区为空。
+
+## 捕获事实与 P4 交接复核
+
+2026-12-13 在 `20617b5` 和本机未提交的验证计划、启动声明及回执读回改动上复核。复用既有 11 案，导出清单 SHA-256 为 `c4f5bbf06a71ebf76810b7a10a878ef565251055dc7c2d7ee67718a02e9a1d9f`。上文的源码快照和历史观察保持原字节。
+
+### 已复现的问题
+
+- [E1 观察](../../crates/solver-diagnostic-host/src/observation.rs)要求超限流有对应失败事实，反向却允许未超限的短流报告 `stdout-limit`。原并发失败测试也使用了这样的输入。现在逐通道双向核对。并发测试保留 4,194,304 字节前缀，记录至少 4,194,305 字节的观察，仍由同刻的 memory 取得优先级。
+- [Evidence 后端读回](../../crates/axiom-ir/src/evidence_review/backend/source.rs)允许一次未启动的尝试先报 `tool-unavailable`，随后报进程内存耗尽。重算制品、执行和批次身份后仍通过。现同时核对次要事实，在旧后端契约和结构化候选中都拒绝该矛盾。正常的未启动记录仍可读回。
+- [合成导出核对器](../../scripts/check-solver-simulation-export.py)能发现原件摘要变化，却曾接受重绑后的内部时限错配、`Unknown` 改标 `Sat`、成功响应改为退出 137，以及 wrong-add 候选内的 world 与实际重放输入不一致。现将请求、计划和捕获事实对回原件。成功响应核对退出、完整性、长度和原始流摘要。三份 sat 逐项核对候选、world、重放来源及目标。失败或非 sat 不能附带后续候选、world 或重放制品。
+
+### 复跑方法与结果
+
+在仓库根选用尚不存在的导出目录。变异测试只替换内存中的读回值。
+
+```sh
+cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-solver-diagnostic-host --test e1 --test e2 --test workflow --locked --offline
+cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offline evidence_review
+cargo +1.97.1-aarch64-apple-darwin run -p radishaxiom-solver-diagnostic-host --release --locked --offline --example export_simulation_observations -- .tmp/solver-e12-recheck
+python3 -I -B scripts/test-check-solver-simulation-export.py
+python3 -I -B scripts/test-check-solver-simulation-export.py --export .tmp/solver-e12-recheck
+python3 -I -B docs/evidence/evidence-v0.2-machine-contract/check_backend_vectors.py .tmp/solver-e12-recheck
+```
+
+两条 Rust 反例在修复前均以 101 退出，旧实现对矛盾输入返回成功。修复后定向回归通过。Python 4 项单测通过，[19 个变异](../../scripts/test-check-solver-simulation-export.py)均按预期拒绝。下游原有 12 份后端投影指纹匹配，20 个负例均拒绝。重新导出的 104 个模拟文件和另行导出的 28 个旧版文件分别与本机留存目录逐字节相同。
+
+复核只覆盖合成记录的事实、引用与既有有限样本。导出核对器不完整解码求解器模型，不认证来源。未运行 VM、真实 solver 或独立 Checker，未取得实际 AX-B01 后端结果。

@@ -19,7 +19,7 @@ class TimingFrameTest(unittest.TestCase):
             "boot_id": "a9bcd221-3dd9-4258-a3ee-48d739ed95b8",
             "read_only": False,
             "error": "worker did not exit with the observation status",
-            "result": {"worker_reaped": True, "worker_exit": -1,
+            "result": {"worker_reaped": True, "worker_exit": -1, "file_synced": False, "directory_synced": False,
                        "worker_stderr_base64": base64.b64encode(self.capture).decode("ascii")},
         }
 
@@ -53,6 +53,47 @@ class TimingFrameTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.decode()
                 self.frame[key] = original
-        self.frame["result"]["published_base64"] = ""
-        with self.assertRaisesRegex(ValueError, "unexpected timing worker result"):
-            self.decode()
+        result = self.frame["result"]
+        for key, value in (("published_base64", ""), ("records_after_publish", {}),
+                           ("file_synced", True), ("directory_synced", True), ("file_synced", 0)):
+            with self.subTest(key=key, value=value):
+                self.frame["result"] = {**result, key: value}
+                with self.assertRaisesRegex(ValueError, "unexpected timing worker result"):
+                    self.decode()
+        for key in ("file_synced", "directory_synced", "worker_exit"):
+            with self.subTest(missing=key):
+                self.frame["result"] = {name: value for name, value in result.items() if name != key}
+                with self.assertRaises(ValueError):
+                    self.decode()
+
+    def test_reaped_exit_preserves_diagnostic_scope(self):
+        for code in (-1, 0, 1, 2, 255):
+            with self.subTest(code=code):
+                self.frame["result"]["worker_exit"] = code
+                self.assertEqual(self.decode()["scope"], "g0-block-timing-diagnostic")
+        for code in (-2, 256, True, 2.0, "2"):
+            with self.subTest(code=code), self.assertRaisesRegex(ValueError, "worker_exit"):
+                self.frame["result"]["worker_exit"] = code
+                self.decode()
+
+    def test_interval_allows_truncated_operation_counters(self):
+        # The 1,024-step checkpoint can hide 999 ns in each operation
+        # counter. At 2,048 steps all three can land on exact microseconds.
+        raw = self.capture + checkpoint(2048, 51, 911, 17, 1023)
+        self.assertEqual(timing_checkpoints(raw)[-1]["elapsed_us"], 1023)
+        with self.assertRaisesRegex(ValueError, "interval 1024.*2048"):
+            timing_checkpoints(self.capture + checkpoint(2048, 51, 911, 17, 1022))
+
+    def test_rejects_impossible_intervals_despite_consistent_totals(self):
+        for raw, interval in (
+            # Before the first write the three counters are exactly zero.
+            (checkpoint(0, elapsed=28) + checkpoint(1024, 40, 900, 6, 973), "0.*1024"),
+            # A stationary counter cannot supply another rounding allowance.
+            (self.capture + checkpoint(2048, 40, 912, 6, 1003), "1024.*2048"),
+            # Both adjacent intervals fit alone, but not their combined span.
+            (self.capture + checkpoint(2048, 40, 911, 6, 1003)
+             + checkpoint(3072, 40, 922, 6, 1013), "1024.*3072"),
+        ):
+            with self.subTest(interval=interval), self.assertRaisesRegex(ValueError, "interval " + interval):
+                self.frame["result"]["worker_stderr_base64"] = base64.b64encode(raw).decode("ascii")
+                self.decode()

@@ -20,4 +20,5 @@ pub mod origins;
 pub mod query;
 pub mod replay;
 pub mod solver;
+pub mod verification;
 pub mod version;

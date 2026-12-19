@@ -54,12 +54,13 @@ fn exit_transition_keeps_both_samples_and_no_deadline_renewal() {
     let mut linux = Linux::new(Script::new(steps));
     let mut log = ObservationLog::new();
     let mut child = ChildFact::Running(2);
+    let mut deadline = Deadline::from_entry(0, 1_000_000).unwrap();
     assert!(
         log.capture(
             &mut linux,
             &fds(),
             limits(),
-            1_000_000,
+            &mut deadline,
             &mut child,
             Some(14)
         )
@@ -71,7 +72,7 @@ fn exit_transition_keeps_both_samples_and_no_deadline_renewal() {
             &mut linux,
             &fds(),
             limits(),
-            1_000_000,
+            &mut deadline,
             &mut child,
             Some(14),
         )
@@ -134,12 +135,13 @@ fn every_nonmembership_syntax_error_stops_before_retry() {
             let mut linux = Linux::new(Script::new(steps));
             let mut log = ObservationLog::new();
             let mut child = ChildFact::Running(2);
+            let mut deadline = Deadline::from_entry(0, 1_000_000).unwrap();
             assert!(
                 log.capture(
                     &mut linux,
                     &fds(),
                     limits(),
-                    1_000_000,
+                    &mut deadline,
                     &mut child,
                     Some(14)
                 )
@@ -174,15 +176,23 @@ fn drift_events_extra_pid_and_counter_rollback_are_never_transition() {
         let mut linux = Linux::new(Script::new(steps));
         let mut log = ObservationLog::new();
         let mut child = ChildFact::Absent;
-        log.capture(&mut linux, &fds(), limits(), 1_000_000, &mut child, None)
-            .unwrap();
+        let mut deadline = Deadline::from_entry(0, 1_000_000).unwrap();
+        log.capture(
+            &mut linux,
+            &fds(),
+            limits(),
+            &mut deadline,
+            &mut child,
+            None,
+        )
+        .unwrap();
         child = ChildFact::Running(2);
         assert!(
             log.capture(
                 &mut linux,
                 &fds(),
                 limits(),
-                1_000_000,
+                &mut deadline,
                 &mut child,
                 Some(14)
             )
@@ -205,12 +215,50 @@ fn partial_facts_survive_file_failure_and_each_clock_is_monotone() {
     ]));
     let mut log = ObservationLog::new();
     let mut child = ChildFact::Absent;
+    let mut deadline = Deadline::from_entry(0, 100).unwrap();
     assert!(matches!(
-        log.capture(&mut linux, &fds(), limits(), 100, &mut child, None),
+        log.capture(
+            &mut linux,
+            &fds(),
+            limits(),
+            &mut deadline,
+            &mut child,
+            None
+        ),
         Err(ObservationError::ClockRollback)
     ));
     assert_eq!(log.reads[0].files[0], b"12\n");
     assert!(!log.reads[0].completed[0]);
+    linux.kernel.done();
+}
+#[test]
+fn deadline_after_child_wait_preserves_reap_and_completed_reads() {
+    let sample = files("1\n", "1\n");
+    let mut steps = vec![Step::Wait(None)];
+    steps.extend(reads(&sample));
+    steps.extend([Step::Wait(Some(exit())), Step::Clock(100)]);
+    let mut linux = Linux::new(Script::new(steps));
+    let mut log = ObservationLog::new();
+    let mut child = ChildFact::Running(2);
+    let mut deadline = Deadline::from_entry(0, 100).unwrap();
+
+    assert!(matches!(
+        log.capture(
+            &mut linux,
+            &fds(),
+            limits(),
+            &mut deadline,
+            &mut child,
+            Some(14)
+        ),
+        Err(ObservationError::Deadline)
+    ));
+    let observed = &log.reads[0];
+    assert_eq!(observed.after, child);
+    assert!(matches!(child, ChildFact::Reaped { pid: 2, .. }));
+    assert_eq!(observed.files, sample);
+    assert!(observed.completed.iter().all(|v| *v));
+    assert!(log.latest.is_none());
     linux.kernel.done();
 }
 #[test]
@@ -223,12 +271,27 @@ fn at_most_four_prescribed_reads_are_stored() {
     let mut linux = Linux::new(Script::new(steps));
     let mut log = ObservationLog::new();
     let mut child = ChildFact::Absent;
+    let mut deadline = Deadline::from_entry(0, 1_000_000).unwrap();
     for _ in 0..4 {
-        log.capture(&mut linux, &fds(), limits(), 1_000_000, &mut child, None)
-            .unwrap();
+        log.capture(
+            &mut linux,
+            &fds(),
+            limits(),
+            &mut deadline,
+            &mut child,
+            None,
+        )
+        .unwrap();
     }
     assert!(matches!(
-        log.capture(&mut linux, &fds(), limits(), 1_000_000, &mut child, None),
+        log.capture(
+            &mut linux,
+            &fds(),
+            limits(),
+            &mut deadline,
+            &mut child,
+            None
+        ),
         Err(ObservationError::Budget)
     ));
     assert_eq!(log.reads.len(), 4);

@@ -1,5 +1,5 @@
 # Tab-separated entries. See the family asset policy v1 documentation.
-version	1.0.0
+version	1.0.1
 baseline	88fd2f9522c5ddf092de9f24e6b6c2787de77cb6
 allow	docs/records/linux-builder-source-chain/Packages.xz	8689464	2ddb1737692e8c45c53e8d57c0ce4cd21c78c5703b830c3226b1423566a06c00	用于复算发布签名与摘要的索引原件	docs/records/linux-builder-source-chain/README.md
 allow	docs/records/linux-builder-source-chain/Sources.xz	9491888	92d11a035571df011f06f28c61cb9825130ef1d92abb2f2e0525e8674dc44af8	用于复算发布签名与摘要的索引原件	docs/records/linux-builder-source-chain/README.md

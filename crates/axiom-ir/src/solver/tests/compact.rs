@@ -355,47 +355,125 @@ fn complete_new_models_match_old_worlds_and_enforce_exact_free_and_derived_symbo
         );
     }
 }
+// 只在整批构建后比对冻结测量，不从期望材料选取求解目标。
+fn check_ax_b01_measurements(name: &str, plan: &crate::verification::VerificationPlan) {
+    let mut expected = include_str!(
+        "../../../../../docs/query/compact-query-production-validation/ax-measurements.tsv"
+    )
+    .lines()
+    .skip(1)
+    .map(|row| row.split('\t').collect::<Vec<_>>())
+    .filter(|cols| cols[0] == name);
+    for (target, step) in plan.steps() {
+        let crate::verification::VerificationStep::Solve(request) = step else {
+            continue;
+        };
+        let cols = expected.next().expect("unexpected backend target");
+        let query = request.query();
+        let binding = query.binding();
+        assert_eq!(binding.ir_artifact(), cols[2]);
+        assert_eq!(binding.ir_document_digest(), plan.document().document_id());
+        assert_eq!(
+            binding.obligation_set_artifact(),
+            plan.obligations().artifact_digest()
+        );
+        assert_eq!(binding.obligation_set_artifact(), cols[3]);
+        assert_eq!(binding.encoding_profile(), cols[4]);
+        assert_eq!(target.kind().as_str(), cols[6]);
+        assert_eq!(binding.obligation(), target.id());
+        assert_eq!(binding.obligation(), cols[7]);
+        assert_eq!(binding.query_rules(), Some(cols[8]));
+        assert_eq!(query.artifact_digest(), cols[9]);
+        assert_eq!(
+            crate::obligations::raw_digest(request.stdin_bytes()),
+            cols[9]
+        );
+        assert_eq!(
+            request.stdin_bytes().len(),
+            cols[10].parse::<usize>().unwrap()
+        );
+        assert!(request.stdin_bytes().len() <= 1_048_576);
+        assert_eq!(binding.generator(), &generator());
+        assert_eq!(request.tool(), &tool());
+        assert_eq!(request.profile(), SolverProfile::Cvc5Query0_3ModelV0_1);
+    }
+    assert!(expected.next().is_none(), "missing backend target");
+    assert_eq!(plan.requests().count(), 9);
+}
+
 #[test]
 fn compact_ax_b01_original_capacity_all_supported_targets_fit_stdin() {
-    let l = limits();
+    use crate::verification::VerificationStep;
     let mut count = 0;
     let mut maximum = 0;
     let mut kinds = std::collections::BTreeSet::new();
+    let read = |path: String| std::fs::read(root().join(path)).unwrap();
     for line in
         include_str!("../../../../../contracts/ir-derived-obligations-v0.2/cases.tsv").lines()
     {
-        let c: Vec<_> = line.split('\t').collect();
-        if !c[0].starts_with("ax-b01") {
+        let cols: Vec<_> = line.split('\t').collect();
+        let name = cols[0];
+        if !name.starts_with("ax-b01-") {
             continue;
         }
-        let (d, s, _) = setup(c[1], l);
-        for target in s.obligations() {
-            let q = match encode_query(
-                QueryProfile::MapFilterV0_5,
-                &d,
-                &s,
-                target.id(),
-                &generator(),
-                l.query.with_compact(compact_limits()),
-            ) {
-                Ok(v) => v,
-                Err(QueryError::NotProve(_) | QueryError::UnsupportedKind(_)) => continue,
-                Err(e) => panic!("{e}"),
+        let ir = std::fs::read(root().join(cols[1])).unwrap();
+        let plan = verification::prepare(&ir);
+        assert_eq!(plan.document().canonical_bytes(), ir);
+        assert_eq!(plan.document().document_id(), cols[2]);
+        assert_eq!(plan.obligations().artifact_digest(), cols[8]);
+        assert_eq!(
+            plan.obligations().canonical_bytes(),
+            read(format!(
+                "contracts/ir-derived-obligations-v0.2/sets/{name}.jcs"
+            ))
+        );
+        assert_eq!(plan.steps().len(), 13);
+        check_ax_b01_measurements(name, &plan);
+        let mut origins = 0;
+        for (target, step) in plan.steps() {
+            let (bytes, path) = match step {
+                VerificationStep::IrStructure => {
+                    assert_eq!(target.kind(), ObligationKind::IrStructure);
+                    continue;
+                }
+                VerificationStep::EmptyEffects(record) => {
+                    assert_eq!(target.kind(), ObligationKind::EffectEmpty);
+                    (
+                        record.canonical_bytes(),
+                        format!("contracts/core-empty-effects-v0.1/records/{name}.jcs"),
+                    )
+                }
+                VerificationStep::FieldOrigin(record) => {
+                    assert_eq!(target.kind(), ObligationKind::FieldOrigin);
+                    let path =
+                        format!("contracts/core-field-origin-v0.1/records/{name}-{origins:03}.jcs");
+                    origins += 1;
+                    (record.canonical_bytes(), path)
+                }
+                VerificationStep::Solve(req) => {
+                    assert_eq!(req.usage().get(SolverResource::InputSlots), 100);
+                    assert_eq!(req.query().symbols().len(), 501);
+                    maximum = maximum.max(req.stdin_bytes().len());
+                    kinds.insert(target.kind().as_str());
+                    count += 1;
+                    eprintln!(
+                        "P4 compact {name} {} stdin={} compact={:?}",
+                        target.id(),
+                        req.stdin_bytes().len(),
+                        req.query().compact_usage().unwrap()
+                    );
+                    continue;
+                }
             };
-            let req = plan_compact(&d, &s, &q, l);
-            assert_eq!(req.usage().get(SolverResource::InputSlots), 100);
-            assert_eq!(req.query.symbols().len(), 501);
-            maximum = maximum.max(req.stdin_bytes().len());
-            kinds.insert(target.kind().as_str());
-            count += 1;
-            eprintln!(
-                "P4 compact {} {} stdin={} compact={:?}",
-                c[0],
-                target.id(),
-                req.stdin_bytes().len(),
-                q.compact_usage().unwrap()
-            );
+            assert_eq!(bytes, read(path));
+            let value = crate::json::parse(bytes, limits().query.ir_json).unwrap();
+            assert_eq!(text(get(get(&value, "binding"), "obligation")), target.id());
         }
+        assert_eq!(origins, 2);
+        eprintln!(
+            "{name} plan total artifact bytes={}",
+            plan.total_artifact_bytes()
+        );
     }
     assert_eq!(count, 27);
     assert_eq!(kinds.len(), 5);
@@ -409,10 +487,11 @@ fn compact_ax_b01_original_capacity_all_supported_targets_fit_stdin() {
 #[test]
 fn m1_prepares_exact_source_migration_and_nine_backend_requests() {
     use crate::{
-        effects::{EffectLimits, EffectProfile, check_empty_effects},
+        effects::{EffectProfile, check_empty_effects},
         migration::migrate_v0_1_to_v0_2,
         obligations::raw_digest,
-        origins::{OriginLimits, OriginProfile, check_field_origin},
+        origins::{OriginProfile, check_field_origin},
+        verification::VerificationStep,
     };
 
     let root = root();
@@ -428,8 +507,8 @@ fn m1_prepares_exact_source_migration_and_nine_backend_requests() {
         format!("sha256:{evidence_pin}")
     );
     assert_eq!(raw_digest(&source_ir), format!("sha256:{ir_pin}"));
-    let l = limits();
-    let json = l.query.ir_json;
+    let l = verification::plan_limits();
+    let json = l.obligations.ir_json;
     let evidence = crate::json::parse(&source_evidence, json).unwrap();
     let subject = get(&evidence, "subject");
     let migrated = migrate_v0_1_to_v0_2(&source_ir, json).unwrap();
@@ -441,8 +520,9 @@ fn m1_prepares_exact_source_migration_and_nine_backend_requests() {
     let d = migrated.target();
     let expected = include_bytes!("../../../tests/fixtures/v0.2/migrated/ax-b01-correct.jcs");
     assert_eq!(d.canonical_bytes(), expected);
-    assert_eq!(&check_canonical_document(expected, json).unwrap(), d);
-    let s = obligation_set(d, json);
+    let plan = verification::prepare(d.canonical_bytes());
+    assert_eq!(plan.document(), d);
+    let s = plan.obligations();
     assert_eq!(
         s.canonical_bytes(),
         include_bytes!(
@@ -467,21 +547,6 @@ fn m1_prepares_exact_source_migration_and_nine_backend_requests() {
         migrated.record().mappings().len(),
     );
 
-    let effect_limits = EffectLimits {
-        ir_json: json,
-        max_steps: 200_000,
-        max_premise_edges: 500_000,
-        max_path_bytes: 16_000_000,
-        max_output_bytes: 32_000_000,
-    };
-    let origin_limits = OriginLimits {
-        ir_json: json,
-        max_steps: effect_limits.max_steps,
-        max_premise_edges: effect_limits.max_premise_edges,
-        max_descriptors: 2_000_000,
-        max_path_bytes: effect_limits.max_path_bytes,
-        max_output_bytes: effect_limits.max_output_bytes,
-    };
     // The existing component vectors and plans use synthetic generator / tool identities.
     for (kind, path) in [
         (
@@ -505,10 +570,10 @@ fn m1_prepares_exact_source_migration_and_nine_backend_requests() {
                 EffectProfile::CoreV0_1,
                 &bytes,
                 d,
-                &s,
+                s,
                 target,
                 &generator(),
-                effect_limits,
+                l.effects,
             )
             .unwrap()
             .artifact_digest()
@@ -517,10 +582,10 @@ fn m1_prepares_exact_source_migration_and_nine_backend_requests() {
                 OriginProfile::CoreFieldOriginV0_1,
                 &bytes,
                 d,
-                &s,
+                s,
                 target,
                 &generator(),
-                origin_limits,
+                l.origins,
             )
             .unwrap()
             .artifact_digest()
@@ -530,44 +595,19 @@ fn m1_prepares_exact_source_migration_and_nine_backend_requests() {
         eprintln!("M1 component {} {target} {digest}", kind.as_str());
     }
 
-    let measurements = include_str!(
-        "../../../../../docs/query/compact-query-production-validation/ax-measurements.tsv"
-    );
-    let mut planned = std::collections::BTreeSet::new();
-    for row in measurements.lines().skip(1) {
-        let cols: Vec<_> = row.split('\t').collect();
-        if cols[0] != "ax-b01-correct" {
-            continue;
+    check_ax_b01_measurements("ax-b01-correct", &plan);
+    for (target, step) in plan.steps() {
+        if let VerificationStep::Solve(request) = step {
+            eprintln!(
+                "M1 plan {} {} {} {} {}",
+                target.kind().as_str(),
+                target.id(),
+                request.query().artifact_digest(),
+                request.stdin_bytes().len(),
+                request.artifact_digest()
+            );
         }
-        let (kind, target, query_pin) = (cols[6], cols[7], cols[9]);
-        let obligation = s
-            .obligations()
-            .iter()
-            .find(|item| item.id() == target)
-            .unwrap();
-        assert_eq!(kind, obligation.kind().as_str());
-        assert!(planned.insert(target));
-        let query = encode(d, &s, target, l);
-        let request = plan_compact(d, &s, &query, l);
-        assert_eq!(request.query().binding().obligation(), target);
-        assert_eq!(
-            request.query().binding().obligation_set_artifact(),
-            s.artifact_digest()
-        );
-        assert_eq!(query.artifact_digest(), query_pin);
-        assert_eq!(request.stdin_bytes(), query.bytes());
-        assert_eq!(
-            request.stdin_bytes().len(),
-            cols[10].parse::<usize>().unwrap()
-        );
-        assert!(request.stdin_bytes().len() <= 1_048_576);
-        eprintln!(
-            "M1 plan {kind} {target} {query_pin} {} {}",
-            request.stdin_bytes().len(),
-            request.artifact_digest()
-        );
     }
-    assert_eq!(planned.len(), 9);
 }
 
 #[test]

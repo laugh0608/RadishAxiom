@@ -32,6 +32,8 @@
 | [map / filter 查询 v0.5](query/map-filter-query-v0.5.md)及原四版 | P3-A–D；[紧凑表示绑定 ADR 0027](adr/0027-compact-query-and-p4-binding.md)、原独立材料与版本配对 | 语义与义务、P4 |
 | [空效果结构推导](query/core-empty-effects-v0.1.md)、[字段来源](query/core-field-origin-v0.1.md) | P3-E / F；原规则、独立材料及有限观察范围 | 语义与标签 |
 | [P4-A v0.2](query/p4-request-response-model-v0.2.md)、[P4-B 重放](query/p4-concrete-target-replay-v0.1.md) | 原模型解析 / 具体重放矩阵；[P4-B 本机证据](records/2026-10-13-p4b-validation.md) | solver 执行、独立 Checker |
+| [验证计划](../crates/axiom-ir/README.md#本地验证计划)与[诊断宿主](query/solver-execution-implementation-plan.md#验证计划与单目标启动声明) | 按 P2 顺序准备结构材料和请求，整批核对义务、正文与查询原字节。宿主独立指定身份和预算，离线重建单目标声明 | P1–P4-A、工具与运行资格 |
+| [具体输入的反例分析](semantics/keyed-finite-table-semantics-v0.2.md#反例要求) | [逐行诊断](../crates/axiom-ir/README.md#ax-b01-本机逐行诊断) · [反例缩减](../crates/axiom-ir/README.md#ax-b01-反例缩减) · [本地验证预览](../crates/axiom-ir/README.md#ax-b01-本地验证预览) · [结果解释与验收标准](development-plan.md#ax-b01-本地诊断与验证预览) | P2、P4-B、Evidence 与证明覆盖 |
 | [P5 夹具与宿主封套](adr/0033-p5-host-data-ir-v02-pairing.md)、[同案回执 v0.2](../contracts/pipeline-artifacts-v0.2/README.md) | [受保护的 Darwin 本机接受](records/2026-11-07-ax-b01-p5-darwin-release-review.md#本机生产接受)；P6 按完整管线门控 | 输入、后续宿主执行 |
 | [窄入口执行清单](query/solver-execution-implementation-plan.md) | E0–E6 的逻辑入口与退出；E3 所需宿主 / 原生实现由运行交付提供，E5 的原容量校准保持原范围 | 运行交付 |
 
@@ -46,7 +48,7 @@
 | 子专题 / 设计来源 | 实施与验收来源 | 协同 |
 | --- | --- | --- |
 | [Evidence v0.1](evidence/axiom-evidence-v0.md)、[验证说明](evidence/axiom-evidence-v0-validation.md) | [ADR 0009 迁移边界](adr/0009-axiom-evidence-v0-drift-and-migration.md)；新旧义务、格式与旧结果不得混配 | 语义、管线 |
-| [AX-B01 Evidence v0.2 候选](evidence/evidence-v0.2-machine-contract/README.md) | S1–S3 本仓读回、后端绑定向量与 [M1 迁移准备](records/2026-11-07-ax-b01-evidence-m1-preflight.md)；完整迁移和独立结果按 ADR 0009 验收 | P2、P4、运行资格 |
+| [AX-B01 Evidence v0.2 候选](evidence/evidence-v0.2-machine-contract/README.md) | [结构与合成后端读回](../crates/axiom-ir/README.md#evidence-v02-候选读回) · [回执逐义务核对](records/2026-11-07-ax-b01-evidence-m1-preflight.md#后端回执逐义务覆盖复核) · [原件与程序结论](records/2026-11-07-ax-b01-evidence-m1-preflight.md#后端回执的原件与结论绑定) · [M1 恢复条件](records/2026-11-07-ax-b01-evidence-m1-preflight.md#阻断与恢复顺序) | P2、P4、运行资格 |
 | [独立 Checker 交接](development-plan.md#独立-checker-语义验收与跨仓交接) | 原计划中的目标归因、同域新题、正向证明与结果解释；实现状态沿其指向的独立仓库维护 | 运行交付、实验评估 |
 | [结果消费切片](checker-runtime-result-consumer-slice-review.md) | 原消费范围及程序结论 / 接受状态 / 覆盖 / 外层运行保证的分开验收 | 产品 runtime |
 
@@ -64,7 +66,7 @@
 | [安装切片](checker-runtime-linux-install-slice-review.md)、[持久化切片](checker-runtime-evidence-store-slice-review.md) | 原 payload / launcher / store / receipt 范围及[精确登记](../contracts/checker-runtime-payloads-v0.1/README.md) | 结果消费 |
 | [bootstrap / FFI](query/solver-bootstrap-ffi-implementation-plan.md) | F1 / F2 及原生、FD / syscall、目标构建与实际负向矩阵 | 管线 E3 |
 | [cvc5 构建候选](query/solver-cvc5-build-candidate-plan.md)、[输入准备](query/solver-cvc5-input-preparation.md) | C0–C5；[阶段计划](query/solver-local-cvc5-phase-plan.md)与[A1–A10](query/solver-local-cvc5-build-provenance-review.md#必需验收矩阵) | 管线 E0 / E4 |
-| [控制面与冻结](query/solver-local-cvc5-control-plane-plan.md) | G0 盘点与真实负向资格；实际结果沿原记录，未闭合项不因新通道方案而升级 | C 构建、E 执行 |
+| [控制面与冻结](query/solver-local-cvc5-control-plane-plan.md) | [G0 分段写入与私有 v2 回执](records/2026-12-13-ax-b01-g0-block-segmented-v2.md) · [准入评审](records/2026-12-13-ax-b01-g0-block-segmented-v2.md#实际准入评审与暂停决定) · [恢复条件](status/current.md#实际验证恢复条件) | C 构建、E 执行 |
 | [最小 Linux 管理通道](query/solver-linux-management-channel-minimum-plan.md)、[目标构建与交付](query/solver-linux-channel-build-and-delivery-plan.md) | L1 / L2 / [L3](query/solver-linux-channel-l3.md)等原切片，源绑定、完整输入、目标产物与环境执行分开 | G0 观察，不代替独立终止或存储资格 |
 
 原配方、原绑定和公共迁移边界保持；当前直接工作仍由 current 排序。LibPoly 澄清、C1 接受、真实环境、E0 / E4 和执行授权是不同条件，不用索引整理替其中任何一项放行。

@@ -434,7 +434,12 @@ fn simultaneous_and_later_failures_keep_all_facts_and_earliest_outer_cause() {
             at_ms: 6001,
         },
     ];
-    let mut input = observation_input(b"sat\n()\n");
+    let mut prefix = vec![b' '; plan.process_limits().stdout_bytes];
+    prefix[..7].copy_from_slice(b"sat\n()\n");
+    let mut input = observation_input(&prefix);
+    input.stdout.complete = false;
+    input.stdout.exceeded = true;
+    input.stdout.observed_bytes = prefix.len() + 1;
     input.elapsed_ms = 6001;
     input.failures = &facts;
     input.exit = ProcessExit::Signaled(9);
@@ -454,6 +459,7 @@ fn simultaneous_and_later_failures_keep_all_facts_and_earliest_outer_cause() {
         },
         facts[0],
     ];
+    input.stdout = stream(b"sat\n()\n");
     input.failures = &tied;
     input.elapsed_ms = 6000;
     input.cleanup = CleanupStatus::ConfirmedEmpty;
@@ -484,6 +490,45 @@ fn simultaneous_and_later_failures_keep_all_facts_and_earliest_outer_cause() {
 }
 
 #[test]
+fn stream_limit_facts_require_overflow_on_the_reported_channel() {
+    let case = minimal();
+    let identity = identity();
+    let plan = SimulationPlan::new(&case.request, &identity, host_limits()).unwrap();
+    let cap = plan.process_limits().stderr_bytes;
+    let bytes = vec![0xff; cap];
+    let mut input = observation_input(b"unsat\n");
+    input.stderr = stream(&bytes);
+    let good = SimulationObservation::new(&plan, input, host_limits()).unwrap();
+    for kind in [FailureKind::StdoutLimit, FailureKind::StderrLimit] {
+        let facts = [FailureFact {
+            kind,
+            stage: ObservationStage::Capture,
+            at_ms: 10,
+        }];
+        let mut input = SimulationObservationInput {
+            failures: &facts,
+            ..input
+        };
+        for complete in [true, false] {
+            input.stdout.complete = complete;
+            input.stderr.complete = complete;
+            assert_eq!(
+                SimulationObservation::new(&plan, input, host_limits()).err(),
+                Some(HostError::InvalidInput(
+                    "stream-limit fact without overflow"
+                ))
+            );
+            assert!(matches!(
+                check_simulation_observation(good.canonical_bytes(), &plan, input, host_limits()),
+                Err(HostError::InvalidInput(
+                    "stream-limit fact without overflow"
+                ))
+            ));
+        }
+    }
+}
+
+#[test]
 fn stream_boundary_and_prefix_digest_domains_are_distinct() {
     let case = minimal();
     let identity = identity();
@@ -502,6 +547,10 @@ fn stream_boundary_and_prefix_digest_domains_are_distinct() {
     input.stderr.complete = false;
     input.stderr.exceeded = true;
     input.stderr.observed_bytes = cap + 1;
+    assert!(matches!(
+        SimulationObservation::new(&plan, input, host_limits()),
+        Err(HostError::InvalidInput("missing stream-limit fact"))
+    ));
     input.failures = &fact;
     let prefix = SimulationObservation::new(&plan, input, host_limits()).unwrap();
     assert_ne!(prefix.artifact_digest(), exact.artifact_digest());

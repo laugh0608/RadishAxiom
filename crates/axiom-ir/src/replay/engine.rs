@@ -1,6 +1,6 @@
 use super::{
     Budget, ReplayError, ReplayOutcome, ReplayResource as R, ReplayStage, Result, arithmetic,
-    array, get, string, text,
+    array, diagnosis::RowTrace, get, string, text,
 };
 use crate::{
     declarations::{EnumType, RecordType, TableType, ValueType},
@@ -126,6 +126,7 @@ pub(super) struct Engine<'a> {
     pub target_path: Vec<&'a str>,
     pub instances: usize,
     pub range: Option<Range<'a>>,
+    pub trace: Option<RowTrace<'a>>,
 }
 impl<'a> Engine<'a> {
     pub fn new(
@@ -239,6 +240,7 @@ impl<'a> Engine<'a> {
             target_path,
             instances: 0,
             range: None,
+            trace: None,
         })
     }
     fn type_budget(ty: &ValueType, b: &mut Budget) -> Result<()> {
@@ -411,6 +413,16 @@ impl<'a> Engine<'a> {
         };
         v
     }
+    pub(super) fn field(&self, id: usize, name: &str) -> usize {
+        let Val::Record(ty, fields) = &self.values[id] else {
+            unreachable!("P1 record")
+        };
+        fields[self.records[ty]
+            .fields
+            .iter()
+            .position(|f| f.name == name)
+            .expect("P1 field")]
+    }
     fn equal(&self, a: usize, c: usize, b: &mut Budget) -> Result<bool> {
         let mut left = a;
         let mut right = c;
@@ -483,14 +495,7 @@ impl<'a> Engine<'a> {
                 let Ok(id) = value else {
                     return Ok(value);
                 };
-                let Val::Record(ty, fields) = &self.values[id] else {
-                    unreachable!()
-                };
-                return Ok(Ok(fields[self.records[ty]
-                    .fields
-                    .iter()
-                    .position(|f| f.name == text(e, "field"))
-                    .expect("P1 field")]));
+                return Ok(Ok(self.field(id, text(e, "field"))));
             }
             "none" => Val::None,
             "some" => {
@@ -542,7 +547,12 @@ impl<'a> Engine<'a> {
                     return Ok(v);
                 };
                 match self.values[id] {
-                    Val::None => return self.child(e, "none", env, anchor, path, b),
+                    Val::None => {
+                        if let Some(trace) = self.active_trace(anchor) {
+                            trace.none(e);
+                        }
+                        return self.child(e, "none", env, anchor, path, b);
+                    }
                     Val::Some(child) => {
                         b.charge(R::ValueCells, 1)?;
                         env.push(child);
@@ -594,7 +604,11 @@ impl<'a> Engine<'a> {
                     return Ok(Err(a.err().or(c.err()).expect("fault")));
                 };
                 let v = if op == "eq" {
-                    self.equal(a, c, b)?
+                    let equal = self.equal(a, c, b)?;
+                    if !equal && let Some(trace) = self.active_trace(anchor) {
+                        trace.unequal(e, a, c);
+                    }
+                    equal
                 } else {
                     let order = self.scalar_cmp(a, c, b)?;
                     match op {
@@ -679,7 +693,16 @@ impl<'a> Engine<'a> {
                         env.pop();
                         self.context.pop();
                         match v {
-                            Ok(id) => answer &= self.bool(id),
+                            Ok(id) => {
+                                let holds = self.bool(id);
+                                if let Some(trace) = self.active_trace(anchor)
+                                    && matches!(path.as_slice(), [root, body]
+                                        if root == "expression" && body == "body")
+                                {
+                                    trace.finish_row(e, row, holds);
+                                }
+                                answer &= holds;
+                            }
                             Err(c) => {
                                 fault.get_or_insert(c);
                             }

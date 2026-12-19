@@ -7,7 +7,9 @@ import json
 from pathlib import Path
 import re
 
-from check_block_exhaustion import BOOT_ID, READBACK_FRAME_LIMIT, ZERO_BOOT_ID, matching, parse, read_regular, require
+from check_block_exhaustion import (
+    BOOT_ID, READBACK_FRAME_LIMIT, ZERO_BOOT_ID, integer, matching, parse, read_regular, require,
+)
 
 
 INTERVAL = 1024
@@ -31,7 +33,18 @@ def timing_checkpoints(raw):
         require(all(current >= prior for current, prior in zip(totals, previous, strict=True)),
                 "timing totals decreased")
         require(pwrite + sync + fstat <= elapsed, "operation time exceeds elapsed time")
-        rows.append({"steps": steps, "pwrite_us": pwrite, "fsync_us": sync, "fstat_us": fstat, "elapsed_us": elapsed})
+        row = {"steps": steps, "pwrite_us": pwrite, "fsync_us": sync, "fstat_us": fstat, "elapsed_us": elapsed}
+        # Go truncates cumulative nanoseconds to microseconds. Check all spans
+        # (at most 136) so adjacent intervals cannot reuse the same remainder.
+        for start in reversed(rows):
+            remainder_ns = 999 if start["steps"] else 0  # No calls before checkpoint zero.
+            minimum_ns = sum(max(0, (row[key] - start[key]) * 1000 - remainder_ns)
+                             for key in ("pwrite_us", "fsync_us", "fstat_us"))
+            maximum_ns = (elapsed - start["elapsed_us"]) * 1000 + 999
+            require(minimum_ns <= maximum_ns,
+                    f"operation time exceeds interval {start['steps']} to {steps} "
+                    f"(at least {minimum_ns} ns required, at most {maximum_ns} ns available)")
+        rows.append(row)
         previous = totals
     return rows
 
@@ -47,8 +60,13 @@ def read_timing_frame(raw):
     require(boot != ZERO_BOOT_ID, "zero timing boot")
     require(isinstance(frame.get("error"), str) and frame["error"], "timing frame needs a diagnostic outcome")
     result = frame.get("result")
+    # A nonempty timing capture prevents the recorder from publishing a receipt,
+    # even if the worker reported its first incomplete operation (exit 2).
     require(isinstance(result, dict) and result.get("worker_reaped") is True
-            and "published_base64" not in result, "unexpected timing worker result")
+            and result.get("file_synced") is False and result.get("directory_synced") is False
+            and "published_base64" not in result and "records_after_publish" not in result,
+            "unexpected timing worker result")
+    integer(result.get("worker_exit"), -1, 255, "timing worker_exit")
     encoded = result.get("worker_stderr_base64")
     require(isinstance(encoded, str), "missing timing worker capture")
     capture = base64.b64decode(encoded, validate=True)

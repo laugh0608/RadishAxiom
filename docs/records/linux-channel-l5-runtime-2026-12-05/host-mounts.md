@@ -66,6 +66,17 @@ python3 -B docs/records/linux-channel-l5-runtime-2026-12-05/check-proc-children.
 python3 -B docs/records/linux-channel-l5-runtime-2026-12-05/check-bind-source.py
 ```
 
+### 按指定的 L4 交付读回
+
+2026-12-08 增加显式交付入口。维护者先从独立核定的 L4 材料取得 ELF 和验收回执各自的 SHA-256，并同时传入。检查从 `.tmp/linux-channel-delivery/<ELF-SHA-256>/` 读取对应回执，核对离线交付决定、固定入口名、模式、长度及精确摘要，再从文件系统根两次打开交付路径，比较目录和 ELF 的元数据及字节身份。
+
+```sh
+python3 -I -B docs/records/linux-channel-l5-runtime-2026-12-05/check-bind-source.py \
+  --elf-sha256 "$elf_sha256" --receipt-sha256 "$receipt_sha256"
+```
+
+以旧 L4 的 6,263,080 字节原件复跑，显式摘要与原调用输出逐字节一致。合成用例核对另一份交付的两项摘要，并拒绝回执摘要不符、回执指向其他 ELF、交付决定未通过、多余目录条目及等长字节变更。读回范围为 `mac-source-observation-only`。 [离线用例](../../../scripts/test-linux-host-lifecycle.py)
+
 **实际批次的确认范围。** 在首次源检查前，批次负责人须能说明哪些同 UID 任务可以修改这条路径或交付内容，并确认它们在该 CID 停止前不会并行写入、移动或清理交付。该确认须绑定本批、确切源和已接受的 ELF 摘要。两次读回只覆盖两个观测点，未来批次仍需独占确认。若改用兼容七项内存事件的新 L4，须对其实际交付重做源核对。 [交付与独占约定](../../query/solver-linux-channel-build-and-delivery-plan.md#交付一个只读-runtime-目录)
 
 OrbStack 通过 VirtioFS 共享 Mac 文件，bind source 由 daemon 解析。后续获准创建时，按同一 daemon 和完整 CID 核对源路径、目标 `/mnt`、只读、`rprivate`、禁递归子挂载和固定入口。采集器将 `/mnt` 的挂载根脱敏，输出挂载 ID、类型和只读位，无法从该行反推 Mac 的 inode 或文件摘要。目前 `batch_exclusivity=not-established`，daemon 侧源和实例挂载均未取得。 [OrbStack 文件共享](https://docs.orbstack.dev/docker/file-sharing) · [Docker bind 来源](https://docs.docker.com/engine/storage/bind-mounts/#considerations-and-constraints) · [采集器过滤](../../../scripts/cvc5-build-support/inspect_linux_host.sh)

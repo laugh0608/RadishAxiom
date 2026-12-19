@@ -65,6 +65,8 @@ Mac 接收第一条 READY 才取得声明的 nonce。F1 不将其称为已认证
 
 ## 宿主 strict 规划入口
 
+若输入来自整份验证计划，使用 [`StartupDeclarationPlan::from_verification_batch`](solver-execution-implementation-plan.md#验证计划与单目标启动声明)。该入口按计划顺序核对所有后端目标的义务 ID、请求正文及独立传输的查询原字节，再按指定目标调用下述单项入口。宿主另行提供预期的生成器、工具身份与预算。任一项错绑都会中止本次交接，成功时仍只生成一份 v0.1 声明。
+
 `StartupDeclarationPlan::from_request_bytes` 接受原始 request bytes、既有语义输入 / profile / 预算、独立 `StartMaterialDeclarations` 与实际 query bytes。入口先调用 `check_solver_request` 完整重建请求，限定本切片 `Cvc5Query0_3ModelV0_1` / `linux-arm64`；再绑定 request bytes、query bytes 和 request 的工具接受记录摘要，最后核对实际 query。不能把另一个 request、接受记录身份或实际 query 偷换进描述。
 
 宿主对象保留重建后的 immutable request 和描述，不接收 `SimulationIdentity`，不创建 E0 接受记录，也没有调用方布尔值开启执行。未来真实适配器在创建之前仍须分别取得精确 E0 接受、E4 资格、工具 / runtime / policy / image / 配置来源；当前声明规划成功不能替代这些门禁。

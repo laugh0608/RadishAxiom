@@ -9,6 +9,7 @@ import unittest
 from unittest import mock
 
 import build_inputs
+from host import build_entry
 
 
 class BlockInputBuildTest(unittest.TestCase):
@@ -40,6 +41,10 @@ class BlockInputBuildTest(unittest.TestCase):
             self.assertEqual({p.name for p in output.iterdir()}, {"Image", "build.json", "block-write.cpio.gz", "block-read.cpio.gz"})
             manifest = json.loads((output / "build.json").read_bytes())
             self.assertEqual(manifest["binding"], {"batch": "g0-test", "input_disk_sha256": input_sha, "worker_sha256": worker_sha})
+            pins, roles, scope = build_entry.block_supervisor_pins(manifest)
+            self.assertEqual(pins, {"blockBatch": "g0-test", "blockInputSHA": input_sha})
+            self.assertEqual(roles, ("block-write", "block-read"))
+            self.assertEqual(scope, "offline-unsigned-block-storage-entry")
             writer, reader = (manifest["roles"][role] for role in ("block-write", "block-read"))
             self.assertFalse(writer["read_only"])
             self.assertTrue(reader["read_only"])
@@ -61,6 +66,49 @@ class BlockInputBuildTest(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, "invalid block batch or lowercase input disk SHA-256"):
                             build_inputs.build_block(output, batch, sha)
                         self.assertFalse(output.exists())
+
+    def test_segmented_build_pins_worker_from_guest_through_supervisor(self):
+        batch, disk = "g0-block-segmented-01", "a" * 64
+        worker = b"synthetic segmented worker"
+        digest = hashlib.sha256(worker).hexdigest()
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory)
+            guest = repo / ".tmp" / "guest"
+            guest.parent.mkdir()
+            with (
+                mock.patch.object(build_inputs.first_boot, "REPO", repo),
+                mock.patch.object(build_inputs, "storage_inputs", return_value=(b"kernel", b"", {}, {})),
+                mock.patch.object(build_inputs, "build_guest", side_effect=(worker, b"writer", b"reader")) as build,
+            ):
+                for name, mode in ((batch, False), ("g0-block-01", True), (build_inputs.BLOCK_TIMING_BATCH, True)):
+                    with self.assertRaisesRegex(ValueError, "reserved batch"):
+                        build_inputs.build_block(guest, name, disk, segmented_v2=mode)
+                    self.assertFalse(guest.exists())
+                build_inputs.build_block(guest, batch, disk, segmented_v2=True)
+                self.assertEqual(build.call_args_list, [
+                    mock.call(mock.ANY, mock.ANY, "g0blockworker", (("blockWorkerBatch", batch),)),
+                    mock.call(mock.ANY, mock.ANY, "g0blockwrite", (
+                        ("blockWriteBatch", batch), ("blockWriteInputSHA", disk), ("blockWriteWorkerSHA", digest),
+                    )),
+                    mock.call(mock.ANY, mock.ANY, "g0blockread"),
+                ])
+            manifest = json.loads((guest / "build.json").read_bytes())
+        self.assertEqual(manifest["scope"], build_inputs.BLOCK_SEGMENTED_SCOPE)
+        self.assertEqual(manifest["binding"]["worker_sha256"], digest)
+        self.assertNotIn("block-worker", manifest["roles"]["block-read"]["members"])
+        pins, roles, scope = build_entry.block_supervisor_pins(manifest)
+        self.assertEqual(roles, ("block-write", "block-read"))
+        self.assertEqual(scope, "offline-unsigned-block-storage-v2-entry")
+        self.assertEqual(pins, {"blockBatch": batch, "blockInputSHA": disk, "blockWorkerSHA": digest})
+        for row, field, replacement in (
+            (manifest, "scope", build_inputs.BLOCK_GUEST_SCOPE),
+            (manifest["binding"], "worker_sha256", "c" * 64),
+            (manifest["roles"]["block-write"]["members"]["block-worker"], "sha256", "d" * 64),
+            (manifest["roles"]["block-read"], "members", {"block-worker": {}}),
+        ):
+            with self.subTest(field=field), mock.patch.dict(row, {field: replacement}):
+                with self.assertRaisesRegex(ValueError, "binding"):
+                    build_entry.block_supervisor_pins(manifest)
 
     def test_timing_batch_builds_only_a_diagnostic_writer(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -85,6 +133,10 @@ class BlockInputBuildTest(unittest.TestCase):
             self.assertEqual(manifest["scope"], build_inputs.BLOCK_TIMING_SCOPE)
             self.assertEqual(manifest["binding"]["batch"], batch)
             self.assertEqual(set(manifest["roles"]), {"block-write"})
+            pins, roles, scope = build_entry.block_supervisor_pins(manifest)
+            self.assertEqual(pins, {"blockBatch": batch, "blockInputSHA": digest})
+            self.assertEqual(roles, ("block-write",))
+            self.assertEqual(scope, "offline-unsigned-block-timing-entry")
             self.assertEqual({p.name for p in output.iterdir()}, {"Image", "build.json", "block-write.cpio.gz"})
 
     def test_block_arguments_cannot_select_the_legacy_builder_individually(self):
@@ -97,6 +149,12 @@ class BlockInputBuildTest(unittest.TestCase):
                     self.assertEqual(run.returncode, 2)
                     self.assertIn("must be provided together", run.stderr)
                     self.assertFalse(output.exists())
+            for flags in (["--block-segmented-v2"], ["--block-timing-review", "--block-segmented-v2"]):
+                result = subprocess.run([sys.executable, "-B", build_inputs.__file__, output, *flags],
+                                        capture_output=True, text=True, check=False)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("--block-segmented-v2", result.stderr)
+                self.assertFalse(output.exists())
 
 
 if __name__ == "__main__":

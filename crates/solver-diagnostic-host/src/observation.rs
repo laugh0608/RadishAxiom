@@ -134,26 +134,19 @@ impl SimulationObservation {
         {
             return Err(HostError::InvalidInput("early deadline"));
         }
-        if input.elapsed_ms >= process.wall_clock_ms
-            && !input
-                .failures
-                .iter()
-                .any(|f| f.kind == FailureKind::Deadline)
-        {
+        let has = |kind| input.failures.iter().any(|fact| fact.kind == kind);
+        if input.elapsed_ms >= process.wall_clock_ms && !has(FailureKind::Deadline) {
             return Err(HostError::InvalidInput("missing deadline fact"));
         }
-        if input.stdout.exceeded
-            && !input
-                .failures
-                .iter()
-                .any(|f| f.kind == FailureKind::StdoutLimit)
-            || input.stderr.exceeded
-                && !input
-                    .failures
-                    .iter()
-                    .any(|f| f.kind == FailureKind::StderrLimit)
-        {
+        let stdout_limit = has(FailureKind::StdoutLimit);
+        let stderr_limit = has(FailureKind::StderrLimit);
+        if input.stdout.exceeded && !stdout_limit || input.stderr.exceeded && !stderr_limit {
             return Err(HostError::InvalidInput("missing stream-limit fact"));
+        }
+        if stdout_limit && !input.stdout.exceeded || stderr_limit && !input.stderr.exceeded {
+            return Err(HostError::InvalidInput(
+                "stream-limit fact without overflow",
+            ));
         }
         if !input.started
             && (input.exit != ProcessExit::Unavailable
@@ -165,7 +158,6 @@ impl SimulationObservation {
         if input.started && input.cleanup == CleanupStatus::NotStarted {
             return Err(HostError::InvalidInput("started cleanup"));
         }
-        let has = |kind| input.failures.iter().any(|fact| fact.kind == kind);
         if matches!(
             input.cleanup,
             CleanupStatus::Failed | CleanupStatus::Unknown

@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -45,7 +46,7 @@ func TestBlockWriteReceiptBindsWorkerToIndependentCounts(t *testing.T) {
 	out, _ := blockWriteFixture(t)
 	boot := "11111111-1111-4111-8111-111111111111"
 	inputSHA := strings.Repeat("a", 64)
-	raw, err := makeBlockWriteReceipt("g0-block-example", boot, inputSHA, out, 17, 21)
+	raw, err := makeBlockWriteReceipt("g0-block-example", boot, inputSHA, strings.Repeat("b", 64), out, 17, 21)
 	if err != nil || !bytes.HasSuffix(raw, []byte{'\n'}) || len(raw) > storageFrameLimit {
 		t.Fatalf("failed to encode bounded receipt: %v", err)
 	}
@@ -55,9 +56,50 @@ func TestBlockWriteReceiptBindsWorkerToIndependentCounts(t *testing.T) {
 	}
 	if got.Format != "radishaxiom-private-g0-block-exhaustion-v1" || got.Batch != "g0-block-example" ||
 		got.Boot != boot || got.InputSHA256 != inputSHA || got.Work != out.Work || got.Records != out.Records ||
+		bytes.Contains(raw, []byte(`"worker_sha256"`)) || bytes.Contains(raw, []byte(`"completed_steps"`)) ||
 		got.Worker.FileDevice != out.Work.Device || !got.Worker.WriteAliasAbsent || !got.Worker.RecordsControlSeen ||
 		got.Failure.Offset != 8192 || got.Failure.Errno != int(syscall.ENOSPC) || got.Failure.Written != 0 {
 		t.Fatalf("wrong receipt fields: %+v", got)
+	}
+}
+
+func TestSegmentedReceiptRejectsMismatchedWorkerObservations(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(*blockWorkerReport)
+	}{
+		{"v1 format", func(w *blockWorkerReport) { w.Format = blockWorkerFormat }},
+		{"another batch", func(w *blockWorkerReport) { w.Batch = "other" }},
+		{"late ENOSPC despite exit 2", func(w *blockWorkerReport) { w.Error = context.DeadlineExceeded.Error() }},
+		{"missing counts", func(w *blockWorkerReport) { w.Observation.Steps = nil }},
+		{"one fewer large step with same bytes", func(w *blockWorkerReport) {
+			w.Observation.Steps.Prefix--
+			w.Observation.Steps.Tail += 4
+		}},
+		{"failed step counted", func(w *blockWorkerReport) { w.Observation.Steps.Tail++ }},
+		{"steps used as blocks", func(w *blockWorkerReport) { w.Observation.CompletedBlocks = 3072 }},
+		{"wrong offset", func(w *blockWorkerReport) { w.Observation.FirstFailure.Offset -= 4096 }},
+		{"short allocation", func(w *blockWorkerReport) { w.Observation.AllocatedSectors-- }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out, w := blockWriteFixture(t)
+			w.Format, w.Batch = segmentedWorkerFormat, segmentedBlockBatch
+			w.Observation = blockWorkObservation{
+				CompletedBlocks: 12288, AllocatedSectors: 98304, Steps: &blockStepCounts{3072, 0},
+				FirstFailure: &blockWorkFailure{"write", int(syscall.ENOSPC), -1, 48 << 20, 4096, 0},
+			}
+			out.Work.Before.AvailableBlocks = 12288
+			tc.change(&w)
+			frame, err := json.Marshal(w)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out.WorkerFrame = append(frame, '\n')
+			if raw, err := makeBlockWriteReceipt(segmentedBlockBatch, "boot", strings.Repeat("a", 64),
+				strings.Repeat("c", 64), out, 17, 21); err == nil || raw != nil {
+				t.Fatal("accepted mismatched v2 observation")
+			}
+		})
 	}
 }
 
@@ -66,6 +108,11 @@ func TestBlockWriteReceiptRejectsIncompleteOrMisattributedFailure(t *testing.T) 
 		name   string
 		change func(*blockWriteResult, *blockWorkerReport)
 	}{
+		{"worker error exit", func(out *blockWriteResult, _ *blockWorkerReport) { *out.WorkerExit = 1 }},
+		{"late ENOSPC despite exit 2", func(_ *blockWriteResult, w *blockWorkerReport) { w.Error = context.DeadlineExceeded.Error() }},
+		{"v2 format", func(_ *blockWriteResult, w *blockWorkerReport) { w.Format = segmentedWorkerFormat }},
+		{"v2 batch", func(_ *blockWriteResult, w *blockWorkerReport) { w.Batch = segmentedBlockBatch }},
+		{"v2 counts", func(_ *blockWriteResult, w *blockWorkerReport) { w.Observation.Steps = &blockStepCounts{} }},
 		{"unreaped worker", func(out *blockWriteResult, _ *blockWorkerReport) { out.WorkerReaped = false }},
 		{"missing control", func(out *blockWriteResult, _ *blockWorkerReport) { out.RecordsControlSeen = false }},
 		{"unverified aliases", func(out *blockWriteResult, _ *blockWorkerReport) { out.WriteAliasAbsent = false }},
@@ -87,14 +134,14 @@ func TestBlockWriteReceiptRejectsIncompleteOrMisattributedFailure(t *testing.T) 
 				t.Fatal(err)
 			}
 			out.WorkerFrame = append(raw, '\n')
-			if raw, err := makeBlockWriteReceipt("batch", "boot", "input", out, 17, 21); err == nil || raw != nil {
+			if raw, err := makeBlockWriteReceipt("batch", "boot", "input", "", out, 17, 21); err == nil || raw != nil {
 				t.Fatalf("accepted invalid worker evidence: %v", err)
 			}
 		})
 	}
 	out, _ := blockWriteFixture(t)
 	out.WorkerFrame = append([]byte(`{"inode":21,`), out.WorkerFrame[1:]...)
-	if raw, err := makeBlockWriteReceipt("batch", "boot", "input", out, 17, 21); err == nil || raw != nil {
+	if raw, err := makeBlockWriteReceipt("batch", "boot", "input", "", out, 17, 21); err == nil || raw != nil {
 		t.Fatalf("accepted duplicate worker evidence fields: %v", err)
 	}
 }

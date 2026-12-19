@@ -51,3 +51,17 @@
 L3 结论停在外部来源和信任缺口后，按当前接续仅核对 F2 的 AArch64 syscall 与 FD 所有权交接。检查了 `NativeKernel::invoke` 的 x8、x0–x5、x0 返回及内存效果声明。`OwnedFd` 由成功操作建立，`close` 消费 owner 且 EINTR 不重试。固定 FD 重映射先拒绝占用，再按子尾段顺序完成 remap、`close_range`、单次 listener 发送和固定 exec。对目标 FD 的空闲预检与 dup 之间仍依赖单线程和不共享描述符表的前置条件。 [F2 边界](../query/solver-bootstrap-native-boundary.md#fd信号与-b-尾段)
 
 用固定 Rust `1.97.1-aarch64-apple-darwin` 执行 `cargo test --package radishaxiom-solver-bootstrap-linux --lib --locked --offline` 的三个单测筛选，各一项通过。筛选为 `native_layouts_match_lp64_uapi`、`close_consumes_once_even_on_eintr_and_dup_does_not_replace` 和 `child_remaps_before_close_range_then_sends_once_and_executes_exactly`。未发现需要修改的静态问题。仍待目标构建核对 AArch64 机器码与布局，并在获准的真实环境核对关闭、重映射及拒绝路径。
+
+### F2 时钟跨阶段复核
+
+2026-12-08，以 `72c7197` 为基线。用脚本后端复现监督器读到 `100 ns`、首个 cgroup 文件读取前读到 `90 ns`、后续回到 `101 ns` 以上时，旧实现仍可能接受该样本。旧采样从独立时钟基线开始，漏掉了进入采样时的倒退。修复后，准备、监督和采样共用同一个 `Deadline`。在首个文件读取前报 `ClockRollback`。若在最后一次 child 状态读回后恰好到期，报 `Deadline`，并保留已完成读取和已取得的回收事实。
+
+两项定向回归及 Darwin 上 `solver-bootstrap-linux` 的 121 项库测试通过，范围为脚本后端。工作区离线测试通过，保留一项既有手动导出用例的忽略状态。6 秒期限及资源配置沿用既有约定。实际 Linux 调用和 E4 资格仍待对应批次。对照旧 L4 输入根的 53 项登记，本轮改动涉及新增五项来源漂移，共七项发生字节变化，待按原流程重生成输入根并重做 L3／L4。 [监督与采样边界](../query/solver-bootstrap-native-supervisor.md#原生观察与退出竞争) · [L5 恢复条件](2026-12-08-linux-channel-l5-path-review.md#恢复触发条件)
+
+### F2 暂存描述符的失败记录
+
+2026-12-08，以 `c23d1d8` 为基线。脚本后端复现两处遗漏。暂存描述符校验失败时，关闭错误覆盖了原 `child-scratch-fds`。监督失败后的多次关闭错误只剩最后一个。修复后保留首错和按尝试顺序记录的全部关闭错误，每个已接管的暂存描述符仍只关闭一次。
+
+新增 clone 路径回归覆盖两种情形。clone 返回错误时，该错误保留为首错，随后两次关闭错误均可读回。clone 成功后遇到两次关闭错误时，以第一个关闭错误作为首错，仍使用已接管的原 pidfd 保留一次终止和回收的事实。Darwin 上原生监督、诊断宿主和监督核心的离线测试通过，其中 `solver-bootstrap-linux` 通过 122 项。验证使用脚本后端，实际 Linux 制品与 E4 资格仍待验收。
+
+重算旧 L4 的 53 项来源绑定。本轮修改六项，其中 `child.rs`、`child_tests.rs`、`setup_tests.rs` 三项首次与旧根不同。当前共有十项来源与旧根字节不同，修订版依旧按 L3／L4 原流程重新绑定。 [监督与清理边界](../query/solver-bootstrap-native-supervisor.md#设置与资源所有权) · [L5 恢复条件](2026-12-08-linux-channel-l5-path-review.md#恢复触发条件)

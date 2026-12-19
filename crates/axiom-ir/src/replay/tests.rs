@@ -1,6 +1,10 @@
 use super::*;
+#[path = "tests_diagnosis.rs"]
+mod diagnosis;
 #[path = "tests_model.rs"]
 mod model;
+#[path = "tests_reduction.rs"]
+mod reduction;
 use crate::{
     document::check_canonical_document,
     obligations::{ObligationLimits, ObligationProfile, generate_obligations},
@@ -9,7 +13,7 @@ use std::path::PathBuf;
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
-fn limits() -> ReplayLimits {
+pub(crate) fn limits() -> ReplayLimits {
     ReplayLimits {
         ir_json: JsonLimits {
             max_input_bytes: 32_000_000,
@@ -31,26 +35,43 @@ fn limits() -> ReplayLimits {
         output_bytes: 16_000_000,
     }
 }
-fn generator() -> GeneratorIdentity {
+pub(crate) fn generator() -> GeneratorIdentity {
     GeneratorIdentity::new(&format!("sha256:{}", "a".repeat(64))).unwrap()
 }
 fn setup(path: &str) -> (CanonicalDocument, ObligationSet) {
-    let l = limits();
-    let d =
-        check_canonical_document(&std::fs::read(root().join(path)).unwrap(), l.ir_json).unwrap();
-    let s = generate_obligations(
-        &d,
+    let d = check_canonical_document(&std::fs::read(root().join(path)).unwrap(), limits().ir_json)
+        .unwrap();
+    let s = obligations(&d);
+    (d, s)
+}
+fn obligations(d: &CanonicalDocument) -> ObligationSet {
+    generate_obligations(
+        d,
         ObligationProfile::VerificationV0_2,
         ObligationLimits {
-            ir_json: l.ir_json,
+            ir_json: limits().ir_json,
             max_obligations: 100_000,
             max_definition_bytes: 32_000_000,
             max_path_bytes: 16_000_000,
             max_output_bytes: 32_000_000,
         },
     )
-    .unwrap();
-    (d, s)
+    .unwrap()
+}
+fn provided<'a>(
+    document: &'a CanonicalDocument,
+    obligations: &'a ObligationSet,
+    obligation_id: &'a str,
+    world: &'a [u8],
+    generator: &'a GeneratorIdentity,
+) -> ReplayInput<'a> {
+    ReplayInput {
+        document,
+        obligations,
+        obligation_id,
+        generator,
+        world: ReplayWorldInput::Provided(world),
+    }
 }
 fn replay(
     d: &CanonicalDocument,
@@ -61,13 +82,7 @@ fn replay(
 ) -> Result<TargetReplayObservation> {
     replay_target(
         ReplayProfile::MapFilterV0_1,
-        ReplayInput {
-            document: d,
-            obligations: s,
-            obligation_id: id,
-            generator: &generator(),
-            world: ReplayWorldInput::Provided(w),
-        },
+        provided(d, s, id, w, &generator()),
         l,
     )
 }
@@ -166,7 +181,7 @@ fn hand_dir() -> &'static std::path::Path {
     })
     .as_path()
 }
-fn hand(name: &str) -> (CanonicalDocument, ObligationSet, Vec<u8>) {
+pub(crate) fn hand(name: &str) -> (CanonicalDocument, ObligationSet, Vec<u8>) {
     let dir = hand_dir();
     let (d, s) = setup(dir.join(format!("{name}.ir.jcs")).to_str().unwrap());
     (
@@ -175,7 +190,7 @@ fn hand(name: &str) -> (CanonicalDocument, ObligationSet, Vec<u8>) {
         std::fs::read(dir.join(format!("{name}.world.jcs"))).unwrap(),
     )
 }
-fn guarantee(s: &ObligationSet) -> &str {
+pub(crate) fn guarantee(s: &ObligationSet) -> &str {
     s.obligations()
         .iter()
         .find(|o| o.kind() == ObligationKind::ContractGuarantee)
@@ -374,13 +389,7 @@ fn strict_observation_rebuild_binds_world_target_generator_and_budget() {
         check_target_replay(
             bytes,
             ReplayProfile::MapFilterV0_1,
-            ReplayInput {
-                document: &d,
-                obligations: &s,
-                obligation_id: target,
-                generator: &generator(),
-                world: ReplayWorldInput::Provided(world),
-            },
+            provided(&d, &s, target, world, &generator()),
             l,
         )
     };
