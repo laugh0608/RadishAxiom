@@ -404,6 +404,30 @@ python3 -I -B scripts/check-evidence-exchange-result.py --bundle-root "$bundle" 
 
 命令只读回模拟范围的报告和引用。只有已接受的回执才统计其报告的覆盖，具体重放须在同一条检查中绑定目标、输入和观察。缺件或拒绝时不推算覆盖。命令不运行 Checker，不认证其执行来源。回归见[合成包与消费策略](src/evidence_review/backend/tests/independent.rs)和[错绑及缺件](../../scripts/test-evidence-exchange-result.py)。本机解释不修改规范制品，不补实际后端结果，不开放 P6。
 
+### AX-B01 订单修正前后对照
+
+在仓库根目录运行[四组对照](src/verification/tests/explanation/orders.rs)。每组先列原程序和修正候选的逐行输出，再给出变更、归因和两侧各自的完整义务清单。金额单位为分。
+
+```sh
+cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offline \
+  verification::tests::explanation::orders::order_repairs_on_the_same_input -- --exact --nocapture
+```
+
+| 原程序 → 修正候选 | 原始三行 | 只保留 `b` |
+| --- | --- | --- |
+| `wrong-add` → `correct` | `a` 从 20 恢复为 0，`b` 从 25 恢复为 15。原诊断定位到 `a` | 首处差异变为 `b`，25 恢复为 15 |
+| `wrong-drop-zero` → `correct` | `a` 从缺行变为有行且净额为 0，`b` 仍为 15 | 两侧都是 15。原本未触发缺行，无法据此认定修正 |
+
+三行输入中的 `c` 在两侧都未列出。原缺行违反业务保证。两侧各两项 `row-coverage` 都按本侧程序实际选择和映射的键检查，双向匹配均成立。
+
+分别用 [`preview_verification`](src/verification/preview.rs) 从各自的规范 IR 重建 P2，再调用 [`original.explain_change(&candidate, max_output_bytes)`](src/verification/explanation/change.rs)。四组对照中前提、保证、输入输出接口、类型和字段标签均未变，变化在实现。直接输入字节或生成器声明不同会拒绝对照。相同契约不代表两侧义务 ID 相同，须按本侧的 IR、P2、目标和观察摘要追溯。
+
+订单归因复用[保证的结构识别](src/verification/explanation/claims.rs)。唯一保证按输入字段选择分支、按键查输出，要求命中时的字段等于两个输入字段之差。输入相同且只改实现时，原失败行的分支和期望值固定。原诊断定位到 `then/some` 的差值不符或 `then/none` 的缺行，候选在该输入上满足同一保证，才可判断该键已恢复。逐行表另用本侧程序执行，能核对第二处错误及恢复行的实际值。通用解释不读取样例名，也不为缺行补值。
+
+交换两种错误、改变前提或保证、增加输出接口、另有一项保证为假，都不能据此宣称修正。把 `b` 的小计改为 100000 后，加法结果超出声明范围，候选分别违反数值范围、总性和业务保证。报告保留 `program-fault` 和不适用的关系检查。
+
+四组对照每侧均有 4 项结构材料和 9 项本机观察，仍缺 9 项实际后端结果。按[直接输入的覆盖口径](#ax-b01-验证结果解释)，具体输入独立复核为 0/9，依赖后端声明、独立规则或证书验证各为 0/12。
+
 ## 零库存见证与契约差异
 
 [开发计划的原要求](../../docs/development-plan.md#规范质量与资源可行性)是每个在售商品都必须出现在结果中，允许库存为零。独立合成表 `items` 以公开文本字段 `sku` 为主键，含枚举 `status`（`listed` / `withdrawn`）和整数 `stock`（0 至 100），容量为 3。`catalog` 直接输出筛选结果。业务保证只要求在售键出现，对其他键的去留、其他字段是否逐值复制均未作要求。

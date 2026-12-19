@@ -133,12 +133,12 @@ impl Changes {
     }
 }
 
-fn single_requirement(ir: &Value) -> Option<claims::Presence<'_>> {
+fn single_guarantee(ir: &Value) -> Option<&Value> {
     let mut guarantees = array(get(ir, "contracts"))
         .iter()
         .map(|c| get(c, "definition"))
         .filter(|d| text(d, "kind") == "formula" && text(d, "role") == "guarantee");
-    let rule = claims::presence(guarantees.next()?)?;
+    let rule = guarantees.next()?;
     guarantees.next().is_none().then_some(rule)
 }
 
@@ -148,7 +148,61 @@ fn guarantee<'a>(p: &'a VerificationPreview<'_>) -> Option<&'a DiagnosedReplay> 
         .map(|(_, t)| &t.replay)
 }
 
-fn finding(
+// 仅当两侧唯一保证完全相同，且只改变了实现，才把新观察用于解释原键。
+// 候选的全称保证成立时，同一输入行必然走原分支，查到该键且满足原减法等式。
+fn write_difference_finding(
+    before: &VerificationPreview<'_>,
+    after: &VerificationPreview<'_>,
+    delta: &Changes,
+    out: &mut Report,
+) -> Option<fmt::Result> {
+    if !delta.implementation
+        || delta.assumptions
+        || delta.guarantees
+        || delta.types
+        || delta.interfaces
+    {
+        return None;
+    }
+    let old = guarantee(before)?;
+    let new = guarantee(after)?;
+    if new.observation.outcome() != ReplayOutcome::TargetNotViolated {
+        return None;
+    }
+    if old.observation.outcome() == ReplayOutcome::TargetNotViolated && old.has_input_rows {
+        return Some(writeln!(
+            out,
+            "归因未确定 · 两侧均未违反该保证。本次输入原本未触发错误，不能据此认定修正。"
+        ));
+    }
+    let RowDiagnosis::Explained(row) = &old.diagnosis else {
+        return None;
+    };
+    let (key_field, key) = (&row.key_field, &row.key);
+    match (&row.issue, row.path) {
+        (
+            RowIssue::ValueMismatch {
+                field,
+                expected,
+                actual,
+                ..
+            },
+            ["expression", "body", "then", "some"],
+        ) => Some(writeln!(
+            out,
+            "实现修正 · 按同一输入和保证，{key_field:?} = {key:?} 的 {field:?} 从 {} 恢复为 {}。",
+            actual.as_str(),
+            expected.as_str()
+        )),
+        (RowIssue::MissingRow, ["expression", "body", "then", "none"]) => Some(writeln!(
+            out,
+            "实现修正 · 按同一输入和保证，{key_field:?} = {key:?} 的行已恢复，且输出值符合原减法等式。"
+        )),
+        _ => None,
+    }
+}
+
+fn presence_finding(
     before: &VerificationPreview<'_>,
     after: &VerificationPreview<'_>,
     original: Option<claims::Presence<'_>>,
@@ -219,7 +273,18 @@ fn finding(
 }
 
 impl VerificationPreview<'_> {
-    fn write_observations(&self, out: &mut Report) -> fmt::Result {
+    fn write_comparison_header(&self, label: &str, out: &mut Report) -> fmt::Result {
+        writeln!(
+            out,
+            "{label} IR {}，原件 {}，P2 {}（{} 项义务）",
+            self.document().document_id(),
+            self.obligations().ir_artifact(),
+            self.obligations().artifact_digest(),
+            self.steps().len()
+        )
+    }
+
+    fn write_observations(&self, out: &mut Report, detailed: bool) -> fmt::Result {
         let (mut invalid, mut rejected, mut holds, mut violated) = (0usize, 0usize, 0usize, 0usize);
         for (_, t) in self.pending_targets() {
             match t.replay.observation.outcome() {
@@ -235,6 +300,9 @@ impl VerificationPreview<'_> {
             "  {} 项结构材料，{observations} 项本机观察（输入拒绝 {invalid}，前提未通过 {rejected}，未违反 {holds}，违反 {violated}）",
             self.steps().len() - observations
         )?;
+        if detailed {
+            return Ok(());
+        }
         for (target, step) in self
             .steps()
             .filter(|(t, _)| t.kind() == ObligationKind::ContractGuarantee)
@@ -296,21 +364,11 @@ impl VerificationPreview<'_> {
         )?;
         let delta = Changes::between(self, candidate);
         delta.write(&mut out)?;
-        let public = self.public_fields() && candidate.public_fields();
-        for (label, p) in [("原始", self), ("候选", candidate)] {
-            writeln!(
-                out,
-                "{label} IR {}，原件 {}，P2 {}（{} 项义务）",
-                p.document().document_id(),
-                p.obligations().ir_artifact(),
-                p.obligations().artifact_digest(),
-                p.steps().len()
-            )?;
-            if public {
-                p.write_observations(&mut out)?;
+        let sides = [("原始", self), ("候选", candidate)];
+        if !self.public_fields() || !candidate.public_fields() {
+            for (label, p) in sides {
+                p.write_comparison_header(label, &mut out)?;
             }
-        }
-        if !public {
             writeln!(
                 out,
                 "含非公开字段，仅列结构差异。省略两侧表达式与行详情，归因未确定。"
@@ -321,6 +379,23 @@ impl VerificationPreview<'_> {
             .map_err(ExplanationError::Json)?;
         let changed = json::parse(candidate.document().canonical_bytes(), candidate.ir_limits)
             .map_err(ExplanationError::Json)?;
+        let left = single_guarantee(&original);
+        let right = single_guarantee(&changed);
+        let original_rule = left.and_then(claims::presence);
+        let rule = right.and_then(claims::presence);
+        // 仅对原有单键存在要求保留精简报告。其他目标有违反时必须展开。
+        let detailed = original_rule.is_none()
+            || rule.is_none()
+            || sides.iter().any(|(_, p)| {
+                p.pending_targets().any(|(o, t)| {
+                    o.kind() != ObligationKind::ContractGuarantee
+                        && t.replay.observation.outcome() == ReplayOutcome::TargetViolated
+                })
+            });
+        for (label, p) in sides {
+            p.write_comparison_header(label, &mut out)?;
+            p.write_observations(&mut out, detailed)?;
+        }
         if let (Some((_, a)), Some((_, b))) = (
             self.pending_targets().next(),
             candidate.pending_targets().next(),
@@ -336,7 +411,6 @@ impl VerificationPreview<'_> {
                 }
             }
         }
-        let rule = single_requirement(&changed);
         if let Some(req) = requirement {
             req.bind(
                 candidate.document().components().analysis().graph(),
@@ -344,22 +418,40 @@ impl VerificationPreview<'_> {
                 &mut out,
             )?;
         }
-        let conclusion = finding(
-            self,
-            candidate,
-            single_requirement(&original),
-            rule,
-            &delta,
-            requirement,
-        )
-        .unwrap_or("归因未确定 · 没有可单独归因的区分见证，仅列差异与观察。");
+        if left.and_then(claims::difference).is_some()
+            && right.and_then(claims::difference).is_some()
+            && let Some(result) = write_difference_finding(self, candidate, &delta, &mut out)
+        {
+            result?;
+        } else {
+            let conclusion =
+                presence_finding(self, candidate, original_rule, rule, &delta, requirement)
+                    .unwrap_or("归因未确定 · 没有可单独归因的区分见证，仅列差异与观察。");
+            writeln!(out, "{conclusion}")?;
+        }
         writeln!(
             out,
-            "{conclusion}\n仅限本次输入，未判定全局等价或全输入正确性，未取得实际后端结果。"
+            "仅限本次输入，未判定全局等价或全输入正确性，未取得实际后端结果。"
         )?;
-        for (label, ir) in [("原始", &original), ("候选", &changed)] {
+        if detailed {
+            let remaining = candidate
+                .pending_targets()
+                .filter(|(_, t)| t.replay.observation.outcome() == ReplayOutcome::TargetViolated)
+                .count();
+            if remaining > 0 {
+                writeln!(
+                    out,
+                    "候选仍有 {remaining} 项违反，见下方候选的逐项目标和观察。"
+                )?;
+            }
+        }
+        for (label, p, ir) in [("原始", self, &original), ("候选", candidate, &changed)] {
             writeln!(out, "\n{label}规范与实现")?;
             claims::write(ir, &mut out, label)?;
+            if detailed {
+                writeln!(out, "\n{label}义务与观察")?;
+                p.write_targets_and_coverage(&mut out, true)?;
+            }
         }
         Ok(out.body)
     }

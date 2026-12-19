@@ -197,6 +197,50 @@ pub(super) fn presence(d: &Value) -> Option<Presence<'_>> {
     })
 }
 
+/// 条件和差值只引用输入行。相同输入上，改变输出不能改变分支或期望值。
+pub(super) struct Difference<'a> {
+    input: &'a str,
+    output: &'a str,
+    key: &'a str,
+    test: (&'a str, &'a str),
+    result: &'a str,
+    operands: (&'a str, &'a str),
+}
+
+pub(super) fn difference(d: &Value) -> Option<Difference<'_>> {
+    let (input, body) = input_rows(d)?;
+    if text(body, "op") != "if" {
+        return None;
+    }
+    let test = enum_test(get(body, "condition"))?;
+    let yes = get(body, "then");
+    let no = get(body, "else");
+    let (output, key) = lookup(yes)?;
+    if lookup(no)? != (output, key)
+        || !boolean(get(yes, "none"), false)
+        || !boolean(get(no, "none"), true)
+        || !boolean(get(no, "some"), false)
+    {
+        return None;
+    }
+    let eq = get(yes, "some");
+    if text(eq, "op") != "eq" {
+        return None;
+    }
+    let sub = get(eq, "right");
+    if text(sub, "op") != "int_sub" {
+        return None;
+    }
+    Some(Difference {
+        input,
+        output,
+        key,
+        test,
+        result: bound_field(get(eq, "left"), "0")?,
+        operands: fields(sub, "1")?,
+    })
+}
+
 fn formula(d: &Value, out: &mut Report) -> Option<fmt::Result> {
     let (input, body) = input_rows(d)?;
     if text(d, "role") == "assume"
@@ -223,27 +267,14 @@ fn formula(d: &Value, out: &mut Report) -> Option<fmt::Result> {
             if let Some(rule) = presence(d) {
                 return Some(rule.write(out));
             }
-            let (field, member) = enum_test(get(body, "condition"))?;
-            let yes = get(body, "then");
-            let no = get(body, "else");
-            let (output, key) = lookup(yes)?;
-            if lookup(no)? != (output, key)
-                || !boolean(get(yes, "none"), false)
-                || !boolean(get(no, "none"), true)
-                || !boolean(get(no, "some"), false)
-            {
-                return None;
-            }
-            let eq = get(yes, "some");
-            if text(eq, "op") != "eq" {
-                return None;
-            }
-            let net = bound_field(get(eq, "left"), "0")?;
-            let sub = get(eq, "right");
-            if text(sub, "op") != "int_sub" {
-                return None;
-            }
-            let (x, y) = fields(sub, "1")?;
+            let Difference {
+                input,
+                output,
+                key,
+                test: (field, member),
+                result: net,
+                operands: (x, y),
+            } = difference(d)?;
             Some(writeln!(
                 out,
                 "保证 expression/body · 对 {input:?} 每行，用 {key:?} 在 {output:?} 查找（then/subject 与 else/subject）。\n  condition 为 {field:?} = {member:?} 时，必须有行（then/none 为假），且 then/some 要求 {net:?} = {x:?} - {y:?}，即使结果为零也要保留。\n  其余行必须缺席（else/none 为真，else/some 为假）。"

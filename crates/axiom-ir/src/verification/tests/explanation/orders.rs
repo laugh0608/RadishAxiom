@@ -148,6 +148,9 @@ fn table_uses_changed_input_and_recomputed_output() {
     assert!(page.contains("订单 `x`，应为 14 分，程序给出 26 分"));
     assert!(page.contains("| `x` | 已结算 | 20 | 6 | 14 | **26** |"));
     assert_eq!(page.matches("| `").count(), 1);
+    let fixed = preview(AX_B01[0], changed.as_bytes());
+    let change = p.explain_change(&fixed, 64_000).unwrap();
+    assert!(change.contains(r#""order_id" = "x" 的 "net_cents" 从 26 恢复为 14"#));
 }
 
 #[test]
@@ -156,4 +159,230 @@ fn nonpublic_input_is_refused_before_reading_either_table() {
     let (d, _, w) = hand("stock-value-sensitive");
     let p = preview_verification(d.canonical_bytes(), &w, &generator(), None, limits()).unwrap();
     summary(&p);
+}
+
+fn preview<'a>(name: &str, world: &'a [u8]) -> VerificationPreview<'a> {
+    let (doc, set, _) = hand(name);
+    let p =
+        preview_verification(doc.canonical_bytes(), world, &generator(), None, limits()).unwrap();
+    assert_eq!(p.obligations().canonical_bytes(), set.canonical_bytes());
+    assert_eq!(p.steps().len(), 13);
+    assert_eq!(p.pending_targets().count(), 9);
+    assert!(p.pending_targets().all(|(_, t)| t.request.is_none()));
+    p
+}
+
+#[test]
+fn order_repairs_on_the_same_input() {
+    let [correct, add, drop_zero] = AX_B01;
+    let (_, _, world) = hand(correct);
+    let b = selected(&world, &[1]);
+    eprintln!(
+        "# AX-B01 合成订单修正对照\n\n金额单位为分。已结算订单须保留，净额为小计减折扣，未结算订单应省略。两侧输出各用本侧程序再运行一次，逐行诊断只定位首处差异。结论仅限本次输入。\n"
+    );
+    for (input, label) in [(&world, "原始三行"), (&b, "只保留 b")] {
+        let fixed = preview(correct, input);
+        let after = summary(&fixed);
+        assert!(after.contains("| `b` | 已结算 | 20 | 5 | 15 | 15 |"));
+        if input == &world {
+            check_case(correct, &after);
+        } else {
+            assert_eq!(after.matches("| `").count(), 1);
+        }
+        for name in [add, drop_zero] {
+            let original = preview(name, input);
+            let before = summary(&original);
+            if input == &world {
+                check_case(name, &before);
+            } else {
+                assert_eq!(before.matches("| `").count(), 1);
+                assert!(before.contains(if name == add {
+                    "| `b` | 已结算 | 20 | 5 | 15 | **25** |"
+                } else {
+                    "| `b` | 已结算 | 20 | 5 | 15 | 15 |"
+                }));
+            }
+            let report = original.explain_change(&fixed, 64_000).unwrap();
+            eprintln!(
+                "## {label} · {name} → {correct}\n\n### 原程序\n{before}\n### 修正候选\n{after}\n```text\n{report}```\n"
+            );
+            let triggered = name == add || input == &world;
+            assert_eq!(report.contains("实现修正"), triggered, "{label} · {name}");
+            assert_eq!(report.contains("原本未触发"), !triggered);
+            assert_eq!(report.contains("归因未确定"), !triggered);
+            for phrase in [
+                "前提未变",
+                "保证未变",
+                "节点或输出绑定有变化",
+                "接口未变",
+                "类型及字段标签未变",
+                "仅限本次输入",
+                "未取得实际后端结果",
+                "未提供本次实际 Evidence 和同摘要回执",
+            ] {
+                assert!(report.contains(phrase), "{phrase}");
+            }
+            if name == add {
+                let difference = if input == &world {
+                    r#""order_id" = "a" 的 "net_cents" 从 20 恢复为 0"#
+                } else {
+                    r#""order_id" = "b" 的 "net_cents" 从 25 恢复为 15"#
+                };
+                assert!(report.contains(difference));
+            } else if triggered {
+                assert!(report.contains(r#""order_id" = "a" 的行已恢复"#));
+                assert!(report.contains("未选中该行") && !report.contains("实际为"));
+            } else {
+                assert!(!report.contains("缺少该键") && !report.contains("已恢复"));
+            }
+            assert_eq!(report.matches("双向键匹配均成立").count(), 4);
+            assert_eq!(report.matches("9 项缺少实际后端结果").count(), 2);
+            assert_eq!(report.matches("具体输入独立复核 0/9").count(), 2);
+            assert_eq!(
+                report
+                    .matches("依赖 backend-attestation 的声明 0/12")
+                    .count(),
+                2
+            );
+            assert_eq!(report.matches("独立规则或证书验证 0/12").count(), 2);
+            assert!(report.contains(&raw_digest(input)));
+            assert!(!report.contains("候选仍有"));
+            assert_eq!(
+                report,
+                original.explain_change(&fixed, report.len()).unwrap()
+            );
+            assert!(matches!(
+                original.explain_change(&fixed, report.len() - 1),
+                Err(ExplanationError::OutputLimit)
+            ));
+            assert_ne!(
+                guarantee(original.obligations()),
+                guarantee(fixed.obligations())
+            );
+            let details = report.split_once("原始义务与观察").unwrap().1;
+            let (old, new) = details.split_once("候选规范与实现").unwrap();
+            for (p, section, failed) in [(&original, old, triggered), (&fixed, new, false)] {
+                assert!(report.contains(p.obligations().artifact_digest()));
+                assert!(section.contains("4 项结构材料，9 项具体观察"));
+                for (o, _) in p.steps() {
+                    assert!(section.contains(o.id()));
+                }
+                for (o, t) in p.pending_targets() {
+                    assert!(section.contains(t.replay.observation.artifact_digest()));
+                    let expected = if failed && o.kind() == ObligationKind::ContractGuarantee {
+                        ReplayOutcome::TargetViolated
+                    } else {
+                        ReplayOutcome::TargetNotViolated
+                    };
+                    assert_eq!(t.replay.observation.outcome(), expected);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn other_failures_are_identified_even_when_the_original_row_diagnosis_disappears() {
+    let [_, add, drop_zero] = AX_B01;
+    let (_, _, world) = hand(drop_zero);
+    // b 的加法结果超出声明范围，全图失败。a 的缺行诊断消失不表示候选已经修好。
+    let overflow = std::str::from_utf8(&world)
+        .unwrap()
+        .replace(r#""value":"20""#, r#""value":"100000""#);
+    let original = preview(drop_zero, overflow.as_bytes());
+    let faulty = preview(add, overflow.as_bytes());
+    let report = original.explain_change(&faulty, 64_000).unwrap();
+    assert!(report.contains("归因未确定") && !report.contains("实现修正"));
+    let (_, candidate) = report.split_once("候选义务与观察").unwrap();
+    assert!(candidate.contains("program-fault"));
+    let mut failures = Vec::new();
+    for (o, t) in faulty.pending_targets() {
+        if t.replay.observation.outcome() == ReplayOutcome::TargetViolated {
+            failures.push(o.kind());
+            assert!(candidate.contains(&format!(
+                "{} {}  本次输入违反目标",
+                o.id(),
+                o.kind().as_str()
+            )));
+            assert!(candidate.contains(t.replay.observation.artifact_digest()));
+        }
+    }
+    assert!(failures.contains(&ObligationKind::NumericRange));
+    assert!(failures.contains(&ObligationKind::Totality));
+    assert!(failures.contains(&ObligationKind::ContractGuarantee));
+    assert!(report.contains(&format!("候选仍有 {} 项违反", failures.len())));
+    assert!(candidate.contains("关系检查不适用"));
+}
+
+#[test]
+fn mismatched_inputs_and_swapping_failures_do_not_show_a_repair() {
+    let [correct, add, drop_zero] = AX_B01;
+    let (_, _, w) = hand(correct);
+    let b = selected(&w, &[1]);
+    let fixed_b = preview(correct, &b);
+    let original = preview(add, &w);
+    let missing = preview(drop_zero, &w);
+    for (before, after) in [(&original, &missing), (&missing, &original)] {
+        assert!(matches!(
+            before.explain_change(&fixed_b, 64_000),
+            Err(ExplanationError::Binding("comparison world"))
+        ));
+        let report = before.explain_change(after, 64_000).unwrap();
+        assert!(report.contains("候选仍有 1 项违反"));
+        assert!(report.contains("缺少该键对应的行") && report.contains("应为 0，实际为 20"));
+        assert!(report.contains("归因未确定") && !report.contains("实现修正"));
+    }
+}
+
+#[test]
+fn changing_the_scope_or_leaving_another_guarantee_false_blocks_attribution() {
+    let [correct, add, _] = AX_B01;
+    let (doc, _, w) = hand(correct);
+    let original = preview(add, &w);
+    let budget = limits().obligations.ir_json;
+    for (change, expected) in [
+        ("assume", "前提有变化"),
+        ("guarantee", "保证有变化"),
+        ("extra-output", "接口有变化"),
+        ("extra-guarantee", "候选仍有 1 项违反"),
+    ] {
+        let mut ir = json::parse(doc.canonical_bytes(), budget).unwrap();
+        match change {
+            "extra-output" => {
+                let ports = array_mut(member_mut(&mut ir, "outputs"));
+                let mut extra = json::parse(&encoded(&ports[0]), budget).unwrap();
+                *member_mut(&mut extra, "name") = Value::String("extra".into());
+                ports.push(extra);
+            }
+            "extra-guarantee" => {
+                let (two, _, _) = hand("two-guarantees");
+                let mut pair = json::parse(two.canonical_bytes(), budget).unwrap();
+                let extra = array_mut(member_mut(&mut pair, "contracts"))
+                    .drain(..)
+                    .find(|c| {
+                        matches!(
+                            get(get(get(c, "definition"), "expression"), "value"),
+                            Value::Bool(false)
+                        )
+                    })
+                    .unwrap();
+                array_mut(member_mut(&mut ir, "contracts")).push(extra);
+            }
+            role => {
+                array_mut(member_mut(&mut ir, "contracts"))
+                    .retain(|c| text(get(c, "definition"), "role") != role);
+            }
+        };
+        let changed = normalize_document(&encoded(&ir), budget).unwrap();
+        let p = preview_verification(changed.canonical_bytes(), &w, &generator(), None, limits())
+            .unwrap();
+        let report = original.explain_change(&p, 64_000).unwrap();
+        assert!(report.contains(expected), "{change}");
+        assert!(report.contains("归因未确定") && !report.contains("实现修正"));
+        if change == "extra-guarantee" {
+            let (_, details) = report.split_once("候选义务与观察").unwrap();
+            assert!(details.contains("contract-guarantee  本次输入违反目标"));
+            assert!(details.contains("contract-guarantee  本次输入未违反目标"));
+        }
+    }
 }

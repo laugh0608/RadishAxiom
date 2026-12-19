@@ -141,6 +141,15 @@ impl VerificationPreview<'_> {
         } else {
             writeln!(out, "含非公开字段，省略表达式、字段与行详情。")?;
         }
+        self.write_targets_and_coverage(&mut out, public)?;
+        Ok(out)
+    }
+
+    fn write_targets_and_coverage(
+        &self,
+        out: &mut Report,
+        public: bool,
+    ) -> Result<(), ExplanationError> {
         let total = self.steps().len();
         let observations = self.pending_targets().count();
         let proofs = self
@@ -187,7 +196,7 @@ impl VerificationPreview<'_> {
                 _ => {}
             }
             writeln!(out, "  {}", requirement(target.kind()))?;
-            self.write_step(&mut out, target, step)?;
+            self.write_step(out, target, step)?;
             if let PreviewStep::Solve(pending) = step {
                 writeln!(
                     out,
@@ -245,6 +254,6 @@ impl VerificationPreview<'_> {
             out,
             "独立规则或证书验证 0/{proofs}（同一 prove 集，缺同摘要复核，结构推导不自行计入）。零分母表示不适用。"
         )?;
-        Ok(out)
+        Ok(())
     }
 }
