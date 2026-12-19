@@ -172,6 +172,15 @@ CARGO_PROFILE_TEST_OPT_LEVEL=1 CARGO_PROFILE_TEST_DEBUG_ASSERTIONS=true CARGO_PR
 
 本机对照使用 macOS 27.3 arm64、Rust 1.97.1，将上面测试命令的工具链替换为 `1.97.1-aarch64-apple-darwin`。调整前后均有 609 项通过，1 项旧材料导出按配置跳过。IR 单元测试从 435.41 秒降至 88.24 秒，查询集成测试从 304.93 秒降至 18.88 秒。新配置从空 `CARGO_TARGET_DIR` 起共 153.90 秒，含编译 40.69 秒。两轮编译缓存不同，仅比较测试目标用时。
 
+Linux ARM64 musl 默认功能的测试代码改用目标平台的 `c_char` 读取 C 字符串。下列命令在 macOS arm64 上通过全工作区交叉 Clippy 和测试程序链接。该程序未在目标机运行。两个测试文件计入 Linux 通道的 53 份源码输入，已重新核对离线导出和合成报告。旧构建回执仅对应原源码，专用 `linux-channel-entry` 仍需单独核定编译输入。
+
+```bash
+cargo +1.97.1-aarch64-apple-darwin clippy --workspace --all-targets --target aarch64-unknown-linux-musl --locked --offline -- -D warnings
+lld="$(rustc +1.97.1-aarch64-apple-darwin --print sysroot)/lib/rustlib/aarch64-apple-darwin/bin/rust-lld"
+CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER="$lld" cargo +1.97.1-aarch64-apple-darwin test \
+  -p radishaxiom-solver-bootstrap-linux --lib --target aarch64-unknown-linux-musl --no-run --locked --offline
+```
+
 涉及 Darwin Store、Checker 的 Darwin 持久化或进程恢复时，在已验收的本机 macOS arm64 环境复跑原生测试，并在 PR 登记实际宿主和结果。 [Darwin 文件系统审阅](../checker-runtime-darwin-filesystem-review.md)
 
 ```bash

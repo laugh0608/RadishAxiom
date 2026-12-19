@@ -2,6 +2,7 @@
 use super::*;
 use crate::syscall::ErrorKind;
 use std::collections::{BTreeMap, VecDeque};
+use std::ffi::c_char;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 fn errno(n: u64) -> u64 {
@@ -238,7 +239,7 @@ unsafe impl Kernel for Model {
             NR_OPENAT => {
                 // SAFETY: wrapper's static NUL-terminated proc path.
                 assert_eq!(
-                    unsafe { CStr::from_ptr(call.args[1] as *const i8) },
+                    unsafe { CStr::from_ptr(call.args[1] as *const c_char) },
                     c"/proc/self/task/1/children"
                 );
                 assert_eq!(call.args[2], O_CLOEXEC | O_NOFOLLOW);
@@ -736,7 +737,7 @@ unsafe impl Kernel for TailModel {
                 assert_eq!(c.args[4], 0);
                 // SAFETY: frozen static pathname and terminated fixed vectors.
                 assert_eq!(
-                    unsafe { CStr::from_ptr(c.args[1] as *const i8) },
+                    unsafe { CStr::from_ptr(c.args[1] as *const c_char) },
                     c"/bin/busybox"
                 );
                 let argv = unsafe { std::slice::from_raw_parts(c.args[2] as *const u64, 5) };
@@ -746,7 +747,7 @@ unsafe impl Kernel for TailModel {
                 let strings = |v: &[u64]| {
                     v.iter()
                         .map(|p| {
-                            unsafe { CStr::from_ptr(*p as *const i8) }
+                            unsafe { CStr::from_ptr(*p as *const c_char) }
                                 .to_bytes()
                                 .to_vec()
                         })
