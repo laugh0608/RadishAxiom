@@ -10,6 +10,7 @@ use crate::{
 };
 
 mod explanation;
+mod stock;
 
 const AX_B01: [&str; 3] = [
     "ax-b01-correct",

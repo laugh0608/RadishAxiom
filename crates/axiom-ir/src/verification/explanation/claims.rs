@@ -40,6 +40,99 @@ fn boolean(v: &Value, expected: bool) -> bool {
     text(v, "op") == "literal_bool" && matches!(get(v,"value"), Value::Bool(b) if *b == expected)
 }
 
+fn positive(v: &Value) -> Option<&str> {
+    if text(v, "op") != "gt" {
+        return None;
+    }
+    let zero = get(v, "right");
+    if text(zero, "op") != "literal_int" || text(zero, "value") != "0" {
+        return None;
+    }
+    bound_field(get(v, "left"), "0")
+}
+
+fn enum_and_other(v: &Value) -> Option<((&str, &str), &Value)> {
+    if text(v, "op") != "and" {
+        return None;
+    }
+    let [a, b] = array(get(v, "values")) else {
+        return None;
+    };
+    enum_test(a)
+        .map(|test| (test, b))
+        .or_else(|| enum_test(b).map(|test| (test, a)))
+}
+
+/// 只识别输入字段决定的单键存在要求。else 为真，绝不把未要求出现解释为禁止出现。
+pub(super) struct Presence<'a> {
+    input: &'a str,
+    output: &'a str,
+    key: &'a str,
+    test: (&'a str, &'a str),
+    positive: Option<&'a str>,
+}
+
+impl Presence<'_> {
+    pub(super) fn adds_positive_guard(&self, original: &Self) -> bool {
+        self.positive.is_some()
+            && original.positive.is_none()
+            && self.input == original.input
+            && self.output == original.output
+            && self.key == original.key
+            && self.test == original.test
+    }
+
+    fn write(&self, out: &mut Report) -> fmt::Result {
+        let (field, member) = self.test;
+        write!(
+            out,
+            "保证 expression/body/condition · 输入 {:?} 中 {field:?} = {member:?}",
+            self.input
+        )?;
+        if let Some(name) = self.positive {
+            write!(out, " 且 {name:?} > 0")?;
+        }
+        writeln!(
+            out,
+            " 时，输出 {:?} 必须存在对应 {:?} 的行（then/subject 查键，then/none 为假）。其他情况不要求出现，也不禁止出现（else 为真）。",
+            self.output, self.key
+        )
+    }
+}
+
+pub(super) fn presence(d: &Value) -> Option<Presence<'_>> {
+    if text(d, "kind") != "formula" || text(d, "role") != "guarantee" {
+        return None;
+    }
+    let root = get(d, "expression");
+    if text(root, "op") != "forall_rows" || text(get(root, "table"), "kind") != "input" {
+        return None;
+    }
+    let body = get(root, "body");
+    if text(body, "op") != "if" || !boolean(get(body, "else"), true) {
+        return None;
+    }
+    let yes = get(body, "then");
+    let (output, key) = lookup(yes)?;
+    if !boolean(get(yes, "none"), false) || !boolean(get(yes, "some"), true) {
+        return None;
+    }
+    let condition = get(body, "condition");
+    let (test, positive) = if let Some(test) = enum_test(condition) {
+        (test, None)
+    } else {
+        let (test, other) = enum_and_other(condition)?;
+        (test, Some(positive(other)?))
+    };
+    Some(Presence {
+        input: text(get(root, "table"), "name"),
+        output,
+        key,
+        test,
+        positive,
+    })
+}
+
 fn formula(d: &Value, out: &mut Report) -> Option<fmt::Result> {
     let root = get(d, "expression");
     if text(root, "op") != "forall_rows" || text(get(root, "table"), "kind") != "input" {
@@ -48,6 +141,13 @@ fn formula(d: &Value, out: &mut Report) -> Option<fmt::Result> {
     let input = text(get(root, "table"), "name");
     let body = get(root, "body");
     match (text(d, "role"), text(body, "op")) {
+        ("assume", "gt") => {
+            let field = positive(body)?;
+            Some(writeln!(
+                out,
+                "前提 expression/body · 输入 {input:?} 每行 {field:?} > 0。"
+            ))
+        }
         ("assume", "le") => {
             let (x, y) = fields(body, "0")?;
             Some(writeln!(
@@ -56,6 +156,9 @@ fn formula(d: &Value, out: &mut Report) -> Option<fmt::Result> {
             ))
         }
         ("guarantee", "if") => {
+            if let Some(rule) = presence(d) {
+                return Some(rule.write(out));
+            }
             let (field, member) = enum_test(get(body, "condition"))?;
             let yes = get(body, "then");
             let no = get(body, "else");
@@ -90,18 +193,13 @@ fn predicate(v: &Value, out: &mut Report) -> Option<fmt::Result> {
     if let Some((field, member)) = enum_test(v) {
         return Some(writeln!(out, "只保留 {field:?} = {member:?} 的行。"));
     }
-    if text(v, "op") != "and" {
-        return None;
+    let ((field, member), other) = enum_and_other(v)?;
+    if let Some(name) = positive(other) {
+        return Some(writeln!(
+            out,
+            "只保留 {field:?} = {member:?} 且 {name:?} > 0 的行。"
+        ));
     }
-    let [a, b] = array(get(v, "values")) else {
-        return None;
-    };
-    let (test, other) = if enum_test(a).is_some() {
-        (a, b)
-    } else {
-        (b, a)
-    };
-    let (field, member) = enum_test(test)?;
     if text(other, "op") != "not" || text(get(other, "value"), "op") != "eq" {
         return None;
     }
@@ -134,7 +232,7 @@ fn show(result: Option<fmt::Result>, out: &mut Report) -> fmt::Result {
     result.unwrap_or_else(|| writeln!(out, "表达式超出当前可解释范围，保留原位置。"))
 }
 
-pub(super) fn write(ir: &Value, out: &mut Report) -> fmt::Result {
+pub(super) fn write(ir: &Value, out: &mut Report, label: &str) -> fmt::Result {
     for c in array(get(ir, "contracts")) {
         let d = get(c, "definition");
         write!(out, "契约 {} ", text(c, "id"))?;
@@ -150,7 +248,7 @@ pub(super) fn write(ir: &Value, out: &mut Report) -> fmt::Result {
             writeln!(out, "未展开 {:?}", text(d, "kind"))?;
         }
     }
-    writeln!(out, "候选实际转换")?;
+    writeln!(out, "{label}实际转换")?;
     for n in array(get(ir, "nodes")) {
         let d = get(n, "definition");
         write!(out, "节点 {} {} ", text(n, "id"), text(d, "kind"))?;

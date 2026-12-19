@@ -392,6 +392,33 @@ python3 -I -B scripts/check-evidence-exchange-result.py --bundle-root "$bundle" 
 
 命令只读回模拟范围的报告和引用。只有已接受的回执才统计其报告的覆盖，具体重放须在同一条检查中绑定目标、输入和观察。缺件或拒绝时不推算覆盖。命令不运行 Checker，不认证其执行来源。回归见[合成包与消费策略](src/evidence_review/backend/tests/independent.rs)和[错绑及缺件](../../scripts/test-evidence-exchange-result.py)。本机解释不修改规范制品，不补实际后端结果，不开放 P6。
 
+## 零库存见证与契约差异
+
+[开发计划的原要求](../../docs/development-plan.md#规范质量与资源可行性)是每个在售商品都必须出现在结果中，允许库存为零。独立合成表 `items` 以公开文本字段 `sku` 为主键，含枚举 `status`（`listed` / `withdrawn`）和整数 `stock`（0 至 100），容量为 3。`catalog` 直接输出筛选结果。业务保证只要求在售键出现，对其他键的去留、其他字段是否逐值复制均未作要求。
+
+输入表只有一行 `A / listed / 0`。下表是根据原要求和各次变更手算的期望。[生成脚本](../../scripts/generate-p4b-hand-vectors.py)只为这组审查写入 IR 和直接输入原件，[输出回归](src/replay/tests_diagnosis.rs)另行检查转换是否执行、实际行数和行身份。
+
+| 候选 | 相对基线的唯一变更 | 本次应观察到的结果 | 对原要求的判断 |
+| --- | --- | --- | --- |
+| `baseline` | 无，筛选要求在售且库存为正 | 输入合法，输出为空，保证为假 | 缺少 `A` |
+| `fixed` | 筛选只要求在售 | 保留原行，保证为真 | 在本次输入上修复缺行 |
+| `narrow` | 新增每个输入行库存均为正的前提 | 前提为假，转换未执行 | 排除了原见证，原实现仍漏行 |
+| `weak` | 仅要求正库存的在售键出现 | 输入合法，输出仍为空，新保证为真 | `A` 失去出现保证，是否允许须由所有者决定 |
+
+四份 IR 各自重建 9 项义务。5 项结构材料包括 IR 读取、空效果与 3 项字段来源。4 项具体观察分别针对总性、键与容量、行覆盖和业务保证。基线只有业务保证被违反，筛选本身未选择 `A`。`narrow` 的 4 项观察均止于前提。各候选仍各缺 4 项实际后端结果。
+
+[`original.explain_change(&candidate, max_output_bytes)`](src/verification/explanation/change.rs) 要求两份本地预览的直接输入字节和生成器声明相同。逐类比较规范化前提、保证、节点与输出绑定、输入输出接口和类型声明（含标签），保留两侧 IR、P2、保证目标和观察身份。只对可定位到单键存在要求的缺行、单一变更和相符的观察给出本次归因。遇非公开字段时两侧只列结构差异。输出超出字节预算时整份返回错误。
+
+[对照回归](src/verification/tests/stock.rs)还检查了空表、正库存、下架、重复键、改键、输出改名、前提运算越界及混合变更。输入是否有行直接来自 P4-B 读取，不再使用 IR 大小限制解析输入。空表满足前提不能充当合法非空见证。前提求值失败不支持收窄判断。同时修正筛选和削弱保证时，保留 `A` 也符合新保证，但无法把结果归给单项变更。缺少区分依据时保留“归因未确定”。
+
+在仓库根目录复现三份对照报告可运行
+
+```sh
+cargo test -p radishaxiom-ir --lib --release --locked --offline verification::tests::stock::zero_stock_changes_are_attributed_to_the_right_layer -- --nocapture
+```
+
+这些本机诊断不加入正式题集，不产生新的义务或 Evidence 状态，不能推出全输入正确性、契约等价或不存在合法输入。
+
 ## P5 夹具、宿主封套与回执
 
 `fixtures::check_fixture` 按实际规范 IR 检查 AX-B01 夹具的接口、值类型、键、容量和适用前置。 `host_data::convert_fixture` 使用固定清单、槽位与夹具原字节生成 `axiom-host-data` v0.2，`check_host_data` 从原材料重建并比较字节。输入和黄金使用不同角色，`execute_fixture_case` 保留输入先于黄金的实际尝试顺序，只有两槽均通过才返回同案封套对。 [ADR 0032](../../docs/adr/0032-ax-b01-p5-component-entry.md) · [ADR 0033](../../docs/adr/0033-p5-host-data-ir-v02-pairing.md)

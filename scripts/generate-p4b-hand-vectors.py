@@ -26,6 +26,57 @@ def write_case(dest, name, doc, world):
     return data
 
 
+def stock_review(dest):
+    """独立规范审查输入。仅生成原件，手算期望由 Rust 回归单独给出。"""
+    identify, normal = IR["identified"], IR["normal_expression"]
+    field, access = IR["field"], IR["access"]
+    count = {"kind": "int", "lower": "0", "upper": "100"}
+    status = identify("enum-type", {"name": "SaleStatus", "members": ["withdrawn", "listed"]})
+    row = IR["record_type"]([field("sku", IR["TEXT"]), field("stock", count),
+                             field("status", {"kind": "enum", "enum_type": status["id"]})])
+    table = identify("table-type", {"record_type": row["id"], "primary_key": ["sku"], "capacity": "3"})
+    source = identify("node", {"kind": "input", "port": "items", "table_type": table["id"]})
+    listed = Q["compare"]("eq", access("status"),
+                          {"op": "literal_enum", "enum_type": status["id"], "member": "listed"})
+    positive = Q["compare"]("gt", access("stock"), Q["literal"](0, count))
+    both = {"op": "and", "values": [listed, positive]}
+    # 零库存减一超出声明范围，前提求值错误不能算作成功得到假值。
+    previous = Q["arithmetic"]("int_sub", access("stock"), Q["literal"](1, count), count)
+
+    def candidate(predicate, required, assume=None, output="catalog"):
+        filtered = identify("node", normal({"kind": "filter", "source": source["id"],
+                                            "predicate": predicate, "table_type": table["id"]}))
+        lookup = {"op": "lookup", "table": {"kind": "output", "name": output}, "keys": [access("sku")]}
+        present = {"op": "match_option", "subject": lookup, "none": IR["NO"],
+                   "some": IR["YES"], "result_type": IR["BOOL"]}
+        # 未要求的行可以存在也可以缺席。
+        body = Q["choose"](required, present, IR["YES"], IR["BOOL"])
+        formulas = [("guarantee", body)]
+        if assume is not None:
+            formulas.append(("assume", assume))
+        contracts = [identify("contract", normal({"kind": "formula", "role": role,
+                     "expression": Q["forall"](expr, name="items")})) for role, expr in formulas]
+        return IR["ordered_document"]({
+            "format": "axiom-ir", "ir_version": "0.2", "digest_algorithm": "sha-256",
+            "semantics": {"name": "keyed-finite-table-semantics", "sha256": IR["SEMANTICS"]},
+            "effects": [], "enum_types": [status], "record_types": [row], "table_types": [table],
+            "nodes": [source, filtered], "outputs": [{"name": output, "node": filtered["id"]}],
+            "contracts": contracts})
+
+    zero = {"items": [{"active": True, "row": {"sku": "A", "status": 1, "stock": 0}}]}
+    for name, doc in [
+        ("baseline", candidate(both, listed)),
+        ("fixed", candidate(listed, listed)),
+        ("narrow", candidate(both, listed, positive)),
+        ("pre-fault", candidate(both, listed, Q["compare"]("gt", previous, Q["literal"](0, count)))),
+        ("weak", candidate(both, both)),
+        ("fixed-weak", candidate(listed, both)),
+        ("renamed", candidate(listed, listed, output="published")),
+    ]:
+        (dest / f"stock-{name}.ir.jcs").write_bytes(canonical(doc))
+        (dest / f"stock-{name}.world.jcs").write_bytes(world_bytes(doc, zero))
+
+
 def deep_world(doc):
     # Explicit writer avoids Python recursion and intentionally does not use Rust.
     interp = Interpreter(doc, {})
@@ -61,6 +112,8 @@ def main():
     args = parser.parse_args()
     dest = args.directory
     dest.mkdir(parents=True, exist_ok=True)
+    # 与下方 P4-B 历史矩阵隔离，不加入 names 或冻结语料。
+    stock_review(dest)
     names = []
     for variant in ["correct", "wrong-add", "wrong-drop-zero"]:
         name = "ax-b01-" + variant

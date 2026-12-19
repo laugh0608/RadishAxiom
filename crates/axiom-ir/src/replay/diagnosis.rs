@@ -10,6 +10,8 @@ use std::{fmt, ptr};
 pub struct DiagnosedReplay {
     pub observation: TargetReplayObservation,
     pub diagnosis: RowDiagnosis,
+    /// 至少一张输入表有行。是否合法、是否通过前提仍由本次观察决定。
+    pub(crate) has_input_rows: bool,
     /// 仅供本机解释，保留原观察的原因或适用性，不改变删行时比较的诊断身份。
     pub reason: Option<&'static str>,
     /// 缺行时若能从实际选择定位，记录直接筛掉该输入行的节点。
@@ -140,7 +142,7 @@ pub(crate) fn bound_field<'a>(expr: &'a Value, index: &str) -> Option<&'a str> {
 }
 
 impl<'a> Engine<'a> {
-    /// 只沿已求值的 input → filter → map 查找。filter 保留原行索引，
+    /// 只沿已求值的 input → filter 和可选的后续 map 查找。filter 保留原行索引，
     /// 不根据缺行反推筛选结果，也不对输入重新求值。
     pub(super) fn excluded_by_filter(
         &self,
@@ -157,11 +159,13 @@ impl<'a> Engine<'a> {
             return Ok(None);
         };
         let input = self.interfaces[&("input", row.input.as_str())];
-        let output = self.node_definition(self.interfaces[&("output", row.output.as_str())]);
-        if text(output, "kind") != "map" {
-            return Ok(None);
-        }
-        let id = text(output, "source");
+        let out = self.interfaces[&("output", row.output.as_str())];
+        let output = self.node_definition(out);
+        let id = match text(output, "kind") {
+            "filter" => out,
+            "map" => text(output, "source"),
+            _ => return Ok(None),
+        };
         let filter = self.node_definition(id);
         if text(filter, "kind") != "filter"
             || text(filter, "source") != input

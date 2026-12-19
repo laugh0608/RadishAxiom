@@ -1,4 +1,5 @@
 //! 本机审阅文本。只接受不可变预览和经本次读回的合成材料，不生成新的规范制品。
+mod change;
 mod claims;
 mod simulation;
 use super::*;
@@ -72,10 +73,37 @@ fn requirement(kind: ObligationKind) -> &'static str {
     }
 }
 
+fn describe_reason(reason: &str) -> &str {
+    match reason {
+        "false" => "公式求值成功，结果为假（false）",
+        "fault" => "前提求值失败（fault）",
+        "formula-fault" => "公式求值失败（formula-fault）",
+        "program-fault" => "程序求值失败（program-fault）",
+        "duplicate-key" => "主键重复（duplicate-key）",
+        other => other,
+    }
+}
+
 impl VerificationPreview<'_> {
     /// 只展示本次直接输入。输出预算以 UTF-8 字节计，任何失败均不返回部分报告。
     pub fn explain(&self, max_output_bytes: usize) -> Result<String, ExplanationError> {
         Ok(self.local_report(max_output_bytes)?.body)
+    }
+
+    fn public_fields(&self) -> bool {
+        self.document()
+            .components()
+            .analysis()
+            .graph()
+            .types()
+            .record_types()
+            .iter()
+            .all(|r| {
+                r.definition()
+                    .fields
+                    .iter()
+                    .all(|f| f.label == Label::Public)
+            })
     }
 
     fn local_report(&self, limit: usize) -> Result<Report, ExplanationError> {
@@ -97,24 +125,11 @@ impl VerificationPreview<'_> {
             self.world_digest(),
             self.generator.source_digest()
         )?;
-        let public = self
-            .document()
-            .components()
-            .analysis()
-            .graph()
-            .types()
-            .record_types()
-            .iter()
-            .all(|r| {
-                r.definition()
-                    .fields
-                    .iter()
-                    .all(|f| f.label == Label::Public)
-            });
+        let public = self.public_fields();
         if public {
             let ir = json::parse(self.document().canonical_bytes(), self.ir_limits)
                 .map_err(ExplanationError::Json)?;
-            claims::write(&ir, &mut out)?;
+            claims::write(&ir, &mut out, "候选")?;
         } else {
             writeln!(out, "含非公开字段，省略表达式、字段与行详情。")?;
         }
@@ -172,14 +187,7 @@ impl VerificationPreview<'_> {
                     pending.replay.observation.artifact_digest()
                 )?;
                 if public && let Some(reason) = pending.replay.reason {
-                    let description = match reason {
-                        "false" => "公式求值成功，结果为假（false）",
-                        "formula-fault" => "公式求值失败（formula-fault）",
-                        "program-fault" => "程序求值失败（program-fault）",
-                        "duplicate-key" => "主键重复（duplicate-key）",
-                        other => other,
-                    };
-                    writeln!(out, "  观察依据 · {description}")?;
+                    writeln!(out, "  观察依据 · {}", describe_reason(reason))?;
                 }
                 if let RowDiagnosis::Explained(row) = &pending.replay.diagnosis
                     && row.issue == RowIssue::MissingRow

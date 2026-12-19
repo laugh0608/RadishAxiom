@@ -34,9 +34,8 @@ fn explained(r: &DiagnosedReplay) -> &RowViolation {
     row
 }
 
-#[test]
-fn correct_net_amounts_are_present_in_the_computed_output() {
-    let (d, s, w) = hand("ax-b01-correct");
+fn inspect_guarantee(name: &str, inspect: impl FnOnce(&engine::Engine<'_>, ReplayOutcome)) {
+    let (d, s, w) = hand(name);
     let ir = json::parse(d.canonical_bytes(), limits().ir_json).unwrap();
     let target = s
         .obligations()
@@ -48,15 +47,57 @@ fn correct_net_amounts_are_present_in_the_computed_output() {
     let mut e = engine::Engine::new(&d, &ir, &def, target.kind(), &mut b).unwrap();
     let (j, root) = Json::parse(&w, &mut b).unwrap();
     let (_, outcome) = e.run(&j, root, &mut b).unwrap();
-    assert_eq!(outcome, ReplayOutcome::TargetNotViolated);
-    let out = e.interfaces[&("output", "net_orders")];
-    let rows = &e.computed[out].rows;
-    assert_eq!(rows.len(), 2);
-    for (&row, (key, net)) in rows.iter().zip([("a", "0"), ("b", "15")]) {
-        assert!(matches!(&e.values[e.field(row, "order_id")], engine::Val::Text(k) if k == key));
-        assert!(
-            matches!(&e.values[e.field(row, "net_cents")], engine::Val::Int(n) if n.as_str() == net)
-        );
+    inspect(&e, outcome);
+}
+
+#[test]
+fn correct_net_amounts_are_present_in_the_computed_output() {
+    inspect_guarantee("ax-b01-correct", |e, outcome| {
+        assert_eq!(outcome, ReplayOutcome::TargetNotViolated);
+        let out = e.interfaces[&("output", "net_orders")];
+        let rows = &e.computed[out].rows;
+        assert_eq!(rows.len(), 2);
+        for (&row, (key, net)) in rows.iter().zip([("a", "0"), ("b", "15")]) {
+            assert!(
+                matches!(&e.values[e.field(row, "order_id")], engine::Val::Text(k) if k == key)
+            );
+            assert!(
+                matches!(&e.values[e.field(row, "net_cents")], engine::Val::Int(n) if n.as_str() == net)
+            );
+        }
+    });
+}
+
+#[test]
+fn zero_stock_hand_expectations_check_the_computed_output_not_just_the_formula() {
+    use ReplayOutcome::{PreRejected, TargetNotViolated, TargetViolated};
+    for (name, expected, output_rows) in [
+        ("stock-baseline", TargetViolated, Some(0)),
+        ("stock-fixed", TargetNotViolated, Some(1)),
+        ("stock-narrow", PreRejected, None),
+        ("stock-weak", TargetNotViolated, Some(0)),
+        ("stock-fixed-weak", TargetNotViolated, Some(1)),
+    ] {
+        inspect_guarantee(name, |e, outcome| {
+            assert_eq!(outcome, expected, "{name}");
+            let source = e.interfaces[&("input", "items")];
+            let [row] = e.computed[source].rows.as_slice() else {
+                panic!("one item")
+            };
+            assert!(matches!(&e.values[e.field(*row,"sku")],engine::Val::Text(k) if k=="A"));
+            assert!(
+                matches!(&e.values[e.field(*row,"status")],engine::Val::Enum(ty,i) if e.enums[ty].members[*i]=="listed")
+            );
+            assert!(
+                matches!(&e.values[e.field(*row,"stock")],engine::Val::Int(n) if n.as_str()=="0")
+            );
+            let out = e.interfaces[&("output", "catalog")];
+            let computed = e.computed.get(out);
+            assert_eq!(computed.map(|t| t.rows.len()), output_rows, "{name}");
+            if output_rows == Some(1) {
+                assert_eq!(computed.unwrap().rows.as_slice(), &[*row]);
+            }
+        });
     }
 }
 
@@ -325,7 +366,24 @@ fn sensitive_declarations_suppress_row_details() {
     );
     *member_mut(&mut extra, "id") = Value::String(id);
     records.push(extra);
+    let original = d;
     let d = normalize_document(&encoded(&ir), limits().ir_json).unwrap();
+    let preview = |doc: &CanonicalDocument| {
+        crate::verification::preview_verification(
+            doc.canonical_bytes(),
+            &w,
+            &generator(),
+            None,
+            crate::verification::tests::limits(),
+        )
+        .unwrap()
+    };
+    let (before, after) = (preview(&original), preview(&d));
+    for (a, b) in [(&before, &after), (&after, &before)] {
+        let diff = a.explain_change(b, 64_000).unwrap();
+        assert!(diff.contains("类型及字段标签有变化") && diff.contains("归因未确定"));
+        assert!(!diff.contains("order_id") && !diff.contains("实际为"));
+    }
     let report = explanation(&d, &w);
     assert!(report.contains("含非公开字段"));
     for hidden in ["order_id", "settled", "net_cents", "实际为"] {

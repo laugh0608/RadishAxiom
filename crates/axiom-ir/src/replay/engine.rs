@@ -117,6 +117,7 @@ pub(super) struct Engine<'a> {
     pub enums: BTreeMap<&'a str, &'a EnumType>,
     pub table_types: BTreeMap<&'a str, &'a TableType>,
     pub interfaces: BTreeMap<(&'a str, &'a str), &'a str>,
+    pub has_input_rows: bool,
     pub computed: BTreeMap<&'a str, Table>,
     pub values: Vec<Val<'a>>,
     pub causes: Vec<Cause<'a>>,
@@ -231,6 +232,7 @@ impl<'a> Engine<'a> {
                 .map(|t| (t.id(), t.definition()))
                 .collect(),
             interfaces,
+            has_input_rows: false,
             computed: BTreeMap::new(),
             values: Vec::new(),
             causes: Vec::new(),
