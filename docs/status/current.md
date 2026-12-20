@@ -71,6 +71,8 @@ Evidence v0.2 的结构材料与合成回执已分批核对，不能替代真实
 
 **2. AX-B01 离线批次交接（本机限定已完成）。** `verification::batch` 现支持单候选 canonical manifest（`axiom-offline-verification-batch` v0.1）、多候选批次级汇总（`axiom-offline-verification-batch-summary` v0.1）及整批独立交接核对（`check_offline_batch_handoff`），并已接入诊断宿主 `StartupDeclarationPlan::from_offline_batch`。汇总固定 IR、P2、单候选清单摘要、结构材料数、请求数、四类本机重放观察计数，且把 `backend_result` 固定为 `missing`。AX-B01 三候选已有正例重建（39 义务 = 12 结构 + 27 待求解请求，25 未违反 / 2 违反）和空批、重复、重排、超限、跨候选错绑、请求/查询/清单/汇总变异拒绝回归。AX-B02 至 AX-B04 的 join、group 和双世界目标仍未进入 query / replay 支持集合，不生成占位清单或汇总。[离线批次记录](../records/2026-12-20-offline-verification-batch.md)
 
+**3. AX-B02 `lookup_join` 重放窄切片审阅（待审阅草案）。** 已形成[审阅草案](../query/p4-lookup-join-replay-review.md)，核对 P1 / P2 / P3-E / P3-F 已有基线与 AX-B02 三候选 4 项动态义务，列出 `join-match` 原因归因（D1）、`fields` 范围可达性（D2）、双上游依赖先序（D3）、上下文与嵌套行诊断隔离（D4）及 5 组独立手算区分矩阵。须经所有者确认 D1–D4 并立项 ADR 冻结新显式 profile 后才进入实现；既有 P4-B v0.1 字节与拒绝边界保持不变。
+
 后续若进入正式实验，须先按[研究计划](../research/surface-syntax.md#evaluation)单独登记版本、提示、评分、预算和停止条件，并完成[execution lock 预检](../records/2026-12-20-agent-experiment-execution-lock-preflight.md)、[材料准备记录](../records/2026-12-20-agent-experiment-materials-preparation.md)与[离线装配记录](../records/2026-12-20-agent-experiment-offline-assembly.md)列出的核对。当前不自动进入模型调用。
 
 双输出缩减已完成本机限定验收。其结果仍只属于有限输入上的直接重放和解释，未产生 solver 结果、Evidence 或独立证明，也未声称缩减输入具有数学最小性。
