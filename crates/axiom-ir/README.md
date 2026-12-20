@@ -360,7 +360,7 @@ if let Some((target, PreviewStep::Solve(pending))) = preview.step(id) {
 
 `PreviewLimits` 分别指定义务、空效果、字段来源和每次重放的预算。`max_total_artifact_bytes` 累计 IR、P2、输入各一次，以及各项推导和规范观察的字节。借用的已有计划不重复计费。超限、格式错误或不支持的目标均不返回部分清单。用[已缩减见证](#ax-b01-反例缩减)再次预览时，按相同义务 ID 对照，保留各自的输入与观察摘要。
 
-`verification::batch::build_offline_batch` 在同一 `VerificationPlan` 和 `VerificationPreview` 上生成单候选的 canonical 离线清单，`check_offline_batch` 从相同输入逐字节重建并拒绝清单变异。清单只绑定 IR、P2、结构材料、请求、query、world 和本机重放观察，每项 `backend_result` 固定为 `missing`。当前完整清单只对 AX-B01 的 map / filter 支持集合开放，join、group 和双世界目标仍按既有 query / replay 支持边界拒绝，不生成占位请求或结果。
+`verification::batch::build_offline_batch` 在同一 `VerificationPlan` 和 `VerificationPreview` 上生成单候选的 canonical 离线清单，`check_offline_batch` 从相同输入逐字节重建并拒绝清单变异。多候选批次由 `build_offline_batch_summary` 生成 `axiom-offline-verification-batch-summary` v0.1 汇总，记录各候选的清单摘要、结构材料数、待求解请求数、四类本机重放观察计数（`input-rejected` / `pre-rejected` / `target-not-violated` / `target-violated`）及缺失后端结果计数；`check_offline_batch_summary` 与 `check_offline_batch_handoff` 分别逐字节复核汇总和整批请求/查询原件、单候选清单与汇总绑定，拒绝空批、重复 `(ir_artifact, world_artifact)`、重排、缺漏、超限与任意字节变异。诊断宿主可通过 `StartupDeclarationPlan::from_offline_batch` 在规划单目标启动声明前同步核对单候选离线清单。所有清单和汇总均将 `backend_result` 固定为 `missing`，不产生后端结果、Evidence 状态或执行许可。当前完整清单与汇总只对 AX-B01 的 map / filter 支持集合开放，join、group 和双世界目标仍按既有 query / replay 支持边界拒绝，不生成占位请求或结果。
 
 ## AX-B01 验证结果解释
 

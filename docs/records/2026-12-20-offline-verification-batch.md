@@ -48,4 +48,26 @@ cargo +1.97.1-aarch64-apple-darwin clippy -p radishaxiom-ir --lib --locked --off
 
 ## 后续
 
-继续在同一边界内补充批次级汇总和独立交接格式。对 AX-B02 至 AX-B04，先等 join、group 和双世界 query / replay 支持按专题完成，再扩展清单范围，不能通过清单格式提前宣称这些目标已执行。
+在单候选离线清单边界内已补充多候选批次级汇总、独立整批交接核对和诊断宿主清单门控：
+
+- [`verification::batch`](../../crates/axiom-ir/src/verification/batch.rs) 新增 `OfflineBatchSummaryLimits`、`OfflineBatchCandidate`、`OfflineBatchHandoffItem`、`OfflineBatchSummary` 与 `build_offline_batch_summary` / `check_offline_batch_summary` / `check_offline_batch_handoff`，导出并逐字节复核 `axiom-offline-verification-batch-summary` v0.1。
+- 汇总按输入顺序绑定各候选的单候选清单摘要、结构材料数、待求解请求数、四类本机重放观察计数（`input-rejected` / `pre-rejected` / `target-not-violated` / `target-violated`）及缺失后端结果计数，并固定 `backend_result` 为 `missing`。AX-B01 三候选在手算输入上汇总为 39 项义务 = 12 项结构材料 + 27 项待求解请求（25 未违反 / 2 违反，0 输入拒绝 / 0 前置拒绝，27 项后端结果缺失）。
+- [`StartupDeclarationPlan::from_offline_batch`](../../crates/solver-diagnostic-host/src/bootstrap_start.rs) 在规划单目标启动声明前同步逐字节核对单候选离线清单，再走既有 `from_verification_batch` 请求/查询原件核对，不授予执行许可也不覆盖宿主指定的身份与预算。
+- [`verification::tests::batch`](../../crates/axiom-ir/src/verification/tests/batch.rs) 新增 4 项回归，覆盖三候选批次汇总与整批交接往返、同 IR 不同世界的 `InputRejected` / `PreRejected` 计数、空批 / 重复 `(ir_artifact, world_artifact)` / 重排 / 缺漏 / 超限 / 跨候选错绑 / 清单与请求查询变异拒绝，以及 AX-B02 至 AX-B04 仍保持在 `plan_compact_verification` 拒绝；[`bootstrap_start::verification`](../../crates/solver-diagnostic-host/tests/bootstrap_start/verification.rs) 新增 1 项回归，核对 3 候选 × 9 目标共 27 份启动声明与清单变异、跨候选清单、超限和查询变异拒绝。
+
+本轮复核命令与实测结果（macOS arm64，Rust `1.97.1-aarch64-apple-darwin`）：
+
+```text
+cargo +1.97.1-aarch64-apple-darwin fmt --all --check
+cargo +1.97.1-aarch64-apple-darwin clippy --workspace --all-targets --all-features --locked --offline -- -D warnings
+CARGO_PROFILE_TEST_OPT_LEVEL=1 CARGO_PROFILE_TEST_DEBUG_ASSERTIONS=true CARGO_PROFILE_TEST_OVERFLOW_CHECKS=true \
+  cargo +1.97.1-aarch64-apple-darwin test --workspace --all-targets --locked --offline
+cargo +1.97.1-aarch64-apple-darwin test --workspace --doc --locked --offline
+./scripts/check-repo.sh --base-ref origin/dev
+```
+
+- `fmt --all --check` 与 `clippy --workspace --all-targets --all-features --locked --offline -- -D warnings` 通过；
+- 全工作区测试通过：41 个测试目标共 `718 passed; 0 failed; 2 ignored`（其中 `radishaxiom-ir` 单元测试 `330 passed; 2 ignored`，`radishaxiom-solver-diagnostic-host` 的 `bootstrap_start` 为 `9 passed`），文档测试 `3 passed; 0 failed`；
+- `./scripts/check-repo.sh --base-ref origin/dev` 通过（3,319 个文件检查通过）。
+
+未变化边界：仍未启动 solver，未生成真实后端结果、Evidence 五态或独立 Checker 复核，未开启正式模型调用；对 AX-B02 至 AX-B04，仍须先按专题完成 join、group 和双世界 query / replay 支持，再扩展清单与汇总范围。
