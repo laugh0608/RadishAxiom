@@ -17,6 +17,10 @@ from architecture_map import check_architecture_map
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MAX_PATH_LENGTH = 180
 MAX_FILE_BYTES = 10 * 1024 * 1024
+CLAUDE_POINTER = "# Claude Code Entry\n\nSee @AGENTS.md\n"
+MAX_AGENTS_LINES = 300
+MAX_AGENTS_BYTES = 20480
+MAX_CURRENT_STATUS_BYTES = 10000
 
 REQUIRED_FILES = (
     "docs/adr/0026-p4-concrete-target-replay.md",
@@ -440,8 +444,27 @@ def check_markdown_links(paths: list[Path], errors: list[str]) -> None:
 def check_agent_files(errors: list[str]) -> None:
     agents = REPO_ROOT / "AGENTS.md"
     claude = REPO_ROOT / "CLAUDE.md"
-    if agents.is_file() and claude.is_file() and agents.read_bytes() != claude.read_bytes():
-        errors.append("AGENTS.md and CLAUDE.md must remain identical")
+    if claude.is_file() and claude.read_bytes() != CLAUDE_POINTER.encode("utf-8"):
+        errors.append("CLAUDE.md must match the @AGENTS.md pointer template")
+    if agents.is_file():
+        agents_bytes = agents.read_bytes()
+        agents_size = len(agents_bytes)
+        if agents_size > MAX_AGENTS_BYTES:
+            errors.append(
+                f"AGENTS.md exceeds {MAX_AGENTS_BYTES} bytes ({agents_size} bytes)"
+            )
+        agents_lines = len(agents_bytes.splitlines())
+        if agents_lines > MAX_AGENTS_LINES:
+            errors.append(
+                f"AGENTS.md exceeds {MAX_AGENTS_LINES} lines ({agents_lines} lines)"
+            )
+    current_status = REPO_ROOT / "docs/status/current.md"
+    if current_status.is_file():
+        status_size = current_status.stat().st_size
+        if status_size > MAX_CURRENT_STATUS_BYTES:
+            errors.append(
+                f"docs/status/current.md exceeds {MAX_CURRENT_STATUS_BYTES} bytes ({status_size} bytes)"
+            )
 
 
 def find_rule(rules: list[object], rule_type: str) -> dict[str, object] | None:
