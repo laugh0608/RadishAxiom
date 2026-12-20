@@ -10,6 +10,7 @@ use crate::{
 };
 
 mod batch;
+mod dual_world;
 mod explanation;
 mod labels;
 mod stock;
