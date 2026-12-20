@@ -42,4 +42,9 @@ cargo +1.97.1-aarch64-apple-darwin test --workspace --doc --locked --offline
 
 ## 证据边界与后续
 
-本轮结果属于本机限定验证：仅证明有限输入上 `group`、`group-conservation`、`count_where` 与 `sum_where` 的重放观察、预算与独立 Python 解释器一致。`target-not-violated`（例如 `ax-b03-wrong-unit-sum` 在 `unit-one-only` 上的 12 项观察）不构成普遍证明。至此 AX-B01 至 AX-B03 的单世界动态目标已全部具备独立 Python 交叉核对的 P4-B 重放能力；四题重放拼图仅剩 AX-B04 的 `noninterference` 双世界重放（须另行审阅双世界输入与公开等价观察边界）。
+本轮结果属于本机限定验证：仅证明有限输入上 `group`、`group-conservation`、`count_where` 与 `sum_where` 的重放观察、预算与独立 Python 解释器一致。`target-not-violated`（例如 `ax-b03-wrong-unit-sum` 在 `unit-one-only` 上的 12 项观察）不构成普遍证明。
+
+### 补充：AX-B03 本机逐行诊断与反例缩减（2026-12-20）
+
+- [`crates/axiom-ir/src/replay/diagnosis.rs`](../../crates/axiom-ir/src/replay/diagnosis.rs) 与 [`group.rs`](../../crates/axiom-ir/src/replay/group.rs)：在 `count_where` / `sum_where` 扫描期间屏蔽内部谓词对 `RowTrace` 的干扰，新增 `RowIssue::MissingGroupRow` 与 `RowIssue::AggregateMismatch`，保持规范观察字节与用量不变，含敏感字段声明时退回 `RowDiagnosis::Unavailable`。
+- [`crates/axiom-ir/src/replay/tests_group.rs`](../../crates/axiom-ir/src/replay/tests_group.rs)：补增 2 项回归（`replay::tests::group` 共 `7 passed; 0 failed`），核对 `wrong-single-group`（3 行缩减至 1 行 `E1`，定位 `MissingGroupRow { account_id = "A1" }`）、`wrong-unit-sum`（3 行裁剪无关账户 `A2` 至同组 2 行 `E1` + `E2`，定位 `AggregateMismatch { total_units (sum_where) expected 10 actual 2 }`）、单行 `zero-unit-event` 不可再删、`correct` 零尝试及敏感声明 `Unavailable`。

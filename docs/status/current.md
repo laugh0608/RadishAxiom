@@ -20,7 +20,7 @@
 
 ## 近期顺位与恢复条件
 
-2026-12-13 起确定的 AX-B01 本机分析四项（逐行诊断、反例缩减、本地验证预览、验证结果解释）及 12-20 批次五项（AX-B04 义务族边界、AX-B01 离线批次交接、AX-B02 P4-B v0.2、AX-B03 P4-B v0.3、AX-B04 双世界 `noninterference` v0.1）均已完成本机限定验收，详见[本机分析说明](../../crates/axiom-ir/README.md#ax-b01-验证结果解释)、[双世界验收记录](../records/2026-12-20-p4b-noninterference-validation.md)与[2026-12-20 归档](../records/2026-12-20-paused-tracks-archive.md)。
+2026-12-13 起确定的 AX-B01 本机分析四项（逐行诊断、反例缩减、本地验证预览、验证结果解释）及 12-20 批次（AX-B04 义务族边界、AX-B01 离线批次交接、AX-B02/B03/B04 全四题 P4-B 重放与本机诊断/反例缩减）均已完成本机限定验收，详见[本机分析说明](../../crates/axiom-ir/README.md#ax-b01-验证结果解释)、[双世界验收记录](../records/2026-12-20-p4b-noninterference-validation.md)与[2026-12-20 归档](../records/2026-12-20-paused-tracks-archive.md)。
 
 - **两级验收目标不变**（[2026-11-10 审阅](../axiom-pipeline-first-slice-dependency-review.md#收口顺序与两级出口2026-11-10)）：AX-B01 仍须取得 9 项实际后端结果 + 4 项结构支持，装配完整 Evidence v0.2 并由独立 Checker 复核同一摘要，随后接通完整 P0–P9。本地诊断不产生实际求解记录，不改变 Evidence 五态或 P6 门控（`closed / p6-not-evaluated`）。
 - **G0 维持暂停，不自动扩张取证**：保留[合成独立复核](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核)与[无 Poly 候选 C1 限定接受](../records/2026-11-22-cvc5-no-poly-c1-acceptance.md)（cvc5 `1.3.4` Linux AArch64 glibc `USE_POLY=OFF`）。仅在有新宿主或时间依据且明确投入上限与维护承接时，再复审 G0（块/inode 硬限、60s 期限、独立终止、只读回查）与 C3–C5 / E0 / E4–E6；L5 与 P7 仅在签署或宿主条件变化时复审。

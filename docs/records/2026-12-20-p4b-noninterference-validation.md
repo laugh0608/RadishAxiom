@@ -48,3 +48,8 @@ cargo +1.97.1-aarch64-apple-darwin test --workspace --doc --locked --offline
 本轮结果属于本机限定验证：仅证明有限输入对上双世界 `noninterference` 的公开等价核验、五类归因、脱敏规则与共享预算与独立 Python 双世界解释器一致。有限输入对上的 `target-not-violated`（例如 AX-B04 两个错误候选在 `base-note-only` 上均返回 `target-not-violated`）绝不构成普遍非干扰证明。
 
 至此，AX-B01、AX-B02、AX-B03 与 AX-B04 四题的全部核心动态义务均已完成独立 Python 交叉核对的 P4-B 有限输入重放闭环；P3 扩展查询编码、真实 solver 求解（G0 / C3）、完整 Evidence v0.2、独立 Go checker 同摘要复核、P6–P9 与正式 Agent 实验仍按各自既有门禁独立推进。
+
+### 补充：AX-B04 双世界反例行对缩减（2026-12-20）
+
+- [`crates/axiom-ir/src/replay/reduction.rs`](../../crates/axiom-ir/src/replay/reduction.rs) 与 [`replay.rs`](../../crates/axiom-ir/src/replay.rs)：新增 `reduce_noninterference_witness`、`NoninterferenceWitnessReduction` 与 `ReducedNoninterferenceWitness`，按接口序与规范主键序同步试删左右对应行对，仅在严格保持 `TargetViolated` 与完全相同 `result_bytes()`（同违例原因、定位与脱敏形态）时保留删除，不声明最小性，不回显任何敏感原文。
+- [`crates/axiom-ir/src/replay/tests_noninterference.rs`](../../crates/axiom-ir/src/replay/tests_noninterference.rs)：补增 2 项回归（`replay::tests::noninterference` 共 `8 passed; 0 failed`），核对 AX-B04 `wrong-sensitive-filter` 与 `wrong-sensitive-priority` 从 2 行输入对同步缩减至 1 行 `T1` 并通过 `check_noninterference_replay`、非违例情形 0 尝试、全行必要情形（`group` 敏感计数与 `lookup_join` 终止泄漏）不漂移，以及 `AttemptLimit` / `CandidateBytesLimit` 预算边界。全工作区 `OPT_LEVEL=1` 复跑（41 个测试目标）为 `741 passed; 0 failed; 2 ignored`，文档测试 `3 passed; 0 failed`。
