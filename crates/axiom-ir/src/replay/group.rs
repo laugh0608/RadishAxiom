@@ -289,39 +289,48 @@ impl<'a> Engine<'a> {
 
         let mut matched_rows = 0usize;
         let mut sum = arithmetic::parse("0", b)?;
-        let mut first_fault = None;
-
-        for &row in table_rows.iter() {
-            b.step()?;
-            self.context_push(node, row, b)?;
-            env.push(row);
-            b.charge(R::ValueCells, 1)?;
-            let pred = self.child(e, "predicate", env, anchor, path, b)?;
-            match pred {
-                Err(c) => {
-                    first_fault.get_or_insert(c);
-                }
-                Ok(v) if self.bool(v) => {
-                    matched_rows = matched_rows
-                        .checked_add(1)
-                        .ok_or_else(|| b.error(R::EvaluationSteps))?;
-                    if op == "sum_where" {
-                        match self.child(e, "value", env, anchor, path, b)? {
-                            Err(c) => {
-                                first_fault.get_or_insert(c);
-                            }
-                            Ok(val_id) => {
-                                let (n, _) = self.numeric_integer(val_id)?;
-                                sum = arithmetic::calculate(&sum, n, false, b)?;
+        if let Some(trace) = self.trace.as_mut() {
+            trace.suppress();
+        }
+        let scan_result = (|| -> Result<Option<usize>> {
+            let mut first_fault = None;
+            for &row in table_rows.iter() {
+                b.step()?;
+                self.context_push(node, row, b)?;
+                env.push(row);
+                b.charge(R::ValueCells, 1)?;
+                let pred = self.child(e, "predicate", env, anchor, path, b)?;
+                match pred {
+                    Err(c) => {
+                        first_fault.get_or_insert(c);
+                    }
+                    Ok(v) if self.bool(v) => {
+                        matched_rows = matched_rows
+                            .checked_add(1)
+                            .ok_or_else(|| b.error(R::EvaluationSteps))?;
+                        if op == "sum_where" {
+                            match self.child(e, "value", env, anchor, path, b)? {
+                                Err(c) => {
+                                    first_fault.get_or_insert(c);
+                                }
+                                Ok(val_id) => {
+                                    let (n, _) = self.numeric_integer(val_id)?;
+                                    sum = arithmetic::calculate(&sum, n, false, b)?;
+                                }
                             }
                         }
                     }
+                    Ok(_) => {}
                 }
-                Ok(_) => {}
+                env.pop();
+                self.context.pop();
             }
-            env.pop();
-            self.context.pop();
+            Ok(first_fault)
+        })();
+        if let Some(trace) = self.trace.as_mut() {
+            trace.resume();
         }
+        let first_fault = scan_result?;
         if let Some(c) = first_fault {
             return Ok(Err(c));
         }

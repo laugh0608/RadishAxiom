@@ -31,7 +31,8 @@ pub use noninterference::{
     check_noninterference_replay, replay_noninterference,
 };
 pub use reduction::{
-    ReducedWitness, ReductionError, ReductionLimits, WitnessReduction, reduce_witness,
+    NoninterferenceWitnessReduction, ReducedNoninterferenceWitness, ReducedWitness, ReductionError,
+    ReductionLimits, WitnessReduction, reduce_noninterference_witness, reduce_witness,
 };
 use std::fmt;
 

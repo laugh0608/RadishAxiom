@@ -269,7 +269,9 @@ impl VerificationPreview<'_> {
                         RowIssue::ValueMismatch { .. }
                         | RowIssue::FieldMismatch { .. }
                         | RowIssue::LookupEnumMismatch { .. }
-                        | RowIssue::MissingReferenceRow { .. } => {}
+                        | RowIssue::MissingReferenceRow { .. }
+                        | RowIssue::MissingGroupRow { .. }
+                        | RowIssue::AggregateMismatch { .. } => {}
                     }
                 }
                 if let Some(r) = pending.request {

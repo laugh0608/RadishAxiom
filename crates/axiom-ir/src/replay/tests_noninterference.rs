@@ -575,3 +575,157 @@ fn shared_budget_enforces_exact_off_by_one_limits() {
         );
     }
 }
+
+#[test]
+fn ax_b04_pair_reduction_shrinks_presence_and_value_leaks_to_single_ticket() {
+    let gen_id = generator();
+    let red_limits = ReductionLimits {
+        replay: limits(),
+        max_attempts: 16,
+        max_candidate_bytes: 1_000_000,
+    };
+
+    // 1. wrong-sensitive-filter & wrong-sensitive-priority: 2 行输入对 (T1, T2) 同步缩减至 1 行 (T1)。
+    for case in [
+        "ax-b04-wrong-sensitive-filter-base-boundary",
+        "ax-b04-wrong-sensitive-priority-base-boundary",
+    ] {
+        let (doc, obligations, left, right, _) = load_pair_case(case);
+        let ni_id = ni_obligation_id(&obligations);
+        let red = reduce_noninterference_witness(
+            NoninterferenceReplayProfile::PairV0_1,
+            NoninterferenceReplayInput {
+                document: &doc,
+                obligations: &obligations,
+                obligation_id: ni_id,
+                generator: &gen_id,
+                world_left: &left,
+                world_right: &right,
+            },
+            red_limits,
+        )
+        .unwrap();
+        assert_eq!(red.attempts, 2, "{case}");
+        let reduced = red
+            .reduced
+            .expect("2-row AX-B04 leak should reduce to 1 row");
+        assert_eq!(reduced.removed_row_pairs, 1, "{case}");
+        assert_eq!(
+            reduced.observation.result_bytes(),
+            red.original.result_bytes(),
+            "{case}"
+        );
+        // 两侧均剩 1 行，且可通过严格双世界复核。
+        let pl = json::parse(&reduced.world_left, limits().ir_json).unwrap();
+        let pr = json::parse(&reduced.world_right, limits().ir_json).unwrap();
+        assert_eq!(array(get(&array(&pl)[0], "rows")).len(), 1);
+        assert_eq!(array(get(&array(&pr)[0], "rows")).len(), 1);
+        check_ni(
+            reduced.observation.canonical_bytes(),
+            &doc,
+            &obligations,
+            ni_id,
+            &reduced.world_left,
+            &reduced.world_right,
+            limits(),
+        )
+        .unwrap();
+        // 缩减后的规范观察同样绝不回显敏感原文。
+        let obs_text = std::str::from_utf8(reduced.observation.canonical_bytes()).unwrap();
+        assert!(!obs_text.contains("a@example.test"));
+        assert!(!obs_text.contains("z@example.test"));
+    }
+
+    // 2. 非 TargetViolated 情形一律 0 尝试且不删行。
+    for case in [
+        "ax-b04-correct-base-boundary",
+        "ax-b04-correct-public-priority-diff",
+        "ax-b04-correct-invalid-left",
+        "pair-both-failed",
+    ] {
+        let (doc, obligations, left, right, _) = load_pair_case(case);
+        let ni_id = ni_obligation_id(&obligations);
+        let red = reduce_noninterference_witness(
+            NoninterferenceReplayProfile::PairV0_1,
+            NoninterferenceReplayInput {
+                document: &doc,
+                obligations: &obligations,
+                obligation_id: ni_id,
+                generator: &gen_id,
+                world_left: &left,
+                world_right: &right,
+            },
+            red_limits,
+        )
+        .unwrap();
+        assert_eq!(red.attempts, 0, "{case}");
+        assert!(red.reduced.is_none(), "{case}");
+    }
+
+    // 3. 所有行均必要时（group count 2 vs 1 与 lookup_join 1+1 行）保留原对且不漂移原因。
+    for case in [
+        "pair-group-sensitive-count-leak",
+        "pair-lookup-join-termination-leak",
+    ] {
+        let (doc, obligations, left, right, _) = load_pair_case(case);
+        let ni_id = ni_obligation_id(&obligations);
+        let red = reduce_noninterference_witness(
+            NoninterferenceReplayProfile::PairV0_1,
+            NoninterferenceReplayInput {
+                document: &doc,
+                obligations: &obligations,
+                obligation_id: ni_id,
+                generator: &gen_id,
+                world_left: &left,
+                world_right: &right,
+            },
+            red_limits,
+        )
+        .unwrap();
+        assert_eq!(red.attempts, 2, "{case}");
+        assert!(red.reduced.is_none(), "{case}");
+    }
+}
+
+#[test]
+fn pair_reduction_enforces_attempt_and_candidate_bytes_limits() {
+    let (doc, obligations, left, right, _) =
+        load_pair_case("ax-b04-wrong-sensitive-priority-base-boundary");
+    let ni_id = ni_obligation_id(&obligations);
+    let input = NoninterferenceReplayInput {
+        document: &doc,
+        obligations: &obligations,
+        obligation_id: ni_id,
+        generator: &generator(),
+        world_left: &left,
+        world_right: &right,
+    };
+
+    assert_eq!(
+        reduce_noninterference_witness(
+            NoninterferenceReplayProfile::PairV0_1,
+            input,
+            ReductionLimits {
+                replay: limits(),
+                max_attempts: 1,
+                max_candidate_bytes: 1_000_000,
+            },
+        )
+        .err(),
+        Some(ReductionError::AttemptLimit { completed: 1 })
+    );
+
+    assert_eq!(
+        reduce_noninterference_witness(
+            NoninterferenceReplayProfile::PairV0_1,
+            input,
+            ReductionLimits {
+                replay: limits(),
+                max_attempts: 16,
+                max_candidate_bytes: 10,
+            },
+        )
+        .err(),
+        Some(ReductionError::CandidateBytesLimit { attempt: 1 })
+    );
+}

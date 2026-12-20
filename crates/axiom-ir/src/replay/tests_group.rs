@@ -518,3 +518,213 @@ fn version_isolation_g4_exists_rows_rejection_and_exact_budgets() {
     let ov_id = obligations_of_kind(&ov_ob, ObligationKind::Totality)[0];
     check_limit!(&ov_doc, &ov_ob, ov_id, &ov_world, path_bytes, PathBytes);
 }
+
+#[test]
+fn ax_b03_local_diagnosis_explains_missing_group_and_aggregate_mismatch_without_changing_observation()
+ {
+    let gen_id = generator();
+    let g_input = |doc, obligations, id, world| ReplayInput {
+        document: doc,
+        obligations,
+        obligation_id: id,
+        generator: &gen_id,
+        world: ReplayWorldInput::Provided(world),
+    };
+
+    // 1. correct: TargetNotViolated -> NotApplicable，规范观察原样不变。
+    let (doc, obligations, world, _) = load_case("ax-b03-correct-base");
+    let g_id = obligations_of_kind(&obligations, ObligationKind::ContractGuarantee)[0];
+    let plain = replay_v03(&doc, &obligations, g_id, &world, limits()).unwrap();
+    let diag = diagnose_target(
+        ReplayProfile::MapFilterJoinGroupV0_3,
+        g_input(&doc, &obligations, g_id, &world),
+        limits(),
+    )
+    .unwrap();
+    assert_eq!(diag.diagnosis, RowDiagnosis::NotApplicable);
+    assert_eq!(diag.observation.canonical_bytes(), plain.canonical_bytes());
+    assert_eq!(diag.observation.usage(), plain.usage());
+
+    // 2. wrong-single-group: 定位 E1 缺少分组键 account_id = "A1"。
+    let (doc, obligations, world, _) = load_case("ax-b03-wrong-single-group-base");
+    let g_id = obligations_of_kind(&obligations, ObligationKind::ContractGuarantee)[0];
+    let plain = replay_v03(&doc, &obligations, g_id, &world, limits()).unwrap();
+    let diag = diagnose_target(
+        ReplayProfile::MapFilterJoinGroupV0_3,
+        g_input(&doc, &obligations, g_id, &world),
+        limits(),
+    )
+    .unwrap();
+    assert_eq!(diag.observation.canonical_bytes(), plain.canonical_bytes());
+    assert_eq!(diag.observation.usage(), plain.usage());
+    let RowDiagnosis::Explained(row) = &diag.diagnosis else {
+        panic!("expected MissingGroupRow, got {:?}", diag.diagnosis);
+    };
+    assert_eq!(row.path, ["expression", "body", "none", "value"]);
+    assert_eq!(row.input, "usage_events");
+    assert_eq!(row.key_field, "event_id");
+    assert_eq!(row.key, "E1");
+    assert_eq!(row.output, "account_usage");
+    assert_eq!(
+        row.issue,
+        RowIssue::MissingGroupRow {
+            group_field: "account_id".into(),
+            group_key: "A1".into(),
+        }
+    );
+    let rendered = row.to_string();
+    assert!(rendered.contains("account_id") && rendered.contains("A1"));
+
+    // 3. wrong-unit-sum (base): 定位 E1 分组 A1 的 total_units (sum_where) 应为 10，实际为 2。
+    let (doc, obligations, world, _) = load_case("ax-b03-wrong-unit-sum-base");
+    let g_id = obligations_of_kind(&obligations, ObligationKind::ContractGuarantee)[0];
+    let plain = replay_v03(&doc, &obligations, g_id, &world, limits()).unwrap();
+    let diag = diagnose_target(
+        ReplayProfile::MapFilterJoinGroupV0_3,
+        g_input(&doc, &obligations, g_id, &world),
+        limits(),
+    )
+    .unwrap();
+    assert_eq!(diag.observation.canonical_bytes(), plain.canonical_bytes());
+    assert_eq!(diag.observation.usage(), plain.usage());
+    let RowDiagnosis::Explained(row) = &diag.diagnosis else {
+        panic!("expected AggregateMismatch, got {:?}", diag.diagnosis);
+    };
+    assert_eq!(row.path, ["expression", "body", "some", "and"]);
+    assert_eq!(row.key, "E1");
+    assert_eq!(
+        row.issue,
+        RowIssue::AggregateMismatch {
+            group_field: "account_id".into(),
+            group_key: "A1".into(),
+            output_field: "total_units".into(),
+            aggregate_op: "sum_where",
+            expected: Integer::parse("10").unwrap(),
+            actual: Integer::parse("2").unwrap(),
+        }
+    );
+    let rendered = row.to_string();
+    assert!(rendered.contains("sum_where") && rendered.contains("10") && rendered.contains("2"));
+
+    // 4. 含敏感字段声明时必须退回 Unavailable。
+    let sens_doc = with_sensitive_declaration(&doc);
+    let sens_ob = super::obligations(&sens_doc);
+    let sens_g = obligations_of_kind(&sens_ob, ObligationKind::ContractGuarantee)[0];
+    let sens_diag = diagnose_target(
+        ReplayProfile::MapFilterJoinGroupV0_3,
+        g_input(&sens_doc, &sens_ob, sens_g, &world),
+        limits(),
+    )
+    .unwrap();
+    assert_eq!(sens_diag.diagnosis, RowDiagnosis::Unavailable);
+}
+
+#[test]
+fn ax_b03_witness_reduction_prunes_unrelated_rows_and_preserves_exact_diagnosis() {
+    let gen_id = generator();
+    let red_limits = ReductionLimits {
+        replay: limits(),
+        max_attempts: 16,
+        max_candidate_bytes: 1_000_000,
+    };
+
+    // 1. wrong-single-group (base, 3 rows E1/E2/E3) -> 缩减至 1 行 E1。
+    let (doc, obligations, world, _) = load_case("ax-b03-wrong-single-group-base");
+    let g_id = obligations_of_kind(&obligations, ObligationKind::ContractGuarantee)[0];
+    let red = reduce_witness(
+        ReplayProfile::MapFilterJoinGroupV0_3,
+        ReplayInput {
+            document: &doc,
+            obligations: &obligations,
+            obligation_id: g_id,
+            generator: &gen_id,
+            world: ReplayWorldInput::Provided(&world),
+        },
+        red_limits,
+    )
+    .unwrap();
+    assert_eq!(red.attempts, 3);
+    let reduced = red.reduced.expect("single-group should reduce to 1 row");
+    assert_eq!(reduced.removed_rows, 2);
+    assert_eq!(reduced.replay.diagnosis, red.original.diagnosis);
+    let parsed = json::parse(&reduced.world, limits().ir_json).unwrap();
+    assert_eq!(array(get(&array(&parsed)[0], "rows")).len(), 1);
+    check_v03(
+        reduced.replay.observation.canonical_bytes(),
+        &doc,
+        &obligations,
+        g_id,
+        &reduced.world,
+        limits(),
+    )
+    .unwrap();
+
+    // 2. wrong-unit-sum (base, 3 rows: E1/A1, E2/A1, E3/A2) -> 删除无关账户 E3/A2，保留 A1 组 2 行。
+    let (doc, obligations, world, _) = load_case("ax-b03-wrong-unit-sum-base");
+    let g_id = obligations_of_kind(&obligations, ObligationKind::ContractGuarantee)[0];
+    let red = reduce_witness(
+        ReplayProfile::MapFilterJoinGroupV0_3,
+        ReplayInput {
+            document: &doc,
+            obligations: &obligations,
+            obligation_id: g_id,
+            generator: &gen_id,
+            world: ReplayWorldInput::Provided(&world),
+        },
+        red_limits,
+    )
+    .unwrap();
+    assert_eq!(red.attempts, 3);
+    let reduced = red
+        .reduced
+        .expect("unit-sum should prune unrelated account A2");
+    assert_eq!(reduced.removed_rows, 1);
+    assert_eq!(reduced.replay.diagnosis, red.original.diagnosis);
+    let parsed = json::parse(&reduced.world, limits().ir_json).unwrap();
+    assert_eq!(array(get(&array(&parsed)[0], "rows")).len(), 2);
+    check_v03(
+        reduced.replay.observation.canonical_bytes(),
+        &doc,
+        &obligations,
+        g_id,
+        &reduced.world,
+        limits(),
+    )
+    .unwrap();
+
+    // 3. zero-unit-event (1 row): 已无法再删。
+    let (doc, obligations, world, _) = load_case("ax-b03-wrong-unit-sum-zero-unit-event");
+    let g_id = obligations_of_kind(&obligations, ObligationKind::ContractGuarantee)[0];
+    let red = reduce_witness(
+        ReplayProfile::MapFilterJoinGroupV0_3,
+        ReplayInput {
+            document: &doc,
+            obligations: &obligations,
+            obligation_id: g_id,
+            generator: &gen_id,
+            world: ReplayWorldInput::Provided(&world),
+        },
+        red_limits,
+    )
+    .unwrap();
+    assert_eq!(red.attempts, 1);
+    assert!(red.reduced.is_none());
+
+    // 4. correct: 0 尝试。
+    let (doc, obligations, world, _) = load_case("ax-b03-correct-base");
+    let g_id = obligations_of_kind(&obligations, ObligationKind::ContractGuarantee)[0];
+    let red = reduce_witness(
+        ReplayProfile::MapFilterJoinGroupV0_3,
+        ReplayInput {
+            document: &doc,
+            obligations: &obligations,
+            obligation_id: g_id,
+            generator: &gen_id,
+            world: ReplayWorldInput::Provided(&world),
+        },
+        red_limits,
+    )
+    .unwrap();
+    assert_eq!(red.attempts, 0);
+    assert!(red.reduced.is_none());
+}

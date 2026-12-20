@@ -109,6 +109,20 @@ pub enum RowIssue {
         reference_key_field: String,
         reference_key: String,
     },
+    /// 按分组键查输出汇总表时缺少对应分组行（如 AX-B03 single-group 错误）。
+    MissingGroupRow {
+        group_field: String,
+        group_key: String,
+    },
+    /// 输出汇总行的聚合字段与 `count_where` / `sum_where` 期望数学值不符。
+    AggregateMismatch {
+        group_field: String,
+        group_key: String,
+        output_field: String,
+        aggregate_op: &'static str,
+        expected: Integer,
+        actual: Integer,
+    },
 }
 
 impl fmt::Display for RowViolation {
@@ -184,6 +198,28 @@ impl fmt::Display for RowViolation {
             } => write!(
                 f,
                 "在关联输入 {reference_input:?} 中找不到 {reference_key_field:?} = {reference_key:?}"
+            ),
+            RowIssue::MissingGroupRow {
+                group_field,
+                group_key,
+            } => write!(
+                f,
+                "输出 {:?} 缺少分组键 {group_field:?} = {group_key:?} 对应的汇总行",
+                self.output
+            ),
+            RowIssue::AggregateMismatch {
+                group_field,
+                group_key,
+                output_field,
+                aggregate_op,
+                expected,
+                actual,
+            } => write!(
+                f,
+                "输出 {:?} 分组 {group_field:?} = {group_key:?} 的 {output_field:?}（{aggregate_op}）应为 {}，实际为 {}",
+                self.output,
+                expected.as_str(),
+                actual.as_str()
             ),
         }
     }
@@ -276,6 +312,7 @@ pub(super) struct RowTrace<'a> {
     root: Option<&'a Value>,
     first: Option<(usize, Option<Event<'a>>)>,
     rows: Option<Vec<(usize, Option<Event<'a>>)>>,
+    suppressed: usize,
 }
 
 impl<'a> RowTrace<'a> {
@@ -285,7 +322,16 @@ impl<'a> RowTrace<'a> {
             root: None,
             first: None,
             rows: compare.then(Vec::new),
+            suppressed: 0,
         }
+    }
+
+    pub(super) fn suppress(&mut self) {
+        self.suppressed += 1;
+    }
+
+    pub(super) fn resume(&mut self) {
+        self.suppressed = self.suppressed.saturating_sub(1);
     }
 
     pub(super) fn none(&mut self, expr: &'a Value) {
@@ -297,7 +343,7 @@ impl<'a> RowTrace<'a> {
     }
 
     pub(super) fn equality(&mut self, expr: &'a Value, left: usize, right: usize, equal: bool) {
-        if !equal || self.rows.is_some() {
+        if self.rows.is_some() || (!equal && !matches!(self.event, Some(Event::Equality(..)))) {
             self.event = Some(Event::Equality(expr, left, right));
         }
     }
@@ -400,9 +446,11 @@ impl<'a> Engine<'a> {
     }
 
     pub(super) fn active_trace(&mut self, anchor: &str) -> Option<&mut RowTrace<'a>> {
-        self.trace
-            .as_mut()
-            .filter(|t| (t.first.is_none() || t.rows.is_some()) && anchor == self.target_anchor)
+        self.trace.as_mut().filter(|t| {
+            t.suppressed == 0
+                && (t.first.is_none() || t.rows.is_some())
+                && anchor == self.target_anchor
+        })
     }
 
     // 不能仅凭输出标签推断控制路径上没有敏感输入。
@@ -476,7 +524,13 @@ impl<'a> Engine<'a> {
             return Ok(RowDiagnosis::Unavailable);
         }
         if text(body, "op") == "match_option" {
-            return self.diagnose_nested_lookup(table, body, *row, *event, obligation, b);
+            if row_lookup(body, "input").is_some() {
+                return self.diagnose_nested_lookup(table, body, *row, *event, obligation, b);
+            }
+            if row_lookup(body, "output").is_some() {
+                return self.diagnose_group_lookup(table, body, *row, *event, obligation, b);
+            }
+            return Ok(RowDiagnosis::Unavailable);
         }
         if text(body, "op") != "if" {
             return Ok(RowDiagnosis::Unavailable);
@@ -632,6 +686,134 @@ impl<'a> Engine<'a> {
             output: b.copy(output)?,
             issue,
         })))
+    }
+
+    /// 识别 `forall_rows(input) -> match_option(lookup(output, [bound(0).group_field]))`
+    /// 汇总保证（如 AX-B03），定位缺失分组行或 `count_where` / `sum_where` 聚合不符。
+    fn diagnose_group_lookup(
+        &self,
+        table: &Value,
+        body: &Value,
+        row: usize,
+        event: Event<'_>,
+        obligation: &str,
+        b: &mut Budget,
+    ) -> Result<RowDiagnosis> {
+        let Some((output, group_field)) = row_lookup(body, "output") else {
+            return Ok(RowDiagnosis::Unavailable);
+        };
+        if !self.public_fields(b)? {
+            return Ok(RowDiagnosis::Unavailable);
+        }
+        let input = text(table, "name");
+        let input_node = self.interfaces[&("input", input)];
+        let output_node = self.interfaces[&("output", output)];
+        let [key_field] = self.table_type(input_node).primary_key.as_slice() else {
+            return Ok(RowDiagnosis::Unavailable);
+        };
+        let [out_pk] = self.table_type(output_node).primary_key.as_slice() else {
+            return Ok(RowDiagnosis::Unavailable);
+        };
+        b.step()?;
+        let Val::Text(key) = &self.values[self.field(row, key_field)] else {
+            return Ok(RowDiagnosis::Unavailable);
+        };
+        let Val::Text(group_key) = &self.values[self.field(row, group_field)] else {
+            return Ok(RowDiagnosis::Unavailable);
+        };
+
+        let some = get(body, "some");
+        let (path, issue) = match event {
+            Event::NoneArm(e) if ptr::eq(e, body) && boolean(get(body, "none"), false) => {
+                let issue = if group_field == key_field && out_pk == key_field {
+                    RowIssue::MissingRow
+                } else {
+                    RowIssue::MissingGroupRow {
+                        group_field: b.copy(group_field)?,
+                        group_key: b.text_copy(group_key)?,
+                    }
+                };
+                (["expression", "body", "none", "value"], issue)
+            }
+            Event::Equality(e, left, right) => {
+                let is_direct = ptr::eq(e, some);
+                let is_conjunct = text(some, "op") == "and"
+                    && array(get(some, "values")).iter().any(|v| ptr::eq(v, e));
+                if !is_direct && !is_conjunct {
+                    return Ok(RowDiagnosis::Unavailable);
+                }
+                let Some(issue) =
+                    self.aggregate_mismatch(e, left, right, group_field, group_key, b)?
+                else {
+                    return Ok(RowDiagnosis::Unavailable);
+                };
+                (
+                    [
+                        "expression",
+                        "body",
+                        "some",
+                        if is_conjunct { "and" } else { "eq" },
+                    ],
+                    issue,
+                )
+            }
+            _ => return Ok(RowDiagnosis::Unavailable),
+        };
+        Ok(RowDiagnosis::Explained(Box::new(RowViolation {
+            obligation: b.copy(obligation)?,
+            contract: b.copy(self.target_anchor)?,
+            path,
+            input: b.copy(input)?,
+            key_field: b.copy(key_field)?,
+            key: b.text_copy(key)?,
+            output: b.copy(output)?,
+            issue,
+        })))
+    }
+
+    fn aggregate_mismatch(
+        &self,
+        eq: &Value,
+        left: usize,
+        right: usize,
+        group_field: &str,
+        group_key: &str,
+        b: &mut Budget,
+    ) -> Result<Option<RowIssue>> {
+        let (l, r) = (get(eq, "left"), get(eq, "right"));
+        let agg_op = |expr: &Value| -> Option<&'static str> {
+            match text(expr, "op") {
+                "count_where" => Some("count_where"),
+                "sum_where" => Some("sum_where"),
+                _ => None,
+            }
+        };
+        // 在 match_option.some 内，bound(0) 是查到的输出汇总行。eq 规范顺序不固定。
+        let (output_field, aggregate_op, actual_id, expected_id) =
+            if let (Some(field), Some(op)) = (bound_field(l, "0"), agg_op(r)) {
+                (field, op, left, right)
+            } else if let (Some(op), Some(field)) = (agg_op(l), bound_field(r, "0")) {
+                (field, op, right, left)
+            } else {
+                return Ok(None);
+            };
+        let (Val::Int(actual), Val::Int(expected)) =
+            (&self.values[actual_id], &self.values[expected_id])
+        else {
+            return Ok(None);
+        };
+        b.charge(
+            R::ValueCells,
+            actual.as_str().len() + expected.as_str().len(),
+        )?;
+        Ok(Some(RowIssue::AggregateMismatch {
+            group_field: b.copy(group_field)?,
+            group_key: b.text_copy(group_key)?,
+            output_field: b.copy(output_field)?,
+            aggregate_op,
+            expected: expected.clone(),
+            actual: actual.clone(),
+        }))
     }
 
     #[allow(clippy::too_many_arguments)]
