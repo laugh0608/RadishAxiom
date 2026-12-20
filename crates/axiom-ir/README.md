@@ -1,6 +1,6 @@
 # Axiom IR、验证管线与 Evidence 内部组件
 
-本 crate 承载 [ADR 0025](../../docs/adr/0025-p4-request-response-model-decoding.md) 的 P4-A 请求 / 响应 / 模型解码、[ADR 0026](../../docs/adr/0026-p4-concrete-target-replay.md) 的 P4-B 具体目标重放，以及 [ADR 0027](../../docs/adr/0027-compact-query-and-p4-binding.md) 的 v0.5 紧凑查询与 P4-A v0.2 显式接入。下述模块均为内部组件，不提供真实 solver 执行入口。
+本 crate 承载 [ADR 0025](../../docs/adr/0025-p4-request-response-model-decoding.md) 的 P4-A 请求 / 响应 / 模型解码、[ADR 0026](../../docs/adr/0026-p4-concrete-target-replay.md) 与 [ADR 0035](../../docs/adr/0035-p4-lookup-join-concrete-replay.md) 的 P4-B 具体目标重放（v0.1 与 v0.2），以及 [ADR 0027](../../docs/adr/0027-compact-query-and-p4-binding.md) 的 v0.5 紧凑查询与 P4-A v0.2 显式接入。下述模块均为内部组件，不提供真实 solver 执行入口。
 
 本 crate 同时承载 [ADR 0024](../../docs/adr/0024-core-field-origin-derivation.md) 的 P3-F 字段来源 / 标签结构推导、[ADR 0023](../../docs/adr/0023-core-empty-effect-derivation.md) 的 P3-E 空效果结构推导、[ADR 0022](../../docs/adr/0022-map-filter-row-coverage.md) 的 P3-D 双向 row-coverage、[ADR 0021](../../docs/adr/0021-map-filter-key-cardinality.md) 的 P3-C 局部 key-cardinality、[ADR 0020](../../docs/adr/0020-map-filter-node-totality.md) 的 P3-B 节点 totality 与显式 query profile、[ADR 0019](../../docs/adr/0019-map-filter-query-encoding.md) 的 P3-A map / filter 限定查询组件、[ADR 0018](../../docs/adr/0018-ir-derived-obligation-profile.md) 的 P2 IR 派生义务组件，以及 [ADR 0016](../../docs/adr/0016-core-semantic-slice-entry.md) 与 [ADR 0017](../../docs/adr/0017-ir-v0.2-support-boundaries-and-migration.md) 的 P1 内部组件。精确读取 [IR v0.1](../../docs/ir/axiom-ir-v0.md) 的既有支持子集与 [IR v0.2](../../docs/ir/axiom-ir-v0.2.md)，检查 JSON、类型、图、契约及内容身份，重建保守标签，生成完整规范文档和 strict 结果，并显式迁移共同子集。v0.2 的四项支持边界已有本机组件验收，完整 P1 生产阶段、独立 checker、跨平台和证明分别验收。P5 与 Evidence 的本地入口见下文。
 
@@ -251,7 +251,9 @@ cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --release --lock
 
 总定义性记录目标自身及依赖失败；键 / 基数与覆盖使用局部 Ready 和容量前完整行；范围观察保存真实 Reach、操作数与数学结果；guarantee 区分程序故障、公式故障和 false。全部 assume 成立前不产生目标违反，其他 guarantee 的失败不会污染所选目标。
 
-运行 `cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir replay --lib --locked --offline` 可重跑合成与本机验收。测试用既有 Python 具体解释器及新增动态位置观察独立核对完整有限见证；局部重复键 / 覆盖注入明确不是完整合法程序反例。费用由生产预算精确边界回归核对，独立 Python 只核对费用上限与输入绑定，不重建 Rust 分配费用。详见[验收记录](../../docs/records/2026-10-13-p4b-validation.md)。
+运行 `cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir replay --lib --locked --offline` 可重跑合成与本机验收。测试用既有 Python 具体解释器及新增动态位置观察独立核对完整有限见证；局部重复键 / 覆盖注入明确不是完整合法程序反例。费用由生产预算精确边界回归核对，独立 Python 只核对费用上限与输入绑定，不重建 Rust 分配费用。v0.1 详见[验收记录](../../docs/records/2026-10-13-p4b-validation.md)。
+
+显式 `ReplayProfile::MapFilterJoinV0_2`（`axiom-p4-map-filter-join-replay-v0.2`）按 [ADR 0035](../../docs/adr/0035-p4-lookup-join-concrete-replay.md) 与 [P4-B v0.2](../../docs/query/p4-concrete-target-replay-v0.2.md) 扩展 `lookup_join` 节点，输出 `version: "0.2"` 的观察并新增闭合 `join-match` 原因（零匹配或多匹配均进入 `Ready = false`，不构造占位 `O*`），双上游失败固定先 `left` 后 `right`，`fields` 上下文记录 `[{left}, {right}]`。既有 `MapFilterV0_1` 字节、规则摘要及对 `lookup_join` 的拒绝保持不变；`group` 与聚合继续拒绝。运行 `cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib replay::tests::join --locked --offline` 可复跑 AX-B02 五组区分输入与合成边界回归，详见[v0.2 验收记录](../../docs/records/2026-12-20-p4b-lookup-join-validation.md)。
 
 这些观察只针对给定输入，不填 Evidence 五态，不认证 solver 来源，也不构成普遍证明。[合成首题](../../docs/records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核)已有独立复核记录。真实执行、完整实际 Evidence 和同一摘要的独立复核仍待验收。旧四版 AX-B01 stdin 尺寸拒绝保持不变，新 v0.5 请求的字节门槛由[验证计划](#本地验证计划)另行核对。真实求解资源仍待校准。
 
