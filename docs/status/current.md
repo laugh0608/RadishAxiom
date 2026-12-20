@@ -73,6 +73,8 @@ Evidence v0.2 的结构材料与合成回执已分批核对，不能替代真实
 
 **3. AX-B02 `lookup_join` 具体目标重放 v0.2 与嵌套查找诊断（本机限定已完成）。** 所有者已按 [ADR 0035](../adr/0035-p4-lookup-join-concrete-replay.md) 批准 D1–D4 并冻结 [P4-B v0.2](../query/p4-concrete-target-replay-v0.2.md)。`radishaxiom-ir` 已实现显式 `ReplayProfile::MapFilterJoinV0_2`（`axiom-p4-map-filter-join-replay-v0.2`）、闭合 `join-match` 原因、逐左行可达性、双上游先 `left` 后 `right` 与双行上下文，并与扩展后的独立 Python 解释器逐字节核对 34 组用例（含 AX-B02 三候选 × 七组场景、复合/可选 `pairs`、左键重命名换序、连接内算术越界、双上游故障及诊断边界）及差一预算边界。本机逐行诊断已扩展支持嵌套 `match_option(lookup(...))` 枚举不符（`LookupEnumMismatch`）、缺行与缺关联输入（`MissingReferenceRow`），保持规范观察字节与用量不变并在敏感字段下返回 `Unavailable`；`reduce_witness` 在 `wrong-constant-tier` 基础 4 行上经两轮缩减到 2 行（`C1` + `O1`），在 `wrong-unique-match` 3 行上确认全部必要。既有 v0.1 冻结字节与 `lookup_join` 拒绝、`group` / 聚合拒绝及 `verification::batch` 边界均保持不变。[P4-B v0.2 验收记录](../records/2026-12-20-p4b-lookup-join-validation.md)
 
+**4. AX-B03 `group` 与聚合表达式重放窄切片审阅（待审阅草案）。** 已形成[审阅草案](../query/p4-group-replay-review.md)，核对 P1 / P2 / P3-E / P3-F 已有基线与 AX-B03 三候选 9 / 12 / 12 项动态义务，列出聚合 `numeric-range` 见证形状（G1）、`group` 键去重覆盖与 `group-conservation` 形状（G2）、`count_where` / `sum_where` 条件可达性（G3）、`exists_rows` 继续拒绝（G4）、预算与诊断隔离（G5）及 5 组独立手算区分矩阵。须经所有者确认 G1–G5 并立项 `ADR 0036` 冻结 v0.3 规则后才进入实现；v0.1 / v0.2 冻结边界保持不变。
+
 后续若进入正式实验，须先按[研究计划](../research/surface-syntax.md#evaluation)单独登记版本、提示、评分、预算和停止条件，并完成[execution lock 预检](../records/2026-12-20-agent-experiment-execution-lock-preflight.md)、[材料准备记录](../records/2026-12-20-agent-experiment-materials-preparation.md)与[离线装配记录](../records/2026-12-20-agent-experiment-offline-assembly.md)列出的核对。当前不自动进入模型调用。
 
 双输出缩减已完成本机限定验收。其结果仍只属于有限输入上的直接重放和解释，未产生 solver 结果、Evidence 或独立证明，也未声称缩减输入具有数学最小性。
