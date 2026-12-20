@@ -11,7 +11,7 @@
 | 主线 | 已有基线与未关闭范围 | 验收与任务来源 |
 | --- | --- | --- |
 | 语义与 IR | P1 / P2 内部组件已本机验证；四题十二候选义务族回归固定，AX-B04 保持 `noninterference` 与 `contract-guarantee` 分离；非完整生产阶段 | [语义与义务](../topics.md#semantics-ir) · [义务测试](../../crates/axiom-ir/tests/obligations.rs) |
-| 验证管线 | AX-B01 三候选已自动准备 P2、结构推导、P4-A 请求与离线批次交接；P4-B 单世界 v0.1–v0.3 与双世界 `noninterference` v0.1 全部完成独立 Python 交叉验收（覆盖 AX-B01–B04 全部动态目标与本机诊断/缩减，单世界冻结；P3 仅支持 `map`/`filter`，[P3 `lookup_join` 查询审阅](../query/p3-lookup-join-query-review.md)为待定草案 J1–J5）；P5 本机生产接受；真实 solver、P6 与完整 P0–P9 待验 | [本地验证计划](../../crates/axiom-ir/README.md#本地验证计划) · [管线来源](../topics.md#verification-pipeline) |
+| 验证管线 | AX-B01 三候选已自动准备 P2、结构推导、P4-A 请求与离线批次交接；P4-B 单世界 v0.1–v0.3 与双世界 `noninterference` v0.1 全部完成独立 Python 交叉验收（覆盖 AX-B01–B04 全部动态目标与本机诊断/缩减）；P3 紧凑查询已按 [ADR 0038](../adr/0038-p3-lookup-join-query-encoding.md) 扩展 `lookup_join` v0.1 并完成独立语义验收（v0.1–v0.5 冻结，AX-B02 原容量 12 份查询 1.16–2.68 MiB 超 1 MiB 硬限，P4-A 暂未接入）；P5 本机生产接受；真实 solver、P6 与完整 P0–P9 待验 | [本地验证计划](../../crates/axiom-ir/README.md#本地验证计划) · [管线来源](../topics.md#verification-pipeline) |
 | Evidence / Checker | v0.1 受限离线消费；v0.2 完成合成 AX-B01 全链与五类精确归因独立验收（独立证明数为 0）；真实结果独立复核、M1 与公共读取待完成 | [独立复核](../topics.md#independent-checker) · [ADR 0009](../adr/0009-axiom-evidence-v0-drift-and-migration.md) |
 | 运行交付 | **运行准备暂停**：G0 块耗尽触及 60s 期限，C3 受阻；L4 静态启动器已离线验收，L5 真实镜像缺发布者签署（`not-accepted`），P7 本机 `rlimit` 返回 `EINVAL` 暂缓 | [运行与交付](../topics.md#runtime-delivery) · [暂停轨道归档](../records/2026-12-20-paused-tracks-archive.md) |
 | 实验评估 | 2×3×4×3（72 trial）预注册完成预检与 48 组 P0/P1 离线装配检查；`execution-lock.json`、真实 adapter、正式模型调用未启动 | [实验来源](../topics.md#evaluation) · [离线装配](../records/2026-12-20-agent-experiment-offline-assembly.md) |
