@@ -47,3 +47,4 @@
 - [ADR 0034：IR v0.2 管线回执的 P5 用例关联（Accepted）](0034-p5-case-receipt-v02.md)
 - [ADR 0035：P4 具体输入与精确目标重放扩展 `lookup_join`（Accepted）](0035-p4-lookup-join-concrete-replay.md)
 - [ADR 0036：P4 具体输入与精确目标重放扩展 `group` 与聚合表达式（Accepted）](0036-p4-group-concrete-replay.md)
+- [ADR 0037：P4 具体输入与精确目标重放扩展双世界 `noninterference`（Accepted）](0037-p4-noninterference-concrete-replay.md)

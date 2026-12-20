@@ -1,6 +1,6 @@
 # P4-B 双世界 `noninterference` 具体目标重放窄切片审阅
 
-日期：2026-12-20。状态：**审阅草案（Draft / 未接受、未实现）**。
+日期：2026-12-20。状态：**已审阅采纳（N1–N5 已按 [ADR 0037](../adr/0037-p4-noninterference-concrete-replay.md) 接受，正式规则冻结于 [P4-B 双世界 `noninterference` v0.1](p4-noninterference-replay-v0.1.md)）**。
 
 用途：为补齐四题具体输入重放拼图的最后一块——AX-B04 及一般受保护程序的双世界 `noninterference` 有限重放，明确独立双世界入口、公开等价核验、五类违例归因、敏感值脱敏、预算模型、独立手算区分矩阵与兼容边界（N1–N5），供项目所有者审阅决策。
 
