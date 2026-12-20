@@ -1,6 +1,6 @@
 # P4-B `group`、`group-conservation` 与聚合表达式重放窄切片审阅
 
-日期：2026-12-20。状态：**审阅草案（Draft / 未接受、未实现）**。
+日期：2026-12-20。状态：**已审阅采纳（G1–G5 已按 [ADR 0036](../adr/0036-p4-group-concrete-replay.md) 接受，正式规则冻结于 [P4-B v0.3](p4-concrete-target-replay-v0.3.md)）**。
 
 用途：为推进四题语义闭环中 AX-B03（`group` 节点、`group-conservation` 义务及 `count_where` / `sum_where` 聚合表达式）的具体输入重放，明确拟议显式新 profile（v0.3）的语义边界、五项待决设计判断（G1–G5）、预算模型、独立手算区分矩阵与兼容性约束，供项目所有者审阅决策。
 
