@@ -1,6 +1,6 @@
 # P3 `lookup_join` SMT 查询编码窄切片审阅
 
-日期：2026-12-20。状态：**审阅草案（Draft / 未接受、未实现）**。
+日期：2026-12-20。状态：**已审阅采纳（J1–J5 已按 [ADR 0038](../adr/0038-p3-lookup-join-query-encoding.md) 接受，正式规则冻结于 [`map-filter-join-query-v0.1.md`](map-filter-join-query-v0.1.md)）**。
 
 用途：为推进四题验证管线的 P3 查询编码扩展（首批覆盖 AX-B02 客户等级连接及一般 `lookup_join` 程序），在保持 [v0.1](map-filter-query-v0.1.md)–[v0.5](map-filter-query-v0.5.md) 冻结原样不变的前提下，明确新显式 profile 的 `QF_UFLIA` 唯一匹配编码、可达性与故障传播、预算预检与 AX-B02 原容量尺寸风险、P4-A 隔离边界及独立 Python 有限语义验收矩阵（J1–J5），供项目所有者审阅决策。
 
