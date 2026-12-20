@@ -34,6 +34,7 @@ pub enum QueryProfile {
     MapFilterV0_3,
     MapFilterV0_4,
     MapFilterV0_5,
+    MapFilterJoinV0_1,
 }
 impl QueryProfile {
     pub fn as_str(self) -> &'static str {
@@ -43,6 +44,24 @@ impl QueryProfile {
             Self::MapFilterV0_3 => "axiom-p3-map-filter-query-v0.3",
             Self::MapFilterV0_4 => "axiom-p3-map-filter-query-v0.4",
             Self::MapFilterV0_5 => "axiom-p3-map-filter-query-v0.5",
+            Self::MapFilterJoinV0_1 => "axiom-p3-map-filter-join-query-v0.1",
+        }
+    }
+    pub(crate) fn is_compact(self) -> bool {
+        matches!(self, Self::MapFilterV0_5 | Self::MapFilterJoinV0_1)
+    }
+    pub(crate) fn supports_lookup_join(self) -> bool {
+        matches!(self, Self::MapFilterJoinV0_1)
+    }
+    fn rules_bytes(self) -> Option<&'static [u8]> {
+        match self {
+            Self::MapFilterV0_5 => Some(include_bytes!(
+                "../../../docs/query/map-filter-query-v0.5.md"
+            )),
+            Self::MapFilterJoinV0_1 => Some(include_bytes!(
+                "../../../docs/query/map-filter-join-query-v0.1.md"
+            )),
+            _ => None,
         }
     }
     fn supports(self, kind: ObligationKind) -> bool {
@@ -52,10 +71,15 @@ impl QueryProfile {
         ) || (self != Self::MapFilterV0_1 && kind == ObligationKind::Totality)
             || (matches!(
                 self,
-                Self::MapFilterV0_3 | Self::MapFilterV0_4 | Self::MapFilterV0_5
+                Self::MapFilterV0_3
+                    | Self::MapFilterV0_4
+                    | Self::MapFilterV0_5
+                    | Self::MapFilterJoinV0_1
             ) && kind == ObligationKind::KeyCardinality)
-            || (matches!(self, Self::MapFilterV0_4 | Self::MapFilterV0_5)
-                && kind == ObligationKind::RowCoverage)
+            || (matches!(
+                self,
+                Self::MapFilterV0_4 | Self::MapFilterV0_5 | Self::MapFilterJoinV0_1
+            ) && kind == ObligationKind::RowCoverage)
     }
 }
 
@@ -207,7 +231,7 @@ impl QueryBinding {
         self.query_rules.as_deref()
     }
     pub fn artifact_type(&self) -> &'static str {
-        if self.profile == QueryProfile::MapFilterV0_5 {
+        if self.profile.is_compact() {
             QUERY_COMPACT_ARTIFACT
         } else {
             QUERY_ARTIFACT
@@ -308,7 +332,7 @@ pub fn encode_query(
     if !profile.supports(target.kind()) {
         return Err(QueryError::UnsupportedKind(target.kind()));
     }
-    if (profile == QueryProfile::MapFilterV0_5) != budgets.compact.is_some() {
+    if profile.is_compact() != budgets.compact.is_some() {
         return Err(QueryError::BudgetProfileMismatch);
     }
     let root = json::parse(document.canonical_bytes(), limits.ir_json).map_err(QueryError::Json)?;
@@ -316,11 +340,7 @@ pub fn encode_query(
         json::parse(target.canonical_definition(), limits.ir_json).map_err(QueryError::Json)?;
     let binding = QueryBinding {
         profile,
-        query_rules: (profile == QueryProfile::MapFilterV0_5).then(|| {
-            raw_digest(include_bytes!(
-                "../../../docs/query/map-filter-query-v0.5.md"
-            ))
-        }),
+        query_rules: profile.rules_bytes().map(raw_digest),
         ir_artifact: obligations.ir_artifact().to_owned(),
         ir_document_digest: document.document_id().to_owned(),
         obligation_set_artifact: obligations.artifact_digest().to_owned(),
@@ -329,6 +349,7 @@ pub fn encode_query(
         generator: generator.clone(),
     };
     encode::encode(
+        profile,
         document,
         &root,
         &definition,
@@ -380,7 +401,7 @@ pub fn check_query(
 }
 
 fn stage_resource_error(profile: QueryProfile, error: QueryError) -> QueryError {
-    if profile == QueryProfile::MapFilterV0_5
+    if profile.is_compact()
         && let QueryError::ResourceLimit {
             resource,
             obligation,

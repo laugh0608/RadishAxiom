@@ -377,7 +377,7 @@ fn coverage_preflight_checks_square_key_factor_and_cumulative_overflow() {
         usage: QueryUsage::default(),
         obligation: target(&set).to_owned(),
     };
-    let mut plan = planning::Plan::new(&document, &root, &mut budget).unwrap();
+    let mut plan = planning::Plan::new(&document, &root, PROFILE, &mut budget).unwrap();
     let anchor = text(
         plan.nodes
             .iter()

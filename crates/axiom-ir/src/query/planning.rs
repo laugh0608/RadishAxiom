@@ -1,5 +1,5 @@
 //! 在表 / 量词实例分配前检查容量、乘积及累计实例数。
-use super::{Budget, QueryError, QueryResource, Result, array, get, object, text};
+use super::{Budget, QueryError, QueryProfile, QueryResource, Result, array, get, object, text};
 use crate::{document::CanonicalDocument, json::Value};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -11,15 +11,26 @@ pub(super) struct Plan<'a> {
     node_tables: BTreeMap<&'a str, &'a str>,
 }
 impl<'a> Plan<'a> {
-    pub fn new(document: &CanonicalDocument, root: &'a Value, budget: &mut Budget) -> Result<Self> {
+    pub fn new(
+        document: &CanonicalDocument,
+        root: &'a Value,
+        profile: QueryProfile,
+        budget: &mut Budget,
+    ) -> Result<Self> {
         // 整份 IR 的功能边界与目标独立，不能依据未选中的契约跳过 unsupported。
         for group in ["nodes", "contracts"] {
             for entry in array(get(root, group)) {
                 let id = text(entry, "id");
                 let definition = get(entry, "definition");
-                if group == "nodes"
-                    && !matches!(text(definition, "kind"), "input" | "filter" | "map")
-                {
+                let node_supported = if profile.supports_lookup_join() {
+                    matches!(
+                        text(definition, "kind"),
+                        "input" | "filter" | "map" | "lookup_join"
+                    )
+                } else {
+                    matches!(text(definition, "kind"), "input" | "filter" | "map")
+                };
+                if group == "nodes" && !node_supported {
                     return Err(QueryError::UnsupportedFeature {
                         anchor: id.to_owned(),
                         feature: text(definition, "kind").to_owned(),
@@ -90,22 +101,24 @@ impl<'a> Plan<'a> {
             let id = text(entry, "id");
             let node = get(entry, "definition");
             let table = tables[text(node, "table_type")];
-            let extent = if text(node, "kind") == "input" {
-                let capacity = bounded_capacity(table.capacity.as_str(), budget)?;
-                budget.charge(QueryResource::InputSlots, capacity)?;
-                let pairs = if capacity % 2 == 0 {
-                    (capacity / 2).checked_mul(capacity.saturating_sub(1))
-                } else {
-                    capacity.checked_mul((capacity - 1) / 2)
-                };
-                let comparisons = pairs
-                    .and_then(|n| n.checked_mul(table.primary_key.len()))
-                    .ok_or_else(|| budget.error(QueryResource::SlotComparisons))?;
-                budget.charge(QueryResource::SlotComparisons, comparisons)?;
-                result.interfaces.insert(("input", text(node, "port")), id);
-                capacity
-            } else {
-                result.extents[text(node, "source")]
+            let extent = match text(node, "kind") {
+                "input" => {
+                    let capacity = bounded_capacity(table.capacity.as_str(), budget)?;
+                    budget.charge(QueryResource::InputSlots, capacity)?;
+                    let pairs = if capacity % 2 == 0 {
+                        (capacity / 2).checked_mul(capacity.saturating_sub(1))
+                    } else {
+                        capacity.checked_mul((capacity - 1) / 2)
+                    };
+                    let comparisons = pairs
+                        .and_then(|n| n.checked_mul(table.primary_key.len()))
+                        .ok_or_else(|| budget.error(QueryResource::SlotComparisons))?;
+                    budget.charge(QueryResource::SlotComparisons, comparisons)?;
+                    result.interfaces.insert(("input", text(node, "port")), id);
+                    capacity
+                }
+                "lookup_join" => result.extents[text(node, "left")],
+                _ => result.extents[text(node, "source")],
             };
             result.extents.insert(id, extent);
         }
@@ -120,6 +133,18 @@ impl<'a> Plan<'a> {
             match text(node, "kind") {
                 "filter" => result.expression(get(node, "predicate"), extent, &tables, budget)?,
                 "map" => {
+                    for field in array(get(node, "fields")) {
+                        result.expression(get(field, "expression"), extent, &tables, budget)?;
+                    }
+                }
+                "lookup_join" => {
+                    let right_extent = result.extents[text(node, "right")];
+                    let pair_count = array(get(node, "pairs")).len();
+                    let comparisons = extent
+                        .checked_mul(right_extent)
+                        .and_then(|n| n.checked_mul(pair_count))
+                        .ok_or_else(|| budget.error(QueryResource::SlotComparisons))?;
+                    budget.charge(QueryResource::SlotComparisons, comparisons)?;
                     for field in array(get(node, "fields")) {
                         result.expression(get(field, "expression"), extent, &tables, budget)?;
                     }

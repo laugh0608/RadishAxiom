@@ -370,7 +370,7 @@ fn target_comparison_preflight_checks_zero_pairs_cumulative_cost_and_overflow() 
         usage: QueryUsage::default(),
         obligation: target(&set).to_owned(),
     };
-    let mut plan = planning::Plan::new(&document, &root, &mut budget).unwrap();
+    let mut plan = planning::Plan::new(&document, &root, PROFILE, &mut budget).unwrap();
     let anchor = text(
         plan.nodes
             .iter()
