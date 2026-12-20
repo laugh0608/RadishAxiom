@@ -37,6 +37,8 @@ cargo +1.97.1-aarch64-apple-darwin clippy -p radishaxiom-ir --test obligations -
 
 随后执行 `cargo +1.97.1-aarch64-apple-darwin test --workspace --locked --offline`，工作区测试全部通过，没有失败项。
 
+实现和文档已在提交 `408e59b`（`test(ir): 固定四题义务族边界`）中交付。提交只包含义务回归、状态页、架构图和本记录，没有包含实验模型调用或远程操作。
+
 ## 证据边界
 
 本次结果是本机 Rust 测试和静态检查证据，级别为限定本机验证。它没有运行 solver，没有生成或消费真实 Evidence，没有取得独立 Checker 复核，也没有改变 `proved`、`checked`、`unknown`、`failed` 或 `trusted` 的状态。正式 Agent 实验和真实模型调用继续停止。
