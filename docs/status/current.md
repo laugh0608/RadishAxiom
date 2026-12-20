@@ -1,6 +1,6 @@
 # RadishAxiom 当前状态
 
-更新日期：2026-12-19（AX-B01 本机分析四项、双输出修正归因和库存五类规范审查已限定验证。首题仍缺实际结果、完整 Evidence 和同摘要独立复核。G0 暂停，C3 受阻，P6 关闭）
+更新日期：2026-12-20（AX-B01 本机分析四项、双输出修正归因和库存五类规范审查已限定验证。首题仍缺实际结果、完整 Evidence 和同摘要独立复核。G0 暂停，C3 受阻，P6 关闭）
 
 用途：供日常协作者读取现状、顺位、停止线和验证入口。整体目标见[开发计划](../development-plan.md)，归属与任务来源见[能力专题地图](../topics.md)；历史流水见[整理前快照](../records/status-before-planning-alignment-2026-11-01.md)与[早期归档](../records/status-through-2026-09-03.md)。
 
@@ -42,6 +42,8 @@
 宿主可用性在验证前实查。需要容器或模拟器时先核对授权、隔离范围和空间，结束或中止只清理本批资源，保留共享卷、原文件和已有模拟器。
 
 [`.rax` 表面语法研究](../development-plan.md#surface-syntax)已完成四题三种候选写法的草案，并按现有 IR 与 P2 核对 [AX-B01 查键与筛选](../research/surface-syntax-examples.md#order-bindings)、[AX-B02 嵌套查找与连接投影](../research/surface-syntax-examples.md#customer-bindings)和 [AX-B03 分组与聚合](../research/surface-syntax-examples.md#usage-bindings)。仍限纸面设计，未实现翻译或验证等价性，不改变首题顺位和实验注册。
+
+Rattle 已纳入长期技术对标。当前公开仓库属于有编译器、证明器、目标模型和示例的研究型工具链，仍标注 Research preview、未经安全审计且存在未闭合的源码翻译、平台、包管理和信任边界问题。按[进展追踪](../research/rattle-tracking.md)每四周复核一次，重大上游变化提前记录。该追踪不引入上游依赖，不改变 AX-B01 顺位、停止线或既有版本决策。
 
 后置：通用 guest/runner 产品化、安装/更新与额外平台，非当前实际构建所需的来源链，新领域/IR 扩展，表面语法定稿与前端实现、SDK/IDE 与正式 Agent 实验。首条独立正向证明单列研究成果，不额外阻塞允许 attestation 的首个流程；独立复核仍必需，accepted-with-trust 不等于独立 proof，certificate-required 对缺支持材料仍拒绝。
 

@@ -28,7 +28,7 @@
 - [Evidence 验证说明](evidence/axiom-evidence-v0-validation.md)：现有规范验证与检查边界。
 - [四题基准语料](benchmarks/keyed-finite-table-corpus-v0.md)：任务、候选、合成数据和预期断言。
 - [Agent 实验预注册](experiments/agent-representation-preregistration-v0.md)：三表示、配对反馈、执行锁、评分与停止规则。
-- [语言设计研究备忘](research/agent-oriented-language-design-evidence.md)收录外部研究与待验证假设。[Rattle 与 AnTT 长期对标](research/agent-oriented-language-design-evidence.md#rattle)列出官方资料和信任边界，[开发计划](development-plan.md#rattle-plan)说明借鉴范围与验收安排。
+- [语言设计研究备忘](research/agent-oriented-language-design-evidence.md)收录外部研究与待验证假设。[Rattle 与 AnTT 长期对标](research/agent-oriented-language-design-evidence.md#rattle)列出成熟度、借鉴项和信任边界，[Rattle 进展追踪](research/rattle-tracking.md)保存周期快照，[开发计划](development-plan.md#rattle-plan)说明借鉴范围与验收安排。
 
 已被摘要绑定的规范和实验材料不得为同步阶段措辞而直接改写。Evidence v0.1 的已知 group 义务漂移与 v0.2 迁移见 ADR 0009。
 
