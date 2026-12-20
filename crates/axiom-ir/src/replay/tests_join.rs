@@ -131,7 +131,7 @@ fn python_oracle_matches_every_lookup_join_vector_and_strict_round_trip() {
             assert_eq!(text(&parsed, "rule_digest"), raw_digest(RULE_V0_2));
         }
     }
-    assert_eq!(checked_cases, 31);
+    assert_eq!(checked_cases, 34);
     assert!(checked_targets >= 100);
 }
 
@@ -458,6 +458,235 @@ fn lookup_join_enforces_exact_off_by_one_resource_limits() {
         Err(ReplayError::ResourceLimit {
             resource: ReplayResource::PathBytes,
             ..
+        })
+    ));
+}
+
+fn diagnose_v02(
+    doc: &CanonicalDocument,
+    obligations: &ObligationSet,
+    id: &str,
+    world: &[u8],
+    limits: ReplayLimits,
+) -> Result<DiagnosedReplay> {
+    diagnose_target(
+        ReplayProfile::MapFilterJoinV0_2,
+        ReplayInput {
+            document: doc,
+            obligations,
+            obligation_id: id,
+            generator: &generator(),
+            world: ReplayWorldInput::Provided(world),
+        },
+        limits,
+    )
+}
+
+#[test]
+fn ax_b02_nested_lookup_diagnosis_explains_enum_mismatch_without_changing_observation() {
+    for case in [
+        "ax-b02-wrong-constant-tier-base",
+        "ax-b02-wrong-region-join-wrong-unique-match",
+    ] {
+        let (doc, obligations, world, _) = load_case(case);
+        let id = obligation_by_kind(&obligations, ObligationKind::ContractGuarantee);
+        let plain = replay_v02(&doc, &obligations, id, &world, limits()).unwrap();
+        let diagnosed = diagnose_v02(&doc, &obligations, id, &world, limits()).unwrap();
+        // ADR 0035 D4: 本机诊断绝不修改规范观察字节或观察用量。
+        assert_eq!(
+            diagnosed.observation.canonical_bytes(),
+            plain.canonical_bytes()
+        );
+        assert_eq!(diagnosed.observation.usage(), plain.usage());
+        let RowDiagnosis::Explained(row) = &diagnosed.diagnosis else {
+            panic!(
+                "expected Explained diagnosis for {case}, got {:?}",
+                diagnosed.diagnosis
+            );
+        };
+        assert_eq!(row.obligation, id);
+        assert_eq!(row.path, ["expression", "body", "some", "some"]);
+        assert_eq!(row.input, "orders");
+        assert_eq!(row.key_field, "order_id");
+        assert_eq!(row.key, "O1");
+        assert_eq!(row.output, "order_tiers");
+        assert_eq!(
+            row.issue,
+            RowIssue::LookupEnumMismatch {
+                reference_input: "customers".into(),
+                reference_key_field: "customer_id".into(),
+                reference_key: "C1".into(),
+                reference_field: "tier".into(),
+                output_field: "tier".into(),
+                enum_type: "CustomerTier".into(),
+                expected: "gold".into(),
+                actual: "silver".into(),
+            }
+        );
+        let rendered = row.to_string();
+        assert!(rendered.contains("expression/body/some/some"));
+        assert!(rendered.contains("CustomerTier::gold"));
+        assert!(rendered.contains("CustomerTier::silver"));
+        assert!(rendered.contains("\"C1\""));
+        assert!(rendered.contains("\"O1\""));
+    }
+
+    // 正常通过、单输入未触发、program-fault 与 PreRejected 均保持 NotApplicable。
+    for case in [
+        "ax-b02-correct-base",
+        "ax-b02-wrong-constant-tier-only-o2",
+        "ax-b02-wrong-region-join-base",
+        "ax-b02-wrong-region-join-zero-match",
+        "ax-b02-correct-invalid",
+    ] {
+        let (doc, obligations, world, _) = load_case(case);
+        let id = obligation_by_kind(&obligations, ObligationKind::ContractGuarantee);
+        let diagnosed = diagnose_v02(&doc, &obligations, id, &world, limits()).unwrap();
+        assert_eq!(diagnosed.diagnosis, RowDiagnosis::NotApplicable, "{case}");
+    }
+}
+
+#[test]
+fn ax_b02_witness_reduction_preserves_enum_diagnosis_and_foreign_key_pre() {
+    let generator_id = generator();
+    let reduction_limits = ReductionLimits {
+        replay: limits(),
+        max_attempts: 32,
+        max_candidate_bytes: 1_000_000,
+    };
+
+    // wrong-constant-tier-base（4 行：C1, C2, O1, O2）：
+    // 第一轮先扫 customers 再扫 orders，删去 O2；第二轮删去不再被引用的 C2，缩到 2 行（C1 + O1）；第三轮不可再删。
+    let (doc, obligations, world, _) = load_case("ax-b02-wrong-constant-tier-base");
+    let id = obligation_by_kind(&obligations, ObligationKind::ContractGuarantee);
+    let pass1 = reduce_witness(
+        ReplayProfile::MapFilterJoinV0_2,
+        ReplayInput {
+            document: &doc,
+            obligations: &obligations,
+            obligation_id: id,
+            generator: &generator_id,
+            world: ReplayWorldInput::Provided(&world),
+        },
+        reduction_limits,
+    )
+    .unwrap();
+    let reduced1 = pass1.reduced.as_ref().expect("pass 1 removes O2");
+    assert_eq!(reduced1.removed_rows, 1);
+    assert_eq!(reduced1.replay.diagnosis, pass1.original.diagnosis);
+
+    let pass2 = reduce_witness(
+        ReplayProfile::MapFilterJoinV0_2,
+        ReplayInput {
+            document: &doc,
+            obligations: &obligations,
+            obligation_id: id,
+            generator: &generator_id,
+            world: ReplayWorldInput::Provided(&reduced1.world),
+        },
+        reduction_limits,
+    )
+    .unwrap();
+    let reduced2 = pass2.reduced.as_ref().expect("pass 2 removes C2");
+    assert_eq!(reduced2.removed_rows, 1);
+    assert_eq!(reduced2.replay.diagnosis, pass1.original.diagnosis);
+    let text2 = std::str::from_utf8(&reduced2.world).unwrap();
+    assert!(text2.contains("\"O1\""));
+    assert!(text2.contains("\"C1\""));
+    assert!(!text2.contains("\"O2\""));
+    assert!(!text2.contains("\"C2\""));
+
+    let pass3 = reduce_witness(
+        ReplayProfile::MapFilterJoinV0_2,
+        ReplayInput {
+            document: &doc,
+            obligations: &obligations,
+            obligation_id: id,
+            generator: &generator_id,
+            world: ReplayWorldInput::Provided(&reduced2.world),
+        },
+        reduction_limits,
+    )
+    .unwrap();
+    assert!(pass3.reduced.is_none());
+
+    // wrong-region-join-wrong-unique-match（3 行：C1, C2, O1）三行均必要：
+    // 删 C1 触发 PreRejected，删 C2 退化为 zero-match program-fault，删 O1 变为未违反。
+    let (doc_r, ob_r, world_r, _) = load_case("ax-b02-wrong-region-join-wrong-unique-match");
+    let id_r = obligation_by_kind(&ob_r, ObligationKind::ContractGuarantee);
+    let kept = reduce_witness(
+        ReplayProfile::MapFilterJoinV0_2,
+        ReplayInput {
+            document: &doc_r,
+            obligations: &ob_r,
+            obligation_id: id_r,
+            generator: &generator_id,
+            world: ReplayWorldInput::Provided(&world_r),
+        },
+        reduction_limits,
+    )
+    .unwrap();
+    assert!(matches!(
+        kept.original.diagnosis,
+        RowDiagnosis::Explained(_)
+    ));
+    assert!(kept.reduced.is_none());
+}
+
+#[test]
+fn nested_lookup_diagnosis_covers_missing_row_missing_ref_sensitive_and_budget() {
+    // 1. 输出缺行：filter 排除了 O1 -> inner none 报 MissingRow，且 excluded_by_filter 定位该 filter。
+    let (doc, obligations, world, _) = load_case("ax-b02-drop-o1");
+    let id = obligation_by_kind(&obligations, ObligationKind::ContractGuarantee);
+    let drop = diagnose_v02(&doc, &obligations, id, &world, limits()).unwrap();
+    let RowDiagnosis::Explained(row) = &drop.diagnosis else {
+        panic!("expected MissingRow diagnosis");
+    };
+    assert_eq!(row.path, ["expression", "body", "some", "none"]);
+    assert_eq!(row.key, "O1");
+    assert_eq!(row.output, "order_tiers");
+    assert_eq!(row.issue, RowIssue::MissingRow);
+
+    // 2. 无外键 assume 时引用缺失客户 C404 -> outer none 报 MissingReferenceRow。
+    let (doc, obligations, world, _) = load_case("ax-b02-no-assume-missing-ref");
+    let id = obligation_by_kind(&obligations, ObligationKind::ContractGuarantee);
+    let missing_ref = diagnose_v02(&doc, &obligations, id, &world, limits()).unwrap();
+    let RowDiagnosis::Explained(row) = &missing_ref.diagnosis else {
+        panic!("expected MissingReferenceRow diagnosis");
+    };
+    assert_eq!(row.path, ["expression", "body", "none", "value"]);
+    assert_eq!(row.key, "OX");
+    assert_eq!(
+        row.issue,
+        RowIssue::MissingReferenceRow {
+            reference_input: "customers".into(),
+            reference_key_field: "customer_id".into(),
+            reference_key: "C404".into(),
+        }
+    );
+    assert!(row.to_string().contains("\"C404\""));
+
+    // 3. 含敏感字段声明的候选仍返回 TargetViolated 观察，但诊断必须返回 Unavailable。
+    let (doc, obligations, world, _) = load_case("ax-b02-sensitive-wrong-tier");
+    let id = obligation_by_kind(&obligations, ObligationKind::ContractGuarantee);
+    let sensitive = diagnose_v02(&doc, &obligations, id, &world, limits()).unwrap();
+    assert_eq!(
+        sensitive.observation.outcome(),
+        ReplayOutcome::TargetViolated
+    );
+    assert_eq!(sensitive.diagnosis, RowDiagnosis::Unavailable);
+
+    // 4. 仅够完成规范观察、不够诊断拷贝的预算必须在 Diagnosis 阶段显式拒绝。
+    let (doc, obligations, world, _) = load_case("ax-b02-wrong-constant-tier-base");
+    let id = obligation_by_kind(&obligations, ObligationKind::ContractGuarantee);
+    let plain = replay_v02(&doc, &obligations, id, &world, limits()).unwrap();
+    let mut tight = limits();
+    tight.value_cells = plain.usage().value_cells;
+    assert!(matches!(
+        diagnose_v02(&doc, &obligations, id, &world, tight),
+        Err(ReplayError::ResourceLimit {
+            stage: ReplayStage::Diagnosis,
+            resource: ReplayResource::ValueCells,
         })
     ));
 }

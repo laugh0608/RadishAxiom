@@ -88,6 +88,23 @@ pub enum RowIssue {
         expected: Integer,
         actual: Integer,
     },
+    /// 嵌套查找中关联输入表的枚举字段与输出行实际枚举字段不符。
+    LookupEnumMismatch {
+        reference_input: String,
+        reference_key_field: String,
+        reference_key: String,
+        reference_field: String,
+        output_field: String,
+        enum_type: String,
+        expected: String,
+        actual: String,
+    },
+    /// 嵌套查找中外层输入行引用了另一输入表缺失的键（无外键 assume 时）。
+    MissingReferenceRow {
+        reference_input: String,
+        reference_key_field: String,
+        reference_key: String,
+    },
 }
 
 impl fmt::Display for RowViolation {
@@ -142,6 +159,28 @@ impl fmt::Display for RowViolation {
                     actual.as_str()
                 )
             }
+            RowIssue::LookupEnumMismatch {
+                reference_input,
+                reference_key_field,
+                reference_key,
+                reference_field,
+                output_field,
+                enum_type,
+                expected,
+                actual,
+            } => write!(
+                f,
+                "关联输入 {reference_input:?} 的 {reference_key_field:?} = {reference_key:?}，{reference_field:?} = {enum_type}::{expected}\n输出 {:?} 的 {output_field:?} 应为 {enum_type}::{expected}，实际为 {enum_type}::{actual}",
+                self.output
+            ),
+            RowIssue::MissingReferenceRow {
+                reference_input,
+                reference_key_field,
+                reference_key,
+            } => write!(
+                f,
+                "在关联输入 {reference_input:?} 中找不到 {reference_key_field:?} = {reference_key:?}"
+            ),
         }
     }
 }
@@ -429,7 +468,13 @@ impl<'a> Engine<'a> {
                 issue: RowIssue::MissingInputKey,
             })));
         }
-        if text(table, "kind") != "input" || text(body, "op") != "if" {
+        if text(table, "kind") != "input" {
+            return Ok(RowDiagnosis::Unavailable);
+        }
+        if text(body, "op") == "match_option" {
+            return self.diagnose_nested_lookup(table, body, *row, *event, obligation, b);
+        }
+        if text(body, "op") != "if" {
             return Ok(RowDiagnosis::Unavailable);
         }
         if !self.public_fields(b)? {
@@ -484,6 +529,149 @@ impl<'a> Engine<'a> {
             })));
         }
         Ok(RowDiagnosis::Unavailable)
+    }
+
+    /// 识别 `forall_rows(input) -> match_option(lookup(ref_input)) -> match_option(lookup(output))`
+    /// 嵌套查找保证，并定位缺失关联输入、输出缺行、多余行或枚举字段不符。
+    fn diagnose_nested_lookup(
+        &self,
+        table: &Value,
+        body: &Value,
+        row: usize,
+        event: Event<'_>,
+        obligation: &str,
+        b: &mut Budget,
+    ) -> Result<RowDiagnosis> {
+        let Some((ref_input, ref_source_field)) = row_lookup(body, "input") else {
+            return Ok(RowDiagnosis::Unavailable);
+        };
+        let inner = get(body, "some");
+        if text(inner, "op") != "match_option" {
+            return Ok(RowDiagnosis::Unavailable);
+        }
+        let inner_lookup = get(inner, "subject");
+        if text(inner_lookup, "op") != "lookup"
+            || text(get(inner_lookup, "table"), "kind") != "output"
+        {
+            return Ok(RowDiagnosis::Unavailable);
+        }
+        let [out_key_expr] = array(get(inner_lookup, "keys")) else {
+            return Ok(RowDiagnosis::Unavailable);
+        };
+        // 在外层 some 内，bound(0) 是 ref_input 行，bound(1) 是外层 input 行。
+        let Some(out_key_field) = bound_field(out_key_expr, "1") else {
+            return Ok(RowDiagnosis::Unavailable);
+        };
+        if !self.public_fields(b)? {
+            return Ok(RowDiagnosis::Unavailable);
+        }
+        let input = text(table, "name");
+        let output = text(get(inner_lookup, "table"), "name");
+        let input_node = self.interfaces[&("input", input)];
+        let ref_node = self.interfaces[&("input", ref_input)];
+        let [key_field] = self.table_type(input_node).primary_key.as_slice() else {
+            return Ok(RowDiagnosis::Unavailable);
+        };
+        let [ref_pk] = self.table_type(ref_node).primary_key.as_slice() else {
+            return Ok(RowDiagnosis::Unavailable);
+        };
+        if out_key_field != key_field {
+            return Ok(RowDiagnosis::Unavailable);
+        }
+        b.step()?;
+        let Val::Text(key) = &self.values[self.field(row, key_field)] else {
+            return Ok(RowDiagnosis::Unavailable);
+        };
+        let Val::Text(ref_key) = &self.values[self.field(row, ref_source_field)] else {
+            return Ok(RowDiagnosis::Unavailable);
+        };
+
+        let (path, issue) = match event {
+            Event::NoneArm(e) if ptr::eq(e, body) && boolean(get(body, "none"), false) => (
+                ["expression", "body", "none", "value"],
+                RowIssue::MissingReferenceRow {
+                    reference_input: b.copy(ref_input)?,
+                    reference_key_field: b.copy(ref_pk)?,
+                    reference_key: b.text_copy(ref_key)?,
+                },
+            ),
+            Event::NoneArm(e) if ptr::eq(e, inner) && boolean(get(inner, "none"), false) => {
+                (["expression", "body", "some", "none"], RowIssue::MissingRow)
+            }
+            Event::SomeArm(e)
+                if ptr::eq(e, inner)
+                    && boolean(get(inner, "some"), false)
+                    && boolean(get(inner, "none"), true) =>
+            {
+                (
+                    ["expression", "body", "some", "some"],
+                    RowIssue::UnexpectedRow,
+                )
+            }
+            Event::Equality(e, left, right) if ptr::eq(e, get(inner, "some")) => {
+                let Some(issue) =
+                    self.lookup_enum_mismatch(e, left, right, ref_input, ref_pk, ref_key, b)?
+                else {
+                    return Ok(RowDiagnosis::Unavailable);
+                };
+                (["expression", "body", "some", "some"], issue)
+            }
+            _ => return Ok(RowDiagnosis::Unavailable),
+        };
+        Ok(RowDiagnosis::Explained(Box::new(RowViolation {
+            obligation: b.copy(obligation)?,
+            contract: b.copy(self.target_anchor)?,
+            path,
+            input: b.copy(input)?,
+            key_field: b.copy(key_field)?,
+            key: b.text_copy(key)?,
+            output: b.copy(output)?,
+            issue,
+        })))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn lookup_enum_mismatch(
+        &self,
+        eq: &Value,
+        left: usize,
+        right: usize,
+        ref_input: &str,
+        ref_pk: &str,
+        ref_key: &str,
+        b: &mut Budget,
+    ) -> Result<Option<RowIssue>> {
+        // 在内层 some 内，0 是输出行，1 是关联输入行，2 是外层输入行。eq 规范顺序不代表期望方向。
+        let (l, r) = (get(eq, "left"), get(eq, "right"));
+        let (output_field, ref_field, actual, expected) =
+            if let (Some(out_f), Some(ref_f)) = (bound_field(l, "0"), bound_field(r, "1")) {
+                (out_f, ref_f, left, right)
+            } else if let (Some(out_f), Some(ref_f)) = (bound_field(r, "0"), bound_field(l, "1")) {
+                (out_f, ref_f, right, left)
+            } else {
+                return Ok(None);
+            };
+        let (Val::Enum(actual_ty, actual_idx), Val::Enum(expected_ty, expected_idx)) =
+            (&self.values[actual], &self.values[expected])
+        else {
+            return Ok(None);
+        };
+        if actual_ty != expected_ty {
+            return Ok(None);
+        }
+        let enum_def = self.enums[actual_ty];
+        let expected_member = &enum_def.members[*expected_idx];
+        let actual_member = &enum_def.members[*actual_idx];
+        Ok(Some(RowIssue::LookupEnumMismatch {
+            reference_input: b.copy(ref_input)?,
+            reference_key_field: b.copy(ref_pk)?,
+            reference_key: b.text_copy(ref_key)?,
+            reference_field: b.copy(ref_field)?,
+            output_field: b.copy(output_field)?,
+            enum_type: b.copy(&enum_def.name)?,
+            expected: b.copy(expected_member)?,
+            actual: b.copy(actual_member)?,
+        }))
     }
 
     /// P1 限制 map 直接投影全部源键，filter 只删行。沿这条链定位实际来源，

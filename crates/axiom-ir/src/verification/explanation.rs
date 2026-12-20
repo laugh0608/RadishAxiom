@@ -266,7 +266,10 @@ impl VerificationPreview<'_> {
                                 )?;
                             }
                         }
-                        RowIssue::ValueMismatch { .. } | RowIssue::FieldMismatch { .. } => {}
+                        RowIssue::ValueMismatch { .. }
+                        | RowIssue::FieldMismatch { .. }
+                        | RowIssue::LookupEnumMismatch { .. }
+                        | RowIssue::MissingReferenceRow { .. } => {}
                     }
                 }
                 if let Some(r) = pending.request {

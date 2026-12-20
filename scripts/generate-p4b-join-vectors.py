@@ -331,6 +331,121 @@ def dual_upstream_dependency_cases(dest, names):
         names.append(name)
 
 
+def diagnosis_edge_cases(dest, names):
+    """嵌套查找诊断边界：输出缺行、无外键 assume 时缺关联输入、敏感字段屏蔽。"""
+    identify, normal = IR["identified"], IR["normal_expression"]
+    access = IR["access"]
+    base_customers = [
+        {"customer_id": "C1", "region": "north", "tier": 0},
+        {"customer_id": "C2", "region": "north", "tier": 1},
+    ]
+    o1 = {"order_id": "O1", "customer_id": "C1", "region": "north"}
+    ox_missing = {"order_id": "OX", "customer_id": "C404", "region": "north"}
+
+    # 1. lookup_join 后接 filter 排除 O1 -> 嵌套保证在 inner none 报 MissingRow。
+    correct = json.loads(
+        (ROOT / "crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b02-correct.jcs").read_bytes()
+    )
+    join_node = next(n for n in correct["nodes"] if n["definition"]["kind"] == "lookup_join")
+    drop_o1 = identify("node", normal({
+        "kind": "filter",
+        "source": join_node["id"],
+        "table_type": join_node["definition"]["table_type"],
+        "predicate": Q["compare"]("eq", access("order_id"), {"op": "literal_text", "value": "O2"}),
+    }))
+    drop_doc = build_doc(
+        correct["enum_types"],
+        correct["record_types"],
+        correct["table_types"],
+        [*correct["nodes"], drop_o1],
+        [{"name": "order_tiers", "node": drop_o1["id"]}],
+        correct["contracts"],
+    )
+    write_case(dest, "ax-b02-drop-o1", drop_doc, {
+        "orders": active([o1]),
+        "customers": active(base_customers),
+    })
+    names.append("ax-b02-drop-o1")
+
+    # 2. 去掉外键 assume，用按 region 唯一命中的 wrong-region-join 使 ProgramOK 成立，
+    #    但 guarantee 按 customer_id 查 C404 为 None -> outer none 报 MissingReferenceRow。
+    wrong_region = json.loads(
+        (ROOT / "crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b02-wrong-region-join.jcs").read_bytes()
+    )
+    only_guar = [c for c in wrong_region["contracts"] if c["definition"]["role"] == "guarantee"]
+    no_assume_doc = build_doc(
+        wrong_region["enum_types"],
+        wrong_region["record_types"],
+        wrong_region["table_types"],
+        wrong_region["nodes"],
+        wrong_region["outputs"],
+        only_guar,
+    )
+    write_case(dest, "ax-b02-no-assume-missing-ref", no_assume_doc, {
+        "orders": active([ox_missing]),
+        "customers": active([base_customers[0]]),
+    })
+    names.append("ax-b02-no-assume-missing-ref")
+
+    # 3. 含敏感声明的 wrong-constant-tier -> 诊断必须返回 Unavailable，不泄漏枚举值。
+    wrong_tier = json.loads(
+        (ROOT / "crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b02-wrong-constant-tier.jcs").read_bytes()
+    )
+    sens_records = []
+    rec_remap = {}
+    for rec in wrong_tier["record_types"]:
+        fields = []
+        for f in rec["definition"]["fields"]:
+            label = "sensitive" if f["name"] == "region" else f["label"]
+            fields.append({**f, "label": label})
+        new_rec = IR["record_type"](fields)
+        rec_remap[rec["id"]] = new_rec["id"]
+        sens_records.append(new_rec)
+    sens_tables = []
+    tbl_remap = {}
+    for tbl in wrong_tier["table_types"]:
+        new_tbl = identify("table-type", {
+            **tbl["definition"],
+            "record_type": rec_remap[tbl["definition"]["record_type"]],
+        })
+        tbl_remap[tbl["id"]] = new_tbl["id"]
+        sens_tables.append(new_tbl)
+    node_remap = {}
+    sens_nodes = []
+    for n in wrong_tier["nodes"]:
+        if n["definition"]["kind"] == "input":
+            new_n = identify("node", {
+                **n["definition"],
+                "table_type": tbl_remap[n["definition"]["table_type"]],
+            })
+            node_remap[n["id"]] = new_n["id"]
+            sens_nodes.append(new_n)
+    for n in wrong_tier["nodes"]:
+        if n["definition"]["kind"] == "lookup_join":
+            new_n = identify("node", {
+                **n["definition"],
+                "left": node_remap[n["definition"]["left"]],
+                "right": node_remap[n["definition"]["right"]],
+                "table_type": tbl_remap[n["definition"]["table_type"]],
+            })
+            node_remap[n["id"]] = new_n["id"]
+            sens_nodes.append(new_n)
+    sens_outputs = [{"name": o["name"], "node": node_remap[o["node"]]} for o in wrong_tier["outputs"]]
+    sens_doc = build_doc(
+        wrong_tier["enum_types"],
+        sens_records,
+        sens_tables,
+        sens_nodes,
+        sens_outputs,
+        wrong_tier["contracts"],
+    )
+    write_case(dest, "ax-b02-sensitive-wrong-tier", sens_doc, {
+        "orders": active([o1]),
+        "customers": active(base_customers),
+    })
+    names.append("ax-b02-sensitive-wrong-tier")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
@@ -342,6 +457,7 @@ def main():
     composite_option_join_cases(dest, names)
     join_arithmetic_cases(dest, names)
     dual_upstream_dependency_cases(dest, names)
+    diagnosis_edge_cases(dest, names)
     (dest / "names.jcs").write_bytes(canonical(names))
 
 
