@@ -30,7 +30,7 @@
 | 子专题 / 设计来源 | 实施与验收来源 | 协同 |
 | --- | --- | --- |
 | [AX-B01 首切片依赖](axiom-pipeline-first-slice-dependency-review.md) | 原 P0–P9 与首个纵向验收集合；[整体里程碑](development-plan.md#里程碑与完成标准) | 所有主线 |
-| [map / filter 查询 v0.5](query/map-filter-query-v0.5.md)及原四版 | P3-A–D；[紧凑表示绑定 ADR 0027](adr/0027-compact-query-and-p4-binding.md)、原独立材料与版本配对 | 语义与义务、P4 |
+| [map / filter 查询 v0.5](query/map-filter-query-v0.5.md)及原四版 | P3-A–D；[紧凑表示绑定 ADR 0027](adr/0027-compact-query-and-p4-binding.md)、原独立材料与版本配对 · [P3 `lookup_join` 查询审阅](query/p3-lookup-join-query-review.md)（草案，J1–J5 待定） | 语义与义务、P4 |
 | [空效果结构推导](query/core-empty-effects-v0.1.md)、[字段来源](query/core-field-origin-v0.1.md) | P3-E / F；原规则、独立材料及有限观察范围 | 语义与标签 |
 | [P4-A v0.2](query/p4-request-response-model-v0.2.md)、[P4-B 重放 v0.1](query/p4-concrete-target-replay-v0.1.md) / [v0.2](query/p4-concrete-target-replay-v0.2.md) / [v0.3](query/p4-concrete-target-replay-v0.3.md) / [双世界 `noninterference` v0.1](query/p4-noninterference-replay-v0.1.md) | 原模型解析 / 具体重放矩阵；[v0.1 本机证据](records/2026-10-13-p4b-validation.md) · [v0.2 `lookup_join` 验收](records/2026-12-20-p4b-lookup-join-validation.md)（[ADR 0035](adr/0035-p4-lookup-join-concrete-replay.md)） · [v0.3 `group` 验收](records/2026-12-20-p4b-group-validation.md)（[ADR 0036](adr/0036-p4-group-concrete-replay.md)） · [双世界 `noninterference` 验收](records/2026-12-20-p4b-noninterference-validation.md)（[ADR 0037](adr/0037-p4-noninterference-concrete-replay.md)） | solver 执行、独立 Checker |
 | [验证计划](../crates/axiom-ir/README.md#本地验证计划)与[诊断宿主](query/solver-execution-implementation-plan.md#验证计划与单目标启动声明) | 按 P2 顺序准备结构材料和请求，整批核对义务、正文与查询原字节。宿主独立指定身份和预算，离线重建单目标声明 | P1–P4-A、工具与运行资格 |
