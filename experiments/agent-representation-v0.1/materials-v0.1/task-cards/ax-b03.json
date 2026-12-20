@@ -1,0 +1,90 @@
+{
+  "format": "axiom-agent-public-task-card",
+  "version": "0.1",
+  "benchmark_id": "AX-B03",
+  "corpus_version": "0.1",
+  "semantic_summary": "Group usage_events by account_id and emit one row per account with event_count and the sum of units.",
+  "input_ports": [
+    {
+      "name": "usage_events",
+      "table_type": "sha256:f28778b9c727c5872a44926398aafdc48a910325d563c1781f06a42a376a8a63"
+    }
+  ],
+  "output": {
+    "name": "account_usage",
+    "table_type": "sha256:532e477eb1ee3b8a2ce990b08ea378f04744d188646a47c0aedd5476191a7f94"
+  },
+  "task_contract_ids": [
+    "sha256:03f1ee2e4a257a6d717bcacb3efd7ccb0fb0b55872fe68bcf7dd67756b0bf2db"
+  ],
+  "public_base": {
+    "input": {
+      "benchmark_id": "AX-B03",
+      "data_version": "0.1",
+      "format": "axiom-benchmark-data",
+      "role": "input",
+      "tables": [
+        {
+          "name": "usage_events",
+          "rows": [
+            {
+              "account_id": "A1",
+              "event_id": "E1",
+              "units": "4"
+            },
+            {
+              "account_id": "A1",
+              "event_id": "E2",
+              "units": "6"
+            },
+            {
+              "account_id": "A2",
+              "event_id": "E3",
+              "units": "3"
+            }
+          ]
+        }
+      ]
+    },
+    "input_sha256": "sha256:37e3fe3bab561d516f2c4704f668fffdded439497f25922e2519cff02b14d956",
+    "golden_output": {
+      "benchmark_id": "AX-B03",
+      "data_version": "0.1",
+      "format": "axiom-benchmark-data",
+      "role": "golden-output",
+      "tables": [
+        {
+          "name": "account_usage",
+          "rows": [
+            {
+              "account_id": "A1",
+              "event_count": "2",
+              "total_units": "10"
+            },
+            {
+              "account_id": "A2",
+              "event_count": "1",
+              "total_units": "3"
+            }
+          ]
+        }
+      ]
+    },
+    "golden_output_sha256": "sha256:3be5ed5a1c2d5f48c48b797f5d7cb7e31deccc880e27a430ec439860fb0a7175"
+  },
+  "output_rules": {
+    "one_candidate": true,
+    "complete_candidate": true,
+    "no_markdown_fence": true,
+    "no_extra_prose": true
+  },
+  "excluded_materials": [
+    "boundary_input",
+    "boundary_golden_output",
+    "invalid_input",
+    "all_candidates",
+    "expected_evidence",
+    "hidden_results",
+    "other_trial_answers"
+  ]
+}

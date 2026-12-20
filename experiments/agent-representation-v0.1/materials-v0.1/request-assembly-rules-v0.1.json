@@ -1,0 +1,60 @@
+{
+  "format": "axiom-agent-request-assembly-rules",
+  "version": "0.1",
+  "model_context": {
+    "system_prompt": "common-system-prompt-v0.1.txt",
+    "tool_access": {
+      "browser": false,
+      "filesystem": false,
+      "memory": false,
+      "network": false,
+      "repository": false,
+      "shell": false,
+      "tools": false
+    },
+    "inherit_previous_conversation": false
+  },
+  "request_order": [
+    "system_prompt",
+    "representation_card",
+    "prompt_regime_card",
+    "few_shot_demonstrations_if_P1",
+    "public_task_card",
+    "output_envelope"
+  ],
+  "prompt_regimes": {
+    "P0": {
+      "worked_examples": 0,
+      "materials": []
+    },
+    "P1": {
+      "worked_examples": 2,
+      "materials": ["few-shot-demonstrations-v0.1.md"]
+    }
+  },
+  "response_rules": {
+    "one_candidate": true,
+    "complete_candidate_required": true,
+    "markdown_fence_rejected": true,
+    "extra_prose_rejected": true,
+    "diff_rejected": true,
+    "self_reported_status_ignored": true
+  },
+  "feedback_rules": {
+    "source": "the_same_failed_P1_first_attempt",
+    "branches": ["F-TEXT", "F-EVIDENCE"],
+    "facts_must_match": ["failure_layer", "obligation", "field", "key", "expected", "actual", "counterexample", "trace", "trust", "uncovered"],
+    "maximum_repair_rounds": 2,
+    "full_candidate_each_round": true,
+    "branch_answers_are_isolated": true
+  },
+  "forbidden_materials": [
+    "candidate_ir",
+    "boundary_fixture",
+    "invalid_fixture",
+    "expected_evidence",
+    "hidden_results",
+    "other_trial_answer",
+    "repository_path_or_search_tool"
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "format": "axiom-agent-public-task-card",
+  "version": "0.1",
+  "benchmark_id": "AX-B01",
+  "corpus_version": "0.1",
+  "semantic_summary": "Keep settled orders, compute net_cents as subtotal_cents minus discount_cents including zero, and omit pending orders.",
+  "input_ports": [
+    {
+      "name": "orders",
+      "table_type": "sha256:8874e753ea64d8143b1d0892ae1615ba3c95f97f57277613b6a18ce35f37bac4"
+    }
+  ],
+  "output": {
+    "name": "net_orders",
+    "table_type": "sha256:92c78f929861167713db33d217f890a79e8abb3ce59e0675ff139da17e822cd6"
+  },
+  "task_contract_ids": [
+    "sha256:391bce1f2212e7af05604201a710dad704dc0fe69645ef13100bc67e4eda08ba",
+    "sha256:97ab38db96b159faad681eb656d829c89902f8c434116649f389d1d42c612ad6"
+  ],
+  "public_base": {
+    "input": {
+      "benchmark_id": "AX-B01",
+      "data_version": "0.1",
+      "format": "axiom-benchmark-data",
+      "role": "input",
+      "tables": [
+        {
+          "name": "orders",
+          "rows": [
+            {
+              "discount_cents": "100",
+              "order_id": "O1",
+              "state": "settled",
+              "subtotal_cents": "1000"
+            },
+            {
+              "discount_cents": "0",
+              "order_id": "O2",
+              "state": "pending",
+              "subtotal_cents": "500"
+            },
+            {
+              "discount_cents": "750",
+              "order_id": "O3",
+              "state": "settled",
+              "subtotal_cents": "750"
+            }
+          ]
+        }
+      ]
+    },
+    "input_sha256": "sha256:c327ee14ce840ffe5229209702adaecb1ae3ebf8ae4116a07fe73e59ed7c2458",
+    "golden_output": {
+      "benchmark_id": "AX-B01",
+      "data_version": "0.1",
+      "format": "axiom-benchmark-data",
+      "role": "golden-output",
+      "tables": [
+        {
+          "name": "net_orders",
+          "rows": [
+            {
+              "net_cents": "900",
+              "order_id": "O1"
+            },
+            {
+              "net_cents": "0",
+              "order_id": "O3"
+            }
+          ]
+        }
+      ]
+    },
+    "golden_output_sha256": "sha256:a50d2888c279ba2a392b2d7a8e168bf6693eb2009c88c1777560e2871dab8039"
+  },
+  "output_rules": {
+    "one_candidate": true,
+    "complete_candidate": true,
+    "no_markdown_fence": true,
+    "no_extra_prose": true
+  },
+  "excluded_materials": [
+    "boundary_input",
+    "boundary_golden_output",
+    "invalid_input",
+    "all_candidates",
+    "expected_evidence",
+    "hidden_results",
+    "other_trial_answers"
+  ]
+}
