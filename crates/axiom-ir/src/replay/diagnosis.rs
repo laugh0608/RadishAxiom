@@ -36,11 +36,15 @@ impl Observation<'_> {
             Self::Holds { detail } | Self::Violated { detail } => detail,
         };
         match detail {
-            Detail::Coverage { ready: false, .. } | Detail::Cardinality { ready: false, .. } => {
+            Detail::Coverage { ready: false, .. }
+            | Detail::Cardinality { ready: false, .. }
+            | Detail::GroupConservation { ready: false, .. } => {
                 Some("来源或局部求值失败，关系检查不适用")
             }
             Detail::Coverage { direction, .. } => Some(direction.unwrap_or("双向键匹配均成立")),
-            Detail::Cardinality { reason, .. } | Detail::Guarantee { reason, .. } => *reason,
+            Detail::Cardinality { reason, .. }
+            | Detail::GroupConservation { reason, .. }
+            | Detail::Guarantee { reason, .. } => *reason,
             _ => None,
         }
     }

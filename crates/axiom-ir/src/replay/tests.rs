@@ -1,6 +1,8 @@
 use super::*;
 #[path = "tests_diagnosis.rs"]
 mod diagnosis;
+#[path = "tests_group.rs"]
+mod group;
 #[path = "tests_join.rs"]
 mod join;
 #[path = "tests_model.rs"]

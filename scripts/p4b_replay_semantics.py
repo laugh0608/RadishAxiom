@@ -93,6 +93,44 @@ class Trace(Interpreter):
                     "mathematical_value": typed(self, ty, n), "result_type": ty})
                 return FAULT
             return n
+        if op in {"count_where", "sum_where"}:
+            key = (anchor, path)
+            self.instances[key] = self.instances.get(key, 0) + 1
+            node = self.interfaces[(e["table"]["kind"], e["table"]["name"])]
+            table = self.node(node)
+            if table is FAULT:
+                return FAULT
+            matched, total, sub_fault = 0, 0, False
+            for row in table:
+                self.context.append({"node": node, "key": self.key(node, row)})
+                pred = self.expr(e["predicate"], [row, *env], anchor, (*path, "predicate"))
+                if pred is FAULT:
+                    sub_fault = True
+                elif pred is True:
+                    matched += 1
+                    if op == "sum_where":
+                        val = self.expr(e["value"], [row, *env], anchor, (*path, "value"))
+                        if val is FAULT:
+                            sub_fault = True
+                        else:
+                            total += val
+                self.context.pop()
+            if sub_fault:
+                return FAULT
+            n = matched if op == "count_where" else total
+            ty = e["result_type"]
+            if not int(ty["lower"]) <= n <= int(ty["upper"]):
+                location = self.location(anchor, path)
+                self.faults.append(location)
+                self.ranges.setdefault(key, {
+                    "kind": "numeric-range",
+                    "location": location,
+                    "matched_rows": str(matched),
+                    "mathematical_value": typed(self, ty, n),
+                    "result_type": ty,
+                })
+                return FAULT
+            return n
         if op == "forall_rows":
             node = self.interfaces[(e["table"]["kind"], e["table"]["name"])]
             table = self.node(node)
@@ -160,6 +198,54 @@ class Trace(Interpreter):
                 self.computed[ident] = FAULT
                 return FAULT
             self.prepared[ident], self.selected[ident] = rows, left_rows
+        elif node["kind"] == "group":
+            source = self.node(node["source"])
+            if source is FAULT:
+                self.causes[ident] = {"kind": "dependency", "node": ident, "source": node["source"], "cause": self.causes[node["source"]]}
+                self.computed[ident] = FAULT
+                return FAULT
+            out_table = self.tables[node["table_type"]]
+            out_fields = {f["name"]: f["type"] for f in self.records[out_table["record_type"]]["fields"]}
+            buckets = {}
+            for row in source:
+                gk = tuple(row[k["source_field"]] for k in node["keys"])
+                buckets.setdefault(gk, []).append(row)
+            rows, first_cause = [], None
+            for gk in sorted(buckets):
+                group_rows = buckets[gk]
+                typed_key = [typed(self, out_fields[k["name"]], group_rows[0][k["source_field"]]) for k in node["keys"]]
+                self.context.append({"node": ident, "key": typed_key})
+                out_row = {k["name"]: group_rows[0][k["source_field"]] for k in node["keys"]}
+                group_failed = False
+                for agg_idx, agg in enumerate(node["aggregates"]):
+                    path = ("aggregates", str(agg_idx))
+                    rkey = (ident, path)
+                    self.instances[rkey] = self.instances.get(rkey, 0) + 1
+                    n = len(group_rows) if agg["kind"] == "count" else sum(r[agg["field"]] for r in group_rows)
+                    ty = out_fields[agg["name"]]
+                    if not int(ty["lower"]) <= n <= int(ty["upper"]):
+                        location = self.location(ident, path)
+                        self.faults.append(location)
+                        self.ranges.setdefault(rkey, {
+                            "kind": "numeric-range",
+                            "location": location,
+                            "matched_rows": str(len(group_rows)),
+                            "mathematical_value": typed(self, ty, n),
+                            "result_type": ty,
+                        })
+                        if first_cause is None:
+                            first_cause = {"kind": "range", "location": location}
+                        group_failed = True
+                    else:
+                        out_row[agg["name"]] = n
+                self.context.pop()
+                if not group_failed:
+                    rows.append(out_row)
+            if first_cause is not None:
+                self.causes[ident] = first_cause
+                self.computed[ident] = FAULT
+                return FAULT
+            self.prepared[ident], self.selected[ident] = rows, source
         else:
             source = self.node(node["source"])
             if source is FAULT:
@@ -284,10 +370,30 @@ def observe(document, world, target):
                         break
                 if witness is None and len(rows) > int(table["capacity"]):
                     witness = {"kind": kind, "node": subject, "reason": "capacity", "actual_rows": str(len(rows)), "declared_capacity": table["capacity"]}
+            elif kind == "group-conservation":
+                detail.update(per_group=True, global_ok=True)
+                detail["global"] = detail.pop("global_ok")
+                # 独立复算逐组与全局守恒。
+                buckets = {}
+                for row in i.selected[subject]:
+                    gk = tuple(row[k["source_field"]] for k in node["keys"])
+                    buckets.setdefault(gk, []).append(row)
+                for out_row in rows:
+                    gk = tuple(out_row[k["name"]] for k in node["keys"])
+                    group_rows = buckets.get(gk, [])
+                    for agg in node["aggregates"]:
+                        exp = len(group_rows) if agg["kind"] == "count" else sum(r[agg["field"]] for r in group_rows)
+                        assert out_row[agg["name"]] == exp
+                for agg in node["aggregates"]:
+                    exp = len(i.selected[subject]) if agg["kind"] == "count" else sum(r[agg["field"]] for r in i.selected[subject])
+                    assert sum(r[agg["name"]] for r in rows) == exp
             else:
                 detail.update(forward=True, backward=True)
-                mapping = {f["name"]: f["expression"]["field"] for f in node.get("fields", []) if f["name"] in table["primary_key"]}
-                expected = [tuple(r[mapping.get(k, k)] for k in table["primary_key"]) for r in i.selected[subject]]
-                # Full legal map/filter inputs preserve these keys; local injected relations are tested separately.
+                if node["kind"] == "group":
+                    expected = sorted(set(tuple(r[k["source_field"]] for k in node["keys"]) for r in i.selected[subject]))
+                else:
+                    mapping = {f["name"]: f["expression"]["field"] for f in node.get("fields", []) if f["name"] in table["primary_key"]}
+                    expected = [tuple(r[mapping.get(k, k)] for k in table["primary_key"]) for r in i.selected[subject]]
+                # Full legal inputs preserve these keys; local injected relations are tested separately.
                 assert all(keys.count(k) == 1 for k in expected) and all(expected.count(k) == 1 for k in keys)
     return {"kind": "target-violated", "witness": witness} if witness else {"kind": "target-not-violated", "observation": detail}

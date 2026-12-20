@@ -166,32 +166,37 @@ impl<'a> Engine<'a> {
                     let table = self.table_type(id);
                     let mut expected = Vec::new();
                     let mut actual = Vec::new();
-                    b.charge(R::ValueCells, t.selected.len() + t.rows.len())?;
-                    for &row in t.selected.iter() {
-                        b.step()?;
-                        if text(def, "kind") == "filter" {
-                            expected.push(self.key(row, table, b)?);
-                        } else {
-                            let Val::Record(ty, fields) = &self.values[row] else {
-                                unreachable!()
-                            };
-                            let mut key = Vec::new();
-                            b.charge(R::ValueCells, table.primary_key.len())?;
-                            for name in &table.primary_key {
-                                let f = array(get(def, "fields"))
-                                    .iter()
-                                    .find(|f| text(f, "name") == name)
-                                    .expect("P1 key projection");
-                                let source = text(get(f, "expression"), "field");
-                                key.push(
-                                    fields[self.records[ty]
-                                        .fields
+                    if text(def, "kind") == "group" {
+                        expected = self.distinct_group_keys(def, &t.selected, b)?;
+                        b.charge(R::ValueCells, expected.len() + t.rows.len())?;
+                    } else {
+                        b.charge(R::ValueCells, t.selected.len() + t.rows.len())?;
+                        for &row in t.selected.iter() {
+                            b.step()?;
+                            if text(def, "kind") == "filter" {
+                                expected.push(self.key(row, table, b)?);
+                            } else {
+                                let Val::Record(ty, fields) = &self.values[row] else {
+                                    unreachable!()
+                                };
+                                let mut key = Vec::new();
+                                b.charge(R::ValueCells, table.primary_key.len())?;
+                                for name in &table.primary_key {
+                                    let f = array(get(def, "fields"))
                                         .iter()
-                                        .position(|f| f.name == source)
-                                        .expect("P1 source field")],
-                                );
+                                        .find(|f| text(f, "name") == name)
+                                        .expect("P1 key projection");
+                                    let source = text(get(f, "expression"), "field");
+                                    key.push(
+                                        fields[self.records[ty]
+                                            .fields
+                                            .iter()
+                                            .position(|f| f.name == source)
+                                            .expect("P1 source field")],
+                                    );
+                                }
+                                expected.push(key);
                             }
-                            expected.push(key);
                         }
                     }
                     for &row in t.rows.iter() {
@@ -213,6 +218,34 @@ impl<'a> Engine<'a> {
                             matches,
                         },
                     )
+                }
+            }
+            ObligationKind::GroupConservation => {
+                let (ready, cause, selected, rows) = {
+                    let t = &self.computed[id];
+                    (
+                        t.ready,
+                        t.cause,
+                        std::sync::Arc::clone(&t.selected),
+                        std::sync::Arc::clone(&t.rows),
+                    )
+                };
+                if !ready {
+                    (
+                        false,
+                        Detail::GroupConservation {
+                            node: id,
+                            ready: false,
+                            cause,
+                            reason: None,
+                            key: Vec::new(),
+                            aggregate: "",
+                            expected: None,
+                            actual: None,
+                        },
+                    )
+                } else {
+                    self.group_conservation_check(id, &selected, &rows, b)?
                 }
             }
             _ => unreachable!("supported target"),

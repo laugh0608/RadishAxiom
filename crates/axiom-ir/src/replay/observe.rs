@@ -1,5 +1,5 @@
 use super::{
-    engine::{Cause, Context, Detail, Engine, Location, Observation, Val},
+    engine::{Cause, Context, Detail, Engine, Location, Observation, RangeSource, Val},
     flat::Node,
     *,
 };
@@ -254,10 +254,17 @@ impl Engine<'_> {
                 f.extend([
                     ("kind", j.s("numeric-range", b)?),
                     ("location", self.location_json(r.location, j, b)?),
-                    ("operands", self.values_json(&r.operands, j, b)?),
                     ("mathematical_value", self.value_json(r.value, j, b)?),
                     ("result_type", ty),
                 ]);
+                match &r.source {
+                    RangeSource::Binary(operands) => {
+                        f.push(("operands", self.values_json(operands, j, b)?));
+                    }
+                    RangeSource::Aggregate { matched_rows } => {
+                        f.push(("matched_rows", j.n(*matched_rows, b)?));
+                    }
+                }
             }
             Detail::Totality { node, cause } => {
                 f.extend([("kind", j.s("totality", b)?), ("node", j.s(node, b)?)]);
@@ -331,6 +338,43 @@ impl Engine<'_> {
                         ("forward", j.boolean(true, b)?),
                         ("backward", j.boolean(true, b)?),
                     ]);
+                }
+            }
+            Detail::GroupConservation {
+                node,
+                ready,
+                cause,
+                reason,
+                key,
+                aggregate,
+                expected,
+                actual,
+            } => {
+                f.extend([
+                    ("kind", j.s("group-conservation", b)?),
+                    ("node", j.s(node, b)?),
+                ]);
+                if !ready {
+                    f.push(("ready", j.boolean(false, b)?));
+                    f.push(("cause", self.cause_json(cause.expect("ready cause"), j, b)?));
+                } else if let Some(reason) = reason {
+                    f.push(("reason", j.s(reason, b)?));
+                    if !key.is_empty() {
+                        f.push(("key", self.values_json(key, j, b)?));
+                    }
+                    f.push(("aggregate", j.s(aggregate, b)?));
+                    f.push((
+                        "expected",
+                        self.value_json(expected.expect("expected aggregate"), j, b)?,
+                    ));
+                    f.push((
+                        "actual",
+                        self.value_json(actual.expect("actual aggregate"), j, b)?,
+                    ));
+                } else {
+                    f.push(("ready", j.boolean(true, b)?));
+                    f.push(("per_group", j.boolean(true, b)?));
+                    f.push(("global", j.boolean(true, b)?));
                 }
             }
             Detail::Guarantee {

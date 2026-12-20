@@ -56,9 +56,13 @@ pub(super) struct Table {
     pub selected: Arc<Vec<usize>>,
     pub cause: Option<usize>,
 }
+pub(super) enum RangeSource {
+    Binary([usize; 2]),
+    Aggregate { matched_rows: usize },
+}
 pub(super) struct Range<'a> {
     pub location: usize,
-    pub operands: [usize; 2],
+    pub source: RangeSource,
     pub value: usize,
     pub ty: &'a Value,
 }
@@ -107,6 +111,16 @@ pub(super) enum Detail<'a> {
         key: Vec<usize>,
         matches: usize,
     },
+    GroupConservation {
+        node: &'a str,
+        ready: bool,
+        cause: Option<usize>,
+        reason: Option<&'static str>,
+        key: Vec<usize>,
+        aggregate: &'a str,
+        expected: Option<usize>,
+        actual: Option<usize>,
+    },
     Guarantee {
         contract: &'a str,
         reason: Option<&'static str>,
@@ -114,7 +128,7 @@ pub(super) enum Detail<'a> {
         location: Option<usize>,
     },
 }
-type Evaluated = std::result::Result<usize, usize>;
+pub(super) type Evaluated = std::result::Result<usize, usize>;
 pub(super) struct Engine<'a> {
     pub ir: &'a Value,
     pub kind: ObligationKind,
@@ -416,7 +430,7 @@ impl<'a> Engine<'a> {
         path.pop();
         v
     }
-    fn bool(&self, id: usize) -> bool {
+    pub(super) fn bool(&self, id: usize) -> bool {
         let Val::Bool(v) = self.values[id] else {
             unreachable!("P1 Bool")
         };
@@ -675,7 +689,7 @@ impl<'a> Engine<'a> {
                     if selected && self.range.is_none() {
                         self.range = Some(Range {
                             location,
-                            operands: [a, c],
+                            source: RangeSource::Binary([a, c]),
                             value: id,
                             ty,
                         });
@@ -763,6 +777,9 @@ impl<'a> Engine<'a> {
                     }
                 }
             }
+            "count_where" | "sum_where" => {
+                return self.eval_aggregate(e, env, anchor, path, selected, b);
+            }
             _ => return Err(ReplayError::Internal("scanned P1 op")),
         };
         Ok(Ok(self.push(value, b)?))
@@ -776,6 +793,9 @@ impl<'a> Engine<'a> {
         }
         if text(def, "kind") == "lookup_join" {
             return self.join_node(id, def, b);
+        }
+        if text(def, "kind") == "group" {
+            return self.group_node(id, def, b);
         }
         let source = text(def, "source");
         let upstream = &self.computed[source];
