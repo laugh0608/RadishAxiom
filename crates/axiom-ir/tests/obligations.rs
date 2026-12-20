@@ -251,6 +251,58 @@ fn group_core_positions_are_separate_and_do_not_assign_a_wrong_candidate_truth()
 }
 
 #[test]
+fn ax_b04_noninterference_and_row_guarantee_are_separate_targets() {
+    for (name, total, row_coverage, key_cardinality, totality) in [
+        ("ax-b04-correct", 10, 1, 1, 1),
+        ("ax-b04-wrong-sensitive-filter", 13, 2, 2, 2),
+        ("ax-b04-wrong-sensitive-priority", 10, 1, 1, 1),
+    ] {
+        let result = generate_obligations(&document(name), PROFILE, limits()).unwrap();
+        assert_eq!(result.obligations().len(), total);
+        assert_eq!(
+            result
+                .obligations()
+                .iter()
+                .filter(|item| item.kind() == ObligationKind::Noninterference)
+                .count(),
+            1
+        );
+        assert_eq!(
+            result
+                .obligations()
+                .iter()
+                .filter(|item| item.kind() == ObligationKind::ContractGuarantee)
+                .count(),
+            1
+        );
+        assert_eq!(
+            result
+                .obligations()
+                .iter()
+                .filter(|item| item.kind() == ObligationKind::RowCoverage)
+                .count(),
+            row_coverage
+        );
+        assert_eq!(
+            result
+                .obligations()
+                .iter()
+                .filter(|item| item.kind() == ObligationKind::KeyCardinality)
+                .count(),
+            key_cardinality
+        );
+        assert_eq!(
+            result
+                .obligations()
+                .iter()
+                .filter(|item| item.kind() == ObligationKind::Totality)
+                .count(),
+            totality
+        );
+    }
+}
+
+#[test]
 fn named_outputs_are_not_deduplicated_by_node_and_composites_are_top_level_only() {
     let result =
         generate_obligations(&document("same-node-two-outputs"), PROFILE, limits()).unwrap();
