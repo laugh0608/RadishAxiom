@@ -136,6 +136,33 @@ impl Engine<'_> {
                         b,
                     )?;
                 }
+                Cause::JoinMatch {
+                    node,
+                    left_key,
+                    matches,
+                    right_keys,
+                } => {
+                    let k = j.s("join-match", b)?;
+                    let n = j.s(node, b)?;
+                    let lk = self.values_json(left_key, j, b)?;
+                    let m = j.n(*matches, b)?;
+                    b.charge(ReplayResource::ValueCells, right_keys.len())?;
+                    let mut rks = Vec::with_capacity(right_keys.len());
+                    for rk in right_keys {
+                        rks.push(self.values_json(rk, j, b)?);
+                    }
+                    let rks = j.arr(rks, b)?;
+                    break j.obj(
+                        vec![
+                            ("kind", k),
+                            ("node", n),
+                            ("left_key", lk),
+                            ("matches", m),
+                            ("right_keys", rks),
+                        ],
+                        b,
+                    )?;
+                }
             }
         };
         for (node, source) in chain.into_iter().rev() {
@@ -346,7 +373,9 @@ fn numbers(s: &[usize], j: &mut Json, b: &mut Budget) -> Result<usize> {
     j.arr(v, b)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn finish(
+    profile: ReplayProfile,
     mut j: Json,
     result: usize,
     outcome: ReplayOutcome,
@@ -393,9 +422,9 @@ pub(super) fn finish(
     let usage = j.obj(usage_fields, b)?;
     let fields = vec![
         ("format", j.s(REPLAY_ARTIFACT, b)?),
-        ("version", j.s("0.1", b)?),
-        ("profile", j.s(REPLAY_PROFILE, b)?),
-        ("rule_digest", j.s(&raw_digest(RULE), b)?),
+        ("version", j.s(profile.observation_version(), b)?),
+        ("profile", j.s(profile.as_str(), b)?),
+        ("rule_digest", j.s(&raw_digest(profile.rule_bytes()), b)?),
         ("binding", binding),
         ("source", source),
         ("world_raw_digest", j.s(world, b)?),

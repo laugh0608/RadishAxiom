@@ -5,6 +5,7 @@ pub(crate) mod diagnosis;
 mod engine;
 mod flat;
 mod input;
+mod join;
 mod observe;
 mod reduction;
 mod target;
@@ -28,19 +29,40 @@ pub use reduction::{
 use std::fmt;
 
 pub const REPLAY_PROFILE: &str = "axiom-p4-map-filter-replay-v0.1";
+pub const REPLAY_PROFILE_V0_2: &str = "axiom-p4-map-filter-join-replay-v0.2";
 pub const REPLAY_ARTIFACT: &str = "axiom-p4-target-replay-observation";
 const RULE: &[u8] = include_bytes!("../../../docs/query/p4-concrete-target-replay-v0.1.md");
+const RULE_V0_2: &[u8] = include_bytes!("../../../docs/query/p4-concrete-target-replay-v0.2.md");
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ReplayProfile {
     MapFilterV0_1,
+    MapFilterJoinV0_2,
 }
 impl ReplayProfile {
     pub fn from_id(id: &str) -> Result<Self> {
-        if id == REPLAY_PROFILE {
-            Ok(Self::MapFilterV0_1)
-        } else {
-            Err(ReplayError::UnsupportedProfile)
+        match id {
+            REPLAY_PROFILE => Ok(Self::MapFilterV0_1),
+            REPLAY_PROFILE_V0_2 => Ok(Self::MapFilterJoinV0_2),
+            _ => Err(ReplayError::UnsupportedProfile),
+        }
+    }
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::MapFilterV0_1 => REPLAY_PROFILE,
+            Self::MapFilterJoinV0_2 => REPLAY_PROFILE_V0_2,
+        }
+    }
+    pub(crate) fn observation_version(self) -> &'static str {
+        match self {
+            Self::MapFilterV0_1 => "0.1",
+            Self::MapFilterJoinV0_2 => "0.2",
+        }
+    }
+    pub(crate) fn rule_bytes(self) -> &'static [u8] {
+        match self {
+            Self::MapFilterV0_1 => RULE,
+            Self::MapFilterJoinV0_2 => RULE_V0_2,
         }
     }
 }
@@ -228,7 +250,7 @@ fn run(
     trace: Trace<'_>,
 ) -> Result<DiagnosedReplay> {
     match profile {
-        ReplayProfile::MapFilterV0_1 => {}
+        ReplayProfile::MapFilterV0_1 | ReplayProfile::MapFilterJoinV0_2 => {}
     }
     if input.document.version() != IrVersion::V0_2 {
         return Err(ReplayError::UnsupportedIrVersion(input.document.version()));
@@ -263,7 +285,7 @@ fn run(
     let definition =
         json::parse(target.canonical_definition(), limits.ir_json).map_err(ReplayError::Json)?;
     let mut b = Budget::new(limits);
-    scan(&ir, &mut b)?;
+    scan(&ir, profile, &mut b)?;
     let (world, source) = match &input.world {
         ReplayWorldInput::Provided(world) => (*world, vec![("kind", "provided-world")]),
         ReplayWorldInput::ModelCandidate {
@@ -331,6 +353,7 @@ fn run(
         &mut b,
     )?;
     let observation = observe::finish(
+        profile,
         out,
         result_id,
         outcome,
@@ -402,12 +425,23 @@ fn difference(a: &[u8], b: &[u8]) -> usize {
         .position(|(x, y)| x != y)
         .unwrap_or(a.len().min(b.len()))
 }
-fn scan(ir: &Value, b: &mut Budget) -> Result<()> {
+fn scan(ir: &Value, profile: ReplayProfile, b: &mut Budget) -> Result<()> {
     for group in ["nodes", "contracts"] {
         for entry in array(get(ir, group)) {
             let anchor = text(entry, "id");
             let def = get(entry, "definition");
-            if group == "nodes" && !matches!(text(def, "kind"), "input" | "filter" | "map") {
+            let node_supported = match profile {
+                ReplayProfile::MapFilterV0_1 => {
+                    matches!(text(def, "kind"), "input" | "filter" | "map")
+                }
+                ReplayProfile::MapFilterJoinV0_2 => {
+                    matches!(
+                        text(def, "kind"),
+                        "input" | "filter" | "map" | "lookup_join"
+                    )
+                }
+            };
+            if group == "nodes" && !node_supported {
                 return Err(ReplayError::UnsupportedFeature {
                     anchor: anchor.into(),
                     feature: text(def, "kind").into(),

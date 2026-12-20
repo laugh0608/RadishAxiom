@@ -42,6 +42,12 @@ pub(super) enum Cause<'a> {
         source: &'a str,
         cause: usize,
     },
+    JoinMatch {
+        node: &'a str,
+        left_key: Vec<usize>,
+        matches: usize,
+        right_keys: Vec<Vec<usize>>,
+    },
 }
 pub(super) struct Table {
     pub ready: bool,
@@ -390,13 +396,13 @@ impl<'a> Engine<'a> {
         }
         Ok(())
     }
-    fn context_push(&mut self, node: &'a str, row: usize, b: &mut Budget) -> Result<()> {
+    pub(super) fn context_push(&mut self, node: &'a str, row: usize, b: &mut Budget) -> Result<()> {
         let key = self.key(row, self.table_type(node), b)?;
         b.charge(R::ValueCells, 1)?;
         self.context.push(Context { node, key });
         Ok(())
     }
-    fn child(
+    pub(super) fn child(
         &mut self,
         e: &'a Value,
         key: &str,
@@ -426,7 +432,7 @@ impl<'a> Engine<'a> {
             .position(|f| f.name == name)
             .expect("P1 field")]
     }
-    fn equal(&self, a: usize, c: usize, b: &mut Budget) -> Result<bool> {
+    pub(super) fn equal(&self, a: usize, c: usize, b: &mut Budget) -> Result<bool> {
         let mut left = a;
         let mut right = c;
         loop {
@@ -768,6 +774,9 @@ impl<'a> Engine<'a> {
         if text(def, "kind") == "input" {
             return Ok(());
         }
+        if text(def, "kind") == "lookup_join" {
+            return self.join_node(id, def, b);
+        }
         let source = text(def, "source");
         let upstream = &self.computed[source];
         if !upstream.ok {
@@ -949,7 +958,9 @@ impl<'a> Engine<'a> {
             match self.causes[cause] {
                 Cause::Range(id) => return id,
                 Cause::Dependency { cause: c, .. } => cause = c,
-                Cause::Capacity { .. } => unreachable!("input-only formula cannot capacity fault"),
+                Cause::Capacity { .. } | Cause::JoinMatch { .. } => {
+                    unreachable!("input-only formula cannot capacity or join-match fault")
+                }
             }
         }
     }

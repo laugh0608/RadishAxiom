@@ -48,10 +48,19 @@ class Trace(Interpreter):
         self.depths = {}
         pending = set(self.nodes)
         while pending:
-            ready = sorted(n for n in pending if self.nodes[n]["kind"] == "input" or self.nodes[n]["source"] in self.depths)
+            def preds(n):
+                node = self.nodes[n]
+                if node["kind"] == "input":
+                    return ()
+                if node["kind"] == "lookup_join":
+                    return (node["left"], node["right"])
+                return (node["source"],)
+
+            ready = sorted(n for n in pending if all(p in self.depths for p in preds(n)))
             assert ready
             for n in ready:
-                self.depths[n] = 0 if self.nodes[n]["kind"] == "input" else self.depths[self.nodes[n]["source"]] + 1
+                ps = preds(n)
+                self.depths[n] = 0 if not ps else max(self.depths[p] for p in ps) + 1
                 pending.remove(n)
         self.order = sorted(self.nodes, key=lambda n: (self.depths[n], n))
 
@@ -103,6 +112,54 @@ class Trace(Interpreter):
         node = self.nodes[ident]
         if node["kind"] == "input":
             rows = [s["row"] for s in self.world[node["port"]] if s["active"]]
+        elif node["kind"] == "lookup_join":
+            left_id, right_id = node["left"], node["right"]
+            left_rows = self.node(left_id)
+            right_rows = self.node(right_id)
+            if left_rows is FAULT:
+                self.causes[ident] = {"kind": "dependency", "node": ident, "source": left_id, "cause": self.causes[left_id]}
+                self.computed[ident] = FAULT
+                return FAULT
+            if right_rows is FAULT:
+                self.causes[ident] = {"kind": "dependency", "node": ident, "source": right_id, "cause": self.causes[right_id]}
+                self.computed[ident] = FAULT
+                return FAULT
+            rows, first_cause = [], None
+            for left_row in left_rows:
+                matched = [
+                    r for r in right_rows
+                    if all(left_row[p["left"]] == r[p["right"]] for p in node["pairs"])
+                ]
+                if len(matched) != 1:
+                    if first_cause is None:
+                        first_cause = {
+                            "kind": "join-match",
+                            "node": ident,
+                            "left_key": self.key(left_id, left_row),
+                            "matches": str(len(matched)),
+                            "right_keys": [self.key(right_id, r) for r in matched],
+                        }
+                    continue
+                right_row = matched[0]
+                self.context.append({"node": left_id, "key": self.key(left_id, left_row)})
+                self.context.append({"node": right_id, "key": self.key(right_id, right_row)})
+                fault_at = len(self.faults)
+                values = {
+                    f["name"]: self.expr(f["expression"], [left_row, right_row], ident, ("fields", str(i), "expression"))
+                    for i, f in enumerate(node["fields"])
+                }
+                self.context.pop()
+                self.context.pop()
+                if len(self.faults) > fault_at:
+                    if first_cause is None:
+                        first_cause = {"kind": "range", "location": self.faults[fault_at]}
+                else:
+                    rows.append(values)
+            if first_cause is not None:
+                self.causes[ident] = first_cause
+                self.computed[ident] = FAULT
+                return FAULT
+            self.prepared[ident], self.selected[ident] = rows, left_rows
         else:
             source = self.node(node["source"])
             if source is FAULT:
