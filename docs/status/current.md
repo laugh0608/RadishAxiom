@@ -15,7 +15,7 @@
 | 主线 | 已有基线与未关闭范围 | 任务 / 验收来源 |
 | --- | --- | --- |
 | 语义与 IR | P1 / P2 内部组件已有本机证据；四题十二候选现有义务族数量回归，AX-B04 三候选保持 `noninterference` 与 `contract-guarantee` 分离；不等于完整生产阶段或 Evidence v0.2 | [语义与义务来源](../topics.md#semantics-ir) · [四题义务族回归](../records/2026-12-20-four-benchmark-obligation-family-regression.md) · [义务测试](../../crates/axiom-ir/tests/obligations.rs) |
-| 验证管线 | AX-B01 三候选均已从规范 IR 自动准备 P2 全集、结构推导与 P4-A 请求。诊断宿主已离线核对整批原件和逐目标启动声明。本机报告可逐项核对契约、转换、P4-B 观察、结构材料与复核缺口。P5 已完成限定本机生产接受。真实 solver、P6 和完整 P0–P9 仍待验收 | [本地验证计划](../../crates/axiom-ir/README.md#本地验证计划) · [管线与反例来源](../topics.md#verification-pipeline) |
+| 验证管线 | AX-B01 三候选均已从规范 IR 自动准备 P2 全集、结构推导与 P4-A 请求，并新增逐字节离线批次 manifest 和负向绑定回归。诊断宿主已离线核对整批原件和逐目标启动声明。本机报告可逐项核对契约、转换、P4-B 观察、结构材料与复核缺口。P5 已完成限定本机生产接受。真实 solver、P6 和完整 P0–P9 仍待验收 | [本地验证计划](../../crates/axiom-ir/README.md#本地验证计划) · [离线批次记录](../records/2026-12-20-offline-verification-batch.md) · [管线与反例来源](../topics.md#verification-pipeline) |
 | Evidence / Checker | v0.1 有受限离线消费。v0.2 已完成合成 AX-B01 的 P1 / P2、S1–S3、P4-A、五类 P4-B、attestation 历史与消费策略、结论聚合和三类结构化中止验收。真实结果的独立验收、M1 和公共读取待完成 | [独立复核来源](../topics.md#independent-checker) |
 | 运行交付 | G0 两批逐块写入都在耗尽前触及期限，当前路径暂停。11 月交付的 L4 静态启动器已离线验收，兼容第七项内存事件的新版仅完成 L1 源码验证。L5 的 Mac 端已在模拟端点验证创建前的 daemon 身份读回、单批编排、中断恢复、终值计量和清理顺序，镜像与真实宿主仍待验收 | [运行与交付来源](../topics.md#runtime-delivery) · [身份读回](../records/linux-channel-l5-runtime-2026-12-05/lifecycle.md#创建前的端点身份读回) |
 | 实验评估 | 三表示、两模型、四任务、72 个 trial bundle 已预注册。12 月 20 日完成注册预检，准备材料并通过 48 个 P0/P1 离线请求装配组合检查；`execution-lock.json`、真实 adapter、完整装置、正式模型与收益仍未验收 | [实验来源](../topics.md#evaluation) · [execution lock 预检](../records/2026-12-20-agent-experiment-execution-lock-preflight.md) · [材料准备记录](../records/2026-12-20-agent-experiment-materials-preparation.md) · [离线装配记录](../records/2026-12-20-agent-experiment-offline-assembly.md) |
@@ -26,7 +26,7 @@
 
 ## 近期顺位
 
-2026-12-13 所有者确认优先推进 AX-B01 本机分析。前三项见[12 月 13 日验证](../records/2026-12-13-closeout.md#本机验证)，第四项于 12 月 19 日完成[本机限定验证](../../crates/axiom-ir/README.md#ax-b01-验证结果解释)，`06c3c97` 已提交契约、逐项观察与复核覆盖解释。12 月 20 日补齐双输出同键反例的目标级缩减和完整预览回归，完成 AX-B04 三候选的纸面 IR、成对输入和控制输入审阅，并以 P2 回归锁住非干扰与逐行保证的分离，随后为四题十二候选固定完整义务族数量。后续见[下次开发顺位](#下次开发顺位)，验收标准见[开发计划](../development-plan.md#ax-b01-本地诊断与验证预览)。
+2026-12-13 所有者确认优先推进 AX-B01 本机分析。前三项见[12 月 13 日验证](../records/2026-12-13-closeout.md#本机验证)，第四项于 12 月 19 日完成[本机限定验证](../../crates/axiom-ir/README.md#ax-b01-验证结果解释)，`06c3c97` 已提交契约、逐项观察与复核覆盖解释。12 月 20 日补齐双输出同键反例的目标级缩减和完整预览回归，完成 AX-B04 三候选的纸面 IR、成对输入和控制输入审阅，并以 P2 回归锁住非干扰与逐行保证的分离，随后为四题十二候选固定完整义务族数量，再为 AX-B01 三候选增加逐字节离线批次清单和负向绑定回归。后续见[下次开发顺位](#下次开发顺位)，验收标准见[开发计划](../development-plan.md#ax-b01-本地诊断与验证预览)。
 
 | 顺位 | 开发内容 | 开发者能核对的结果 |
 | --- | --- | --- |
@@ -68,6 +68,8 @@ Evidence v0.2 的结构材料与合成回执已分批核对，不能替代真实
 #### 下次开发顺位
 
 **1. AX-B04 纸面研究与义务边界（本机限定已完成）。** [`.rax` 工单导出](../research/surface-syntax-examples.md#ax-b04)已分别定位逐行保证和非干扰契约，核对三种写法、三份 IR、完整契约 ID、义务数量、成对输入和只改内部备注的控制对照。`crates/axiom-ir/tests/obligations.rs` 现以回归测试固定四题十二候选的完整义务族数量，并固定 AX-B04 三候选中两类契约的独立目标及错误筛选候选的额外结构义务。`wrong-sensitive-filter` 与 `wrong-sensitive-priority` 的行为差异仍只属于静态读图和夹具推演，未启动前端实现或正式实验。[四题义务族回归记录](../records/2026-12-20-four-benchmark-obligation-family-regression.md)
+
+**2. AX-B01 离线批次交接（本机限定进行中）。** `verification::batch` 已从同一 plan 和 preview 生成 canonical manifest，固定 IR、P2、结构材料、请求、query、world 和本机重放观察的摘要，且把 `backend_result` 固定为 `missing`。AX-B01 三候选已有清单重建和跨候选、截断、追加、字段变异拒绝回归。AX-B02 至 AX-B04 的 join、group 和双世界目标仍未进入 query / replay 支持集合，不生成占位清单。[离线批次记录](../records/2026-12-20-offline-verification-batch.md)
 
 后续若进入正式实验，须先按[研究计划](../research/surface-syntax.md#evaluation)单独登记版本、提示、评分、预算和停止条件，并完成[execution lock 预检](../records/2026-12-20-agent-experiment-execution-lock-preflight.md)、[材料准备记录](../records/2026-12-20-agent-experiment-materials-preparation.md)与[离线装配记录](../records/2026-12-20-agent-experiment-offline-assembly.md)列出的核对。当前不自动进入模型调用。
 

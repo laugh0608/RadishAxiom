@@ -360,6 +360,8 @@ if let Some((target, PreviewStep::Solve(pending))) = preview.step(id) {
 
 `PreviewLimits` 分别指定义务、空效果、字段来源和每次重放的预算。`max_total_artifact_bytes` 累计 IR、P2、输入各一次，以及各项推导和规范观察的字节。借用的已有计划不重复计费。超限、格式错误或不支持的目标均不返回部分清单。用[已缩减见证](#ax-b01-反例缩减)再次预览时，按相同义务 ID 对照，保留各自的输入与观察摘要。
 
+`verification::batch::build_offline_batch` 在同一 `VerificationPlan` 和 `VerificationPreview` 上生成单候选的 canonical 离线清单，`check_offline_batch` 从相同输入逐字节重建并拒绝清单变异。清单只绑定 IR、P2、结构材料、请求、query、world 和本机重放观察，每项 `backend_result` 固定为 `missing`。当前完整清单只对 AX-B01 的 map / filter 支持集合开放，join、group 和双世界目标仍按既有 query / replay 支持边界拒绝，不生成占位请求或结果。
+
 ## AX-B01 验证结果解释
 
 RadishAxiom 用一组虚构订单检查三个程序是否遵守同一条规则。已结算订单须按订单号列出，净额为小计减折扣。折扣允许等于小计，因此净额为 0 的订单也要保留。未结算订单不应列出。

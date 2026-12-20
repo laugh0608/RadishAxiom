@@ -1,6 +1,11 @@
 //! 从规范 IR 审阅输入标签、准备整份验证计划或本机预览。不执行外部工具，不产生 Evidence。
+mod batch;
 mod explanation;
 mod preview;
+pub use batch::{
+    OfflineBatchError, OfflineBatchLimits, OfflineVerificationBatch, build_offline_batch,
+    check_offline_batch,
+};
 pub use explanation::{
     ExplanationError, FieldPreservationRequirement, InputLabelRequirement, OutputKeyRequirement,
     review_input_labels,
