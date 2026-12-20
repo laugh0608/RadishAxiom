@@ -9,7 +9,7 @@
 | representation cards | `representation-cards/` 下三份卡 | 已准备 | 三种卡需经过 adapter 装配审阅 |
 | few-shot demonstrations | `few-shot-demonstrations-v0.1.md` | 已准备 | 需锁定三表示的等价展开和摘要 |
 | benchmark task cards | `task-cards/` 下四份公开卡 | 已准备 | 需核对任务卡没有隐藏材料和额外提示 |
-| request assembly rules | `request-assembly-rules-v0.1.json` | 已准备 | 需由实际装配器按原始字节复核 |
+| request assembly rules | `request-assembly-rules-v0.1.json`、`assemble-public-request.py` | 离线已验 | 需由实际装配器和 execution lock 按原始字节复核 |
 | representation adapters | 当前仅有 IR 规范化与检查源码 | 待实现 / 核定 | SQL、JSON plan、Axiom projection 三条严格适配入口 |
 | obligation generator | `crates/axiom-ir/src/obligations.rs` 的 `generate_obligations` | 可复用源码 | 需绑定正式 adapter、profile 和构建身份 |
 | verification backend | `crates/axiom-ir/src/verification.rs` 的 `preview_verification` | 可复用源码 | 需绑定真实 host executor 和 backend 结果来源 |

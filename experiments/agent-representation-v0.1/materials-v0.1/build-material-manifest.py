@@ -47,6 +47,8 @@ def main() -> None:
                 "task-cards/ax-b04.json",
             ],
             "request_assembly_rules": "request-assembly-rules-v0.1.json",
+            "offline_request_assembler": "assemble-public-request.py",
+            "offline_assembly_check": "check-offline-assembly.py",
             "bundle_index": "bundle-index-v0.1.json",
             "component_matrix": "component-matrix.md",
         },

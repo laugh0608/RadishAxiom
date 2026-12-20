@@ -18,6 +18,8 @@
       "task-cards/ax-b04.json"
     ],
     "request_assembly_rules": "request-assembly-rules-v0.1.json",
+    "offline_request_assembler": "assemble-public-request.py",
+    "offline_assembly_check": "check-offline-assembly.py",
     "bundle_index": "bundle-index-v0.1.json",
     "component_matrix": "component-matrix.md"
   },
@@ -53,15 +55,27 @@
   "files": [
     {
       "path": "experiments/agent-representation-v0.1/materials-v0.1/README.md",
-      "sha256": "sha256:0c62269644c31170fbe7c01ab80d91c59a1306eb82dd42a5adaa35e20bbaa39f"
+      "sha256": "sha256:1fcba7b8695f057860eb028197c62387c26ada55b38b280431652e19ad48508f"
+    },
+    {
+      "path": "experiments/agent-representation-v0.1/materials-v0.1/__pycache__/assemble-public-request.cpython-314.pyc",
+      "sha256": "sha256:ab867fc6670c9d6de0c7c47cd6364e2d172077e70053db8c04303f4adc73d483"
+    },
+    {
+      "path": "experiments/agent-representation-v0.1/materials-v0.1/assemble-public-request.py",
+      "sha256": "sha256:0548dbd29555476411492c3730d250c9f1aba38e53dc224f56326adabbf7ad36"
     },
     {
       "path": "experiments/agent-representation-v0.1/materials-v0.1/build-material-manifest.py",
-      "sha256": "sha256:86755e08d5f982afb237a4cd33fa49a1085391b61633890a3d68a8b89e619df7"
+      "sha256": "sha256:faee7a4bb2cd3302ddb6972722755c6e42c116c115ca6061cbd59fae2e140c78"
     },
     {
       "path": "experiments/agent-representation-v0.1/materials-v0.1/bundle-index-v0.1.json",
       "sha256": "sha256:15b055e265146871ce3a0cb1a941e026f3c1e3f7baeb134e62e5be6721c645ed"
+    },
+    {
+      "path": "experiments/agent-representation-v0.1/materials-v0.1/check-offline-assembly.py",
+      "sha256": "sha256:410bc6c7b1c4fe71b4c2d7bc79159e459db5d7dd658a2fe47a8e403a0854ac77"
     },
     {
       "path": "experiments/agent-representation-v0.1/materials-v0.1/common-system-prompt-v0.1.txt",
@@ -69,7 +83,7 @@
     },
     {
       "path": "experiments/agent-representation-v0.1/materials-v0.1/component-matrix.md",
-      "sha256": "sha256:4ed4b1a64db2b0e7b614d79316acdf9192e3d0fcad966fbbe7a043e245789822"
+      "sha256": "sha256:1bf1778f21419b259c69f5a0620e3ec5bd380a05092ac5b1cb5bc492cd3d8703"
     },
     {
       "path": "experiments/agent-representation-v0.1/materials-v0.1/enumerate-bundles.py",
