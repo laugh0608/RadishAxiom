@@ -40,6 +40,8 @@ cargo +1.97.1-aarch64-apple-darwin clippy -p radishaxiom-ir --lib --locked --off
 
 随后执行 `cargo +1.97.1-aarch64-apple-darwin test --workspace --locked --offline`，工作区所有测试通过，`axiom-ir` 单元测试为 326 passed、2 ignored。`cargo +1.97.1-aarch64-apple-darwin clippy --workspace --all-targets --locked --offline -- -D warnings` 和 `./scripts/check-repo.sh --base-ref origin/dev` 也通过。
 
+实现和文档已在提交 `0661614`（`feat(verification): 增加离线批次清单`）中交付，未启动 solver、未修改远程状态。
+
 ## 证据边界
 
 本轮只证明清单生成、身份绑定和本机重放观察的字节一致性。没有运行 solver，没有读取真实模型响应，没有生成 Evidence 五态，没有完成独立 Go Checker 消费，也没有开启正式模型调用。
