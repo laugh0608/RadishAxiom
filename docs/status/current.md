@@ -1,6 +1,6 @@
 # RadishAxiom 当前状态
 
-更新日期：2026-12-20（AX-B01 本机分析、双输出缩减、四题义务族回归、AX-B02/B03 P4-B 重放与离线批次交接已本机限定验证；首题仍缺实际求解结果、完整 Evidence 与独立复核；G0 暂停，C3 受阻，P6 关闭）
+更新日期：2026-12-20（AX-B01 本机分析、双输出缩减、四题义务族回归、AX-B01–B04 全四题 P4-B 具体重放含双世界 `noninterference` 与离线批次交接已本机限定验证；首题仍缺实际求解结果、完整 Evidence 与独立复核；G0 暂停，C3 受阻，P6 关闭）
 
 用途：日常协作者读取现状、顺位、停止线与验证入口。目标见[开发计划](../development-plan.md)，归属见[能力专题地图](../topics.md)；已完成顺位细节、暂停轨道取证流水与历史 CI 耗时已归档至[2026-12-20 归档](../records/2026-12-20-paused-tracks-archive.md)（更早见[11-01 快照](../records/status-before-planning-alignment-2026-11-01.md)与[09-03 归档](../records/status-through-2026-09-03.md)）。
 
@@ -11,7 +11,7 @@
 | 主线 | 已有基线与未关闭范围 | 验收与任务来源 |
 | --- | --- | --- |
 | 语义与 IR | P1 / P2 内部组件已本机验证；四题十二候选义务族回归固定，AX-B04 保持 `noninterference` 与 `contract-guarantee` 分离；非完整生产阶段 | [语义与义务](../topics.md#semantics-ir) · [义务测试](../../crates/axiom-ir/tests/obligations.rs) |
-| 验证管线 | AX-B01 三候选已自动准备 P2、结构推导、P4-A 请求与离线批次交接；P4-B v0.2（`lookup_join`）与 v0.3（`group`/聚合）完成独立 Python 交叉验收（v0.1/v0.2 冻结，P3 仅支持 `map`/`filter`），[AX-B04 双世界 `noninterference` 重放审阅](../query/p4-noninterference-replay-review.md)为待定草案（N1–N5，未实现）；P5 本机生产接受；真实 solver、P6 与完整 P0–P9 待验 | [本地验证计划](../../crates/axiom-ir/README.md#本地验证计划) · [管线来源](../topics.md#verification-pipeline) |
+| 验证管线 | AX-B01 三候选已自动准备 P2、结构推导、P4-A 请求与离线批次交接；P4-B 单世界 v0.1–v0.3 与双世界 `noninterference` v0.1 全部完成独立 Python 交叉验收（覆盖 AX-B01–B04 全部动态目标，单世界冻结，P3 仅支持 `map`/`filter`）；P5 本机生产接受；真实 solver、P6 与完整 P0–P9 待验 | [本地验证计划](../../crates/axiom-ir/README.md#本地验证计划) · [管线来源](../topics.md#verification-pipeline) |
 | Evidence / Checker | v0.1 受限离线消费；v0.2 完成合成 AX-B01 全链与五类精确归因独立验收（独立证明数为 0）；真实结果独立复核、M1 与公共读取待完成 | [独立复核](../topics.md#independent-checker) · [ADR 0009](../adr/0009-axiom-evidence-v0-drift-and-migration.md) |
 | 运行交付 | **运行准备暂停**：G0 块耗尽触及 60s 期限，C3 受阻；L4 静态启动器已离线验收，L5 真实镜像缺发布者签署（`not-accepted`），P7 本机 `rlimit` 返回 `EINVAL` 暂缓 | [运行与交付](../topics.md#runtime-delivery) · [暂停轨道归档](../records/2026-12-20-paused-tracks-archive.md) |
 | 实验评估 | 2×3×4×3（72 trial）预注册完成预检与 48 组 P0/P1 离线装配检查；`execution-lock.json`、真实 adapter、正式模型调用未启动 | [实验来源](../topics.md#evaluation) · [离线装配](../records/2026-12-20-agent-experiment-offline-assembly.md) |
@@ -20,7 +20,7 @@
 
 ## 近期顺位与恢复条件
 
-2026-12-13 起确定的 AX-B01 本机分析四项（逐行诊断、反例缩减、本地验证预览、验证结果解释）及 12-20 批次四项（AX-B04 义务族边界、AX-B01 离线批次交接、AX-B02 P4-B v0.2、AX-B03 P4-B v0.3）均已完成本机限定验收，详见[本机分析说明](../../crates/axiom-ir/README.md#ax-b01-验证结果解释)与[2026-12-20 归档](../records/2026-12-20-paused-tracks-archive.md)。
+2026-12-13 起确定的 AX-B01 本机分析四项（逐行诊断、反例缩减、本地验证预览、验证结果解释）及 12-20 批次五项（AX-B04 义务族边界、AX-B01 离线批次交接、AX-B02 P4-B v0.2、AX-B03 P4-B v0.3、AX-B04 双世界 `noninterference` v0.1）均已完成本机限定验收，详见[本机分析说明](../../crates/axiom-ir/README.md#ax-b01-验证结果解释)、[双世界验收记录](../records/2026-12-20-p4b-noninterference-validation.md)与[2026-12-20 归档](../records/2026-12-20-paused-tracks-archive.md)。
 
 - **两级验收目标不变**（[2026-11-10 审阅](../axiom-pipeline-first-slice-dependency-review.md#收口顺序与两级出口2026-11-10)）：AX-B01 仍须取得 9 项实际后端结果 + 4 项结构支持，装配完整 Evidence v0.2 并由独立 Checker 复核同一摘要，随后接通完整 P0–P9。本地诊断不产生实际求解记录，不改变 Evidence 五态或 P6 门控（`closed / p6-not-evaluated`）。
 - **G0 维持暂停，不自动扩张取证**：保留[合成独立复核](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核)与[无 Poly 候选 C1 限定接受](../records/2026-11-22-cvc5-no-poly-c1-acceptance.md)（cvc5 `1.3.4` Linux AArch64 glibc `USE_POLY=OFF`）。仅在有新宿主或时间依据且明确投入上限与维护承接时，再复审 G0（块/inode 硬限、60s 期限、独立终止、只读回查）与 C3–C5 / E0 / E4–E6；L5 与 P7 仅在签署或宿主条件变化时复审。
