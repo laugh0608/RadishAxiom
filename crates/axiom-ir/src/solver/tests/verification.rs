@@ -43,8 +43,12 @@ pub(crate) fn plan_limits() -> VerificationLimits {
     }
 }
 
+pub(crate) fn try_prepare(ir: &[u8]) -> std::result::Result<VerificationPlan, PlanError> {
+    plan_compact_verification(ir, &generator(), &tool(), plan_limits())
+}
+
 pub(crate) fn prepare(ir: &[u8]) -> VerificationPlan {
-    plan_compact_verification(ir, &generator(), &tool(), plan_limits()).unwrap()
+    try_prepare(ir).unwrap()
 }
 
 #[test]

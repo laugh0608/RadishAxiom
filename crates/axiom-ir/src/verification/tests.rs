@@ -9,6 +9,7 @@ use crate::{
     solver::tests::verification::{plan_limits, prepare},
 };
 
+mod batch;
 mod explanation;
 mod labels;
 mod stock;

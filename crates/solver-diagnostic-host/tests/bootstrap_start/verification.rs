@@ -4,10 +4,13 @@ use radishaxiom_ir::{
     obligations::ObligationKind,
     origins::OriginLimits,
     query::{GeneratorIdentity, QueryError},
+    replay::ReplayLimits,
     solver::{SolverBudgets, SolverError, SolverResource, SolverStage},
     verification::{
-        PlanError, RequestArtifacts, VerificationLimits, VerificationPlan,
-        plan_compact_verification,
+        OfflineBatchCandidate, OfflineBatchError, OfflineBatchHandoffItem, OfflineBatchLimits,
+        OfflineBatchSummaryLimits, PlanError, PreviewLimits, RequestArtifacts, VerificationLimits,
+        VerificationPlan, build_offline_batch, build_offline_batch_summary,
+        check_offline_batch_handoff, plan_compact_verification, preview_verification,
     },
 };
 use radishaxiom_solver_diagnostic_host::{SimulationPlan, raw_digest};
@@ -349,4 +352,233 @@ fn ax_b01_each_target_binds_its_own_request_even_when_queries_coincide() {
         }
         assert_eq!(shared, 3);
     }
+}
+
+fn preview_limits() -> PreviewLimits {
+    let base = limits();
+    PreviewLimits {
+        obligations: base.obligations,
+        effects: base.effects,
+        origins: base.origins,
+        replay: ReplayLimits {
+            ir_json: json_limits(),
+            world_bytes: 256_000,
+            world_nodes: 20_000,
+            world_depth: 64,
+            type_items: 20_000,
+            rows: 1_000,
+            value_cells: 50_000,
+            evaluation_steps: 100_000,
+            comparisons: 100_000,
+            integer_digits: 256,
+            digit_work: 50_000,
+            text_bytes: 64_000,
+            path_bytes: 64_000,
+            output_bytes: 256_000,
+        },
+        max_total_artifact_bytes: base.max_total_artifact_bytes,
+    }
+}
+
+fn ax_b01_hand_world() -> &'static [u8] {
+    concat!(
+        r#"[{"interface":"orders","rows":["#,
+        r#"{"fields":[{"name":"discount_cents","value":{"kind":"int","value":"10"}},"#,
+        r#"{"name":"order_id","value":{"kind":"text","value":"a"}},"#,
+        r#"{"name":"state","value":{"enum_type":"sha256:80bfe4cf9146b5795f76be2fdfb807649fd9c178098ecf119e4c0f39a88a106e","kind":"enum","member":"settled"}},"#,
+        r#"{"name":"subtotal_cents","value":{"kind":"int","value":"10"}}],"#,
+        r#""kind":"record","record_type":"sha256:1bf6864c6e83798c5d00dba169ffc1d02da1c9032651e286fa00fe4200201210"},"#,
+        r#"{"fields":[{"name":"discount_cents","value":{"kind":"int","value":"5"}},"#,
+        r#"{"name":"order_id","value":{"kind":"text","value":"b"}},"#,
+        r#"{"name":"state","value":{"enum_type":"sha256:80bfe4cf9146b5795f76be2fdfb807649fd9c178098ecf119e4c0f39a88a106e","kind":"enum","member":"settled"}},"#,
+        r#"{"name":"subtotal_cents","value":{"kind":"int","value":"20"}}],"#,
+        r#""kind":"record","record_type":"sha256:1bf6864c6e83798c5d00dba169ffc1d02da1c9032651e286fa00fe4200201210"},"#,
+        r#"{"fields":[{"name":"discount_cents","value":{"kind":"int","value":"0"}},"#,
+        r#"{"name":"order_id","value":{"kind":"text","value":"c"}},"#,
+        r#"{"name":"state","value":{"enum_type":"sha256:80bfe4cf9146b5795f76be2fdfb807649fd9c178098ecf119e4c0f39a88a106e","kind":"enum","member":"pending"}},"#,
+        r#"{"name":"subtotal_cents","value":{"kind":"int","value":"8"}}],"#,
+        r#""kind":"record","record_type":"sha256:1bf6864c6e83798c5d00dba169ffc1d02da1c9032651e286fa00fe4200201210"}],"#,
+        r#""table_type":"sha256:3d5153ce88a721a5d25bf704684fadb8027db3a14b25234a0a30316e1c39c68f"}]"#,
+    )
+    .as_bytes()
+}
+
+#[test]
+fn ax_b01_offline_batch_handoff_gates_startup_declarations() {
+    let generator_id = generator();
+    let solver_tool = tool();
+    let budgets = solver_limits().with_compact(compact_limits());
+    let summary_limits = OfflineBatchSummaryLimits {
+        max_candidates: 8,
+        candidate: OfflineBatchLimits {
+            max_entries: 64,
+            max_output_bytes: 256_000,
+        },
+        max_output_bytes: 256_000,
+    };
+    let names = [
+        "ax-b01-correct",
+        "ax-b01-wrong-add",
+        "ax-b01-wrong-drop-zero",
+    ];
+    let world = ax_b01_hand_world();
+    let irs: Vec<_> = names
+        .iter()
+        .map(|name| {
+            let path = root().join(format!(
+                "crates/axiom-ir/tests/fixtures/v0.2/migrated/{name}.jcs"
+            ));
+            std::fs::read(path).unwrap()
+        })
+        .collect();
+    let plans: Vec<_> = irs.iter().map(|ir| prepare(ir)).collect();
+    let previews: Vec<_> = irs
+        .iter()
+        .zip(&plans)
+        .map(|(ir, plan)| {
+            preview_verification(ir, world, &generator_id, Some(plan), preview_limits()).unwrap()
+        })
+        .collect();
+    let manifests: Vec<_> = plans
+        .iter()
+        .zip(&previews)
+        .map(|(plan, preview)| {
+            build_offline_batch(plan, preview, summary_limits.candidate).unwrap()
+        })
+        .collect();
+    let request_sets: Vec<_> = plans.iter().map(artifacts).collect();
+    let candidates: Vec<_> = plans
+        .iter()
+        .zip(&previews)
+        .map(|(plan, preview)| OfflineBatchCandidate { plan, preview })
+        .collect();
+    let summary = build_offline_batch_summary(&candidates, summary_limits).unwrap();
+    let items: Vec<_> = plans
+        .iter()
+        .zip(&previews)
+        .zip(&manifests)
+        .zip(&request_sets)
+        .map(
+            |(((plan, preview), manifest), reqs)| OfflineBatchHandoffItem {
+                plan,
+                preview,
+                manifest_bytes: manifest.canonical_bytes(),
+                requests: reqs,
+            },
+        )
+        .collect();
+    check_offline_batch_handoff(summary.canonical_bytes(), &items, summary_limits).unwrap();
+
+    for item in &items {
+        assert_eq!(item.requests.len(), 9);
+        for req in item.requests {
+            let via_handoff = StartupDeclarationPlan::from_offline_batch(
+                *item,
+                summary_limits.candidate,
+                req.obligation_id,
+                &generator_id,
+                &solver_tool,
+                budgets,
+                declarations(),
+            )
+            .unwrap();
+            let direct = startup(item.plan, item.requests, req.obligation_id).unwrap();
+            assert_eq!(
+                via_handoff.request().canonical_bytes(),
+                direct.request().canonical_bytes()
+            );
+            assert_eq!(via_handoff.description(), direct.description());
+            assert_eq!(via_handoff.scope(), "external-declaration-check-and-plan");
+        }
+    }
+
+    // Mutated or cross-candidate manifest must stop startup planning before constructing a declaration.
+    let target = items[0].requests[0].obligation_id;
+    let mut bad_manifest = manifests[0].canonical_bytes().to_vec();
+    let pos = bad_manifest
+        .windows(b"missing".len())
+        .position(|part| part == b"missing")
+        .unwrap();
+    bad_manifest[pos] = b'M';
+    let mutated_item = OfflineBatchHandoffItem {
+        manifest_bytes: &bad_manifest,
+        ..items[0]
+    };
+    assert!(matches!(
+        StartupDeclarationPlan::from_offline_batch(
+            mutated_item,
+            summary_limits.candidate,
+            target,
+            &generator_id,
+            &solver_tool,
+            budgets,
+            declarations(),
+        ),
+        Err(StartupPlanError::OfflineBatch(
+            OfflineBatchError::ManifestMismatch { .. }
+        ))
+    ));
+
+    let cross_manifest_item = OfflineBatchHandoffItem {
+        manifest_bytes: manifests[1].canonical_bytes(),
+        ..items[0]
+    };
+    assert!(matches!(
+        StartupDeclarationPlan::from_offline_batch(
+            cross_manifest_item,
+            summary_limits.candidate,
+            target,
+            &generator_id,
+            &solver_tool,
+            budgets,
+            declarations(),
+        ),
+        Err(StartupPlanError::OfflineBatch(
+            OfflineBatchError::ManifestMismatch { .. }
+        ))
+    ));
+
+    let tight_limits = OfflineBatchLimits {
+        max_entries: 64,
+        max_output_bytes: manifests[0].canonical_bytes().len() - 1,
+    };
+    assert!(matches!(
+        StartupDeclarationPlan::from_offline_batch(
+            items[0],
+            tight_limits,
+            target,
+            &generator_id,
+            &solver_tool,
+            budgets,
+            declarations(),
+        ),
+        Err(StartupPlanError::OfflineBatch(
+            OfflineBatchError::ResourceLimit { .. }
+        ))
+    ));
+
+    // Intact manifest still cannot bypass request/query byte checks.
+    let mut corrupt_query = request_sets[0][0].query_bytes.to_vec();
+    corrupt_query[0] ^= 1;
+    let mut bad_requests = request_sets[0].clone();
+    bad_requests[0].query_bytes = &corrupt_query;
+    let corrupt_query_item = OfflineBatchHandoffItem {
+        requests: &bad_requests,
+        ..items[0]
+    };
+    assert!(matches!(
+        StartupDeclarationPlan::from_offline_batch(
+            corrupt_query_item,
+            summary_limits.candidate,
+            target,
+            &generator_id,
+            &solver_tool,
+            budgets,
+            declarations(),
+        ),
+        Err(StartupPlanError::Verification(PlanError::QueryMismatch {
+            index: 0,
+            ..
+        }))
+    ));
 }

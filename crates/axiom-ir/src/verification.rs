@@ -3,8 +3,10 @@ mod batch;
 mod explanation;
 mod preview;
 pub use batch::{
-    OfflineBatchError, OfflineBatchLimits, OfflineVerificationBatch, build_offline_batch,
-    check_offline_batch,
+    OfflineBatchCandidate, OfflineBatchError, OfflineBatchHandoffItem, OfflineBatchLimits,
+    OfflineBatchSummary, OfflineBatchSummaryLimits, OfflineVerificationBatch, build_offline_batch,
+    build_offline_batch_summary, check_offline_batch, check_offline_batch_handoff,
+    check_offline_batch_summary,
 };
 pub use explanation::{
     ExplanationError, FieldPreservationRequirement, InputLabelRequirement, OutputKeyRequirement,
