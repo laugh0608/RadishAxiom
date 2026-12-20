@@ -7,6 +7,8 @@ mod group;
 mod join;
 #[path = "tests_model.rs"]
 mod model;
+#[path = "tests_noninterference.rs"]
+mod noninterference;
 #[path = "tests_reduction.rs"]
 mod reduction;
 use crate::{

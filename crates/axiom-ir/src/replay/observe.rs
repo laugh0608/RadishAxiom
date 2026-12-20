@@ -69,7 +69,81 @@ impl Engine<'_> {
         };
         j.obj(fields, b)
     }
-    fn values_json(&self, ids: &[usize], j: &mut Json, b: &mut Budget) -> Result<usize> {
+    pub(super) fn any_value_json(
+        &self,
+        root: usize,
+        j: &mut Json,
+        b: &mut Budget,
+    ) -> Result<usize> {
+        enum Task<'a> {
+            Emit(usize),
+            FinishSome,
+            FinishRecord(&'a str, usize),
+        }
+        b.charge(ReplayResource::ValueCells, 1)?;
+        let mut stack = vec![Task::Emit(root)];
+        let mut out = Vec::new();
+        while let Some(task) = stack.pop() {
+            b.step()?;
+            match task {
+                Task::Emit(id) => match &self.values[id] {
+                    Val::Bool(_)
+                    | Val::Int(_)
+                    | Val::Fixed(_, _)
+                    | Val::Text(_)
+                    | Val::Enum(_, _) => {
+                        out.push(self.value_json(id, j, b)?);
+                    }
+                    Val::None => {
+                        let kind = j.s("none", b)?;
+                        out.push(j.obj(vec![("kind", kind)], b)?);
+                    }
+                    Val::Some(inner) => {
+                        b.charge(ReplayResource::ValueCells, 2)?;
+                        stack.push(Task::FinishSome);
+                        stack.push(Task::Emit(*inner));
+                    }
+                    Val::Record(ty, fields) => {
+                        b.charge(
+                            ReplayResource::ValueCells,
+                            fields
+                                .len()
+                                .checked_add(1)
+                                .ok_or_else(|| b.error(ReplayResource::ValueCells))?,
+                        )?;
+                        stack.push(Task::FinishRecord(ty, fields.len()));
+                        for &fid in fields.iter().rev() {
+                            stack.push(Task::Emit(fid));
+                        }
+                    }
+                },
+                Task::FinishSome => {
+                    let inner = out.pop().ok_or(ReplayError::Internal("some witness"))?;
+                    let kind = j.s("some", b)?;
+                    out.push(j.obj(vec![("kind", kind), ("value", inner)], b)?);
+                }
+                Task::FinishRecord(ty, n) => {
+                    let vals = out.split_off(out.len() - n);
+                    let decl = &self.records[ty].fields;
+                    b.charge(ReplayResource::ValueCells, n)?;
+                    let mut field_objs = Vec::with_capacity(n);
+                    for (f, v) in decl.iter().zip(vals) {
+                        let name = j.s(&f.name, b)?;
+                        field_objs.push(j.obj(vec![("name", name), ("value", v)], b)?);
+                    }
+                    let fields = j.arr(field_objs, b)?;
+                    let kind = j.s("record", b)?;
+                    let rty = j.s(ty, b)?;
+                    out.push(j.obj(
+                        vec![("kind", kind), ("record_type", rty), ("fields", fields)],
+                        b,
+                    )?);
+                }
+            }
+        }
+        out.pop().ok_or(ReplayError::Internal("value witness"))
+    }
+    pub(super) fn values_json(&self, ids: &[usize], j: &mut Json, b: &mut Budget) -> Result<usize> {
         b.charge(ReplayResource::ValueCells, ids.len())?;
         let ids = ids
             .iter()
@@ -77,7 +151,7 @@ impl Engine<'_> {
             .collect::<Result<Vec<_>>>()?;
         j.arr(ids, b)
     }
-    fn location_json(&self, id: usize, j: &mut Json, b: &mut Budget) -> Result<usize> {
+    pub(super) fn location_json(&self, id: usize, j: &mut Json, b: &mut Budget) -> Result<usize> {
         let Location {
             anchor,
             path,
@@ -98,7 +172,7 @@ impl Engine<'_> {
             b,
         )
     }
-    fn cause_json(&self, mut id: usize, j: &mut Json, b: &mut Budget) -> Result<usize> {
+    pub(super) fn cause_json(&self, mut id: usize, j: &mut Json, b: &mut Budget) -> Result<usize> {
         let mut chain = Vec::new();
         let mut result = loop {
             b.step()?;
@@ -406,28 +480,23 @@ impl Engine<'_> {
         j.obj(f, b)
     }
 }
-fn strings(s: &[String], j: &mut Json, b: &mut Budget) -> Result<usize> {
+pub(super) fn strings(s: &[String], j: &mut Json, b: &mut Budget) -> Result<usize> {
     b.charge(ReplayResource::ValueCells, s.len())?;
     let v = s.iter().map(|s| j.s(s, b)).collect::<Result<Vec<_>>>()?;
     j.arr(v, b)
 }
-fn numbers(s: &[usize], j: &mut Json, b: &mut Budget) -> Result<usize> {
+pub(super) fn numbers(s: &[usize], j: &mut Json, b: &mut Budget) -> Result<usize> {
     b.charge(ReplayResource::ValueCells, s.len())?;
     let v = s.iter().map(|&s| j.n(s, b)).collect::<Result<Vec<_>>>()?;
     j.arr(v, b)
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(super) fn finish(
-    profile: ReplayProfile,
+pub(super) fn finish_envelope(
     mut j: Json,
     result: usize,
-    outcome: ReplayOutcome,
-    binding: usize,
-    source: usize,
-    world: &str,
+    mut fields: Vec<(&'static str, usize)>,
     b: &mut Budget,
-) -> Result<TargetReplayObservation> {
+) -> Result<(Vec<u8>, Vec<u8>, String, ReplayUsage)> {
     let mut limit_fields = Vec::new();
     let mut usage_fields = Vec::new();
     let mut slots = BTreeMap::new();
@@ -464,18 +533,9 @@ pub(super) fn finish(
     limit_fields.push(("ir_json", ir));
     let limits = j.obj(limit_fields, b)?;
     let usage = j.obj(usage_fields, b)?;
-    let fields = vec![
-        ("format", j.s(REPLAY_ARTIFACT, b)?),
-        ("version", j.s(profile.observation_version(), b)?),
-        ("profile", j.s(profile.as_str(), b)?),
-        ("rule_digest", j.s(&raw_digest(profile.rule_bytes()), b)?),
-        ("binding", binding),
-        ("source", source),
-        ("world_raw_digest", j.s(world, b)?),
-        ("limits", limits),
-        ("result", result),
-        ("usage", usage),
-    ];
+    fields.push(("limits", limits));
+    fields.push(("result", result));
+    fields.push(("usage", usage));
     let root = j.obj(fields, b)?;
     let tape = j.tape(root, b)?;
     let result_tape = j.tape(result, b)?;
@@ -549,11 +609,35 @@ pub(super) fn finish(
     let result = j.encode_tape(&result_tape, result_length);
     debug_assert_eq!(bytes.len(), length);
     let digest = raw_digest(&bytes);
+    Ok((bytes, result, digest, b.usage.clone()))
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn finish(
+    profile: ReplayProfile,
+    mut j: Json,
+    result: usize,
+    outcome: ReplayOutcome,
+    binding: usize,
+    source: usize,
+    world: &str,
+    b: &mut Budget,
+) -> Result<TargetReplayObservation> {
+    let fields = vec![
+        ("format", j.s(REPLAY_ARTIFACT, b)?),
+        ("version", j.s(profile.observation_version(), b)?),
+        ("profile", j.s(profile.as_str(), b)?),
+        ("rule_digest", j.s(&raw_digest(profile.rule_bytes()), b)?),
+        ("binding", binding),
+        ("source", source),
+        ("world_raw_digest", j.s(world, b)?),
+    ];
+    let (bytes, result, digest, usage) = finish_envelope(j, result, fields, b)?;
     Ok(TargetReplayObservation {
         bytes,
         result,
         digest,
-        usage: b.usage.clone(),
+        usage,
         outcome,
     })
 }

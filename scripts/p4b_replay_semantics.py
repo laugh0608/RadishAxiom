@@ -397,3 +397,345 @@ def observe(document, world, target):
                 # Full legal inputs preserve these keys; local injected relations are tested separately.
                 assert all(keys.count(k) == 1 for k in expected) and all(expected.count(k) == 1 for k in keys)
     return {"kind": "target-violated", "witness": witness} if witness else {"kind": "target-not-violated", "observation": detail}
+
+
+def _check_wf(trace, world):
+    for node in sorted((n for n in trace.nodes.values() if n["kind"] == "input"), key=lambda n: n["port"]):
+        rows = [s["row"] for s in world[node["port"]] if s["active"]]
+        table = trace.tables[node["table_type"]]
+        rows.sort(key=lambda r: tuple(r[k] for k in table["primary_key"]))
+        bad_rows, path, reason = [], [], None
+        for index, row in enumerate(rows):
+            bad = invalid_value(trace, {"kind": "record", "record_type": table["record_type"]}, row)
+            if bad:
+                path, reason = bad
+                bad_rows = [str(index)]
+                break
+        if reason is None and len(rows) > int(table["capacity"]):
+            reason = "capacity"
+        if reason is None:
+            keys = [tuple(r[k] for k in table["primary_key"]) for r in rows]
+            for n in range(1, len(keys)):
+                if keys[n - 1] == keys[n]:
+                    bad_rows, reason = [str(n - 1), str(n)], "duplicate-key"
+                    break
+        if reason:
+            return {"kind": "input-rejected", "interface": node["port"], "rows": bad_rows, "path": path, "reason": reason}
+    return None
+
+
+def _check_pre(trace, document):
+    first = None
+    for c in document["contracts"]:
+        if c["definition"].get("role") == "assume":
+            start = len(trace.faults)
+            value = trace.expr(c["definition"]["expression"], [], c["id"], ("expression",))
+            if value is not True and first is None:
+                first = {
+                    "kind": "pre-rejected",
+                    "contract": c["id"],
+                    "reason": "fault" if value is FAULT else "false",
+                    "location": trace.faults[start] if value is FAULT else trace.location(c["id"], ("expression",)),
+                }
+    return first
+
+
+def _type_contains_sensitive(trace, ty):
+    if ty["kind"] == "option":
+        return _type_contains_sensitive(trace, ty["inner"])
+    if ty["kind"] == "record":
+        for f in trace.records[ty["record_type"]]["fields"]:
+            if f["label"] == "sensitive" or _type_contains_sensitive(trace, f["type"]):
+                return True
+    return False
+
+
+def _first_raw_diff(trace, ty, lv, rv, path=()):
+    kind = ty["kind"]
+    if kind == "record":
+        for f in trace.records[ty["record_type"]]["fields"]:
+            d = _first_raw_diff(trace, f["type"], lv[f["name"]], rv[f["name"]], (*path, f["name"]))
+            if d is not None:
+                return d
+        return None
+    if kind == "option":
+        if lv is None and rv is None:
+            return None
+        if lv is None or rv is None:
+            return list(path)
+        return _first_raw_diff(trace, ty["inner"], lv["some"], rv["some"], path)
+    return None if lv == rv else list(path)
+
+
+def _compare_input_public(trace, rty, lv, rv, port, key_json, changed, path=()):
+    for f in trace.records[rty]["fields"]:
+        fpath = (*path, f["name"])
+        lf, rf = lv[f["name"]], rv[f["name"]]
+        if f["label"] == "sensitive":
+            if lf != rf:
+                changed.append({"interface": port, "key": key_json, "path": list(fpath)})
+            continue
+        err = _compare_public_value(trace, f["type"], lf, rf, port, key_json, changed, fpath)
+        if err is not None:
+            return err
+    return None
+
+
+def _compare_public_value(trace, ty, lv, rv, port, key_json, changed, path):
+    kind = ty["kind"]
+    if kind == "record":
+        return _compare_input_public(trace, ty["record_type"], lv, rv, port, key_json, changed, path)
+    if kind == "option":
+        if lv is None and rv is None:
+            return None
+        if lv is None or rv is None:
+            return {"kind": "pair-not-public-equivalent", "interface": port, "reason": "public-field-mismatch", "key": key_json, "path": list(path)}
+        return _compare_public_value(trace, ty["inner"], lv["some"], rv["some"], port, key_json, changed, path)
+    if lv != rv:
+        return {"kind": "pair-not-public-equivalent", "interface": port, "reason": "public-field-mismatch", "key": key_json, "path": list(path)}
+    return None
+
+
+def _compare_output_record(left, right, rty, lv, rv, contract_id, output_name, key_json, path=()):
+    for f in left.records[rty]["fields"]:
+        fpath = (*path, f["name"])
+        lf, rf = lv[f["name"]], rv[f["name"]]
+        if f["label"] == "sensitive":
+            if lf != rf:
+                return {
+                    "kind": "noninterference",
+                    "contract": contract_id,
+                    "reason": "field-value-mismatch",
+                    "output": output_name,
+                    "key": key_json,
+                    "path": list(fpath),
+                    "field_label": "sensitive",
+                    "values_redacted": True,
+                }
+            continue
+        err = _compare_output_public_value(left, right, f["type"], lf, rf, contract_id, output_name, key_json, fpath)
+        if err is not None:
+            return err
+    return None
+
+
+def _compare_output_public_value(left, right, ty, lv, rv, contract_id, output_name, key_json, path):
+    kind = ty["kind"]
+    if kind == "record":
+        return _compare_output_record(left, right, ty["record_type"], lv, rv, contract_id, output_name, key_json, path)
+    if kind == "option":
+        if lv is None and rv is None:
+            return None
+        if lv is None or rv is None:
+            redacted = _type_contains_sensitive(left, ty)
+            w = {
+                "kind": "noninterference",
+                "contract": contract_id,
+                "reason": "field-value-mismatch",
+                "output": output_name,
+                "key": key_json,
+                "path": list(path),
+                "field_label": "public",
+                "values_redacted": redacted,
+            }
+            if not redacted:
+                w["left_value"] = typed(left, ty, lv)
+                w["right_value"] = typed(right, ty, rv)
+            return w
+        return _compare_output_public_value(left, right, ty["inner"], lv["some"], rv["some"], contract_id, output_name, key_json, path)
+    if lv != rv:
+        return {
+            "kind": "noninterference",
+            "contract": contract_id,
+            "reason": "field-value-mismatch",
+            "output": output_name,
+            "key": key_json,
+            "path": list(path),
+            "field_label": "public",
+            "values_redacted": False,
+            "left_value": typed(left, ty, lv),
+            "right_value": typed(right, ty, rv),
+        }
+    return None
+
+
+def observe_noninterference(document, world_left, world_right, target):
+    assert target["kind"] == "noninterference"
+    contract_id = target["subject"]["id"]
+    contract = next(c["definition"] for c in document["contracts"] if c["id"] == contract_id)
+    contract_inputs = set(contract["inputs"])
+    contract_outputs = list(contract["outputs"])
+
+    left = Trace(document, world_left)
+    right = Trace(document, world_right)
+
+    rej = _check_wf(left, world_left)
+    if rej is not None:
+        rej["side"] = "left"
+        return rej
+    rej = _check_wf(right, world_right)
+    if rej is not None:
+        rej["side"] = "right"
+        return rej
+
+    pre = _check_pre(left, document)
+    if pre is not None:
+        pre["side"] = "left"
+        return pre
+    pre = _check_pre(right, document)
+    if pre is not None:
+        pre["side"] = "right"
+        return pre
+
+    changed_sensitive = []
+    for port, node_id in sorted((n["port"], nid) for nid, n in left.nodes.items() if n["kind"] == "input"):
+        in_scope = port in contract_inputs
+        table = left.tables[left.nodes[node_id]["table_type"]]
+        lrows = left.node(node_id)
+        rrows = right.node(node_id)
+        if len(lrows) != len(rrows):
+            return {
+                "kind": "pair-not-public-equivalent",
+                "interface": port,
+                "reason": "row-count" if in_scope else "undeclared-input-mismatch",
+                "key": [],
+                "path": [],
+            }
+        for lr, rr in zip(lrows, rrows):
+            lk_raw = tuple(lr[k] for k in table["primary_key"])
+            rk_raw = tuple(rr[k] for k in table["primary_key"])
+            lk_json = left.key(node_id, lr)
+            if lk_raw != rk_raw:
+                return {
+                    "kind": "pair-not-public-equivalent",
+                    "interface": port,
+                    "reason": "key-mismatch" if in_scope else "undeclared-input-mismatch",
+                    "key": lk_json,
+                    "path": [],
+                }
+            if not in_scope:
+                diff = _first_raw_diff(left, {"kind": "record", "record_type": table["record_type"]}, lr, rr)
+                if diff is not None:
+                    return {
+                        "kind": "pair-not-public-equivalent",
+                        "interface": port,
+                        "reason": "undeclared-input-mismatch",
+                        "key": lk_json,
+                        "path": diff,
+                    }
+            else:
+                err = _compare_input_public(left, table["record_type"], lr, rr, port, lk_json, changed_sensitive)
+                if err is not None:
+                    return err
+
+    for node in left.order:
+        left.node(node)
+    for node in right.order:
+        right.node(node)
+
+    left_fault = next((left.causes[n] for n in left.order if n in left.causes), None)
+    right_fault = next((right.causes[n] for n in right.order if n in right.causes), None)
+    if (left_fault is None) != (right_fault is None):
+        return {
+            "kind": "target-violated",
+            "witness": {
+                "kind": "noninterference",
+                "contract": contract_id,
+                "reason": "termination-mismatch",
+                "left_ok": left_fault is None,
+                "right_ok": right_fault is None,
+                "cause": left_fault if left_fault is not None else right_fault,
+            },
+        }
+    if left_fault is not None and right_fault is not None:
+        return {
+            "kind": "target-not-violated",
+            "observation": {
+                "kind": "noninterference",
+                "contract": contract_id,
+                "program_ok": False,
+                "left_cause": left_fault,
+                "right_cause": right_fault,
+                "changed_sensitive_locations": changed_sensitive,
+            },
+        }
+
+    for output_name in contract_outputs:
+        node_id = left.interfaces[("output", output_name)]
+        table = left.tables[left.nodes[node_id]["table_type"]]
+        lrows = left.computed[node_id]
+        rrows = right.computed[node_id]
+        li, ri = 0, 0
+        while li < len(lrows) and ri < len(rrows):
+            lk = tuple(lrows[li][k] for k in table["primary_key"])
+            rk = tuple(rrows[ri][k] for k in table["primary_key"])
+            if lk < rk:
+                return {
+                    "kind": "target-violated",
+                    "witness": {
+                        "kind": "noninterference",
+                        "contract": contract_id,
+                        "reason": "row-presence-mismatch",
+                        "output": output_name,
+                        "key": left.key(node_id, lrows[li]),
+                        "left_present": True,
+                        "right_present": False,
+                    },
+                }
+            if lk > rk:
+                return {
+                    "kind": "target-violated",
+                    "witness": {
+                        "kind": "noninterference",
+                        "contract": contract_id,
+                        "reason": "row-presence-mismatch",
+                        "output": output_name,
+                        "key": right.key(node_id, rrows[ri]),
+                        "left_present": False,
+                        "right_present": True,
+                    },
+                }
+            li += 1
+            ri += 1
+        if li < len(lrows):
+            return {
+                "kind": "target-violated",
+                "witness": {
+                    "kind": "noninterference",
+                    "contract": contract_id,
+                    "reason": "row-presence-mismatch",
+                    "output": output_name,
+                    "key": left.key(node_id, lrows[li]),
+                    "left_present": True,
+                    "right_present": False,
+                },
+            }
+        if ri < len(rrows):
+            return {
+                "kind": "target-violated",
+                "witness": {
+                    "kind": "noninterference",
+                    "contract": contract_id,
+                    "reason": "row-presence-mismatch",
+                    "output": output_name,
+                    "key": right.key(node_id, rrows[ri]),
+                    "left_present": False,
+                    "right_present": True,
+                },
+            }
+        for lr, rr in zip(lrows, rrows):
+            key_json = left.key(node_id, lr)
+            witness = _compare_output_record(left, right, table["record_type"], lr, rr, contract_id, output_name, key_json)
+            if witness is not None:
+                return {"kind": "target-violated", "witness": witness}
+
+    return {
+        "kind": "target-not-violated",
+        "observation": {
+            "kind": "noninterference",
+            "contract": contract_id,
+            "program_ok": True,
+            "outputs_checked": contract_outputs,
+            "changed_sensitive_locations": changed_sensitive,
+        },
+    }

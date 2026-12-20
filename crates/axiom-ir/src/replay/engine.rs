@@ -360,8 +360,17 @@ impl<'a> Engine<'a> {
             .collect())
     }
     pub fn scalar_cmp(&self, a: usize, c: usize, b: &mut Budget) -> Result<Ordering> {
+        self.scalar_cmp_across(a, self, c, b)
+    }
+    pub(super) fn scalar_cmp_across(
+        &self,
+        a: usize,
+        other: &Self,
+        c: usize,
+        b: &mut Budget,
+    ) -> Result<Ordering> {
         b.charge(R::Comparisons, 1)?;
-        match (&self.values[a], &self.values[c]) {
+        match (&self.values[a], &other.values[c]) {
             (Val::Bool(a), Val::Bool(c)) => Ok(a.cmp(c)),
             (Val::Int(a), Val::Int(c)) | (Val::Fixed(_, a), Val::Fixed(_, c)) => {
                 arithmetic::compare(a, c, b)
@@ -380,8 +389,17 @@ impl<'a> Engine<'a> {
         }
     }
     pub fn key_cmp(&self, a: &[usize], c: &[usize], b: &mut Budget) -> Result<Ordering> {
+        self.key_cmp_across(a, self, c, b)
+    }
+    pub(super) fn key_cmp_across(
+        &self,
+        a: &[usize],
+        other: &Self,
+        c: &[usize],
+        b: &mut Budget,
+    ) -> Result<Ordering> {
         for (&a, &c) in a.iter().zip(c) {
-            let order = self.scalar_cmp(a, c, b)?;
+            let order = self.scalar_cmp_across(a, other, c, b)?;
             if order != Ordering::Equal {
                 return Ok(order);
             }
@@ -913,15 +931,7 @@ impl<'a> Engine<'a> {
         );
         Ok(())
     }
-    pub fn run(
-        &mut self,
-        world: &super::flat::Json,
-        root: usize,
-        b: &mut Budget,
-    ) -> Result<(Observation<'a>, ReplayOutcome)> {
-        if let Some(rejected) = self.read_inputs(world, root, b)? {
-            return Ok((rejected, ReplayOutcome::InputRejected));
-        }
+    pub(super) fn check_pre(&mut self, b: &mut Budget) -> Result<Option<Observation<'a>>> {
         b.stage = ReplayStage::Pre;
         let mut first = None;
         for (contract_index, c) in array(get(self.ir, "contracts")).iter().enumerate() {
@@ -963,14 +973,35 @@ impl<'a> Engine<'a> {
                 }
             }
         }
-        if let Some(result) = first {
-            return Ok((result, ReplayOutcome::PreRejected));
-        }
-        // Pre 求值可能到达 assume 中的目标位置；Pre 成立后才有有效目标域。
+        Ok(first)
+    }
+    pub(super) fn eval_nodes(&mut self, b: &mut Budget) -> Result<()> {
         b.stage = ReplayStage::Evaluation;
         for i in 0..self.nodes.len() {
             self.node(self.nodes[i], b)?;
         }
+        Ok(())
+    }
+    pub(super) fn first_program_fault(&self) -> Option<usize> {
+        self.nodes.iter().find_map(|n| {
+            let t = &self.computed[text(n, "id")];
+            if t.ok { None } else { t.cause }
+        })
+    }
+    pub fn run(
+        &mut self,
+        world: &super::flat::Json,
+        root: usize,
+        b: &mut Budget,
+    ) -> Result<(Observation<'a>, ReplayOutcome)> {
+        if let Some(rejected) = self.read_inputs(world, root, b)? {
+            return Ok((rejected, ReplayOutcome::InputRejected));
+        }
+        if let Some(result) = self.check_pre(b)? {
+            return Ok((result, ReplayOutcome::PreRejected));
+        }
+        // Pre 求值可能到达 assume 中的目标位置；Pre 成立后才有有效目标域。
+        self.eval_nodes(b)?;
         self.target(b)
     }
     pub fn root_location(&self, mut cause: usize) -> usize {
