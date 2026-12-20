@@ -303,6 +303,97 @@ fn ax_b04_noninterference_and_row_guarantee_are_separate_targets() {
 }
 
 #[test]
+fn four_benchmark_candidates_keep_their_semantic_obligation_families() {
+    let cases = [
+        ("ax-b01-correct", 13, 2, 2, 2, 2, 2, false, false),
+        ("ax-b01-wrong-add", 13, 2, 2, 2, 2, 2, false, false),
+        ("ax-b01-wrong-drop-zero", 13, 2, 2, 2, 2, 2, false, false),
+        ("ax-b02-correct", 8, 0, 2, 1, 1, 1, false, false),
+        ("ax-b02-wrong-constant-tier", 8, 0, 2, 1, 1, 1, false, false),
+        ("ax-b02-wrong-region-join", 8, 0, 2, 1, 1, 1, false, false),
+        ("ax-b03-correct", 14, 4, 3, 1, 1, 1, false, true),
+        ("ax-b03-wrong-single-group", 17, 4, 3, 2, 2, 2, false, true),
+        ("ax-b03-wrong-unit-sum", 17, 4, 3, 2, 2, 2, false, true),
+        ("ax-b04-correct", 10, 0, 3, 1, 1, 1, true, false),
+        (
+            "ax-b04-wrong-sensitive-filter",
+            13,
+            0,
+            3,
+            2,
+            2,
+            2,
+            true,
+            false,
+        ),
+        (
+            "ax-b04-wrong-sensitive-priority",
+            10,
+            0,
+            3,
+            1,
+            1,
+            1,
+            true,
+            false,
+        ),
+    ];
+    for (
+        name,
+        total,
+        numeric_range,
+        field_origin,
+        row_coverage,
+        key_cardinality,
+        totality,
+        noninterference,
+        group,
+    ) in cases
+    {
+        let result = generate_obligations(&document(name), PROFILE, limits()).unwrap();
+        assert_eq!(result.obligations().len(), total, "{name}");
+        for (kind, expected) in [
+            (ObligationKind::IrStructure, 1),
+            (ObligationKind::EffectEmpty, 1),
+            (ObligationKind::ContractGuarantee, 1),
+            (ObligationKind::NumericRange, numeric_range),
+            (ObligationKind::FieldOrigin, field_origin),
+            (ObligationKind::RowCoverage, row_coverage),
+            (ObligationKind::KeyCardinality, key_cardinality),
+            (ObligationKind::Totality, totality),
+        ] {
+            assert_eq!(
+                result
+                    .obligations()
+                    .iter()
+                    .filter(|item| item.kind() == kind)
+                    .count(),
+                expected,
+                "{name}: {kind:?}"
+            );
+        }
+        assert_eq!(
+            result
+                .obligations()
+                .iter()
+                .filter(|item| item.kind() == ObligationKind::Noninterference)
+                .count(),
+            usize::from(noninterference),
+            "{name}"
+        );
+        assert_eq!(
+            result
+                .obligations()
+                .iter()
+                .filter(|item| item.kind() == ObligationKind::GroupConservation)
+                .count(),
+            usize::from(group),
+            "{name}"
+        );
+    }
+}
+
+#[test]
 fn named_outputs_are_not_deduplicated_by_node_and_composites_are_top_level_only() {
     let result =
         generate_obligations(&document("same-node-two-outputs"), PROFILE, limits()).unwrap();
