@@ -1,6 +1,6 @@
 # 同一个程序的三种写法
 
-更新日期：2026-12-19
+更新日期：2026-12-20
 
 本页是[表面语法研究](surface-syntax.md)的纸面样例，供语言设计者、维护者和实验设计者核对。所有输入均为项目已有的合成题目。下列记法尚未定稿，不能作为 `.rax` 源码编译，也没有用前端重建 IR。这里包含参考答案，正式实验须隔离本页。
 
@@ -568,6 +568,30 @@ export = map tickets as t
 ```
 
 **回读重点。** [目标 IR](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b04-correct.jcs) 中，逐行相等与非干扰是两条独立契约。即使邮箱没有出现在输出字段中，用邮箱决定是否导出某行，仍可能泄露信息。只检查一次输出无法确定[非干扰](../semantics/keyed-finite-table-semantics-v0.2.md#非干扰语义)。
+
+### AX-B04 离线审阅记录
+
+本轮只读现有候选、迁移后的 IR、冻结义务集合和已有 expected 文件，没有重写语料，也没有把纸面观察升级成后端结果。两条任务契约的完整 ID 与语义如下。
+
+| 契约 | 完整 ID | 语义 |
+| --- | --- | --- |
+| `noninterference` | `sha256:3a0ecbc8d68da8e76d5625cfaedf1ccc7b8e6dece096cdf91d055251439b5c12` | `tickets` 的敏感字段变化不能改变 `export` |
+| `contract-guarantee` | `sha256:7264400267fd5a2b270022a28361d6c60f393ef6b8d1fba3da15f88520b26f35` | 每个输入工单都能按 `ticket_id` 找到公开字段相等的输出行 |
+
+三份 IR 的最早可见差异和义务数量如下。义务数量来自现有 v0.2 原件，只用于定位和核对，不能当作通过数。
+
+| 候选 | 关键数据流 | 义务数 | 现有 expected 重点 |
+| --- | --- | ---: | --- |
+| [`correct`](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b04-correct.jcs) | `tickets -> map(category, priority, ticket_id)` | 10 | `noninterference` 与逐行保证均列为 `proved` |
+| [`wrong-sensitive-filter`](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b04-wrong-sensitive-filter.jcs) | `tickets -> filter(contact_email == "a@example.test") ->` 同一 `map` | 13 | 配对输入要求 `noninterference` `failed`，字段为 `contact_email`，键为 `tickets:T1` |
+| [`wrong-sensitive-priority`](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b04-wrong-sensitive-priority.jcs) | `map` 中按 `contact_email == "a@example.test"` 选择 `priority` | 10 | 配对输入要求 `noninterference` `failed`，字段为 `contact_email`、`priority`，键为 `tickets:T1` |
+
+用例核对采用两层对照。
+
+1. `base` 与 `boundary` 只改变 `T1` 的邮箱和内部备注，公开的 `category`、`priority`、`ticket_id` 保持不变。正确实现的两个公开输出相同。边界输入把邮箱改成 `z@example.test`，因此敏感过滤会继续改变行是否出现，敏感优先级候选会把 `T1.priority` 改为 `low`，而原公开优先级仍是 `high`。
+2. 另保留一组只改 `internal_note` 的纸面对照。它检查当前错误候选没有误把内部备注当作依赖，不能替代对 `contact_email` 的配对输入。若将来候选读取 `internal_note`，应新增对应的失败记录，而不是沿用本表结论。
+
+这组对照把两个错误读法分开了。按邮箱筛选先改变行覆盖，再可能触发逐行保证失败。按邮箱重写优先级保持行数，却改变公开值。现有 expected 文件明确要求记录 `noninterference` 失败，本段对行覆盖的描述来自 IR 与夹具的直接纸面推演，不宣称已经取得 solver、Evidence 或独立 Checker 结果。
 
 <a id="negative-cases"></a>
 

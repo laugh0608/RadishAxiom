@@ -123,6 +123,112 @@ pub(super) fn observed<'a>(p: &'a VerificationPreview<'_>) -> Vec<(String, &'a s
         .collect()
 }
 
+fn target_for_output<'a>(p: &'a VerificationPreview<'_>, output: &str) -> &'a str {
+    p.pending_targets()
+        .find_map(|(o, t)| {
+            if o.kind() != ObligationKind::ContractGuarantee {
+                return None;
+            }
+            match &t.replay.diagnosis {
+                RowDiagnosis::Explained(row) if row.output == output => Some(o.id()),
+                _ => None,
+            }
+        })
+        .unwrap_or_else(|| panic!("missing explained target for output {output:?}"))
+}
+
+#[test]
+fn dual_output_reductions_keep_target_specific_diagnoses() {
+    let [correct, add, drop_zero] = AX_B01;
+    let (_, _, world) = hand(correct);
+    let original = paired(add, drop_zero, &world);
+    let g = generator();
+    let mut target_ids = Vec::new();
+
+    for output in ["net_orders", "net_copy"] {
+        let target = target_for_output(&original, output);
+        target_ids.push(target);
+        let (_, PreviewStep::Solve(before)) = original.step(target).unwrap() else {
+            panic!("expected a concrete guarantee target")
+        };
+        let RowDiagnosis::Explained(original_row) = &before.replay.diagnosis else {
+            panic!("expected a row diagnosis for {output}")
+        };
+        assert_eq!(original_row.output, output);
+        assert_eq!(original_row.key, "a");
+        match output {
+            "net_orders" => assert!(matches!(
+                &original_row.issue,
+                RowIssue::ValueMismatch {
+                    expected, actual, ..
+                } if expected.as_str() == "0" && actual.as_str() == "20"
+            )),
+            "net_copy" => assert!(matches!(original_row.issue, RowIssue::MissingRow)),
+            _ => unreachable!(),
+        }
+
+        let run = reduce_witness(
+            ReplayProfile::MapFilterV0_1,
+            ReplayInput {
+                document: original.document(),
+                obligations: original.obligations(),
+                obligation_id: target,
+                generator: &g,
+                world: ReplayWorldInput::Provided(original.world_bytes()),
+            },
+            ReductionLimits {
+                replay: replay_limits(),
+                max_attempts: 3,
+                max_candidate_bytes: 32_000,
+            },
+        )
+        .unwrap();
+        assert_eq!(run.attempts, 3);
+        let reduced = run.reduced.as_ref().expect("expected a reduced witness");
+        assert_eq!(reduced.removed_rows, 2);
+        assert_eq!(reduced.world, selected(original.world_bytes(), &[0]));
+        assert_eq!(reduced.replay.diagnosis, run.original.diagnosis);
+
+        let smaller = paired(add, drop_zero, &reduced.world);
+        assert_eq!(smaller.steps().len(), 24);
+        assert_eq!(smaller.pending_targets().count(), 18);
+        let (_, PreviewStep::Solve(after)) = smaller.step(target).unwrap() else {
+            panic!("expected the reduced guarantee target")
+        };
+        assert_eq!(after.replay.diagnosis, reduced.replay.diagnosis);
+        assert_ne!(
+            after.replay.observation.artifact_digest(),
+            before.replay.observation.artifact_digest()
+        );
+        assert_eq!(
+            after.replay.observation.canonical_bytes(),
+            reduced.replay.observation.canonical_bytes()
+        );
+        let violating_targets: Vec<_> = smaller
+            .pending_targets()
+            .filter(|(_, t)| t.replay.observation.outcome() == TargetViolated)
+            .map(|(o, _)| o.id())
+            .collect();
+        assert_eq!(violating_targets.len(), 2);
+        assert!(violating_targets.contains(&target));
+        assert!(violating_targets.iter().all(|id| {
+            smaller
+                .step(id)
+                .is_some_and(|(o, _)| o.kind() == ObligationKind::ContractGuarantee)
+        }));
+
+        let report = original.explain_input_changes(&[&smaller], 64_000).unwrap();
+        inputs::check_series(&report, &[&original, &smaller]);
+        let section = inputs::target_section(&report, target);
+        let (_, reduced_section) = section.split_once("  输入 2 ·").unwrap();
+        assert!(reduced_section.contains("首处诊断与上次相同"));
+        assert!(reduced_section.contains(r#""b" 已不在本次输入表 "orders" 中，本次未检查该键"#));
+    }
+
+    assert_eq!(target_ids.len(), 2);
+    assert_ne!(target_ids[0], target_ids[1]);
+}
+
 #[test]
 fn one_repaired_guarantee_does_not_clear_the_other() {
     let [correct, add, drop_zero] = AX_B01;
