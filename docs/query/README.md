@@ -13,6 +13,8 @@
 | [v0.5 · 紧凑编码](map-filter-query-v0.5.md) | [原容量](ax-b01-query-size-review.md) · [压缩](ax-b01-query-compaction-review.md) · [冻结尺寸](compact-query-production-validation/ax-measurements.tsv) |
 | [lookup_join v0.1 · 独立 profile](map-filter-join-query-v0.1.md) | [恰好一次等值连接](../semantics/keyed-finite-table-semantics-v0.2.md#恰好一次等值连接) · [设计审阅](p3-lookup-join-query-review.md) · [原验收](../records/2026-12-20-p3-lookup-join-query-validation.md) · [计数与尺寸勘误](../records/2026-12-21-query-validation-errata.md) |
 
+[连接查询 J5 分组复核](verification-coverage.md#j5) · [原容量字节分解](../records/2026-12-21-p3-capacity.md) · [双端点索引设计审阅](high-capacity-index-review.md)
+
 ## P3 结构推导
 
 - [空效果](core-empty-effects-v0.1.md) · [字段来源与标签](core-field-origin-v0.1.md)
@@ -20,7 +22,7 @@
 
 ## P4 请求与具体目标重放
 
-- P4-A · [请求、响应与模型 v0.1](p4-request-response-model-v0.1.md) · [紧凑配对 v0.2](p4-request-response-model-v0.2.md)
+- P4-A · [请求、响应与模型 v0.1](p4-request-response-model-v0.1.md) · [紧凑配对 v0.2](p4-request-response-model-v0.2.md) · [UF 模型兼容性审阅](high-capacity-model-review.md)
 - P4-B · [map / filter v0.1](p4-concrete-target-replay-v0.1.md) · [join v0.2](p4-concrete-target-replay-v0.2.md)及[审阅](p4-lookup-join-replay-review.md) · [group v0.3](p4-concrete-target-replay-v0.3.md)及[审阅](p4-group-replay-review.md)
 - P4-B 双世界 · [非干扰 v0.1](p4-noninterference-replay-v0.1.md)及[审阅](p4-noninterference-replay-review.md)
 - [本机诊断、订单修正与反例缩减验收](ax-b01-diagnostic-acceptance.md) · [四题回归与重放记录](../records/README.md#validation)

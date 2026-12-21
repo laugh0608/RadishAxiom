@@ -10,6 +10,8 @@
 
 | 日期 | 范围 | 本机记录 |
 | --- | --- | --- |
+| 12-21 | AX-B02 / AX-B04 | [原容量字节分解与索引片段测量](2026-12-21-p3-capacity.md) · [27 项明细](2026-12-21-p3-capacity.tsv) |
+| 12-21 | P3 连接 | [容量 2 全二值赋值](2026-12-21-p3-join-assignments.md) · [B02 容量 3 与满表样例](2026-12-21-p3-join-cap3.md) · [匹配与下游容量边界](2026-12-21-p3-join-boundaries.md) |
 | 12-21 | 查询勘误 | [AX-B02 与 AX-B04 查询验收勘误](2026-12-21-query-validation-errata.md) · [容量 2 小域补测](2026-12-21-p3-join-cap2.md) |
 | 12-20 | 跨题 | [四题义务族回归](2026-12-20-four-benchmark-obligation-family-regression.md) |
 | 12-20 | AX-B01 | [离线批次清单与交接](2026-12-20-offline-verification-batch.md) |

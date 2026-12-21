@@ -17,15 +17,34 @@ P2 数量按表中候选顺序，第一项均为 `correct`。见[十二候选测
 | B03 分组 · `wrong-single-group` / `wrong-unit-sum` | 14 / 17 / 17 | 缺 group 查询和请求配对，不能借用 map / filter | [单世界 v0.3](../records/2026-12-20-p4b-group-validation.md)按 [ADR 0036](../adr/0036-p4-group-concrete-replay.md)重放。覆盖和守恒分别归因，公共迁移另核 M2 |
 | B04 敏感字段 · `wrong-sensitive-filter` / `wrong-sensitive-priority` | 10 / 13 / 10 | v0.5 单世界 15 份中 12 份在限内，3 份 `contract-guarantee` 超限。双世界查询与后端请求仍缺 | [双世界非干扰 v0.1](../records/2026-12-20-p4b-noninterference-validation.md)按 [ADR 0037](../adr/0037-p4-noninterference-concrete-replay.md)重放，[本机预览](../records/2026-12-20-ax-b04-dual-world-preview-and-query-size.md)不替代单世界保证 |
 
-[原容量逐项尺寸与勘误](../records/2026-12-21-query-validation-errata.md#capacity)给出 B02 / B04 的 27 项测量，与首题的 27 份请求是两组材料。尺寸、profile 接受、工具与宿主资格、实际结果、独立复核逐层判断。高容量表示仅审阅等价性、模型可恢复性、版本隔离与原容量预算，旧拒绝和 1 MiB 硬限保留。
+[原容量逐项尺寸与勘误](../records/2026-12-21-query-validation-errata.md#capacity)给出 B02 / B04 的 27 项测量，与首题的 27 份请求是两组材料。尺寸、profile 接受、工具与宿主资格、实际结果、独立复核逐层判断。[分项复测](../records/2026-12-21-p3-capacity.md)定位了输入主键、连接和契约查找的展开成本。[双端点索引](high-capacity-index-review.md)只做了局部求值与片段试算。[P4-A 探针](high-capacity-model-review.md)复现了函数定义的拒绝，现有 profile 与 1 MiB 限额维持。
 
 <a id="j5"></a>
 
-## J5 独立验证仍待补齐
+## J5 连接查询分组复核
 
-1. [原预选比较](../records/2026-12-21-query-validation-errata.md#join)与[容量 2 小域补测](../records/2026-12-21-p3-join-cap2.md)分别留存。前者 161 次，后者按选定激活行域完成 494,022 次比较，另测越界与忽略载荷扰动。
-2. 对照[规则](map-filter-join-query-v0.1.md#严格检查与独立验收)和[审阅 J5](p3-lookup-join-query-review.md)，逐组固定符号域、槽位、空值载荷、前提与分母。剩余工作包括全赋值与规范化世界的对应关系、容量 2–3 范围和输出容量超限场景。不得用单次扰动替代全部载荷组合。
-3. 按目标核对独立 IR 期望、原始 SMT 求值与可满足性，保留匹配数、上游故障、D2 可达性、复合键与 None 的区分反例和定向变异。漏组、计数不符或判定差异都保留失败。再合核原预算、往返、篡改、版本拒绝与容量 100 实测。未满足前不宣告 J5 完成。
+以 [ADR 0038](../adr/0038-p3-lookup-join-query-encoding.md)、[冻结规则](map-filter-join-query-v0.1.md#严格检查与独立验收)和[审阅矩阵](p3-lookup-join-query-review.md)为准。以下只核对现有 join v0.1。原来的 [161 次预选比较](../records/2026-12-21-query-validation-errata.md#join)与 [494,022 次规范化世界比较](../records/2026-12-21-p3-join-cap2.md)仍可复查。新一批按每个原始符号赋值计数，不能与前两批相加。
+
+| 组 | 本机复核材料 | 结果及边界 |
+| --- | --- | --- |
+| 1 · B02 三候选 | [容量 2](../records/2026-12-21-p3-join-assignments.md)与[容量 3](../records/2026-12-21-p3-join-cap3.md)各 12 目标 | 二值域内逐赋值一致。正确候选全假，常量错只违反保证，区域错可违反总性和保证。二值主键无法形成三行合法满表，另用 A / B / C 定向比较 48 次 |
+| 2 · 匹配与 D2 | 容量 2 二值全赋值及[容量 3 边界](../records/2026-12-21-p3-join-boundaries.md) | 0 / 1 / 2 / 3 个匹配、唯一匹配越界和混合故障可区分。另一行匹配失败不会遮蔽可达的越界 |
+| 3 · 上游、复合键与容量 | 容量 2 双上游、双键与 Option，另有容量 3 连接接容量 2 筛选 | 非激活与 None 载荷二值组合保留。左表容量为 3 时，连接输出容量 2 / 4 均在 P1 拒绝。合法下游超限 12 例只违反筛选总性与键容量。容量 3 边界组限于 1,028 份配置 |
+| 4 · 严格检查与预算 | [原 Rust 测试](../../crates/axiom-ir/src/query/tests/join.rs)、[临时测试模块](../../scripts/review-p3-join-boundaries.rs)与[原容量数据](../records/2026-12-21-p3-capacity.tsv) | 核对逐字节重建、单字节篡改、旧版本与 P4-A 拒绝、group 和非干扰拒绝。另补 join 对 `exists_rows`、`count_where`、`sum_where` 的拒绝及超大输入的 `InputSlots` 失败 |
+
+第 4 组在七个边界目标上将六项基础和七项紧凑预算同时设为实测值，全部重现相同字节及用量。分别减一，91 次均按对应资源和义务 ID 拒绝，覆盖 `IntegerDigits`。未测操作系统峰值内存。原容量审计使用测试预算生成完整正文，交付给 P4-A 的硬限始终不变。
+
+容量 2 六组 30 目标共 14,352,384 次，容量 3 的 B02 三候选 12 目标共 201,326,592 次。前者检出七项定向变异，后者检出三项。**在声明的二值域内可以逐目标判定是否存在违反赋值。** 容量 3 的满表、算术和下游容量案例另计。未穷举三值满表、容量 3 复合键或任意类型域。整体验收须按上述分母复核，不能把有限观察升级为一般等价性、实际求解结果或 Evidence。
+
+### 离线复跑
+
+在主仓根使用本机已有的 Rust `1.97.1-aarch64-apple-darwin` 与启用断言的 Python。三条命令共用[临时副本构建入口](../../scripts/p3_review_workspace.py)，从原导出测试或补充模块重建输入。前两条逐字节对照留档的 TSV，第三条核对边界计数与拒绝分支。原容量与 P4-A 分别按上方专题复跑。
+
+```sh
+python3 -B scripts/check-p3-join-assignments.py --check
+python3 -B scripts/review-p3-join-cap3.py --check
+python3 -B scripts/review-p3-join-boundaries.py
+```
 
 ## P5 与目标执行
 
