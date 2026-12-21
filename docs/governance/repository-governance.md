@@ -15,7 +15,7 @@ maintenance: normative
 3. `docs/product-definition.md` 决定产品长期定位和语义原则。
 4. `docs/adr/` 决定已接受的长期架构与治理决策。
 5. 本文决定仓库操作、PR、CI 和远程设置的一致口径。
-6. `AGENTS.md` / `CLAUDE.md` 与 `docs/governance/agent-collaboration.md` 决定协作者在任务中的执行方式。
+6. `AGENTS.md` 与 `docs/governance/agent-collaboration.md` 决定协作者在任务中的执行方式。`CLAUDE.md` 只指向根入口。
 7. `docs/status/current.md` 决定当前阶段、近期重点、临时门禁和当前验证入口。
 8. `.github/` 和 `scripts/` 实施可自动执行的门禁，不自行创造与文档冲突的新政策。
 
@@ -25,13 +25,14 @@ maintenance: normative
 
 | 资产 | 职责 |
 | --- | --- |
-| `AGENTS.md` / `CLAUDE.md` | 启动级长期协作、执行边界、可信性红线和任务路由 |
+| `AGENTS.md` | 启动级长期协作、执行边界、可信性红线和任务路由。`CLAUDE.md` 只保留三行指针 |
 | `docs/governance/agent-collaboration.md` | 按任务读取的稳定协作、工作区、验证和交接细则 |
 | `CONTRIBUTING.md` | 面向外部贡献者的最小入口 |
 | `CODE_OF_CONDUCT.md` | 社区讨论、审查和违规处理边界 |
 | `SECURITY.md` | 私下漏洞报告与安全问题范围 |
 | `.editorconfig` / `.gitattributes` / `.gitignore` | 编码、换行、生成物和本地状态边界 |
 | `scripts/check-repo.*` | 无第三方依赖的本地与 CI 仓库基线 |
+| [本地钩子](../../.githooks/)和[资产检查](../../.radish-assets/check.sh) | 启用钩子后按事件检查提交消息和二进制资产。PR 另核对资产变更范围 |
 | `.github/PULL_REQUEST_TEMPLATE.md` | PR 影响面、证据、风险和回流记录 |
 | `.github/ISSUE_TEMPLATE/` | 缺陷复现、语义提案与安全报告分流 |
 | `.github/workflows/pr-check.yml` | PR 自动检查和稳定聚合 context |
@@ -46,6 +47,16 @@ maintenance: normative
 - 共享分支禁止 force push 和破坏性历史重写。
 - 提交遵循 Conventional Commits，允许类型以 [CONTRIBUTING](../../CONTRIBUTING.md#提交信息) 为准；其中 `research` 用于研究方案、测量与有限比较，不自动代表生产能力、工具接受或形式证明。允许 Git 生成的正常 merge commit。
 - 提交使用真实贡献者身份，不加入 AI 协作者署名。
+
+### 提交检查范围
+
+| 入口 | 实际检查 |
+| --- | --- |
+| `core.hooksPath` 指向 `.githooks` 时 | [pre-commit](../../.githooks/pre-commit) 按 `--staged` 检查资产，[commit-msg](../../.githooks/commit-msg) 检查标题及署名模式，[pre-push](../../.githooks/pre-push) 另按拟推送引用检查资产 |
+| [仓库检查](../../scripts/check-repo.py) | 指定 `--base-ref` 时检查提交范围内的标题和 PR 差异。不带该参数时检查工作树及暂存区差异，不检查提交历史 |
+| [PR 工作流](../../.github/workflows/pr-check.yml) | `Repo Hygiene` 先按 PR 的 base 与 head 提交运行 `bash .radish-assets/check.sh --range <base> <head>`，再执行带基线的仓库检查。独立文档回归需另行运行 |
+
+本地钩子与提交范围检查的标题规则存在差异。`research` 符合贡献指南和范围检查，本地钩子仍会拒绝。`style` 和带大写 scope 的标题可通过本地钩子，但会被范围检查拒绝。范围检查只读标题，不扫描正文署名。现行提交约定不变，钩子实现待单独对齐。
 
 ## PR 审查重点
 
@@ -146,7 +157,7 @@ maintenance: normative
 | --- | --- |
 | 分支或合并策略 | ADR、本文、Ruleset README/JSON、PR 模板 |
 | required context 或 CI 组件 | workflow、Ruleset README/JSON、检查器、ADR |
-| Agent 协作或执行边界 | `AGENTS.md`、`CLAUDE.md`、Agent 协作专题、相关检查器或模板 |
+| Agent 协作或执行边界 | 核对 `AGENTS.md`、Agent 协作专题、相关检查器或模板，并复核 `CLAUDE.md` 三行指针 |
 | 当前阶段、临时门禁或验证入口 | `docs/status/current.md`，涉及阶段、验收或阻塞时[同批更新架构图](agent-collaboration.md#architecture-map)，公开摘要变化时再更新根 README |
 | 语义或公共格式 | 产品定义、对应专题 / ADR、PR 影响面、兼容性测试 |
 | 许可证或贡献授权 | `LICENSE`、许可策略、CONTRIBUTING、README |

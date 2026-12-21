@@ -87,7 +87,7 @@
 
 - **常态开发与分支**：常态串行任务直接在 `dev` 开发（`dev` 不启用 branch protection，普通 push 不触发 CI），不自动创建临时分支或 worktree；隔离、并行写入、高风险改动或外部贡献使用 `agent/<topic>` 或对应主题分支。
 - **主线 PR 与回灌**：`master` 为稳定主线，只通过 PR 合并（允许 merge / rebase，禁 squash），合并后须立即将最新主线快进回流至 `dev`；详见[仓库治理](docs/governance/repository-governance.md)与 [ADR 0001](docs/adr/0001-branch-and-pr-governance.md)。
-- **机械兜底与交接**：提交卫生（Conventional Commits）与 AI 署名由 `.githooks/commit-msg` 强制拦截；UTF-8/LF、路径长度、体量、链接与架构导图由 `./scripts/check-repo.sh` 兜底；交接前复核 `git diff`、`git status` 与未跟踪文件。
+- **机械兜底与交接**。启用 `.githooks` 后，`commit-msg` 检查 Conventional Commits 标题与 AI 署名，范围与 [PR 检查](docs/governance/repository-governance.md#提交检查范围)有差异。运行 `./scripts/check-repo.sh` 检查文本、路径、体量、链接与架构图，交接前复核 `git diff`、`git status` 和未跟踪文件。
 
 ```sh
 ./scripts/check-repo.sh

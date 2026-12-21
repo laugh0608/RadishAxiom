@@ -30,7 +30,7 @@ RadishAxiom 是 Radish 家族中面向 AI Agent 的语言与可信语义项目�
 
 **从订单示例入手**。对同一笔订单，可以[定位错误并缩减输入](crates/axiom-ir/guides/order-diagnosis.md)，再[对照修正前后](crates/axiom-ir/guides/order-results.md)。只保留订单 `b` 时，净额从错误的 25 分恢复为 15 分。这份输入没有触发丢失零净额行的另一种错误，无法据此判断所有订单。
 
-**看清验证范围**。首题每个候选的 13 项义务可以离线准备 4 项结构材料和 9 份后端请求。实际后端结果、完整 Evidence 与同摘要独立复核仍待验收，P6 关闭。[四题覆盖表](docs/query/verification-coverage.md)分别列出查询编码、请求、重放和未覆盖范围。
+**看清验证范围**。首题每个候选的 13 项义务可以离线准备 4 项结构材料和 9 份后端请求。实际后端结果、完整 Evidence 与同摘要独立复核仍待验收，P6 关闭。[四题覆盖表](docs/query/verification-coverage.md)分别列出查询编码、请求、重放和未覆盖范围。连接与工单导出的[六份单世界保证](docs/query/high-capacity-index-review.md#完整查询试验)已在隔离试验中满足原容量尺寸要求，现有求解请求入口仍不接收这种编码。
 
 [当前状态与停止线](docs/status/current.md) · [开发目标与验收计划](docs/development-plan.md) · [能力专题地图](docs/topics.md)
 
@@ -72,7 +72,7 @@ Windows PowerShell：
 pwsh ./scripts/check-repo.ps1
 ```
 
-`Candidate Quality` 聚合仓库检查、Rust 格式与 Clippy、Rust 测试，三个组件必须全部通过。[PR 工作流](.github/workflows/pr-check.yml)使用 `ubuntu-24.04` 的 Linux amd64 环境。Darwin 原生存储与恢复另在本机验证。普通 `dev` push 不自动触发 CI。详见[仓库治理](docs/governance/repository-governance.md#rust-工程门禁)和[验证入口](docs/status/current.md#验证入口)。
+`Candidate Quality` 聚合仓库检查、Rust 格式与 Clippy、Rust 测试，三个组件必须全部通过。PR 的仓库检查另含[资产范围检查](docs/governance/repository-governance.md#提交检查范围)。[PR 工作流](.github/workflows/pr-check.yml)使用 `ubuntu-24.04` 的 Linux amd64 环境。Darwin 原生存储与恢复另在本机验证。普通 `dev` push 不自动触发 CI。详见[仓库治理](docs/governance/repository-governance.md#rust-工程门禁)和[验证入口](docs/status/current.md#验证入口)。
 
 ## 许可证
 

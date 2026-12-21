@@ -97,7 +97,9 @@ ADR 0007 的完整管线入口与 ADR 0011–0014 的 launcher / isolation 边�
 
 ### 独立 Checker 语义验收与跨仓交接
 
-Checker 语义线按其[开发计划](https://github.com/laugh0608/RadishAxiomChecker/blob/dev/docs/development-plan.md)依次核实反例目标归因、同域新题与接口改名、首条完整正向证明链和结果解释。该链接仅作开发导航；规范或 fixture 导入仍绑定精确提交与摘要，不能形成可变运行依赖。Checker 的当前能力与待复核项由其[状态页](https://github.com/laugh0608/RadishAxiomChecker/blob/dev/docs/status/current.md)维护，不在本仓另存完整矩阵。
+首个交接点是 AX-B01 的真实 Evidence 包。Checker 先核对包外绑定和同一份 Evidence 摘要，独立重建 13 项核心义务，逐项核对 9 项实际后端结果与 4 项结构支持。等待期间保留合成基线。若 v0.1 仍用于实际判断，优先补验旧版反例目标归因。若仅作历史重放，保留已知限制，不能用 v0.2 的结论替代。
+
+后续按分仓[开发计划](https://github.com/laugh0608/RadishAxiomChecker/blob/dev/docs/development-plan.md)核对同域新题与接口改名、首条完整正向证明链和结果解释。以分仓[状态页](https://github.com/laugh0608/RadishAxiomChecker/blob/dev/docs/status/current.md)维护具体进度。开发链接只供导航，规范或 fixture 导入仍绑定精确提交与摘要，不能形成可变运行依赖。
 
 本仓负责跨仓涉及的正式语义与公共契约决策。反例需确认所声明义务确实违反，验收应包含“其他义务失败、声明目标成立”的区分例，并重算完整 bundle 身份以抵达目标检查。静态发现局部特征与其他 guarantee 失败被组合，只构成待复现疑点；不能据此宣布历史结果失效，也不能把锁定场景通过外推为一般归因成立。若覆盖、分组或来源义务缺少唯一的目标谓词，先明确规范及迁移影响，再修实现。
 
