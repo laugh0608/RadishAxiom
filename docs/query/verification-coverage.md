@@ -19,7 +19,7 @@ P2 数量按表中候选顺序，第一项均为 `correct`。见[十二候选测
 
 [原容量逐项尺寸与勘误](../records/2026-12-21-query-validation-errata.md#capacity)给出 B02 / B04 的 27 项测量，与首题的 27 份请求是两组材料。尺寸、profile 接受、工具与宿主资格、实际结果、独立复核逐层判断。[分项复测](../records/2026-12-21-p3-capacity.md)定位了输入主键、连接和契约查找的展开成本。[P4-A 探针](high-capacity-model-review.md)复现了函数定义的拒绝，现有 profile 与 1 MiB 限额维持。
 
-[双端点索引](high-capacity-index-review.md)已在隔离副本生成 [B02 三个保证目标](../records/2026-12-21-b02-index.md)的完整正文。原容量均在限内，容量 2、3 的二值域逐赋值与原判定一致。试验独立计量，表中 join v0.1 的尺寸和配对结论不变。
+[双端点索引](high-capacity-index-review.md)已在隔离副本生成 [B02 连接保证](../records/2026-12-21-b02-index.md)和 [B04 单世界保证](../records/2026-12-21-b04-index.md)各三份完整正文。原容量均在限内，容量 2、3 的二值域逐赋值与原判定一致。B04 同时核对筛选空洞、公开字段、命中守卫及两种错误的违反集合，未编码非干扰目标。试验独立计量，表中 join v0.1 和 v0.5 的尺寸与配对结论不变。
 
 [原容量请求复核](../records/2026-12-21-p4-scalar-worlds.md)逐项确认 B02 的 12 个版本拒绝、B04 的 3 个尺寸拒绝和 12 个可规划请求。后 12 项用合成 stdout 核对世界与拒绝原因。[新配对试验](../records/2026-12-21-p4-uf-pairing.md)另用六个候选的标量构造函数模型，未生成新请求。恢复相同输入仍需独立核验[模型来源和重放配对](uf-pairing-review.md#handoff)。
 
