@@ -29,10 +29,11 @@
 
 ## 当前停止线与红线
 
-- **求解与隔离边界**：保持既有容量、128 MiB / 6 s 上限与旧 profile 冻结字节；禁止自动增限、开放 native 旁路、启用 root broker / URL boot / warm VM fallback 或以 PID 1 / `USER_NOTIF` 纸面方案宣称硬隔离。
-- **Evidence 与五态边界**：P4-A 纯解析不产生 attempt/五态；P4-B `target-not-violated` 不是普遍证明；`accepted-with-trust` 不等于独立 proof；本仓 strict 重建不等于独立 checker；新 IR / P2 / query 不得配给旧 Evidence。
-- **制品与授权边界**：Darwin payload 保持 `registered-inactive` / `RequiredNotProven`；来源接受、fetch/install、payload 执行、公共迁移、激活与远程写入分别授权，历史授权不延续；规范、IR / Evidence、被绑定 ADR 与实验原文字节不因整理改动。
-- **宿主与容器边界**：需要容器/模拟器时先核对授权、隔离与空间；结束或中止只清理本批资源，保留共享卷、原文件与已有模拟器；暂缓轨道来源缺口（headers / GCC / Binutils / LibPoly）保持阻断。
+- **求解配额与冻结字节**：保持既有容量、128 MiB / 6 s 上限与旧 profile 冻结字节，不自动增限；规范、IR / Evidence、被绑定 ADR 与实验原文字节不因整理改动。
+- **硬隔离边界**：不开放 native 旁路，不启用 root broker / URL boot / warm VM fallback，也不以 PID 1 / `USER_NOTIF` 纸面方案宣称硬隔离。
+- **Evidence 与五态隔离**：P4-A 纯解析不产生 attempt/五态；P4-B `target-not-violated`、`accepted-with-trust` 与本仓 strict 重建均不等价于独立 proof；新 IR / P2 / query 不配给旧 Evidence。
+- **制品与独立授权**：Darwin payload 维持 `registered-inactive` / `RequiredNotProven`；来源接受、fetch/install、payload 执行、公共迁移、激活与远程写入分别授权（历史授权不延续）。
+- **宿主与容器清理**：容器/模拟器使用前核对授权、隔离与空间，结束后仅清理本批资源；暂缓轨道来源缺口（headers / GCC / Binutils / LibPoly）保持阻断。
 
 ## 验证入口
 
