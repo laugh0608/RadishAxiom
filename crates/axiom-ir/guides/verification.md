@@ -18,6 +18,8 @@ maintenance: living
 
 [只读尺寸诊断](../examples/inspect_ax_b01_queries.rs)实际生成 AX-B01 三候选 / 四 profile 的 72 份原查询，输出尺寸、DAG 可达项与相同项共享的字节估算；它不输出改写 SMT，不规划请求或运行工具。运行 / 复现与结果见[尺寸审阅](../../../docs/query/ax-b01-query-size-review.md)。P4-B 的已接受范围见[规则](../../../docs/query/p4-concrete-target-replay-v0.1.md)。
 
+对于 B02 / B04，[原容量标量核对](../../../docs/records/2026-12-21-p4-scalar-worlds.md)可复验 27 份 P3 查询和 12 个可规划请求。运行 `python3 -B scripts/review-p4-uf-pairing.py --check` 可另验[候选文法](../../../docs/query/uf-pairing-review.md#grammar)。脚本不构造 UF 的生产请求。若以后引入带参函数，需先审查[重放来源](../../../docs/query/uf-pairing-review.md#handoff)，不能仅凭候选重建成功就交给现有 `ReplayWorldInput::ModelCandidate`。
+
 ## 本地验证计划
 
 [`verification::plan_compact_verification`](../src/verification.rs) 接收规范 IR 原字节、生成器与求解器身份声明和显式 `VerificationLimits`。P1 严格读取，P2 从 IR v0.2 生成完整义务集。旧 IR 须先显式迁移。计划按 P2 的 ID 顺序返回只读的 `(Obligation, VerificationStep)`，不接收目标清单。

@@ -6,7 +6,7 @@ maintenance: living
 
 更新日期：2026-12-21
 
-**AX-B02 / B04 高容量表示已审阅，现有 P4-A 无法接收候选索引。** 下一步建议单独审阅新配对的模型文法、资源上界与输入恢复条件。
+**高容量 P3 / P4-A 配对已完成离线审阅，建议暂缓生产立项。** 六个候选的合成模型可恢复原标量世界。完整新查询、真实工具输出及重放来源仍待独立核对。
 
 首题 AX-B01 的首个验收出口仍缺实际后端结果、完整 Evidence 和同摘要独立复核。G0 暂停，C3 受阻，P6 关闭。
 
@@ -21,6 +21,7 @@ maintenance: living
 | [语义与 IR](../topics.md#semantics-ir) | P1 / P2 内部组件，四题十二候选[义务族回归](../../crates/axiom-ir/tests/obligations.rs) | B04 的 `noninterference` 与 `contract-guarantee` 分开，组件通过不代表生产管线通过 |
 | [验证管线](../topics.md#verification-pipeline) | B01 每候选 13 项义务、4 项结构材料、9 份请求，已做[离线批次交接](../records/2026-12-20-offline-verification-batch.md)和限定 P5 本机接受。四题 P4-B 具体重放、诊断与缩减有本机记录 | B01 的 27 份请求均缺真实结果 |
 | [P3 连接查询](../query/verification-coverage.md#j5) | join v0.1 的 J5 已核对容量 2 六组和 B02 容量 3 的二值赋值、定向变异及 13 项预算 | 合法满表与下游超限另按样例核对。P4-A 仍拒绝该 profile |
+| [P4-A 配对](../query/uf-pairing-review.md) | [27 项原容量复核](../records/2026-12-21-p4-scalar-worlds.md)中 B04 有 12 项可规划。另做[48 次函数模型投影](../records/2026-12-21-p4-uf-pairing.md) | B02 的 12 项版本不匹配，B04 的 3 项保证超过 stdin 限额。合成函数模型只由离线脚本读取 |
 | [Evidence 与 Checker](../topics.md#independent-checker) | v0.1 受限读取，v0.2 有[合成首题独立复核](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核)及五类归因 | 独立证明数为 0，真实 M1 与公共迁移待验 |
 | [运行交付](../runtime/README.md) | 无 Poly 的 C1 限定输入接受，旧 L3 构建与 L4 离线验收 | 真实执行资格未取得，runtime policy 0.3 为 `specified-not-implemented`，active 为 0 |
 | [实验评估](../experiments/README.md) | 2 × 3 × 4 × 3 共 72 个预注册 trial，48 组 P0/P1 离线装配核对 | 未形成 `execution-lock.json`，未启动真实 adapter 或正式模型调用 |
@@ -34,7 +35,7 @@ maintenance: living
 
 ## 近期顺位与恢复条件
 
-1. **停在版本决策前。** [原容量 27 项分解](../records/2026-12-21-p3-capacity.md)确认 B02 的 12 份查询和 B04 的 3 份保证超出 1 MiB。[双端点索引](../query/high-capacity-index-review.md)仅通过局部检查，未生成完整新查询。[P4-A 拒绝样例](../query/high-capacity-model-review.md)表明压缩正文仍不足以接入。建议先审查函数签名、受限文法、完整标量输入恢复、拒绝路径和预算上界，单独裁决后再立项。保持旧 profile、原容量及限额。
+1. **下一项建议做隔离编码试验。** [新配对审阅](../query/uf-pairing-review.md#立项前的下一步)发现同一 stdout 可对应不同目标，单函数合规也不保证整帧合规。建议先对 B02 三个保证目标试验[双端点索引](../query/high-capacity-index-review.md)，保留原容量和全部自由标量，按目标核对完整 stdin、构造预算、小域双向等价与错绑拒绝。出现差异或超限即停。尚未立项新 profile，不放开重放来源或执行。
 2. **维持两级出口**。上述设计不解除 B01 的运行阻断。按[原依赖审阅](../axiom-pipeline-first-slice-dependency-review.md#收口顺序与两级出口2026-11-10)，先为 `correct` 闭合 9 项实际结果、4 项结构支持及同摘要独立复核，再完成 P0–P9。[E5 / E6](../query/solver-execution-implementation-plan.md#e6-scope)仅是校准与单次诊断。
 3. **日常范围**。本机 macOS 推进语义、编译和契约。Linux / Windows 兼容留到发布准备期。通用 guest / runner、headers / GCC / Binutils 补证、SDK / IDE、正式实验与[表面语法前端](../research/surface-syntax-examples.md)后置。[Rattle](../research/rattle-tracking.md)每四周复核，不引入依赖。
 
@@ -71,7 +72,7 @@ maintenance: living
 ./scripts/check-repo.sh
 ```
 
-本批离线复验见 [J5 四组与复跑命令](../query/verification-coverage.md#j5)、[尺寸与索引试算](../records/2026-12-21-p3-capacity.md#复跑)及 [P4-A 模型探针](../query/high-capacity-model-review.md#离线复验)。
+本批离线复验见 [J5 四组与复跑命令](../query/verification-coverage.md#j5)、[尺寸与索引试算](../records/2026-12-21-p3-capacity.md#复跑)、[既有 P4-A 探针](../query/high-capacity-model-review.md#离线复验)及[新配对试验](../records/2026-12-21-p4-uf-pairing.md#复跑)。
 
 标准 Linux amd64 PR Rust 命令（macOS 本机将工具链替换为 `1.97.1-aarch64-apple-darwin`；下次 PR 须核对 `OPT_LEVEL=1` 在 Linux 上的编译与测试耗时及 `Candidate Quality` 聚合）：
 

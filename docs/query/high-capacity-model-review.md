@@ -8,6 +8,8 @@ statusNote: 已复现现有 P4-A 的拒绝路径。UF 符号清单、模型文�
 
 **当前两个 P4-A profile 均不能接收带参数的未解释函数（UF）索引。** `QF_UFLIA` 只说明所用逻辑。即使新表示能把 stdin 缩到 1 MiB 以内，仍须分别解决请求身份、响应文法和完整输入恢复。以下是设计审阅与合成反例，未接受新 profile。
 
+后续[新配对审阅](uf-pairing-review.md)给出了候选文法与重放来源限制。[原容量标量核对](../records/2026-12-21-p4-scalar-worlds.md)使用现有组件，[带参函数试验](../records/2026-12-21-p4-uf-pairing.md)仅在隔离脚本中解析。
+
 适用范围限于 [AX-B02 连接与 AX-B04 单世界契约的原容量问题](../records/2026-12-21-query-validation-errata.md#capacity)。[四题覆盖表](verification-coverage.md)区分 B01 离线请求、B02 连接、B03 分组和 B04 双世界，几条路径不能互换。
 
 ## 拒绝发生在哪里
