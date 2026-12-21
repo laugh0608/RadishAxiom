@@ -1,7 +1,5 @@
-mod common;
-#[path = "bootstrap_start/verification.rs"]
 mod verification;
-use common::*;
+use crate::common::*;
 use radishaxiom_ir::{
     query::QueryProfile,
     solver::{PROCESS_LIMITS, SolverProfile, SolverRequestInput, SolverToolIdentity},
@@ -230,8 +228,7 @@ fn original_capacity_query_and_original_byte_budget_are_preserved() {
     ));
 }
 
-#[path = "common/e3_workflow.rs"]
-mod e3_workflow;
+use crate::e3_workflow_common as e3_workflow;
 #[test]
 fn separated_handshake_matches_2700_case_independent_matrix_and_old_simulation() {
     let query = b"(check-sat)\n";

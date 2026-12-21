@@ -21,3 +21,10 @@ overflow-checks = true
 debug = 1
 strip = "none"
 incremental = false
+
+[profile.dev]
+# Keep file:line backtraces while cutting macOS unpacked .rcgu.o DWARF bloat.
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
