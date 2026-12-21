@@ -1,8 +1,14 @@
+---
+maintenance: living
+status: blocked
+statusNote: 实际工具与宿主资格未闭合，保留模拟及离线组件
+---
+
 # P4 窄入口执行层实施清单
 
-日期：2026-10-17。状态：实施规划，依据 [ADR 0028（Accepted）](../adr/0028-bounded-solver-calibration-entry.md)及[执行设计](solver-execution-preparation.md)。读者为项目所有者与实现者；本文不授权编写后直接运行 executor，也不表示闭合格式和 syscall 策略已经冻结。
+初版 2026-10-17，2026-12-21 复核离线交接和实际执行边界。依据 [ADR 0028（Accepted）](../adr/0028-bounded-solver-calibration-entry.md)及[执行设计](solver-execution-preparation.md)。读者为项目所有者与实现者；本文不授权编写后直接运行 executor，也不表示闭合格式和 syscall 策略已经冻结。
 
-本清单最初随精确 CLI 补证提交为 `ff2e4ed`；随后项目所有者授权 E1–E2 纯组件与模拟测试，具体内部类型和边界以[模拟规则](solver-diagnostic-simulation-v0.1.md)为准。下文真实执行类型仍是待 E0 / E3 闭合的设计目标，不能把模拟记录解释为这些能力。原容量、query / P4 旧字节、十二项参数、stdin 1 MiB、stdout 4 MiB、stderr 64 KiB、内存 128 MiB、外层 6 s、内部 5 s / 1,000,000 steps 全部保持。
+本清单最初随精确 CLI 补证提交为 `ff2e4ed`；随后项目所有者授权 E1–E2 纯组件与模拟测试，具体内部类型和边界以[模拟规则](solver-diagnostic-simulation-v0.1.md)为准。下文真实执行类型仍须取得 E0 / E4 资格并检验 E3 的运行前提，不能把模拟记录解释为这些能力。原容量、query / P4 旧字节、十二项参数、stdin 1 MiB、stdout 4 MiB、stderr 64 KiB、内存 128 MiB、外层 6 s、内部 5 s / 1,000,000 steps 全部保持。
 
 2026-10-27 接续：[ADR 0031 D1–D3（Accepted）](../adr/0031-local-cvc5-build-provenance-boundary.md)仅对本地 cvc5 新构建候选的来源要求作限定替代：完整逐次读取观察改由受控输入集合、阶段来源、稳定链接输入与独立对账验收；不重解释原发布 CLI 的缺口，保留旧配方字节与默认 v0.1 拒绝；[私有 v0.2 离线入口](solver-local-cvc5-offline-v0.2.md)已显式接续。C1、实际构建环境资格、E0 / E4 / E5 及外部动作授权保持独立；有限离线切片已按后续授权完成，见[本批记录](../records/2026-10-27-cvc5-offline-phases.md)；没有组装、构建或运行 solver。
 
@@ -16,9 +22,11 @@
 
 ### 验证计划与单目标启动声明
 
+[离线批次交接](../records/2026-12-20-offline-verification-batch.md)从同一候选的计划和预览重建清单。[`StartupDeclarationPlan::from_offline_batch`](../../crates/solver-diagnostic-host/src/bootstrap_start.rs)先逐字节核对清单，错配即止，再交给下述整批入口。此路径限 AX-B01 map / filter，不把三候选混成一批。预览和清单都不能提供实际 `backend_result`，也不能替宿主指定身份或预算。
+
 2026-12-13 已接通 [`StartupDeclarationPlan::from_verification_batch`](../../crates/solver-diagnostic-host/src/bootstrap_start.rs)。原有 [`from_request_bytes`](solver-bootstrap-start-v0.1.md#宿主-strict-规划入口) 只检查一次声明。单独核对整批请求正文再调用它时，其他目标实际交付的查询即使损坏也不会被发现。新入口按以下顺序交接。
 
-1. 调用方用规范 IR、指定的生成器和工具身份、显式预算生成[本地验证计划](../../crates/axiom-ir/README.md#本地验证计划)。按计划的后端目标顺序交接每项的义务 ID、请求正文和独立传输的查询原字节。先核数量和所有正文，再逐项核对 ID 和查询。即使错配发生在其他目标，也会停止本次交接。符号和布局由 P4-A 重建，外送副本不在这批输入中。
+1. 调用方用规范 IR、指定的生成器和工具身份、显式预算生成[本地验证计划](../../crates/axiom-ir/guides/verification.md#本地验证计划)。按计划的后端目标顺序交接每项的义务 ID、请求正文和独立传输的查询原字节。先核数量和所有正文，再逐项核对 ID 和查询。即使错配发生在其他目标，也会停止本次交接。符号和布局由 P4-A 重建，外送副本不在这批输入中。
 2. 宿主只按指定的精确义务 ID 选择一项。结构义务和计划外 ID 均拒绝。原单项入口从计划中的 IR、P2 全集与紧凑查询重建请求，使用宿主另行指定的生成器、工具身份与 P4-A 预算。载荷、接受记录、平台、基础或 compact 预算不匹配均拒绝。沿用原 `linux-arm64` 限定、固定参数和 `PROCESS_LIMITS`，再核对实际 stdin 长度和摘要。
 3. 成功只返回一个 `external-declaration-check-and-plan` 对象。E1 模拟仍单独使用 `SimulationIdentity`。真实交接须用实际核定的身份与预算重建计划，不能沿用合成请求。E0、E4、E5 和 E6 的资格、范围及授权不变。
 
@@ -37,10 +45,18 @@ cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-solver-diagnostic-host --
 | E2：控制端与传输 | 新私有 crate 中分开 identity / observation / controller / transport；参数数组、精确 Docker CLI / context / daemon / image 身份，独立控制诊断流，单次容器状态机 | 内存状态机和模拟传输已验收；E3 bootstrap 封套已实现离线字节编解码；真实 Docker adapter 待实现与资格，不计宿主资格 |
 | E3：Linux bootstrap 与兜底终止设计收口 | 固定 ELF 装载、空环境、FD、权限、syscall 白名单、资源读回和独立终止机制；提交具体 Linux ABI / unsafe 审阅表 | [ADR 0029（Accepted）](../adr/0029-solver-linux-supervision-and-capabilities.md)与[具体设计](solver-linux-supervision-design.md)已形成；D1–D3 已接受并提交为 `e2d36ce`；具体 ABI / W 与 S 过滤器 / 封套 / 监督及 cgroup 纯组件已完成[离线验收](../records/2026-10-17-solver-e3-components-validation.md)，B4 / B5 / B6 未取得实际资格前不执行 |
 | E4：精确构建与宿主资格 | 先列 Linux arm64 Rust 工具 / 依赖接受与构建 recipe，再生成最小镜像；随后运行自有负向探针矩阵 | 构建、镜像写入与容器探针均须另行精确授权；当前禁止。任何宿主配置缺口报告，不修改系统或启用 privileged |
-| E5：八份真实校准 | 先生成并冻结 C1–C8 输入、完整请求、期望与清理清单，再分别用同一执行器 / host qualification 运行 | 当前禁止。任何身份、模型文法、完整性或资源失败停止；不追加选项 / 修改 parser 求通过 |
+| E5 · 最多八份小型协议校准 | 先生成并冻结 C1–C8 输入、完整请求、期望与清理清单，再分别用同一执行器 / host qualification 运行 | 当前禁止。任何身份、模型文法、完整性或资源失败停止；不追加选项 / 修改 parser 求通过 |
 | E6：一次目标尝试 | 校准通过后冻结原容量 wrong-add contract-guarantee 请求，单次运行并接既有 P4-B 与独立有限世界核对 | 当前禁止且须单独授权；目标与 query 摘要沿执行设计，成功也不升级 proved / Evidence |
 
 E1–E3 是最小私有执行切片，不扩大到 installer、产品 launcher、公开 CLI / SDK、六平台或全 P0–P9。涉及新 crate / 本地依赖的 lockfile 变化，应在实施授权中明列；不借实施清单自动安装新 crate 或 Linux 工具链。
+
+<a id="e6-scope"></a>
+
+### 从校准到首题实际结果
+
+[ADR 0028](../adr/0028-bounded-solver-calibration-entry.md)限定 E5 为最多八份小查询，校准通过后 E6 仅允许另行申请一次原容量 `wrong-add` 的 `contract-guarantee`。不能合并计为 `correct` 的九项实际结果。任何失败按原停止条件留存，不自动重试。
+
+进入[首题完整验证](../records/2026-11-07-ax-b01-evidence-m1-preflight.md#阻断与恢复顺序)前，须另审正确候选的九个义务与请求、工具和宿主身份、限额、逐项结果 / 失败与信任绑定、独立复核材料和执行授权。与四项结构支持共同装配后，按同一 Evidence 摘要交接。旧校准、合成声明和 `target-not-violated` 均不能补项。当前安排见[恢复条件](../status/current.md#实际验证恢复条件)。
 
 ## E1 的具体接口与记录清单
 
@@ -84,6 +100,6 @@ Linux ABI 清单须至少覆盖 memfd / seal、固定 FD 的 execveat、FD 清�
 
 E3 纯组件与验收已提交为 `c489ec2`。bootstrap / FFI 的所有权、调用顺序、错误处理及构建来源见[实施方案](solver-bootstrap-ffi-implementation-plan.md)与[独立审阅](solver-bootstrap-ffi-review.md)。[ADR 0030](../adr/0030-solver-bootstrap-ffi-and-build-provenance.md) 的 D1–D3 已接受，方案与补证已提交为 `f2ad466`。F1 共享纯规则与[启动描述](solver-bootstrap-start-v0.1.md)已完成[本机验收](../records/2026-10-17-solver-f1-validation.md)，D3 [构建候选方案](solver-cvc5-build-candidate-plan.md)已形成。F1 离线清单只绑定资源、W/S 策略与当前来源，不能确立完整策略或构建资格。[E0 后续补证](../records/2026-10-17-cvc5-provenance-followup.md)保留原发布 CLI 的来源缺口。
 
-2026-12-13 复核时，[F2 原生监督源码](../records/2026-12-08-closeout.md#代码与文档复核)已有本机脚本后端回归。[无 Poly 候选](solver-cvc5-no-poly-offline.md)已取得 C1 限定输入接受和 C2 离线核对，C3 实际构建仍受 G0 阻塞。[整批交接](#验证计划与单目标启动声明)只覆盖请求与声明。实际身份、宿主资格、校准及目标执行的顺序见[实际验证恢复条件](../status/current.md#实际验证恢复条件)。
+截至 2026-12-13，[F2 原生监督源码](../records/2026-12-08-closeout.md#代码与文档复核)已有本机脚本后端回归。[无 Poly 候选](solver-cvc5-no-poly-offline.md)已取得 C1 限定输入接受和 C2 离线核对，C3 实际构建仍受 G0 阻塞。12 月 20 日接续的[整批交接](#验证计划与单目标启动声明)仅核对清单、请求、查询与声明。实际身份、宿主资格、校准及目标执行的顺序见[实际验证恢复条件](../status/current.md#实际验证恢复条件)。
 
 在镜像构建、探针或 solver 授权前，必须交付具体制品 / 容器配置、精确命令与目标、预计持续时间与占用、失败保留目录和按精确 ID 清理办法；此时才申请对应外部动作。当前不列可直接复制运行的 docker 命令，避免尚未合格的组合被误当成已验收执行配方。

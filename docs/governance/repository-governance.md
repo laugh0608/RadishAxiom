@@ -1,3 +1,7 @@
+---
+maintenance: normative
+---
+
 # RadishAxiom 仓库治理
 
 本文面向维护者、贡献者和自动化协作者，统一说明仓库内规则、GitHub 远程强制项及其演进方式。具体分支决策见 [ADR 0001](../adr/0001-branch-and-pr-governance.md)。
@@ -89,9 +93,10 @@
 - 必需治理文件是否存在；
 - UTF-8、BOM、LF、末尾换行与尾随空格；
 - JSON 可解析性；
-- Markdown 相对链接；
+- Markdown 相对路径、常用行内链接的同页与跨页标题片段、显式锚点和[逐条历史勘误](link-errata.md)。
+- [文档元数据](../STANDARDS.md)与架构图来源、日期及依赖。文档检查的独立回归命令为 `python3 -B scripts/test-doc-checks.py`。
 - 路径和大文件上限；
-- `AGENTS.md` / `CLAUDE.md` 同步；
+- `AGENTS.md` 入口上限与 `CLAUDE.md` 三行指针；
 - Ruleset、PR workflow 与 required context 契约；
 - PR diff 空白和 Conventional Commits。
 
@@ -113,7 +118,7 @@
 
 为缩短 IR 和查询回归的执行时间，仅在 `Rust Tests` 的测试步骤设置 Cargo `test` 配置的 `opt-level=1`，显式保留 `debug-assertions=true` 和 `overflow-checks=true`。仓库检查器将这三项与完整测试命令一起核对。本机默认测试、Clippy 和交付构建沿用各自配置。比较耗时时需计入编译开销，并核对测试范围与跳过项。
 
-改动涉及 Darwin Store、Checker 的 Darwin 持久化或相关进程恢复路径时，在受支持的本机 macOS arm64 环境执行[原生回归](../status/current.md#验证入口与本次审阅)，在 PR 记录宿主版本、结果和未覆盖项。独占重命名、跨进程并发和崩溃恢复以这份本机结果为准。GitHub 上的 macOS runner 仅用于必须在其上执行的 macOS 安装包构建。
+改动涉及 Darwin Store、Checker 的 Darwin 持久化或相关进程恢复路径时，在受支持的本机 macOS arm64 环境执行[原生回归](../status/current.md#验证入口)，在 PR 记录宿主版本、结果和未覆盖项。独占重命名、跨进程并发和崩溃恢复以这份本机结果为准。GitHub 上的 macOS runner 仅用于必须在其上执行的 macOS 安装包构建。
 
 平台与工具准备由仓库内的 [Rust setup composite action](../../.github/actions/setup-rust/action.yml) 复用：
 
@@ -142,7 +147,7 @@
 | 分支或合并策略 | ADR、本文、Ruleset README/JSON、PR 模板 |
 | required context 或 CI 组件 | workflow、Ruleset README/JSON、检查器、ADR |
 | Agent 协作或执行边界 | `AGENTS.md`、`CLAUDE.md`、Agent 协作专题、相关检查器或模板 |
-| 当前阶段、临时门禁或验证入口 | `docs/status/current.md`；公开摘要变化时再更新文档入口或根 README |
+| 当前阶段、临时门禁或验证入口 | `docs/status/current.md`，涉及阶段、验收或阻塞时[同批更新架构图](agent-collaboration.md#architecture-map)，公开摘要变化时再更新根 README |
 | 语义或公共格式 | 产品定义、对应专题 / ADR、PR 影响面、兼容性测试 |
 | 许可证或贡献授权 | `LICENSE`、许可策略、CONTRIBUTING、README |
 | 安全报告边界 | SECURITY、PR 模板、相关威胁模型或运行手册 |

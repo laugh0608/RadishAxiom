@@ -1,0 +1,55 @@
+# 历史记录索引
+
+[文档总览](../README.md) · [当前状态与下一步](../status/current.md) · [构建、Linux 诊断、G0 宿主与原始回执](runtime/README.md) · [日终交接](#closeouts)
+
+2026 年各批记录只反映当时的计划与验收范围，后续执行须另核权限。
+
+<a id="validation"></a>
+
+## 四题义务、查询与重放
+
+| 日期 | 范围 | 本机记录 |
+| --- | --- | --- |
+| 12-21 | 查询勘误 | [AX-B02 与 AX-B04 查询验收勘误](2026-12-21-query-validation-errata.md) · [容量 2 小域补测](2026-12-21-p3-join-cap2.md) |
+| 12-20 | 跨题 | [四题义务族回归](2026-12-20-four-benchmark-obligation-family-regression.md) |
+| 12-20 | AX-B01 | [离线批次清单与交接](2026-12-20-offline-verification-batch.md) |
+| 12-20 | AX-B02 | [P3 `lookup_join` 查询原记录](2026-12-20-p3-lookup-join-query-validation.md) · [P4-B `lookup_join` 重放 v0.2](2026-12-20-p4b-lookup-join-validation.md) |
+| 12-20 | AX-B03 | [P4-B `group` 与聚合重放 v0.3](2026-12-20-p4b-group-validation.md) |
+| 12-20 | AX-B04 | [P4-B 双世界 `noninterference` 重放 v0.1](2026-12-20-p4b-noninterference-validation.md) · [双世界预览与单世界查询尺寸原记录](2026-12-20-ax-b04-dual-world-preview-and-query-size.md) |
+
+[暂停轨道与已完成顺位归档](2026-12-20-paused-tracks-archive.md)中的离线批次仅描述当时 AX-B01 的 `verification::batch` 范围。AX-B02 至 AX-B04 的查询、重放与预览分别见上表。
+
+## AX-B01 管线与独立复核
+
+| 日期 | 环节 | 原始记录 |
+| --- | --- | --- |
+| 10-05 | P3-A | [首批查询与日终复核](2026-10-05-closeout.md) |
+| 10-08 | P3-B 至 D | [节点总定义性](2026-10-08-p3b-validation.md) · [局部键与基数](2026-10-08-p3c-validation.md) · [双向行覆盖](2026-10-08-p3d-validation.md) |
+| 10-08 | P3-E 至 F | [空效果](2026-10-08-p3e-validation.md) · [字段来源与保守标签](2026-10-08-p3f-validation.md) |
+| 10-12 至 13 | P4 | [P4-A 请求、响应与模型解码](2026-10-12-p4a-validation.md) · [P4-B 具体目标重放](2026-10-13-p4b-validation.md) |
+| 10-17 | 紧凑查询 | [表示试验](2026-10-17-query-compaction-validation.md) · [实现与 P4 接入](2026-10-17-compact-query-production-validation.md) |
+| 11-07 | P5 样本 | [入口](2026-11-07-ax-b01-p5-entry-review.md) · [本地执行](2026-11-07-ax-b01-p5-execution-review.md) · [用例关联与工具](2026-11-07-ax-b01-p5-case-review.md) |
+| 11-07 | P5 回执 | [新旧宿主封套配对](2026-11-07-ax-b01-p5-pairing-review.md) · [公开回执 v0.2](2026-11-07-ax-b01-p5-receipt-v02-review.md) · [Darwin arm64 release](2026-11-07-ax-b01-p5-darwin-release-review.md) · [本机生产接受](2026-11-07-ax-b01-p5-darwin-release-review.md#本机生产接受) |
+| 11-07 | Evidence v0.2 | [M1 迁移准备](2026-11-07-ax-b01-evidence-m1-preflight.md) |
+| 11-13 | 后端与交换 | [结果绑定审查](2026-11-13-evidence-backend-review.md) · [后端候选实施](2026-11-13-evidence-backend-implementation.md) · [独立交换与离线复核](2026-11-13-evidence-exchange-review.md) |
+| 11-14 | 两仓适配 | [Rust batch 与结构化中止](2026-11-14-evidence-structured-backend.md) · [分仓 Go checker 首批交换](2026-11-14-evidence-checker-v0.2-exchange.md) |
+| 11-22 | 复核交接 | [独立复核与真实 solver 路径裁决](2026-11-22-ax-b01-checker-and-solver-path-review.md) |
+| 12-13 | 早期运行 | [候选交接与准备](2026-12-13-ax-b01-handoff-history.md) |
+
+## 库存案例与 Agent 实验
+
+- 12-19 · [库存案例试读](2026-12-19-stock-review.md)
+- 12-20 · [执行锁材料准备](2026-12-20-agent-experiment-materials-preparation.md) · [执行锁离线预检](2026-12-20-agent-experiment-execution-lock-preflight.md) · [离线请求装配](2026-12-20-agent-experiment-offline-assembly.md)
+
+<a id="closeouts"></a>
+
+## 规划快照与日终交接
+
+[旧「明日事项」的历史定位](../governance/link-errata.md#dated-history)
+
+| 月份 | 规划与状态快照 | 日终回顾（按日） |
+| --- | --- | --- |
+| 9 月 | [03 日状态归档](status-through-2026-09-03.md) · [29 日顺位整理](2026-09-29-core-realignment.md) | [06](2026-09-06-closeout.md) · [10](2026-09-10-closeout.md) · [12](2026-09-12-closeout.md) · [16](2026-09-16-closeout.md) · [25](2026-09-25-closeout.md) · [29](2026-09-29-closeout.md) |
+| 10 月 | — | [05](2026-10-05-closeout.md) · [08](2026-10-08-closeout.md) · [17](2026-10-17-closeout.md) · [23](2026-10-23-closeout.md) · [27](2026-10-27-closeout.md) |
+| 11 月 | [01 日整理前快照](status-before-planning-alignment-2026-11-01.md) · [01 日规划与来源](2026-11-01-planning-alignment.md) · [10 日首题收口](2026-11-10-planning-closeout.md) | [01](2026-11-01-closeout.md) · [07](2026-11-07-closeout.md) · [14](2026-11-14-closeout.md) · [22](2026-11-22-closeout.md) · [29](2026-11-29-closeout.md) |
+| 12 月 | [20 日暂停轨道与顺位归档](2026-12-20-paused-tracks-archive.md) | [05](2026-12-05-closeout.md) · [08](2026-12-08-closeout.md) · [13](2026-12-13-closeout.md) · [19](2026-12-19-closeout.md) |

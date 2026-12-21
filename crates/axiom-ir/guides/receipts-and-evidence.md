@@ -1,0 +1,27 @@
+---
+maintenance: living
+---
+
+# P5 回执与 Evidence v0.2 读回
+
+[组件导航](../README.md) · [当前状态](../../../docs/status/current.md)
+
+按材料选择[夹具与回执](#p5-夹具宿主封套与回执)或[候选 Evidence](#evidence-v02-候选读回)。本机宿主的接受范围、合成后端材料的消费策略与[独立 Checker](../../../docs/topics.md#independent-checker) 的结论分别核对。
+
+## P5 夹具、宿主封套与回执
+
+`fixtures::check_fixture` 按实际规范 IR 检查 AX-B01 夹具的接口、值类型、键、容量和适用前置。 `host_data::convert_fixture` 使用固定清单、槽位与夹具原字节生成 `axiom-host-data` v0.2，`check_host_data` 从原材料重建并比较字节。输入和黄金使用不同角色，`execute_fixture_case` 保留输入先于黄金的实际尝试顺序，只有两槽均通过才返回同案封套对。 [ADR 0032](../../../docs/adr/0032-ax-b01-p5-component-entry.md) · [ADR 0033](../../../docs/adr/0033-p5-host-data-ir-v02-pairing.md)
+
+`record_p5_receipt` 与 `check_p5_receipt` 提供观察入口。显式的 `_with_acceptance` 入口按外部受信摘要核对接受记录、实际工具及构建来源，并重建同案回执。接受范围是单个 Darwin arm64 release 制品及审阅指定的本机宿主，由受保护启动和独立复跑提供运行事实。 [回执契约](../../../contracts/pipeline-artifacts-v0.2/README.md) · [受保护启动与七案接受](../../../docs/records/2026-11-07-ax-b01-p5-darwin-release-review.md#本机生产接受)
+
+## Evidence v0.2 候选读回
+
+[`evidence_review`](../src/evidence_review.rs) 的[本仓读回](../../../docs/evidence/evidence-v0.2-machine-contract/README.md#rust-本地读回)要求调用方提供原件解析器和显式预算。返回的 `Readback` 含 Evidence 原始摘要、文档域摘要及可选的 `BackendReadback`。后者只报告作用域、批次和契约摘要、消费策略判定与剩余信任，没有逐义务独立复核结果。
+
+| 入口 | 核对范围 |
+| --- | --- |
+| `readback_v02` | 检查规范字节、制品与执行身份、工具角色。对合法 IR 重建 P2 全集，核对 S1 结构结果和 S2、S3 推导。此入口不启用后端批次。 |
+| `readback_v02_with_backend` | 显式接收 `BackendReviewContext` 和包外核定的批次摘要，按[原后端候选](../../../docs/evidence/evidence-v0.2-machine-contract/README.md#完整文档的本地候选读回2026-11-13)核对执行历史、支持材料和信任。 |
+| `readback_v02_with_backend_v02` | 显式选择[批次及结构化中止 v0.2](../../../docs/records/2026-11-14-evidence-structured-backend.md)，复用原语义检查，保留旧版入口和字节。 |
+
+两个后端入口都只接受 `simulation`。消费策略返回 `TrustAllowed` 或 `Incomplete`，与程序结论和独立 Checker 的四态分开。核对已有合成回执的原件、目标、支持与信任见[本仓离线命令](../../../docs/records/2026-11-07-ax-b01-evidence-m1-preflight.md#后端回执逐义务覆盖复核)。实际来源认证、完整 [M1 迁移](../../../docs/records/2026-11-07-ax-b01-evidence-m1-preflight.md#阻断与恢复顺序)和独立复核仍待验收。

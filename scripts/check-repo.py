@@ -10,9 +10,9 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from urllib.parse import unquote
 
 from architecture_map import check_architecture_map
+from markdown_links import check_markdown_links
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MAX_PATH_LENGTH = 180
@@ -243,6 +243,7 @@ REQUIRED_FILES = (
     "docs/checker-runtime-rust-ustar-slice-review.md",
     "docs/experiments/agent-representation-preregistration-v0.md",
     "docs/governance/agent-collaboration.md",
+    "docs/governance/link-errata.md",
     "docs/governance/repository-governance.md",
     "docs/licensing-strategy.md",
     "docs/product-definition.md",
@@ -253,6 +254,8 @@ REQUIRED_FILES = (
     "scripts/check-repo.py",
     "scripts/check-repo.ps1",
     "scripts/check-repo.sh",
+    "scripts/markdown_links.py",
+    "scripts/test-doc-checks.py",
     "scripts/check-checker-runtime-launcher.py",
     "scripts/checker_runtime_launcher/__init__.py",
     "scripts/checker_runtime_launcher/core.py",
@@ -335,7 +338,7 @@ CONVENTIONAL_COMMIT = re.compile(
 ALLOWED_MERGE_COMMIT = re.compile(
     r"^Merge (pull request|branch|remote-tracking branch)"
 )
-MARKDOWN_LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+['\"][^'\"]*['\"])?\)")
+FRONTMATTER_EXEMPT = {"AGENTS.md", "CLAUDE.md", "README.md", "CHANGELOG.md", "SKILL.md"}
 VALID_FRONTMATTER_MAINTENANCE = {"frozen", "living", "normative"}
 VALID_FRONTMATTER_STATUS = {"open", "partial", "done", "blocked", "closed"}
 
@@ -422,26 +425,29 @@ def check_json_files(paths: list[Path], errors: list[str]) -> None:
             errors.append(f"invalid JSON: {relative(path)}: {exc}")
 
 
-def check_markdown_links(paths: list[Path], errors: list[str]) -> None:
-    for path in paths:
-        if not path.is_file() or path.suffix.lower() != ".md":
-            continue
-        text = path.read_text(encoding="utf-8")
-        for match in MARKDOWN_LINK.finditer(text):
-            target = unquote(match.group(1))
-            if target.startswith(("#", "/", "http://", "https://", "mailto:")):
-                continue
-            target = target.split("#", 1)[0].split("?", 1)[0]
-            if not target:
-                continue
-            resolved = (path.parent / target).resolve()
-            try:
-                resolved.relative_to(REPO_ROOT)
-            except ValueError:
-                errors.append(f"relative link escapes repository: {relative(path)} -> {target}")
-                continue
-            if not resolved.exists():
-                errors.append(f"broken relative link: {relative(path)} -> {target}")
+def new_doc_paths(paths: list[Path], base_ref: str | None) -> set[Path]:
+    """Include local additions. In PRs also cover additions since the merge base."""
+    base = "HEAD"
+    if base_ref:
+        merge = git("merge-base", base_ref, "HEAD", check=False)
+        if merge.returncode:
+            return set()  # check_diff reports an invalid ref or missing merge base.
+        base = merge.stdout.strip()
+        # The first PR carrying STANDARDS.md also contains pre-standard documents.
+        if git("cat-file", "-e", f"{base}:docs/STANDARDS.md", check=False).returncode:
+            added = git("log", "--reverse", "--format=%H", "--diff-filter=A",
+                        f"{base}..HEAD", "--", "docs/STANDARDS.md")
+            if added.stdout:
+                base = added.stdout.splitlines()[0]
+    tree = git("ls-tree", "-r", "--name-only", "-z", base, "--", "docs")
+    existing = set(tree.stdout.split("\0"))
+    return {
+        path for path in paths
+        if path.suffix.lower() == ".md" and relative(path).startswith("docs/")
+        and relative(path) not in existing
+        and path.name not in FRONTMATTER_EXEMPT
+        and not {"third-party", "generated"}.intersection(path.relative_to(REPO_ROOT).parts)
+    }
 
 
 def parse_doc_frontmatter(text: str) -> dict[str, str] | None:
@@ -474,12 +480,12 @@ def parse_doc_frontmatter(text: str) -> dict[str, str] | None:
     return fields if closed else None
 
 
-def check_doc_frontmatter(errors: list[str]) -> None:
+def check_doc_frontmatter(new_docs: set[Path], errors: list[str]) -> None:
     docs_root = REPO_ROOT / "docs"
     if not docs_root.is_dir():
         return
 
-    for path in sorted(docs_root.rglob("*.md")):
+    for path in sorted(set(docs_root.rglob("*.md")) | new_docs):
         if not path.is_file():
             continue
         if ".tmp" in path.relative_to(docs_root).parts:
@@ -490,6 +496,8 @@ def check_doc_frontmatter(errors: list[str]) -> None:
         except UnicodeDecodeError:
             continue
         fields = parse_doc_frontmatter(text)
+        if path in new_docs and (fields is None or "maintenance" not in fields):
+            errors.append(f"new document requires frontmatter with maintenance: {rel}")
         if fields is None:
             continue
 
@@ -1060,7 +1068,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--base-ref",
-        help="optional base commit/ref for PR diff and commit-message checks",
+        help="optional base commit/ref for PR diff, new document and commit-message checks",
     )
     return parser.parse_args()
 
@@ -1074,8 +1082,8 @@ def main() -> int:
     check_paths_and_sizes(paths, errors)
     check_text_files(paths, errors)
     check_json_files(paths, errors)
-    check_markdown_links(paths, errors)
-    check_doc_frontmatter(errors)
+    check_markdown_links(REPO_ROOT, paths, errors)
+    check_doc_frontmatter(new_doc_paths(paths, args.base_ref), errors)
     check_agent_files(errors)
     check_architecture_map(REPO_ROOT, errors)
     check_ruleset_contract(errors)

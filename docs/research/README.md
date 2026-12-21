@@ -1,0 +1,5 @@
+# 表达设计与外部研究
+
+- [研究计划与退出条件](research-plan.md) · [正式开发目标](../development-plan.md)
+- [表面语法与程序表达设计](surface-syntax.md) · [四题写法对照](surface-syntax-examples.md)
+- [语言设计研究备忘](agent-oriented-language-design-evidence.md) · [Rattle 与 AnTT 对标](agent-oriented-language-design-evidence.md#rattle) · [周期追踪](rattle-tracking.md)

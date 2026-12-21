@@ -21,8 +21,9 @@
 | Agent 协作、工作区、验证和交接 | [Agent 协作与执行规则](docs/governance/agent-collaboration.md) |
 | 分支、PR、CI 和 Ruleset | [仓库治理](docs/governance/repository-governance.md)、[ADR 0001](docs/adr/0001-branch-and-pr-governance.md) |
 | 文档编写标准、元数据与 A/B/C 同步 | [docs/STANDARDS.md](docs/STANDARDS.md) |
-| 首域能力与验收边界 | [ADR 0002](docs/adr/0002-first-target-domain-and-benchmarks.md)、[首域语义](docs/semantics/keyed-finite-table-semantics.md) |
-| Axiom IR 或 Axiom Evidence | [Axiom IR v0.1](docs/ir/axiom-ir-v0.md)、[Axiom Evidence v0.1](docs/evidence/axiom-evidence-v0.md) |
+| 首域能力与验收边界 | [ADR 0002](docs/adr/0002-first-target-domain-and-benchmarks.md)、[首域语义 v0.2](docs/semantics/keyed-finite-table-semantics-v0.2.md)、[旧语义](docs/semantics/keyed-finite-table-semantics.md) |
+| IR、迁移与义务 | [IR v0.2](docs/ir/axiom-ir-v0.2.md)、[旧 IR v0.1](docs/ir/axiom-ir-v0.md)、[显式迁移](docs/ir/ir-v0.1-to-v0.2-migration.md)、[P2 义务](docs/evidence/ir-derived-obligations-v0.2.md) |
+| Axiom Evidence 与独立复核 | [Evidence v0.1](docs/evidence/axiom-evidence-v0.md)、[v0.2 候选及迁移范围](docs/evidence/README.md) |
 | 基准或 Agent 实验 | [基准语料](docs/benchmarks/keyed-finite-table-corpus-v0.md)、[实验预注册](docs/experiments/agent-representation-preregistration-v0.md) |
 | 版本、实现宿主或兼容性 | [ADR 0003](docs/adr/0003-version-identities-and-compatibility-layers.md)、[ADR 0004](docs/adr/0004-raxc-production-implementation-language.md) |
 | 许可证、第三方材料和商业边界 | [许可证与生态策略](docs/licensing-strategy.md) |
