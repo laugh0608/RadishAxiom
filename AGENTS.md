@@ -20,6 +20,7 @@
 | 产品定位、命名和长期边界 | [产品定义](docs/product-definition.md) |
 | Agent 协作、工作区、验证和交接 | [Agent 协作与执行规则](docs/governance/agent-collaboration.md) |
 | 分支、PR、CI 和 Ruleset | [仓库治理](docs/governance/repository-governance.md)、[ADR 0001](docs/adr/0001-branch-and-pr-governance.md) |
+| 文档编写标准、元数据与 A/B/C 同步 | [docs/STANDARDS.md](docs/STANDARDS.md) |
 | 首域能力与验收边界 | [ADR 0002](docs/adr/0002-first-target-domain-and-benchmarks.md)、[首域语义](docs/semantics/keyed-finite-table-semantics.md) |
 | Axiom IR 或 Axiom Evidence | [Axiom IR v0.1](docs/ir/axiom-ir-v0.md)、[Axiom Evidence v0.1](docs/evidence/axiom-evidence-v0.md) |
 | 基准或 Agent 实验 | [基准语料](docs/benchmarks/keyed-finite-table-corpus-v0.md)、[实验预注册](docs/experiments/agent-representation-preregistration-v0.md) |

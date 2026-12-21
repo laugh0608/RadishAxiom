@@ -17,6 +17,7 @@
 | 核心闭环、运行能力、证明覆盖与实验验收 | [开发目标与验收计划](development-plan.md) |
 | 工作区、授权、实施、验证、实验留存与交接 | [Agent 协作与执行规则](governance/agent-collaboration.md) |
 | 分支、PR、CI 与 Rulesets | [仓库治理](governance/repository-governance.md) |
+| 文档编写标准、元数据与 A/B/C 同步 | [STANDARDS.md](STANDARDS.md) |
 | 开放核心、用户产物与商业边界 | [许可证与生态策略](licensing-strategy.md) |
 | 长期决策及其替代关系 | [ADR 索引](adr/README.md) |
 
