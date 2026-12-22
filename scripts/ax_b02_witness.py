@@ -16,7 +16,7 @@ TYPES = {"Bool": bool, "Int": int, "Text": str}
 class ScalarQuery:
     """按声明次序检查类型并编译成标量指令。所有 assert 和分支都求值。"""
 
-    def __init__(self, raw, symbols, functions, *, totality=False):
+    def __init__(self, raw, symbols, functions, *, kind="contract-guarantee"):
         assert raw.isascii() and b"\r" not in raw and b";" not in raw and raw.endswith(b"\n")
         lines = raw.decode("ascii").splitlines()
         assert lines[:2] == ["(set-logic QF_UFLIA)", "(declare-sort Text 0)"]
@@ -49,7 +49,8 @@ class ScalarQuery:
                 assert not params and term[0] == sort, name
                 self.names[name] = term
         assert self.assertions and self.free.keys() <= self.names.keys()
-        assert self.functions == expected and len(expected) == (10 if totality else 23)
+        counts = {"contract-guarantee": 23, "totality": 10, "key-cardinality": 14}
+        assert self.functions == expected and len(expected) == counts[kind]
 
     def emit(self, sort, op, args):
         self.steps.append((op, args))
@@ -122,7 +123,7 @@ class ScalarQuery:
         return [values[i] for i in self.assertions]
 
 
-def slot_tables(symbols, assignment, capacity, variant, *, totality=False):
+def slot_tables(symbols, assignment, capacity, variant, *, kind="contract-guarantee", duplicate=False):
     """按 IR 字段顺序还原全部槽。不从索引端点反推连接结果。"""
     fields = {"orders": ("customer_id", "order_id", "region"),
               "customers": ("customer_id", "region", "tier")}
@@ -149,8 +150,15 @@ def slot_tables(symbols, assignment, capacity, variant, *, totality=False):
         for table, field in primary for j, row in enumerate(table)
     ]
     misses = {}
-    if totality:
+    assert not duplicate or kind == "key-cardinality"
+    if kind in ("totality", "key-cardinality"):
         views = ((customers, key, ()), (customers, "customer_id", ()))
+        if kind == "key-cardinality":
+            # 只改变合成负例的输出，不改变参与输入 WF 检查的订单主键。
+            output = [dict(order) for order in orders]
+            if duplicate:
+                output[1]["order_id"] = output[0]["order_id"]
+            views += ((output, "order_id", ()),)
     else:
         output = []
         for row in orders:
@@ -180,13 +188,16 @@ def slot_tables(symbols, assignment, capacity, variant, *, totality=False):
     return cases, misses, inverse_ok
 
 
-def signatures(variant, totality):
+def signatures(variant, kind):
     assert variant in ("correct", "wrong-constant-tier", "wrong-region-join")
     functions = projections("ax-b02-" + variant)
-    if not totality:
+    if kind == "contract-guarantee":
         return functions
-    # 从冻结保证目录独立选取两个逆映射，以及连接与前提的端点、活动位和键。
+    assert kind in ("totality", "key-cardinality")
+    # 按目标从冻结保证目录独立选取逆映射、端点、活动位和键。
     selected = functions[:6] + functions[8:12]
+    if kind == "key-cardinality":
+        selected += functions[18:22]
     return tuple(replace(f, name=f"u{i:03}") for i, f in enumerate(selected))
 
 
@@ -199,26 +210,33 @@ def tables_for(functions, cases, misses, outside):
     return tables
 
 
-def evaluate_totality(symbols, capacity, variant, raw, assignment):
+def evaluate_node(symbols, capacity, variant, raw, assignment, *, kind="totality", duplicate=False):
     """负例也须完整解析，核对索引成立后再看目标的真假。"""
-    functions = signatures(variant, True)
-    query = ScalarQuery(raw, symbols, functions, totality=True)
-    cases, misses, inverse_ok = slot_tables(symbols, assignment, capacity, variant, totality=True)
+    functions = signatures(variant, kind)
+    query = ScalarQuery(raw, symbols, functions, kind=kind)
+    cases, misses, inverse_ok = slot_tables(symbols, assignment, capacity, variant,
+                                           kind=kind, duplicate=duplicate)
     results = query.evaluate(assignment, tables_for(functions, cases, misses, 0))
     assert all(inverse_ok) and all(results[:-1])
     return results[-1]
 
 
-def witness_checks(source, capacity, variant, raw: bytes, examples, *, totality=False):
+def witness_checks(source, capacity, variant, raw: bytes, examples, *, kind="contract-guarantee",
+                   guard=None, guard_values=None):
     """对同一赋值构造三种全函数解释。修改已约束点，逐个检查辅助断言会拒绝。"""
-    functions = signatures(variant, totality)
+    functions = signatures(variant, kind)
     symbols = source["symbols"]
-    query = ScalarQuery(raw, symbols, functions, totality=totality)
+    query = ScalarQuery(raw, symbols, functions, kind=kind)
     counts = dict(examples=0, hits=0, assertions=len(query.assertions), interpretations=0, tamper_rejections=0)
+    if kind == "key-cardinality":
+        projected = ScalarQuery(guard, symbols, functions, kind=kind)
+        counts["ready_examples"] = 0
     for label, assignment, expected in examples:
-        cases, misses, inverse_ok = slot_tables(symbols, assignment, capacity, variant, totality=totality)
+        cases, misses, inverse_ok = slot_tables(symbols, assignment, capacity, variant, kind=kind)
         counts["examples"] += 1
         counts["hits"] += expected
+        if kind == "key-cardinality":
+            counts["ready_examples"] += guard_values[label]
         for outside in (0, -1, capacity):
             tables = tables_for(functions, cases, misses, outside)
             results = query.evaluate(assignment, tables)
@@ -226,8 +244,13 @@ def witness_checks(source, capacity, variant, raw: bytes, examples, *, totality=
             assert results[:2 * capacity] == inverse_ok, (capacity, variant, label, outside, "inverse")
             assert all(results[2 * capacity:-1]), (capacity, variant, label, outside, "index")
             assert all(results) is expected, (capacity, variant, label, outside, results.count(False))
+            if kind == "key-cardinality":
+                diagnostic = projected.evaluate(assignment, tables)
+                assert diagnostic[:-1] == results[:-1]
+                assert all(diagnostic) is guard_values[label], (capacity, variant, label, outside, "Ready")
             counts["interpretations"] += 1
-        if (totality and label == "full") or (not totality and expected and counts["hits"] == 1):
+        tamper = expected and counts["hits"] == 1 if kind == "contract-guarantee" else label == "full"
+        if tamper:
             for name, (entries, default) in tables.items():
                 key = next(iter(entries))
                 value = entries[key]
@@ -236,6 +259,7 @@ def witness_checks(source, capacity, variant, raw: bytes, examples, *, totality=
                 broken = tables | {name: (entries | {key: changed}, default)}
                 assert not all(query.evaluate(assignment, broken)[:-1]), (capacity, variant, label, name)
                 counts["tamper_rejections"] += 1
-    assert counts["examples"] and bool(counts["hits"]) == (
-        variant == "wrong-region-join" if totality else variant != "correct")
+    expected_hits = {"contract-guarantee": variant != "correct", "totality": variant == "wrong-region-join",
+                     "key-cardinality": False}
+    assert counts["examples"] and bool(counts["hits"]) == expected_hits[kind]
     return counts

@@ -10,14 +10,14 @@ def render(term):
     return "(" + " ".join(map(render, term)) + ")"
 
 
-def scalar(expr):
+def scalar(expr, *, disjunction=False):
     """尾部只允许标量。把蕴含换成旧求值器支持的布尔运算。"""
     if isinstance(expr, str):
         assert not expr.startswith("u")
         return expr
     op, *args = expr
-    assert op in ("=>", "and", "not", "=", "<=", "<", "+", "ite")
-    args = [scalar(a) for a in args]
+    assert op in ("=>", "and", "not", "=", "<=", "<", "+", "ite") or (disjunction and op == "or")
+    args = [scalar(a, disjunction=disjunction) for a in args]
     if op == "=>":
         a, b = args
         return ["or", ["not", a], b]
@@ -110,7 +110,32 @@ def check_totality_goal(raw, symbols, n, variant):
     assert goal == ["assert", ["and", wf, pre, ["not", program[1]]]]
 
 
-def eliminate(raw, symbols, n, variant, *, totality=False):
+def check_cardinality_goal(raw, symbols, n, variant):
+    """直接检查实际尾部，另返回仅观察 WF ∧ Pre ∧ Ready 的诊断副本。"""
+    pins, _ = wiring(symbols, n, variant)
+    lines = raw.decode("ascii").splitlines()
+    ready, unique, within, goal = map(SEM["parse_sexp"], lines[-5:-1])
+    wf, pre, joins, keys = ["and"], ["and"], ["and"], ["and"]
+    for j, (active, _) in enumerate(pins[0]):
+        customer, _, _, tier = pins[12][j]
+        wf.append(["=>", customer, ["and", ["<=", "0", tier], ["<", tier, "2"]]])
+        pre.append(["=>", active, f"d{5*j+2}"])
+        joins.append(["=>", active, f"d{5*j+1}"])
+        keys.append(["=>", active, f"d{5*j+4}"])
+    assert ready == ["define-fun", f"d{5*n}", [], "Bool", joins]
+    assert unique == ["define-fun", f"d{5*n+1}", [], "Bool", keys]
+    assert len(within) == 5 and within[:4] == ["define-fun", f"d{5*n+2}", [], "Bool"]
+    op, total, bound = within[4]
+    assert op == "<=" and bound == str(n)
+    assert list(leaves(total)) == [["ite", a, "1", "0"] for a, _ in pins[0]]
+    violation = ["and", ready[1], ["or", ["not", unique[1]], ["not", within[1]]]]
+    assert goal == ["assert", ["and", wf, pre, violation]]
+    goal[1][-1] = ready[1]
+    lines[-2] = render(goal)
+    return ("\n".join(lines) + "\n").encode("ascii")
+
+
+def eliminate(raw, symbols, n, variant, *, kind="contract-guarantee"):
     """按依赖顺序消费视图。容量 100 仅检查结构，不物化二次展开的扫描。"""
     assert n in (2, 3, 100) and raw.isascii() and raw.endswith(b"\n")
     assert b"\r" not in raw and b";" not in raw
@@ -126,8 +151,13 @@ def eliminate(raw, symbols, n, variant, *, totality=False):
         sorts[name] = sort
     views = {2: ("Bool", "Text", "Text", "Int"), 8: ("Bool", "Text"),
              12: ("Bool", "Text", "Text", "Int"), 18: ("Bool", "Text", "Int")}
-    if totality:
+    assert kind in ("contract-guarantee", "totality", "key-cardinality")
+    node = kind != "contract-guarantee"
+    cardinality = kind == "key-cardinality"
+    if node:
         views = {2: ("Bool", "Text"), 6: ("Bool", "Text")}
+    if cardinality:
+        views[10] = ("Bool", "Text")
     signatures = [("Text", "Int")] * 2
     for base, fields in views.items():
         assert len(signatures) == base
@@ -137,10 +167,13 @@ def eliminate(raw, symbols, n, variant, *, totality=False):
         assert next(forms) == ["declare-fun", symbol(i), [arg], sort]
 
     pins, probes = wiring(symbols, n, variant)
-    if totality:
-        # 总性只投影活动位和键。外键仍按 customer_id，不能跟随错误的区域连接。
+    if node:
+        # 节点目标只投影活动位和键。外键仍按 customer_id，不能跟随错误的区域连接。
         pins[2] = [row[:2] for row in pins[2]]
         pins[6], probes[6] = pins[8], probes[8]
+    if cardinality:
+        pins[10] = [list(row) for row in pins[0]]
+        probes[10] = [key for _, key in pins[0]]
     small = n <= 3
     unique = []
     for i in range(2):
@@ -192,7 +225,7 @@ def eliminate(raw, symbols, n, variant, *, totality=False):
         if small:
             matches = [["and", a, ["=", k, key]] for a, k, *_ in rows[base]]
             emit(hit, ["or", *matches])
-        if base == 2:
+        if base in (2, 10):
             one, expr = define("Bool")
             assert expr == ["and", hit, ["=", [symbol(base), key], hi]]
             if small:
@@ -200,7 +233,7 @@ def eliminate(raw, symbols, n, variant, *, totality=False):
                 for match in matches:
                     count = ["+", count, ["ite", match, "1", "0"]]
                 emit(one, ["=", count, "1"])
-        if not totality and base != 8:
+        if not node and base != 8:
             data, expr = define("Int")
             assert expr == ["ite", hit, [symbol(base + 1 + len(views[base])), hi], "0"]
             if small:
@@ -209,22 +242,23 @@ def eliminate(raw, symbols, n, variant, *, totality=False):
                     value = ["ite", match, row[-1], value]
                 emit(data, value)
 
-    pre = 6 if totality else 8
-    rows = {base: bindings(base) for base in ((2, 6) if totality else (2, 8, 12))}
+    rows = {base: bindings(base) for base in views if base != 18}
     for j in range(n):
         probe(2, j)
-        probe(pre, j)
-    if not totality:
+        probe(6 if node else 8, j)
+        if cardinality:
+            probe(10, j)
+    if not node:
         rows[18] = bindings(18)
         for j in range(n):
             probe(12, j)
             probe(18, j)
-    for _ in range(1 if totality else 2):
+    for _ in range({"totality": 1, "contract-guarantee": 2, "key-cardinality": 3}[kind]):
         name, expr = define("Bool")
         emit(name, scalar(expr))
     cmd, goal = next(forms)
     assert cmd == "assert" and next(forms) == ["check-sat"] and next(forms, None) is None
-    tail = scalar(goal)
+    tail = scalar(goal, disjunction=cardinality)
     if small:
         result.extend((render(["assert", ["and", *unique, tail]]), "(check-sat)"))
         return BITMAP["CompactSmt"](("\n".join(result) + "\n").encode("ascii"))

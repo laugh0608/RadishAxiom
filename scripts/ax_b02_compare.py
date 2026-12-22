@@ -1,4 +1,4 @@
-"""AX-B02 保证与总性目标的独立 IR 与原查询对照。仅消费导出的字节，不运行求解器。"""
+"""AX-B02 保证、总性、键与容量目标的独立 IR 与原查询对照。仅消费导出的字节，不运行求解器。"""
 from pathlib import Path
 import runpy
 
@@ -13,7 +13,7 @@ SEM = CAP3["SEM"]
 def _original(source, capacity, variant, kind):
     """从规范输入重新推导目标。只转换空文本字面量的旧导出拼法。"""
     assert capacity in (2, 3, 100) and variant in CAP3["VARIANTS"]
-    assert kind in ("contract-guarantee", "totality")
+    assert kind in ("contract-guarantee", "totality", "key-cardinality")
     doc = SEM["rescale_ax_b02"](variant, str(capacity))
     assert source["ir"] == SEM["canonical"](doc), (variant, capacity, "IR")
     target, = [t for t in SEM["dynamic_targets"](doc) if t["definition"]["kind"] == kind]
@@ -57,9 +57,59 @@ def oracle(source, capacity, variant, kind="contract-guarantee"):
         # 与 2026-12-21 的原 join v0.1 逐赋值记录对照。错值不一定导致节点无结果。
         hits = {2: 7_424, 3: 1_695_744}[capacity] if variant == "wrong-region-join" else 0
         assert expected.bit_count() == hits, (variant, capacity, kind, expected.bit_count())
+    elif kind == "key-cardinality":
+        assert expected == 0, (variant, capacity, kind, BITMAP["first"](expected))
     else:
         assert bool(expected) == (variant != "correct")
     return bindings, expected
+
+
+def _check_prepared(view, node, capacity):
+    """仅用于三份固定 IR 的合法且满足外键前提的输入。读取容量检查前的候选行。"""
+    view.node(node)
+    if not view.ready[node]:
+        assert node not in view.prepared_rows
+        return False
+    table = view.tables[view.nodes[node]["table_type"]]
+    assert table["primary_key"] == ["order_id"] and int(table["capacity"]) == capacity
+    keys = [row["order_id"] for row in view.prepared_rows[node]]
+    assert keys == [slot["row"]["order_id"] for slot in view.world["orders"] if slot["active"]]
+    assert len(set(keys)) == len(keys) <= capacity
+    return True
+
+
+def ready_bitmap(source, capacity, variant):
+    """按 oracle 的原始赋值编号返回 WF ∧ Pre ∧ Ready 位图，独立读取解释器的 ready。"""
+    assert capacity in (2, 3)
+    doc, target, symbols, _ = _original(source, capacity, variant, "key-cardinality")
+    node = target["definition"]["subject"]["id"]
+    assume, = [c for c in doc["contracts"] if c["definition"]["role"] == "assume"]
+    ports, axes = BITMAP["layout"](doc, capacity)
+    BITMAP["bind_symbols"](symbols, axes)
+    if capacity == 3:
+        ports = CAP3["merge_invalid"](doc, ports)
+    # 与独立 IR 位图一致，低位是客户槽，高位是订单槽。展开未活动载荷的全部原像。
+    _, customers, width = ports["customers"]
+    _, orders, height = ports["orders"]
+    stride = width // 8
+    bits = bytearray(stride * height)
+    for order_rows, indices, _ in orders:
+        block = 0
+        for customer_rows, _, mask in customers:
+            view = BITMAP["JoinInterpreter"](doc, {"customers": customer_rows, "orders": order_rows})
+            if not view.wf():
+                continue
+            pre = view.expr(assume["definition"]["expression"], [], assume["id"], ("expression",))
+            if pre is True and _check_prepared(view, node, capacity):
+                block |= mask
+        data = block.to_bytes(stride, "little")
+        for index in indices:
+            bits[index * stride:(index + 1) * stride] = data
+    result = int.from_bytes(bits, "little")
+    # 旧有限域记录中的 admissible 减去连接失败数，仅用作三份固定 IR 的计数交叉检查。
+    admissible, failures = {2: (28_672, 7_424), 3: (4_685_824, 1_695_744)}[capacity]
+    assert result.bit_count() == admissible - (failures if variant == "wrong-region-join" else 0)
+    return result
 
 
 def _samples(capacity):
@@ -124,8 +174,8 @@ def _totality_samples(capacity):
         yield "middle-multi", repeated, shared, False, True
 
 
-def examples(source, capacity, variant, kind="contract-guarantee"):
-    """逐项返回 (标签, 全部标量赋值, 违反布尔值)，定向样例不计入位图分母。"""
+def observations(source, capacity, variant, kind):
+    """手算、IR 和旧正文的定向对照。键与容量目标另保留 WF ∧ Pre ∧ Ready。"""
     doc, target, symbols, smt = _original(source, capacity, variant, kind)
     assume, = [c for c in doc["contracts"] if c["definition"]["role"] == "assume"]
 
@@ -134,7 +184,7 @@ def examples(source, capacity, variant, kind="contract-guarantee"):
         return [{"active": r is not None, "row": dict(zip(fields, r or default, strict=True))}
                 for r in rows + [None] * (capacity - len(rows))]
 
-    samples = _totality_samples if kind == "totality" else _samples
+    samples = _samples if kind == "contract-guarantee" else _totality_samples
     for label, customers, orders, constant, region in samples(capacity):
         noise = label == "inactive-noise"
         world = {
@@ -146,11 +196,24 @@ def examples(source, capacity, variant, kind="contract-guarantee"):
         interp = BITMAP["JoinInterpreter"](doc, world)
         valid = label not in {"duplicate-customer", "duplicate-order", "invalid-tier"}
         assert interp.wf() == valid, (label, "WF")
+        pre = False
         if valid:
             pre = interp.expr(assume["definition"]["expression"], [], assume["id"], ("expression",))
             assert pre is (label not in {"missing-foreign-key", "orders-only"}), (label, "Pre")
         expected = {"correct": False, "wrong-constant-tier": constant, "wrong-region-join": region}[variant]
+        guard = None
+        if kind == "key-cardinality":
+            # 同一组手算总性样例。连接失败时守卫关闭，成功时键与行数由订单逐行继承。
+            guard = valid and pre and _check_prepared(interp, target["definition"]["subject"]["id"], capacity)
+            assert guard is (valid and pre and not expected), (variant, capacity, label, "Ready")
+            expected = False
         assert interp.target_violated(target["definition"]) is expected, (variant, capacity, label, "IR")
         assignment = interp.assignment(symbols)
         assert smt.evaluate(assignment) is expected, (variant, capacity, label, "old query")
+        yield label, assignment, expected, guard
+
+
+def examples(source, capacity, variant, kind="contract-guarantee"):
+    """逐项返回 (标签, 全部标量赋值, 违反布尔值)，定向样例不计入位图分母。"""
+    for label, assignment, expected, _ in observations(source, capacity, variant, kind):
         yield label, assignment, expected
