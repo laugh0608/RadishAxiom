@@ -12,7 +12,10 @@ use radishaxiom_ir::{
     document::{CanonicalDocument, check_canonical_document},
     obligations::{ObligationProfile, generate_obligations},
     query::GeneratorIdentity,
-    verification::{InputLabelRequirement, inspect_input_labels, preview_verification},
+    verification::{
+        InputLabelRequirement, explain_obligation_context, inspect_input_labels,
+        preview_verification,
+    },
     version::IrVersion,
 };
 use std::{
@@ -25,8 +28,9 @@ use std::{
 };
 
 const USAGE: &str = "用法
-  offline_review inspect IR
+  offline_review inspect IR [--target ID]
   offline_review compare [--require-sensitive INPUT FIELD]... BEFORE AFTER WORLD
+--target 使用本候选清单中的完整义务 ID。公开字段会展开表达式和字面量。
 仅用本地合成文件。0 表示审阅完成，输入拒绝、前提未通过和目标违反均须看报告。
 未声明外部要求的字段无法审查漏标。公开声明可能导致输出行值。";
 const MAX_RULES: usize = 32;
@@ -71,13 +75,19 @@ impl fmt::Write for Report {
     }
 }
 
-fn inspect(bytes: &[u8]) -> Result<String, String> {
+fn inspect(bytes: &[u8], target: Option<&str>) -> Result<String, String> {
     let doc = checked(bytes)?;
     let set = generate_obligations(&doc, ObligationProfile::VerificationV0_2, limits::P2)
         .map_err(diagnostics::obligations)?;
     let mut out = Report::default();
-    inventory::render(&doc, &set, limits::JSON, &mut out)?;
+    inventory::render(&doc, &set, target, limits::JSON, &mut out)?;
     writeln!(out, "{SCOPE}").map_err(|_| "报告预算超限")?;
+    if let Some(id) = target {
+        let context =
+            explain_obligation_context(&doc, &set, id, limits::JSON, limits::REPORT - out.0.len())
+                .map_err(diagnostics::explanation)?;
+        out.0.push_str(&context);
+    }
     Ok(out.0)
 }
 
@@ -148,8 +158,15 @@ fn run(args: &[OsString]) -> Result<String, String> {
             limits::REPORT,
             limits::PREVIEW
         )),
-        [cmd, ir] if cmd == "inspect" && !ir.as_encoded_bytes().starts_with(b"--") => {
-            inspect(&read_file(ir, "IR")?)
+        [cmd, ir, options @ ..]
+            if cmd == "inspect" && !ir.as_encoded_bytes().starts_with(b"--") =>
+        {
+            let target = match options {
+                [] => None,
+                [flag, id] if flag == "--target" => Some(id.to_str().ok_or("需要完整义务 ID")?),
+                _ => return Err(USAGE.into()),
+            };
+            inspect(&read_file(ir, "IR")?, target)
         }
         [cmd, rest @ ..] if cmd == "compare" => {
             let mut rules = Vec::new();

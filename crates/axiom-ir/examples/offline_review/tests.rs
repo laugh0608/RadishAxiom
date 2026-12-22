@@ -24,6 +24,28 @@ fn from_files_to_inventory_and_same_input_comparison() {
 }
 
 #[test]
+fn inspect_only_follows_an_exact_id_from_this_inventory() {
+    let listing = review(&["inspect", DROP]).unwrap();
+    let line = listing
+        .lines()
+        .find(|line| line.contains(" contract-guarantee "))
+        .unwrap();
+    let target = line.split_whitespace().nth(2).unwrap();
+    let report = review(&["inspect", DROP, "--target", target]).unwrap();
+    assert!(report.contains(line));
+    assert!(report.contains("then/none  literal_bool false"));
+    assert!(report.contains("/nodes/2/definition/predicate/values/1  not"));
+    assert!(!report.contains("本次输入违反目标"));
+    for (file, id) in [(DROP, &target[..15]), (CORRECT, target)] {
+        assert!(
+            review(&["inspect", file, "--target", id])
+                .unwrap_err()
+                .contains("完整义务 ID")
+        );
+    }
+}
+
+#[test]
 fn reject_before_opening_world_for_invalid_rules_or_missing_labels() {
     let check = |rules: &[&str]| {
         let mut args = vec!["compare"];

@@ -4,7 +4,7 @@ maintenance: living
 
 # 从文件查看义务与对照修正
 
-[组件导航](../README.md) · [首批验收条件](../../../docs/development-plan.md#offline-review) · [本机记录](../../../docs/records/2026-12-22-offline-review.md)
+[组件导航](../README.md) · [首批验收条件](../../../docs/development-plan.md#offline-review) · [清单与修正验收](../../../docs/records/2026-12-22-offline-review.md) · [定位验收](../../../docs/records/2026-12-22-language-location.md)
 
 用一个问题试跑。订单 `a` 已结算，折扣恰好等于小计。修改程序后，它是否真的回到了结果表？先列出原候选要满足的条件，再让两个候选处理同一份输入。
 
@@ -26,6 +26,23 @@ world=crates/axiom-ir/examples/offline_review
 
 `compare` 只接受一份直接输入世界。两侧各用自己的 IR 和完整 P2 调用 [`preview_verification`](../src/verification/preview.rs)，复用同一份世界字节和同一生成器声明，不附请求计划。先看[修正对照](../src/verification/explanation/change.rs)中的前提、保证和实现差异，再看具体键、残余违反和覆盖缺口。
 
+<a id="target"></a>
+
+## 从一项保证找到漏行的位置
+
+使用上面的构建产物和 shell 变量。在 `inspect` 清单或 `compare` 的原始义务中，找到 `contract-guarantee` 对应的完整义务 ID。以下两行查的是相同条文在两份程序中的位置。
+
+```sh
+"$review" inspect "$ir/ax-b01-wrong-drop-zero.jcs" --target sha256:45a2792543bcdc7c78a5d43dfc9dd54135bb7c264b2979d2aec1da21eb3b592a
+"$review" inspect "$ir/ax-b01-correct.jcs" --target sha256:b4ad73cf180f6a36803686d8b04f1449131f8650314d0d8fb23f0362cb94c759
+```
+
+1. **谁必须出现？** 两侧 `/contracts/1/definition/expression` 都从输入 `orders` 逐行检查。`body/then/subject` 用当前订单号查输出，`then/none` 是假。已结算的订单即使净额为 0，也不能消失。
+2. **字段属于哪一行？** `bound 0 ← …/then/subject` 指命中后解包的输出行。进入 `then/some` 后，原输入行移到 `bound 1`。`else` 的查键重新从 0 读原订单。每个箭头右侧都是本份 IR 中的来源位置。
+3. **谁丢了这行？** 漏零版的输出指向 `/nodes/0`，沿 `source` 回到 `/nodes/2`。其 `predicate/values/1` 排除了折扣等于小计的订单。该谓词没选中 `a`，所以筛选自身的行覆盖可以未违反，业务保证仍会在 `then/none` 失败。修正后的筛选移到 `/nodes/0`，只查结算状态。
+
+`--target` 在本次重建的完整 P2 中精确查找，保留原序号。短前缀、契约 ID、其他候选的目标都被拒绝。节点沿前驱回溯，契约沿引用接口追踪，字段从命名输出回查。文档和程序目标停在对应范围。位置报告不读世界，不判断实际走了哪个分支。具体观察仍查 `compare`。另见[四题与三种候选写法](../../../docs/research/obligation-location.md)。
+
 ## 用换输入检验判断
 
 ```sh
@@ -43,7 +60,7 @@ world=crates/axiom-ir/examples/offline_review
 
 ## 保护字段与辨认错误
 
-公开声明可能使表达式、键名和行值进入报告。任一侧含非公开字段，工具只列结构差异及身份、缺项等信息。若有独立的[敏感字段要求](stock-review.md#输入字段标签审查)，在路径之前逐项给出，最多 32 项。以下命令**预期失败**，用公开订单模拟外部要求将订单号列为敏感。
+公开声明可能使表达式、键名和行值进入报告。`inspect --target` 可展开公开 IR 中的名称和字面量，遇到非公开声明只列结构与依赖。`compare` 任一侧含非公开字段时省略两侧详情。若有独立的[敏感字段要求](stock-review.md#输入字段标签审查)，在 `compare` 的路径之前逐项给出，最多 32 项。以下命令**预期失败**，用公开订单模拟外部要求将订单号列为敏感。
 
 ```sh
 "$review" compare --require-sensitive orders order_id \

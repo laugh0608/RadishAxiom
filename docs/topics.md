@@ -17,7 +17,7 @@ maintenance: living
 | [首域语义](semantics/keyed-finite-table-semantics-v0.2.md)与 [P1](ir/axiom-ir-v0.2.md) | 候选字节 → 规范 IR 与身份。类型、图、Unicode、预算和版本失败分别定位 | [支持矩阵](ir/p1-support-boundary-review.md) · [显式迁移](ir/ir-v0.1-to-v0.2-migration.md) |
 | [P2 派生义务](evidence/ir-derived-obligations-v0.2.md) | IR 与 profile → 全集及稳定 ID。拒绝遗漏、额外、错绑及混用分组覆盖和守恒 | [独立材料](../contracts/ir-derived-obligations-v0.2/README.md) · [十二候选回归](records/2026-12-20-four-benchmark-obligation-family-regression.md) |
 | [规范质量](development-plan.md#规范质量与资源可行性) | 原要求、契约与区分输入 → 差异与见证。排除见证或削弱保证不能算修复 | [库存用例](semantics/stock-review-acceptance.md) · [本机指南](../crates/axiom-ir/guides/stock-review.md) |
-| [表面语法](research/surface-syntax.md) | 候选写法 → 纸面映射与反向定位。误译、静默补值、漏契约时停止比较 | [四题对照](research/surface-syntax-examples.md) · [研究退出条件](research/research-plan.md#surface-syntax) |
+| [表面语法](research/surface-syntax.md) | 从义务反查规范 IR，人工核对三种写法。误译、静默补值、漏契约时停止比较 | [四题对照](research/surface-syntax-examples.md) · [定位与原型用例](research/obligation-location.md) · [研究退出条件](research/research-plan.md#surface-syntax) |
 
 <a id="verification-pipeline"></a>
 

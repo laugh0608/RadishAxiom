@@ -68,6 +68,7 @@ pub fn preview(error: PreviewError) -> String {
 pub fn explanation(error: ExplanationError) -> String {
     match error {
         ExplanationError::OutputLimit => "报告预算超限".into(),
+        ExplanationError::Binding(reason) => format!("绑定失败，{reason}"),
         ExplanationError::InputLabelRequirement { number, reason } => {
             format!("输入字段要求 {number} 无效，{reason}")
         }

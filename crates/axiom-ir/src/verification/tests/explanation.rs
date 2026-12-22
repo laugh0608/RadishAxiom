@@ -14,6 +14,7 @@ use std::fmt::Write;
 
 mod guarantees;
 mod inputs;
+mod location;
 mod mixed;
 mod orders;
 mod output_keys;

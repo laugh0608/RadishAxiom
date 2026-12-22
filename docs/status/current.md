@@ -6,7 +6,7 @@ maintenance: living
 
 更新日期：2026-12-22
 
-**下一批优先做语言与定位。** [横向开发路线](../development-plan.md#horizontal)首批已做[本机合成验收](../records/2026-12-22-offline-review.md)。[`offline_review`](../../crates/axiom-ir/guides/offline-review.md) 可从文件查看四题十二候选的 144 项义务，并对照同一输入上的订单修正。AX-B04 余下八项索引试验暂停。
+**下一批做开发工具链。** [横向路线](../development-plan.md#horizontal)已完成[离线审阅](../records/2026-12-22-offline-review.md)与[语言定位](../records/2026-12-22-language-location.md)的本机合成验收。四题十二候选的 144 项义务可逐项反查规范 IR，三种写法仍由人工核对。AX-B04 余下八项索引试验暂停。
 
 首题 AX-B01 的首个验收出口仍缺实际后端结果、完整 Evidence 和同摘要独立复核。G0 暂停，C3 受阻，P6 关闭。
 
@@ -35,11 +35,11 @@ maintenance: living
 
 ## 接下来的事项
 
-**从订单保证回到原条件与三种写法。** 沿用首批的 IR、义务和两份订单输入，按[程序表达与反向定位](../research/research-plan.md#surface-syntax)核对。
+**横向第三批从连接重放开始。** 沿用[定位入口](../../crates/axiom-ir/guides/offline-review.md#target)和[四题区分用例](../research/obligation-location.md)，显式选择 P4-B 版本。
 
-1. 用 `inspect` 从 `contract-guarantee` 查回量化绑定、查键分支和实际筛选节点。用 `compare` 对照三行与仅 `b`，解释漏零如何满足本侧行覆盖却违反保证。
-2. 对照三种写法，四题各留原条件、误读、区分输入和 IR 路径，列出前端原型的接受与拒绝用例。原型另审。
-3. 后续工具链复用同一入口，接入分版本重放、缩减、首题离线交接与独立合成用例。
+1. 先接 B02 v0.2，区分多匹配与唯一错连。按完整义务 ID 重放、诊断，在支持范围内缩减，保留原输入并用同一目标复核。
+2. 再接 B03 v0.3 和 B04 双世界 v0.1。分开报告直接来源守恒与原始保证、双世界非干扰与单世界观察。
+3. 只为 B01 接入既有离线批次，核对错绑拒绝。用独立库存案例从干净副本复跑，保留工具能力拒绝。
 
 **Checker 交接前另核源码身份。** 在仅含候选树的干净副本中处理[清单多列的 5 项](../records/2026-12-21-closeout.md#checker-source)，复核源码清单和分仓门禁。该差异不阻断主仓的离线试验。真实 AX-B01 交接仍等待同一份 Evidence 和实际结果。
 

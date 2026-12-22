@@ -1,6 +1,10 @@
+---
+maintenance: living
+---
+
 # RadishAxiom 表面语法与程序表达设计
 
-更新日期：2026-12-20
+更新日期：2026-12-22
 
 **研究草案**　项目已选用 `.rax` 作为源文件扩展名。这里比较人和 AI 怎样书写同一个程序。语法尚未选定，当前也没有可用的 `.rax` 编译入口。
 
@@ -48,7 +52,7 @@
 
 ## 从源码核对到规范 IR
 
-[ADR 0007](../adr/0007-first-verification-first-compilation-pipeline.md#决策)保留首版的 IR 候选入口。以下是将来评审前端时要验证的关系，当前只做纸面对照。
+[ADR 0007](../adr/0007-first-verification-first-compilation-pipeline.md#决策)保留首版的 IR 候选入口。现在可用 `inspect --target` [从义务反查原条件](obligation-location.md)，定位止于规范 IR。以下源码关系仍靠人工对照，后续用[接受与拒绝用例](obligation-location.md#prototype)评审前端。
 
 ```text
 候选写法 A、B 或 C
@@ -70,7 +74,7 @@
 
 [账户汇总](surface-syntax-examples.md#usage-bindings)从每个输入事件查组，分别核对 `count_where`、`sum_where` 内的当前事件、汇总行与外层事件。两个错误候选在分组前改写账户或用量，须区分按直接来源守恒与满足原输入上的保证。
 
-本轮已完成[工单导出](surface-syntax-examples.md#ax-b04)的离线审查。逐行等式和非干扰契约已分开定位，已核对两份输入中允许不同的字段、必须相同的部分和可观察输出，并用直接投影、依赖邮箱的筛选和依赖邮箱的优先级派生区分错误读法。只改内部备注的控制输入已保留。这里仍是纸面审阅，不能据此进入正式实验或选择语法。
+[工单导出](surface-syntax-examples.md#ticket-bindings)分开定位逐行等式和非干扰契约。含非公开字段时，工具仅回读结构与依赖。对照合成原件和成对输入，分别检查用邮箱决定行去留、用邮箱改写公开值和只改备注时的观察。三种写法仍是纸面草案，不能据此进入正式实验或选择语法。
 
 **第二步另行设计对照实验。** 既有 [H1 / H4 预注册](../experiments/agent-representation-preregistration-v0.md)比较 SQL、JSON 计划和 `axiom-projection-v0.1`，其 72 组试验、阈值和评分不变。C 与该历史投影分别管理。若要运行新比较，须先登记独立版本，固定模型修订、任务卡、示例量、预算、顺序、反馈、评分、失败处理、最低可接受差异与停止条件。控制提示信息量，分别比较书写方式和反馈，避免把额外提示当作语法收益。
 

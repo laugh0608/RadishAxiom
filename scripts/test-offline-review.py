@@ -75,9 +75,65 @@ def inventory(run, tmp):
             definition = target["definition"]
             assert line.split()[:3] == [f"{i}.", definition["kind"], target["id"]], line
             assert line.endswith(location(doc, definition["subject"])), line
+            focused = run("inspect", ir, "--target", target["id"])
+            assert focused.splitlines()[:4] == report.splitlines()[:4]
+            assert [s for s in focused.splitlines() if re.match(r"^\d+\. ", s)] == [line]
+            assert f'义务定位 · {definition["kind"]} {target["id"]}' in focused
+            if ir.stem.startswith("ax-b04-"):
+                assert not any(token in focused for token in (
+                    "tickets", "export", "contact_email", "internal_note", "@example.test",
+                    "ticket_id", "priority", "category", "/expression", "/predicate",
+                ))
+                if definition["kind"] == "noninterference":
+                    assert "需要两个世界" in focused and "仅列结构位置" in focused
+                    assert "/contracts/0/definition  noninterference" in focused
+                    assert "/contracts/1/" not in focused
         renamed = tmp / "another-name"
         renamed.write_bytes(ir.read_bytes())
         assert report == run("inspect", renamed), frozen.name
+
+
+def binding_contexts(run, tmp):
+    def guarantee(path):
+        entries = json.loads((SETS / path.name).read_bytes())["obligations"]
+        item, = (o for o in entries if o["definition"]["kind"] == "contract-guarantee")
+        return item["id"]
+
+    order = guarantee(DROP)
+    context = run("inspect", DROP, "--target", order)
+    renamed = tmp / "same.ir"
+    renamed.write_bytes(DROP.read_bytes())
+    assert context == run("inspect", renamed, "--target", order)
+    assert "then/none  literal_bool false" in context and "else/none  literal_bool true" in context
+    assert "/nodes/2/definition/predicate/values/1  not" in context
+    for wrong in (order[:15], guarantee(CORRECT), json.loads(DROP.read_bytes())["contracts"][1]["id"], MARKER):
+        run("inspect", DROP, "--target", wrong, error="完整义务 ID")
+    run("inspect", DROP, "--target", error="用法")
+
+    join = IR / "ax-b02-wrong-region-join.jcs"
+    report = run("inspect", join, "--target", guarantee(join))
+    for line in (
+        "/some/subject/keys/0/record  bound 1 ← /contracts/1/definition/expression/table",
+        "/some/some/left/record  bound 0 ← /contracts/1/definition/expression/body/some/subject",
+        "/some/some/right/record  bound 1 ← /contracts/1/definition/expression/body/subject",
+        '/nodes/2/definition/pairs/0  left."region" = right."region"',
+        "/nodes/2/definition/fields/0/expression/record  bound 0 ← /nodes/0",
+        "/nodes/2/definition/fields/1/expression/record  bound 1 ← /nodes/1",
+    ):
+        assert line in report, line
+
+    group = IR / "ax-b03-wrong-unit-sum.jcs"
+    report = run("inspect", group, "--target", guarantee(group))
+    for line in (
+        "/some/values/0/right  count_where [0..=100]",
+        "/some/values/1/right  sum_where [0..=100000]",
+        "/predicate/right/record  bound 2 ← /contracts/0/definition/expression/table",
+        "/value/record  bound 0 ← /contracts/0/definition/expression/body/some/values/1/right/table",
+        '/nodes/2/definition/fields/2/expression  literal_int [0..=1000] "1"',
+        '/nodes/0/definition/aggregates/1  "total_units" ← sum "units" [0..=100000]',
+        "/record_types/0/definition/fields/2/type",
+    ):
+        assert line in report, line
 
 
 def orders(run, tmp):
@@ -112,6 +168,14 @@ def orders(run, tmp):
         assert "节点或输出绑定有变化" in report and "未取得实际后端结果" in report
         assert report.count("9 项缺少实际后端结果") == 2
         assert report.count("独立规则或证书验证 0/12") == 2
+        if before == DROP and world == FULL:
+            assert "路径 expression/body/then/none" in report
+            entries = json.loads((SETS / DROP.name).read_bytes())["obligations"]
+            for item in entries:
+                kind = item["definition"]["kind"]
+                if kind in ("row-coverage", "contract-guarantee"):
+                    outcome = "未违反" if kind == "row-coverage" else "违反"
+                    assert f'{item["id"]} {kind}  本次输入{outcome}目标' in report
     duplicate = write_json(tmp / "duplicate", [dict(table, rows=[b, b])])
     report = run("compare", ADD, CORRECT, duplicate)
     assert "主键重复" in report and "实现修正" not in report
@@ -148,7 +212,10 @@ def contracts_and_privacy(run, tmp, ir):
     masked = tmp / "masked"
     masked.write_bytes(ONLY_B.read_bytes().replace(b'"value":"b"', f'"value":"{MARKER}"'.encode()))
     assert MARKER.encode() in masked.read_bytes()
-    run("inspect", restricted)
+    restricted_list = run("inspect", restricted)
+    target, = (s.split()[2] for s in restricted_list.splitlines() if " contract-guarantee " in s)
+    protected = run("inspect", restricted, "--target", target)
+    assert "仅列结构位置" in protected and "orders" not in protected and "int_sub" not in protected
     for left, right in ((ADD, restricted), (restricted, ADD)):
         report = run("compare", left, right, masked)
         assert "仅列结构差异" in report and "order_id" not in report and "实现修正" not in report
@@ -239,12 +306,13 @@ def main():
         assert all(s in usage for s in ("VerificationV0_2", "MapFilterV0_1", digest(WORLDS / "main.rs")))
         run("compare", ADD, CORRECT, error="用法")
         inventory(run, tmp)
+        binding_contexts(run, tmp)
         orders(run, tmp)
         ir = runpy.run_path(str(ROOT / "scripts/generate-ir-v02-vectors.py"))
         contracts_and_privacy(run, tmp, ir)
         rejections(run, tmp, ir)
         assert not list(work.iterdir())
-    print("offline_review OK · 十二个候选、144 项义务、订单修正、契约变化、字段保护和拒绝路径")
+    print("offline_review OK · 十二个候选、144 项义务定位、绑定与来源、订单修正、契约变化、字段保护和拒绝路径")
 
 
 if __name__ == "__main__":

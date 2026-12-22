@@ -28,7 +28,7 @@ RadishAxiom 是 Radish 家族中面向 AI Agent 的语言与可信语义项目�
 
 项目处于设计到受控实现阶段。首域为有键有限表的确定性纯转换。目前可用[内部组件](crates/axiom-ir/README.md)核对 IR v0.2、生成义务并在具体输入上重放目标。完整 `raxc` 编译运行入口、产品 checker runtime 和 Agent 收益尚未验收。
 
-**从文件审阅候选**。运行[仓内示例 `offline_review`](crates/axiom-ir/guides/offline-review.md)，用 `inspect` 查看四题的完整义务与 IR 位置，用 `compare` 在同一输入下对照订单修正。[横向开发路线](docs/development-plan.md#horizontal)接下来将这些位置与程序表达对应起来。
+**从文件审阅候选**。运行[仓内示例 `offline_review`](crates/axiom-ir/guides/offline-review.md)，用 `inspect` 查看完整义务，选一项用 `inspect --target` 查回原条件和上游节点，再用 `compare` 对照同一输入上的订单修正。参见[四题定位与三种写法](docs/research/obligation-location.md)和[横向开发路线](docs/development-plan.md#horizontal)。
 
 **从订单示例入手**。对同一笔订单，可以[定位错误并缩减输入](crates/axiom-ir/guides/order-diagnosis.md)，再[对照修正前后](crates/axiom-ir/guides/order-results.md)。只保留订单 `b` 时，净额从错误的 25 分恢复为 15 分。这份输入没有触发丢失零净额行的另一种错误，无法据此判断所有订单。
 

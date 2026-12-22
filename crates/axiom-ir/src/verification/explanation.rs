@@ -1,7 +1,8 @@
-//! 本机审阅文本。输入标签直接对照规范 IR，其余报告使用不可变预览和本次读回的材料。
+//! 本机审阅文本。标签与义务定位直接对照规范 IR，观察与修正报告使用不可变预览。
 mod change;
 mod claims;
 mod labels;
+mod location;
 mod preconditions;
 mod simulation;
 use super::*;
@@ -15,6 +16,7 @@ pub use change::{FieldPreservationRequirement, OutputKeyRequirement};
 pub use labels::{
     InputLabelRequirement, InputLabelReview, inspect_input_labels, review_input_labels,
 };
+pub use location::explain_obligation_context;
 use std::fmt::Write;
 
 #[derive(Debug)]
@@ -99,6 +101,22 @@ pub(super) fn describe_reason(reason: &str) -> &str {
     }
 }
 
+fn public_fields(document: &CanonicalDocument) -> bool {
+    document
+        .components()
+        .analysis()
+        .graph()
+        .types()
+        .record_types()
+        .iter()
+        .all(|r| {
+            r.definition()
+                .fields
+                .iter()
+                .all(|f| f.label == Label::Public)
+        })
+}
+
 impl VerificationPreview<'_> {
     fn same_program(&self, other: &VerificationPreview<'_>) -> bool {
         self.document().canonical_bytes() == other.document().canonical_bytes()
@@ -127,19 +145,7 @@ impl VerificationPreview<'_> {
     }
 
     pub(super) fn public_fields(&self) -> bool {
-        self.document()
-            .components()
-            .analysis()
-            .graph()
-            .types()
-            .record_types()
-            .iter()
-            .all(|r| {
-                r.definition()
-                    .fields
-                    .iter()
-                    .all(|f| f.label == Label::Public)
-            })
+        public_fields(self.document())
     }
 
     fn local_report(&self, limit: usize) -> Result<Report, ExplanationError> {

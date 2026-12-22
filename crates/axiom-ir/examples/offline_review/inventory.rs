@@ -21,10 +21,11 @@ impl From<fmt::Error> for Failure {
 pub(super) fn render(
     doc: &CanonicalDocument,
     set: &ObligationSet,
+    target: Option<&str>,
     limits: JsonLimits,
     out: &mut impl fmt::Write,
 ) -> Result<(), String> {
-    write_set(doc, set, limits, out).map_err(|error| match error {
+    write_set(doc, set, target, limits, out).map_err(|error| match error {
         Failure::Position => "IR 与 P2 主体位置不匹配".to_owned(),
         Failure::Budget => "报告预算超限".to_owned(),
         Failure::Subject(message) => message,
@@ -34,6 +35,7 @@ pub(super) fn render(
 fn write_set(
     doc: &CanonicalDocument,
     set: &ObligationSet,
+    target: Option<&str>,
     limits: JsonLimits,
     out: &mut impl fmt::Write,
 ) -> Result<(), Failure> {
@@ -44,13 +46,20 @@ fn write_set(
     writeln!(out, "IR 原件摘要  {}", set.ir_artifact())?;
     writeln!(out, "P2 原件摘要  {}", set.artifact_digest())?;
     writeln!(out, "义务数量  {}", set.obligations().len())?;
-    writeln!(
-        out,
-        "按 P2 顺序列出检查位置，路径下标从 0 起。清单不包含验证结果。"
-    )?;
+    if target.is_some() {
+        writeln!(out, "以下只列指定目标，保留 P2 序号。路径下标从 0 起。")?;
+    } else {
+        writeln!(
+            out,
+            "按 P2 顺序列出检查位置，路径下标从 0 起。清单不包含验证结果。"
+        )?;
+    }
 
     let components = doc.components();
     for (i, item) in set.obligations().iter().enumerate() {
+        if target.is_some_and(|id| id != item.id()) {
+            continue;
+        }
         let subject = item.subject(limits).map_err(|e| {
             Failure::Subject(format!(
                 "目标 {}，{}",
