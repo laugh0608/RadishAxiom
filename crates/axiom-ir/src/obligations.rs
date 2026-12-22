@@ -109,6 +109,18 @@ pub struct Obligation {
     id: String,
     canonical_definition: Vec<u8>,
 }
+
+/// 从已生成的规范定义读回检查对象。节点和契约的路径相对于各自的 definition。
+/// 字段位置含原始名称，展示时仍须遵守标签和披露限制。
+#[derive(Debug, Eq, PartialEq)]
+pub enum ObligationSubject {
+    Document,
+    Program,
+    Node { id: String, path: Vec<String> },
+    Contract { id: String, path: Vec<String> },
+    Field { interface: String, name: String },
+}
+
 impl Obligation {
     pub fn kind(&self) -> ObligationKind {
         self.kind
@@ -118,6 +130,38 @@ impl Obligation {
     }
     pub fn canonical_definition(&self) -> &[u8] {
         &self.canonical_definition
+    }
+
+    /// 只在请求定位时解析本项，不改生成预算、规范字节或排序。
+    pub fn subject(&self, limits: JsonLimits) -> Result<ObligationSubject, GenerationError> {
+        let value =
+            json::parse(self.canonical_definition(), limits).map_err(GenerationError::Json)?;
+        let subject = members(member(members(&value)?, "subject")?)?;
+        let text = |key| string(member(subject, key)?);
+        let kind = text("kind")?;
+        Ok(match kind {
+            "document" => ObligationSubject::Document,
+            "program" => ObligationSubject::Program,
+            "field" => ObligationSubject::Field {
+                interface: text("interface")?.to_owned(),
+                name: text("name")?.to_owned(),
+            },
+            "node" | "node-path" | "contract" | "contract-path" => {
+                let id = text("id")?.to_owned();
+                let mut path = Vec::new();
+                if matches!(kind, "node-path" | "contract-path") {
+                    for part in array(member(subject, "path")?)? {
+                        path.push(string(part)?.to_owned());
+                    }
+                }
+                if matches!(kind, "node" | "node-path") {
+                    ObligationSubject::Node { id, path }
+                } else {
+                    ObligationSubject::Contract { id, path }
+                }
+            }
+            _ => return Err(GenerationError::Internal("unknown obligation subject")),
+        })
     }
 }
 
@@ -410,7 +454,7 @@ impl Builder<'_> {
 pub(super) fn raw_digest(bytes: &[u8]) -> String {
     format!("sha256:{}", radishaxiom_digest::digest_hex(bytes))
 }
-// 这里只读取 CanonicalDocument 的只读字节；不可达形状错误不是用户 IR 非法。
+// 这里只读取规范文档与生成的义务定义。不可达形状错误不归因于用户 IR。
 fn members(value: &Value) -> Result<&[(String, Value, usize)], GenerationError> {
     if let Value::Object(value) = value {
         Ok(value)

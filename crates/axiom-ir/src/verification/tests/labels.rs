@@ -63,6 +63,10 @@ fn independent_expectations_distinguish_consistent_missing_and_unknown() {
     ] {
         let before = doc.canonical_bytes().to_vec();
         let report = review_input_labels(doc, rules, 8192).unwrap();
+        let review = inspect_input_labels(doc, rules, 8192).unwrap();
+        assert_eq!(review.report, report);
+        assert_eq!(review.missed, usize::from(name == "missing"));
+        assert_eq!(review.unknown, usize::from(name == "unspecified"));
         assert_eq!(doc.canonical_bytes(), before);
         assert!(report.contains(doc.document_id()) && report.contains(&raw_digest(&before)));
         assert!(report.contains(&format!(

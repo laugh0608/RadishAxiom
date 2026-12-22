@@ -6,7 +6,7 @@ maintenance: living
 
 更新日期：2026-12-22
 
-**当前优先贯通仓内离线审阅工具。** [架构与能力缺口审阅](../records/2026-12-22-architecture-review.md)已完成。[横向开发路线](../development-plan.md#horizontal)首批从规范 IR 文件进入，查看义务并对照同输入下的修正。示例待实现，AX-B04 余下八项索引试验暂停。
+**下一批优先做语言与定位。** [横向开发路线](../development-plan.md#horizontal)首批已做[本机合成验收](../records/2026-12-22-offline-review.md)。[`offline_review`](../../crates/axiom-ir/guides/offline-review.md) 可从文件查看四题十二候选的 144 项义务，并对照同一输入上的订单修正。AX-B04 余下八项索引试验暂停。
 
 首题 AX-B01 的首个验收出口仍缺实际后端结果、完整 Evidence 和同摘要独立复核。G0 暂停，C3 受阻，P6 关闭。
 
@@ -35,11 +35,11 @@ maintenance: living
 
 ## 接下来的事项
 
-**先交付[一个仓内示例的两种操作](../development-plan.md#offline-review)。** 复用 `axiom-ir`，使维护者可以更换合成文件，无需修改测试代码。
+**从订单保证回到原条件与三种写法。** 沿用首批的 IR、义务和两份订单输入，按[程序表达与反向定位](../research/research-plan.md#surface-syntax)核对。
 
-1. 从一份规范 IR v0.2 查看完整 P2、身份和检查位置。先用四题十二候选核对，再验改名、非法结构与超限拒绝。
-2. 两份规范 IR 共用一份直接输入。先用 B01 验证错加、漏零、未触发、改变契约与错绑。报告原条件、改动及仍缺的真实结果。
-3. 同步推进[程序表达与反向定位](../research/research-plan.md#surface-syntax)。从订单义务查回 IR，再核对三种候选写法。随后接入分版本重放、缩减、首题离线交接与独立合成用例。
+1. 用 `inspect` 从 `contract-guarantee` 查回量化绑定、查键分支和实际筛选节点。用 `compare` 对照三行与仅 `b`，解释漏零如何满足本侧行覆盖却违反保证。
+2. 对照三种写法，四题各留原条件、误读、区分输入和 IR 路径，列出前端原型的接受与拒绝用例。原型另审。
+3. 后续工具链复用同一入口，接入分版本重放、缩减、首题离线交接与独立合成用例。
 
 **Checker 交接前另核源码身份。** 在仅含候选树的干净副本中处理[清单多列的 5 项](../records/2026-12-21-closeout.md#checker-source)，复核源码清单和分仓门禁。该差异不阻断主仓的离线试验。真实 AX-B01 交接仍等待同一份 Evidence 和实际结果。
 
@@ -88,7 +88,7 @@ maintenance: living
 python3 -B scripts/test-doc-checks.py
 ```
 
-[本轮组件回归](../records/2026-12-22-architecture-review.md#本轮复核边界) · [订单对照基线](../../crates/axiom-ir/guides/order-results.md#ax-b01-订单修正前后对照) · [既有索引复跑](../records/2026-12-22-b04-totality.md#复跑) · [原容量与请求](../query/verification-coverage.md#四题矩阵)
+[离线审阅复跑](../../crates/axiom-ir/guides/offline-review.md#预算与复现) · [架构与能力缺口审阅](../records/2026-12-22-architecture-review.md) · [订单对照基线](../../crates/axiom-ir/guides/order-results.md#ax-b01-订单修正前后对照) · [既有索引复跑](../records/2026-12-22-b04-totality.md#复跑) · [原容量与请求](../query/verification-coverage.md#四题矩阵)
 
 [PR #10 首跑](../records/2026-12-22-pr10-ci.md)的 Linux amd64 测试任务用时 4 分 23 秒，`Candidate Quality` 通过。以下是标准 PR Rust 命令，macOS 本机将工具链替换为 `1.97.1-aarch64-apple-darwin`。
 

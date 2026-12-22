@@ -3,7 +3,7 @@ use radishaxiom_ir::{
     json::{JsonErrorKind, JsonLimits, ResourceLimit},
     obligations::{
         GenerationError, ObligationKind, ObligationLimits, ObligationProfile, ObligationResource,
-        SetError, SetErrorKind, check_obligation_set, generate_obligations,
+        ObligationSubject, SetError, SetErrorKind, check_obligation_set, generate_obligations,
     },
     version::IrVersion,
 };
@@ -56,6 +56,36 @@ fn category(error: &SetError) -> String {
         SetError::Invalid { kind, .. } => format!("{kind:?}"),
         other => panic!("unexpected error: {other:?}"),
     }
+}
+
+#[test]
+fn reading_subjects_is_bounded_and_preserves_the_frozen_set() {
+    let doc = document("ax-b01-correct");
+    let set = generate_obligations(&doc, PROFILE, limits()).unwrap();
+    let mut subjects = Vec::new();
+    for item in set.obligations() {
+        let mut budget = json_limits();
+        budget.max_input_bytes = item.canonical_definition().len();
+        subjects.push(item.subject(budget).unwrap());
+        budget.max_input_bytes -= 1;
+        assert!(matches!(
+            item.subject(budget),
+            Err(GenerationError::Json(e)) if e.kind == JsonErrorKind::ResourceLimit(ResourceLimit::InputBytes)
+        ));
+    }
+    assert!(
+        subjects.contains(&ObligationSubject::Contract {
+            id: doc.components().contracts()[1].id().to_owned(),
+            path: ["expression", "body", "then", "some", "right"]
+                .map(String::from)
+                .to_vec()
+        })
+    );
+    assert!(subjects.contains(&ObligationSubject::Field {
+        interface: "net_orders".into(),
+        name: "net_cents".into()
+    }));
+    assert_eq!(set.canonical_bytes(), golden("ax-b01-correct"));
 }
 
 #[test]

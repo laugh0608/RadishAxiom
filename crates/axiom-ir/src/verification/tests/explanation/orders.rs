@@ -241,6 +241,7 @@ fn order_repairs_on_the_same_input() {
                 assert!(report.contains(difference));
             } else if triggered {
                 assert!(report.contains(r#""order_id" = "a" 的行已恢复"#));
+                assert!(report.contains(r#"符合原减法等式，"net_cents" 为 0。"#));
                 assert!(report.contains("未选中该行") && !report.contains("实际为"));
             } else {
                 assert!(!report.contains("缺少该键") && !report.contains("已恢复"));

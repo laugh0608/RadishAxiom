@@ -12,7 +12,9 @@ use crate::{
     replay::{REPLAY_PROFILE, RowDiagnosis, RowIssue, array, get, string, text},
 };
 pub use change::{FieldPreservationRequirement, OutputKeyRequirement};
-pub use labels::{InputLabelRequirement, review_input_labels};
+pub use labels::{
+    InputLabelRequirement, InputLabelReview, inspect_input_labels, review_input_labels,
+};
 use std::fmt::Write;
 
 #[derive(Debug)]

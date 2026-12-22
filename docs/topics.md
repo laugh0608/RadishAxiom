@@ -23,7 +23,7 @@ maintenance: living
 
 ## 验证管线与反例
 
-负责 P0–P9 的逻辑交接与故障归因，牵头[仓内离线审阅工具](development-plan.md#offline-review)。[语义与 IR](#semantics-ir)负责命题回读和语言绑定。按[四题矩阵](query/verification-coverage.md)区分支持范围，工具和宿主资格由[运行交付](#runtime-delivery)提供。
+负责 P0–P9 的逻辑交接与故障归因，牵头[仓内离线审阅工具](../crates/axiom-ir/guides/offline-review.md)及其[验收](development-plan.md#offline-review)。[语义与 IR](#semantics-ir)负责命题回读和语言绑定。按[四题矩阵](query/verification-coverage.md)区分支持范围，工具和宿主资格由[运行交付](#runtime-delivery)提供。
 
 | 子专题 | 输入、输出与拒绝条件 | 核对依据 |
 | --- | --- | --- |

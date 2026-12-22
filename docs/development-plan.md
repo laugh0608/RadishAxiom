@@ -1,7 +1,7 @@
 ---
 maintenance: living
 status: partial
-statusNote: 内部组件已有验收材料，横向开发入口待交付，首题两个出口与四题闭环仍待完成
+statusNote: 仓内离线审阅示例已做本机合成验收，语言定位、首题两个出口与四题闭环仍待完成
 ---
 
 # RadishAxiom 开发目标与验收计划
@@ -10,13 +10,13 @@ statusNote: 内部组件已有验收材料，横向开发入口待交付，首�
 
 本计划供项目所有者、实现者与复核者判断交付是否完成。产品工作流见[产品定义](product-definition.md)，归属见[能力专题地图](topics.md)，排期与暂停条件只查[当前状态](status/current.md)。本页不授予执行权限，不改变语义、信任、公共格式或[既有决策](adr/README.md)。
 
-**近期把已有组件接成开发者能直接使用的离线工具。** [横向开发路线](#horizontal)贯通架构、程序表达、诊断和工具链。生产验收仍先完成首题的两个出口，再以同一生产路径覆盖四题。运行交付和实验分别验收。
+**从可运行的离线审阅示例延伸到程序表达与定位。** [横向开发路线](#horizontal)贯通架构、语言、诊断和工具链。生产验收仍先完成首题的两个出口，再以同一生产路径覆盖四题。运行交付和实验分别验收。
 
 <a id="horizontal"></a>
 
 ## 横向开发路线
 
-[架构与缺口审阅](records/2026-12-22-architecture-review.md)显示，维护者已有能力检查候选、解释错误和核对修改，实际操作仍依赖测试助手。横向交付以维护者能从自己的合成文件回答[三个问题](product-definition.md#维护者如何审阅一次修正)为标准。每批都要留下可运行的用例、可定位的失败和仍未验证的范围。阶段名称只用于安排工作，沿用 P0–P9 原义。
+[架构与缺口审阅](records/2026-12-22-architecture-review.md)发现，维护者换文件检查候选时依赖测试助手。横向交付以维护者能从自己的合成文件回答[三个问题](product-definition.md#维护者如何审阅一次修正)为标准。每批都要留下可运行的用例、可定位的失败和仍未验证的范围。阶段名称只用于安排工作，沿用 P0–P9 原义。
 
 | 交付次序 | 用户可做的事 | 可验收结果与下一步 |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ statusNote: 内部组件已有验收材料，横向开发入口待交付，首�
 
 ### 首批验收 · 一个仓内入口，两种操作
 
-在 [axiom-ir 的 examples](../crates/axiom-ir/examples/) 中交付一个离线 Rust 示例。输入是本地合成文件，通过 Cargo 运行。显式列出采用的版本、生成器声明和资源预算，给出可复制的仓根命令。沿用 [ADR 0016](adr/0016-core-semantic-slice-entry.md#决策及适用范围) 的内部组件范围。此示例不注册公共 `raxc` 命令、第三种生产 mode、报告协议或额外依赖。
+[`offline_review`](../crates/axiom-ir/examples/offline_review/main.rs) 已在本机用合成文件完成[首批验收](records/2026-12-22-offline-review.md)。[操作指南](../crates/axiom-ir/guides/offline-review.md)列出仓根命令、版本、生成器声明和资源预算。沿用 [ADR 0016](adr/0016-core-semantic-slice-entry.md#决策及适用范围) 的内部组件范围。此示例不注册公共 `raxc` 命令、第三种生产 mode、报告协议或额外依赖。
 
 1. **查看一个候选。** 从规范 IR v0.2 原件经 [`check_canonical_document`](../crates/axiom-ir/src/document.rs) 和 [`generate_obligations`](../crates/axiom-ir/src/obligations.rs) 生成完整集合。列出 IR 与集合身份、义务类型、ID、对应节点或契约等适用位置。按各自的 P2 顺序与[冻结集合](../contracts/ir-derived-obligations-v0.2/sets/)对照。四题分别为 13/13/13、8/8/8、14/17/17、10/13/10 项。不得按文件名选择答案，改名不影响同一份字节的结果。清单不赋予五态。
 2. **比较一次修正。** 从两份规范 IR 和一份直接输入世界分别调用 [`preview_verification`](../crates/axiom-ir/src/verification/preview.rs)，首批使用 `None` 不附请求计划。复用 [`explain_change`](../crates/axiom-ir/src/verification/explanation/change.rs) 展示原条件、实现差异、失败键、修正范围和缺失材料。两个候选独立重建 IR 与义务，输入原字节和生成器声明必须相同。先验收 B01 的 map/filter，其他场景保留准确的能力拒绝。
