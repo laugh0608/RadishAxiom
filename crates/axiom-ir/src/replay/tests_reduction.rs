@@ -12,11 +12,35 @@ fn budget() -> ReductionLimits {
 }
 
 // 小型手算输入的独立对照，直接选取原行。生产路径使用 P4-B 平坦解析与编码。
-fn selected(world: &[u8], indices: &[usize]) -> Vec<u8> {
+pub(crate) fn selected(world: &[u8], indices: &[usize]) -> Vec<u8> {
     let mut v = json::parse(world, limits().ir_json).unwrap();
     let rows = array_mut(member_mut(&mut array_mut(&mut v)[0], "rows"));
     *rows = indices.iter().map(|&i| copy(&rows[i])).collect();
     encoded(&v)
+}
+
+#[test]
+fn field_mismatch_keeps_the_key_and_both_values_when_reduced() {
+    let (d, s, w) = hand("stock-value-equality");
+    let g = generator();
+    let input = provided(&d, &s, guarantee(&s), &w, &g);
+    let result = reduce_witness(PROFILE, input, budget()).unwrap();
+    let reduced = result.reduced.unwrap();
+    assert_eq!(reduced.world, selected(&w, &[0]));
+    assert_eq!(reduced.removed_rows, 2);
+    assert_eq!(reduced.replay.diagnosis, result.original.diagnosis);
+    assert_ne!(
+        reduced.replay.observation.artifact_digest(),
+        result.original.observation.artifact_digest()
+    );
+    let RowDiagnosis::Explained(row) = reduced.replay.diagnosis else {
+        panic!()
+    };
+    assert_eq!(row.key, "A");
+    assert!(
+        matches!(row.issue, RowIssue::FieldMismatch { expected, actual, .. }
+        if expected.as_str() == "7" && actual.as_str() == "0")
+    );
 }
 
 #[test]

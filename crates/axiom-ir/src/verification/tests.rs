@@ -9,13 +9,19 @@ use crate::{
     solver::tests::verification::{plan_limits, prepare},
 };
 
+mod batch;
+mod dual_world;
+mod explanation;
+mod labels;
+mod stock;
+
 const AX_B01: [&str; 3] = [
     "ax-b01-correct",
     "ax-b01-wrong-add",
     "ax-b01-wrong-drop-zero",
 ];
 
-fn limits() -> PreviewLimits {
+pub(crate) fn limits() -> PreviewLimits {
     let l = plan_limits();
     PreviewLimits {
         obligations: l.obligations,
@@ -24,6 +30,27 @@ fn limits() -> PreviewLimits {
         replay: replay_limits(),
         max_total_artifact_bytes: l.max_total_artifact_bytes,
     }
+}
+
+// 仅供测试报告逐行展示固定的单表合成输入，读取预算与直接重放一致。
+fn hand_table(bytes: &[u8], interface: &str) -> crate::json::Value {
+    use crate::{json, replay::text};
+    let limits = replay_limits();
+    let json::Value::Array(mut tables) = json::parse(
+        bytes,
+        json::JsonLimits {
+            max_input_bytes: limits.world_bytes,
+            max_values: limits.world_nodes,
+            max_nesting: limits.world_depth,
+        },
+    )
+    .unwrap() else {
+        panic!("expected an input table list")
+    };
+    assert_eq!(tables.len(), 1);
+    let table = tables.pop().unwrap();
+    assert_eq!(text(&table, "interface"), interface);
+    table
 }
 
 #[test]
@@ -172,6 +199,12 @@ fn reduced_inputs_keep_the_same_target_and_distinct_observations() {
         let (_, PreviewStep::Solve(after)) = smaller.step(id).unwrap() else {
             panic!()
         };
+        let report = smaller.explain(64_000).unwrap();
+        assert!(report.contains(smaller.world_digest()) && report.contains(id));
+        assert!(!report.contains(original.world_digest()));
+        assert!(report.contains(after.replay.observation.artifact_digest()));
+        assert!(!report.contains(before.replay.observation.artifact_digest()));
+        assert!(report.contains(r#""order_id" = "a""#));
         assert_eq!(before.replay.diagnosis, after.replay.diagnosis);
         assert_ne!(
             before.replay.observation.artifact_digest(),
@@ -205,8 +238,14 @@ fn adding_a_plan_only_attaches_the_corresponding_requests() {
         );
         assert_eq!(attached.pending_targets().count(), 9);
         assert_eq!(plan.requests().count(), 9);
+        let report = attached.explain(64_000).unwrap();
+        assert_eq!(report.matches("待执行 ").count(), 9);
+        assert!(report.contains("9 项缺少实际后端结果"));
+        assert!(report.contains("独立规则或证书验证 0/12"));
         for ((o, pending), req) in attached.pending_targets().zip(plan.requests()) {
             assert!(std::ptr::eq(pending.request.unwrap(), req));
+            assert!(report.contains(req.artifact_digest()));
+            assert!(report.contains(req.query().artifact_digest()));
             assert_eq!(req.query().binding().obligation(), o.id());
             let (_, PreviewStep::Solve(unplanned)) = direct.step(o.id()).unwrap() else {
                 panic!()
@@ -346,6 +385,8 @@ fn rejection_retains_the_actual_reason_without_creating_a_success() {
         (&pre, missing.as_slice(), ReplayOutcome::PreRejected),
     ] {
         let p = preview_verification(doc.canonical_bytes(), world, &g, None, limits()).unwrap();
+        let report = p.explain(64_000).unwrap();
+        assert!(!report.contains("本次输入未违反目标"));
         assert!(p.pending_targets().next().is_some());
         for (_, pending) in p.pending_targets() {
             assert_eq!(pending.replay.observation.outcome(), expected);
@@ -447,8 +488,19 @@ fn structural_only_preview_has_no_fictitious_backend_target() {
     let ir = include_bytes!("../../tests/fixtures/v0.2/migrated/type.jcs");
     let plan = prepare(ir);
     let preview = preview_verification(ir, b"[]", &generator(), Some(&plan), limits()).unwrap();
+    assert!(
+        preview
+            .explain(64_000)
+            .unwrap()
+            .contains("具体输入独立复核 0/0")
+    );
     assert_eq!(preview.steps().len(), 17);
     assert_eq!(preview.pending_targets().count(), 0);
+    let report = preview.explain_preconditions(&[], 64_000).unwrap();
+    assert!(report.contains("没有具体重放观察") && !report.contains("已有空表见证"));
+    let inputs = preview.explain_input_changes(&[&preview], 64_000).unwrap();
+    assert!(inputs.contains("仅有结构材料，未执行具体输入重放"));
+    assert!(!inputs.contains(preview.world_digest()) && !inputs.contains("输入 1"));
     assert!(preview.to_string().contains("未执行具体输入重放"));
     assert!(!preview.to_string().contains("本次输入未违反目标"));
 }

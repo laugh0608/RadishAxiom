@@ -1,6 +1,4 @@
-mod common;
-
-use common::{host_limits, identity, minimal};
+use crate::common::{host_limits, identity, minimal};
 use radishaxiom_ir::solver::{OuterTermination, ProcessExit};
 use radishaxiom_solver_diagnostic_host::{
     SimulationPlan,

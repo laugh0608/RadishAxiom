@@ -1,6 +1,6 @@
 use super::{
-    Budget, EncodedQuery, QueryBinding, QueryBudgets, QueryError, QueryResource, QueryUsage,
-    Result, SymbolOrigin, array, get,
+    Budget, EncodedQuery, QueryBinding, QueryBudgets, QueryError, QueryProfile, QueryResource,
+    QueryUsage, Result, SymbolOrigin, array, get,
     layout::{Data, LayoutId, Layouts},
     planning::Plan,
     smt::{Arena, Op, Sort, Term},
@@ -53,6 +53,7 @@ pub(super) struct Encoder<'a> {
 }
 
 pub(super) fn encode(
+    profile: QueryProfile,
     document: &CanonicalDocument,
     root: &Value,
     definition: &Value,
@@ -65,7 +66,7 @@ pub(super) fn encode(
         usage: QueryUsage::default(),
         obligation: binding.obligation.clone(),
     };
-    let plan = Plan::new(document, root, &mut budget)?;
+    let plan = Plan::new(document, root, profile, &mut budget)?;
     let types = document.components().analysis().graph().types();
     let subject = get(definition, "subject");
     if matches!(
@@ -132,10 +133,10 @@ pub(super) fn encode(
         let entry = encoder.plan.nodes[i];
         let id = text(entry, "id");
         let node = get(entry, "definition");
-        let table = if text(node, "kind") == "input" {
-            encoder.input(id, node, &mut wf)?
-        } else {
-            encoder.transform(id, node)?
+        let table = match text(node, "kind") {
+            "input" => encoder.input(id, node, &mut wf)?,
+            "lookup_join" => encoder.lookup_join(id, node)?,
+            _ => encoder.transform(id, node)?,
         };
         encoder.tables.insert(id, Rc::new(table));
     }
@@ -343,6 +344,131 @@ impl Encoder<'_> {
                 });
             }
         }
+        self.finish_table(
+            id,
+            node,
+            ty,
+            layout,
+            &source.slots,
+            selected,
+            slots,
+            success,
+            coverage_target,
+        )
+    }
+    fn lookup_join(&mut self, id: &str, node: &Value) -> Result<Table> {
+        let ty = self.table_types[text(node, "table_type")];
+        let left = self.tables[text(node, "left")].clone();
+        let right = self.tables[text(node, "right")].clone();
+        let layout = self.layouts.records[&ty.record_type];
+        let pairs = array(get(node, "pairs"));
+        let fields_def = array(get(node, "fields"));
+
+        self.arena
+            .budget
+            .charge(QueryResource::ValueCells, left.slots.len())?;
+        let mut slots = Vec::with_capacity(left.slots.len());
+        let both_ok = self.arena.and(&[left.ok, right.ok])?;
+        let mut success = vec![both_ok];
+        let coverage_target =
+            self.target_kind == ObligationKind::RowCoverage && id == self.target_anchor;
+        let mut selected = Vec::new();
+        if coverage_target {
+            self.arena
+                .budget
+                .charge(QueryResource::ValueCells, left.slots.len())?;
+            selected.reserve_exact(left.slots.len());
+        }
+
+        let zero = self.arena.integer("0")?;
+        let one = self.arena.integer("1")?;
+        let default_right =
+            self.layouts
+                .default_value(right.layout, self.literals[""], &mut self.arena)?;
+
+        for left_slot in &left.slots {
+            if coverage_target {
+                selected.push(left_slot.active);
+            }
+            let mut count = zero;
+            let mut matched_row = default_right.clone();
+            for right_slot in &right.slots {
+                let mut cond = Vec::with_capacity(pairs.len() + 1);
+                self.arena
+                    .budget
+                    .charge(QueryResource::ValueCells, pairs.len() + 1)?;
+                cond.push(right_slot.active);
+                for pair in pairs {
+                    cond.push(self.layouts.equal(
+                        &self.layouts.field(&left_slot.data, text(pair, "left")),
+                        &self.layouts.field(&right_slot.data, text(pair, "right")),
+                        &mut self.arena,
+                    )?);
+                }
+                let matched = self.arena.and(&cond)?;
+                let add = self.arena.ite(matched, one, zero)?;
+                count = self.arena.app(Op::Add, &[count, add])?;
+                matched_row =
+                    self.layouts
+                        .ite(matched, &right_slot.data, &matched_row, &mut self.arena)?;
+            }
+            let exact_one = self.arena.app(Op::Eq, &[count, one])?;
+            let match_ok = self.arena.implies(left_slot.active, exact_one)?;
+            success.push(match_ok);
+
+            let active_and_matched = self.arena.and(&[left_slot.active, exact_one])?;
+            let field_reach = self.arena.and(&[both_ok, active_and_matched])?;
+            // bound(0) = left_slot, bound(1) = matched_row (expressions.rs 反向索引 env)。
+            let mut env = vec![matched_row, left_slot.data.clone()];
+            let len = self.layouts.entries[layout].len;
+            self.arena.budget.charge(QueryResource::ValueCells, len)?;
+            let mut lanes = Vec::with_capacity(len);
+            for (index, field) in fields_def.iter().enumerate() {
+                let value = self.eval(
+                    get(field, "expression"),
+                    &mut env,
+                    field_reach,
+                    id,
+                    &mut vec![
+                        "fields".to_owned(),
+                        index.to_string(),
+                        "expression".to_owned(),
+                    ],
+                )?;
+                success.push(self.arena.implies(active_and_matched, value.ok)?);
+                lanes.extend_from_slice(self.layouts.slice(&value.data));
+            }
+            slots.push(Slot {
+                active: left_slot.active,
+                data: self.layouts.make(layout, lanes),
+            });
+        }
+
+        self.finish_table(
+            id,
+            node,
+            ty,
+            layout,
+            &left.slots,
+            selected,
+            slots,
+            success,
+            coverage_target,
+        )
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn finish_table(
+        &mut self,
+        id: &str,
+        node: &Value,
+        ty: &TableType,
+        layout: LayoutId,
+        source_slots: &[Slot],
+        selected: Vec<Term>,
+        slots: Vec<Slot>,
+        mut success: Vec<Term>,
+        coverage_target: bool,
+    ) -> Result<Table> {
         let mut count = self.arena.integer("0")?;
         let zero = count;
         let one = self.arena.integer("1")?;
@@ -365,7 +491,7 @@ impl Encoder<'_> {
             let ready = self.arena.and(&success)?;
             let keys = super::coverage::key_fields(node, &ty.primary_key, &mut self.arena.budget)?;
             let relation = super::coverage::relation(
-                &source.slots,
+                source_slots,
                 &selected,
                 &slots,
                 &keys,
@@ -381,7 +507,7 @@ impl Encoder<'_> {
             {
                 self.coverage_trace = Some(super::coverage::Trace::new(
                     ready,
-                    &source.slots,
+                    source_slots,
                     &selected,
                     &slots,
                     &keys,

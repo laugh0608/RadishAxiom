@@ -1,0 +1,90 @@
+{
+  "format": "axiom-agent-public-task-card",
+  "version": "0.1",
+  "benchmark_id": "AX-B04",
+  "corpus_version": "0.1",
+  "semantic_summary": "Retain every ticket and project only the public ticket_id, category, and priority fields.",
+  "input_ports": [
+    {
+      "name": "tickets",
+      "table_type": "sha256:f0977533192281ee998fb5172d13603b0605e8046e7f35aadd2e1b8cfa14ccd4"
+    }
+  ],
+  "output": {
+    "name": "export",
+    "table_type": "sha256:d8011c16d6a8a15c588bf084ba0e4596926e80a1a411cc109a24c25f98679472"
+  },
+  "task_contract_ids": [
+    "sha256:3a0ecbc8d68da8e76d5625cfaedf1ccc7b8e6dece096cdf91d055251439b5c12",
+    "sha256:7264400267fd5a2b270022a28361d6c60f393ef6b8d1fba3da15f88520b26f35"
+  ],
+  "public_base": {
+    "input": {
+      "benchmark_id": "AX-B04",
+      "data_version": "0.1",
+      "format": "axiom-benchmark-data",
+      "role": "input",
+      "tables": [
+        {
+          "name": "tickets",
+          "rows": [
+            {
+              "category": "billing",
+              "contact_email": "a@example.test",
+              "internal_note": "manual review",
+              "priority": "high",
+              "ticket_id": "T1"
+            },
+            {
+              "category": "support",
+              "contact_email": "b@example.test",
+              "internal_note": "known issue",
+              "priority": "low",
+              "ticket_id": "T2"
+            }
+          ]
+        }
+      ]
+    },
+    "input_sha256": "sha256:a42b5f769329733253bb8e860d6b55abfe003868772599d5b484a7961d4ad678",
+    "golden_output": {
+      "benchmark_id": "AX-B04",
+      "data_version": "0.1",
+      "format": "axiom-benchmark-data",
+      "role": "golden-output",
+      "tables": [
+        {
+          "name": "export",
+          "rows": [
+            {
+              "category": "billing",
+              "priority": "high",
+              "ticket_id": "T1"
+            },
+            {
+              "category": "support",
+              "priority": "low",
+              "ticket_id": "T2"
+            }
+          ]
+        }
+      ]
+    },
+    "golden_output_sha256": "sha256:78200cbf36fd68b05bdd1d2bbf4c1d8d4459296d994b2eace297396bfd7021e8"
+  },
+  "output_rules": {
+    "one_candidate": true,
+    "complete_candidate": true,
+    "no_markdown_fence": true,
+    "no_extra_prose": true
+  },
+  "excluded_materials": [
+    "boundary_input",
+    "boundary_golden_output",
+    "invalid_input",
+    "all_candidates",
+    "expected_evidence",
+    "hidden_results",
+    "other_trial_answers"
+  ]
+}

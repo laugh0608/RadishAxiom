@@ -15,7 +15,10 @@ use radishaxiom_ir::{
         PROCESS_LIMITS, SolverBudgets, SolverError, SolverProfile, SolverRequest,
         SolverRequestInput, SolverToolIdentity, check_solver_request,
     },
-    verification::{PlanError, RequestArtifacts, VerificationPlan},
+    verification::{
+        OfflineBatchError, OfflineBatchHandoffItem, OfflineBatchLimits, PlanError,
+        RequestArtifacts, VerificationPlan, check_offline_batch,
+    },
 };
 use radishaxiom_solver_supervision_core::{
     bootstrap_start::{StartDescription, StartError, StartFields},
@@ -35,6 +38,7 @@ pub struct StartMaterialDeclarations {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum StartupPlanError {
     Verification(PlanError),
+    OfflineBatch(OfflineBatchError),
     Solver(SolverError),
     Start(StartError),
     Binding { field: &'static str },
@@ -49,6 +53,7 @@ impl std::error::Error for StartupPlanError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Verification(e) => Some(e),
+            Self::OfflineBatch(e) => Some(e),
             Self::Solver(e) => Some(e),
             Self::Start(e) => Some(e),
             _ => None,
@@ -61,6 +66,35 @@ pub struct StartupDeclarationPlan {
     description: StartDescription,
 }
 impl StartupDeclarationPlan {
+    /// 先逐字节核对单候选离线清单，再按整批请求原件与精确义务 ID 规划单次启动声明。
+    /// 离线清单只绑定本机重放观察与缺失后端结果，不授予执行能力，也不覆盖宿主指定的身份与预算。
+    pub fn from_offline_batch(
+        handoff: OfflineBatchHandoffItem<'_>,
+        manifest_limits: OfflineBatchLimits,
+        obligation_id: &str,
+        generator: &GeneratorIdentity,
+        tool: &SolverToolIdentity,
+        budgets: impl Into<SolverBudgets>,
+        declarations: StartMaterialDeclarations,
+    ) -> Result<Self, StartupPlanError> {
+        check_offline_batch(
+            handoff.manifest_bytes,
+            handoff.plan,
+            handoff.preview,
+            manifest_limits,
+        )
+        .map_err(StartupPlanError::OfflineBatch)?;
+        Self::from_verification_batch(
+            handoff.plan,
+            handoff.requests,
+            obligation_id,
+            generator,
+            tool,
+            budgets,
+            declarations,
+        )
+    }
+
     /// 先核对同一计划的全部原件，再按精确义务 ID 规划单次声明。
     /// 宿主单独指定生成器、工具和预算，不能从交接材料提取或覆盖这些预期值。
     pub fn from_verification_batch(

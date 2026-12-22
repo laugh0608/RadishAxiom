@@ -1,10 +1,13 @@
 //! ADR 0026 的有限具体目标重放；不调用 SMT、进程或 Evidence gate。
 mod arithmetic;
 mod budget;
-mod diagnosis;
+pub(crate) mod diagnosis;
 mod engine;
 mod flat;
+mod group;
 mod input;
+mod join;
+mod noninterference;
 mod observe;
 mod reduction;
 mod target;
@@ -22,25 +25,59 @@ use crate::{
 use budget::Budget;
 pub use diagnosis::{DiagnosedReplay, RowDiagnosis, RowIssue, RowViolation};
 use flat::Json;
+pub use noninterference::{
+    NONINTERFERENCE_REPLAY_ARTIFACT, NONINTERFERENCE_REPLAY_PROFILE, NoninterferenceReplayInput,
+    NoninterferenceReplayObservation, NoninterferenceReplayOutcome, NoninterferenceReplayProfile,
+    check_noninterference_replay, replay_noninterference,
+};
 pub use reduction::{
-    ReducedWitness, ReductionError, ReductionLimits, WitnessReduction, reduce_witness,
+    NoninterferenceWitnessReduction, ReducedNoninterferenceWitness, ReducedWitness, ReductionError,
+    ReductionLimits, WitnessReduction, reduce_noninterference_witness, reduce_witness,
 };
 use std::fmt;
 
 pub const REPLAY_PROFILE: &str = "axiom-p4-map-filter-replay-v0.1";
+pub const REPLAY_PROFILE_V0_2: &str = "axiom-p4-map-filter-join-replay-v0.2";
+pub const REPLAY_PROFILE_V0_3: &str = "axiom-p4-map-filter-join-group-replay-v0.3";
 pub const REPLAY_ARTIFACT: &str = "axiom-p4-target-replay-observation";
 const RULE: &[u8] = include_bytes!("../../../docs/query/p4-concrete-target-replay-v0.1.md");
+const RULE_V0_2: &[u8] = include_bytes!("../../../docs/query/p4-concrete-target-replay-v0.2.md");
+const RULE_V0_3: &[u8] = include_bytes!("../../../docs/query/p4-concrete-target-replay-v0.3.md");
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ReplayProfile {
     MapFilterV0_1,
+    MapFilterJoinV0_2,
+    MapFilterJoinGroupV0_3,
 }
 impl ReplayProfile {
     pub fn from_id(id: &str) -> Result<Self> {
-        if id == REPLAY_PROFILE {
-            Ok(Self::MapFilterV0_1)
-        } else {
-            Err(ReplayError::UnsupportedProfile)
+        match id {
+            REPLAY_PROFILE => Ok(Self::MapFilterV0_1),
+            REPLAY_PROFILE_V0_2 => Ok(Self::MapFilterJoinV0_2),
+            REPLAY_PROFILE_V0_3 => Ok(Self::MapFilterJoinGroupV0_3),
+            _ => Err(ReplayError::UnsupportedProfile),
+        }
+    }
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::MapFilterV0_1 => REPLAY_PROFILE,
+            Self::MapFilterJoinV0_2 => REPLAY_PROFILE_V0_2,
+            Self::MapFilterJoinGroupV0_3 => REPLAY_PROFILE_V0_3,
+        }
+    }
+    pub(crate) fn observation_version(self) -> &'static str {
+        match self {
+            Self::MapFilterV0_1 => "0.1",
+            Self::MapFilterJoinV0_2 => "0.2",
+            Self::MapFilterJoinGroupV0_3 => "0.3",
+        }
+    }
+    pub(crate) fn rule_bytes(self) -> &'static [u8] {
+        match self {
+            Self::MapFilterV0_1 => RULE,
+            Self::MapFilterJoinV0_2 => RULE_V0_2,
+            Self::MapFilterJoinGroupV0_3 => RULE_V0_3,
         }
     }
 }
@@ -198,7 +235,7 @@ pub fn replay_target(
     input: ReplayInput<'_>,
     limits: ReplayLimits,
 ) -> Result<TargetReplayObservation> {
-    Ok(run(profile, input, limits, false)?.observation)
+    Ok(run(profile, input, limits, Trace::Off)?.observation)
 }
 
 /// 重放同一精确目标，并为支持的契约违例提供本机逐行解释。
@@ -208,17 +245,29 @@ pub fn diagnose_target(
     input: ReplayInput<'_>,
     limits: ReplayLimits,
 ) -> Result<DiagnosedReplay> {
-    run(profile, input, limits, true)
+    run(profile, input, limits, Trace::First)
+}
+
+enum Trace<'a> {
+    Off,
+    First,
+    Comparison {
+        lookup: diagnosis::KeyLookup<'a>,
+        table: &'a mut diagnosis::ComparedTable,
+        review: diagnosis::TableReview,
+    },
 }
 
 fn run(
     profile: ReplayProfile,
     input: ReplayInput<'_>,
     limits: ReplayLimits,
-    diagnose: bool,
+    trace: Trace<'_>,
 ) -> Result<DiagnosedReplay> {
     match profile {
-        ReplayProfile::MapFilterV0_1 => {}
+        ReplayProfile::MapFilterV0_1
+        | ReplayProfile::MapFilterJoinV0_2
+        | ReplayProfile::MapFilterJoinGroupV0_3 => {}
     }
     if input.document.version() != IrVersion::V0_2 {
         return Err(ReplayError::UnsupportedIrVersion(input.document.version()));
@@ -238,14 +287,26 @@ fn run(
     if target.kind().expectation() != "prove" {
         return Err(ReplayError::NotProve(target.id().into()));
     }
-    if !matches!(
-        target.kind(),
-        ObligationKind::NumericRange
-            | ObligationKind::Totality
-            | ObligationKind::KeyCardinality
-            | ObligationKind::RowCoverage
-            | ObligationKind::ContractGuarantee
-    ) {
+    let kind_supported = match profile {
+        ReplayProfile::MapFilterV0_1 | ReplayProfile::MapFilterJoinV0_2 => matches!(
+            target.kind(),
+            ObligationKind::NumericRange
+                | ObligationKind::Totality
+                | ObligationKind::KeyCardinality
+                | ObligationKind::RowCoverage
+                | ObligationKind::ContractGuarantee
+        ),
+        ReplayProfile::MapFilterJoinGroupV0_3 => matches!(
+            target.kind(),
+            ObligationKind::NumericRange
+                | ObligationKind::Totality
+                | ObligationKind::KeyCardinality
+                | ObligationKind::RowCoverage
+                | ObligationKind::GroupConservation
+                | ObligationKind::ContractGuarantee
+        ),
+    };
+    if !kind_supported {
         return Err(ReplayError::UnsupportedKind(target.kind()));
     }
     let ir =
@@ -253,7 +314,7 @@ fn run(
     let definition =
         json::parse(target.canonical_definition(), limits.ir_json).map_err(ReplayError::Json)?;
     let mut b = Budget::new(limits);
-    scan(&ir, &mut b)?;
+    scan(&ir, profile, &mut b)?;
     let (world, source) = match &input.world {
         ReplayWorldInput::Provided(world) => (*world, vec![("kind", "provided-world")]),
         ReplayWorldInput::ModelCandidate {
@@ -286,8 +347,16 @@ fn run(
     let (world_json, root) = Json::parse(world, &mut b)?;
     b.stage = ReplayStage::Input;
     let mut engine = engine::Engine::new(input.document, &ir, &definition, target.kind(), &mut b)?;
+    let diagnose = !matches!(trace, Trace::Off);
     if diagnose && target.kind() == ObligationKind::ContractGuarantee {
-        engine.trace = Some(diagnosis::RowTrace::default());
+        engine.trace = Some(diagnosis::RowTrace::new(matches!(
+            trace,
+            Trace::Comparison {
+                review: diagnosis::TableReview::InputRows
+                    | diagnosis::TableReview::OutputRows { .. },
+                ..
+            }
+        )));
     }
     let (result, outcome) = engine.run(&world_json, root, &mut b)?;
     drop(world_json);
@@ -313,6 +382,7 @@ fn run(
         &mut b,
     )?;
     let observation = observe::finish(
+        profile,
         out,
         result_id,
         outcome,
@@ -327,8 +397,33 @@ fn run(
     } else {
         RowDiagnosis::NotApplicable
     };
+    let excluded_by_filter = engine.excluded_by_filter(&diagnosis, &mut b)?;
+    if let Trace::Comparison {
+        lookup,
+        table,
+        review,
+    } = trace
+    {
+        table.keys = engine.output_keys(lookup, review, &mut b)?;
+        if review == diagnosis::TableReview::InputRows && table.keys.is_some() {
+            engine.compared_rows(lookup, &mut table.rows, &mut b)?;
+        }
+    }
     Ok(DiagnosedReplay {
         observation,
+        has_input_rows: engine.has_input_rows,
+        rejected_assumption: match result {
+            engine::Observation::Pre { contract_index, .. } => Some(contract_index),
+            _ => None,
+        },
+        range_instances: match result {
+            engine::Observation::Holds {
+                detail: engine::Detail::RangeHolds,
+            } => Some(engine.instances),
+            _ => None,
+        },
+        reason: result.reason(),
+        excluded_by_filter,
         diagnosis,
         usage: b.usage,
     })
@@ -359,12 +454,29 @@ fn difference(a: &[u8], b: &[u8]) -> usize {
         .position(|(x, y)| x != y)
         .unwrap_or(a.len().min(b.len()))
 }
-fn scan(ir: &Value, b: &mut Budget) -> Result<()> {
+fn scan(ir: &Value, profile: ReplayProfile, b: &mut Budget) -> Result<()> {
     for group in ["nodes", "contracts"] {
         for entry in array(get(ir, group)) {
             let anchor = text(entry, "id");
             let def = get(entry, "definition");
-            if group == "nodes" && !matches!(text(def, "kind"), "input" | "filter" | "map") {
+            let node_supported = match profile {
+                ReplayProfile::MapFilterV0_1 => {
+                    matches!(text(def, "kind"), "input" | "filter" | "map")
+                }
+                ReplayProfile::MapFilterJoinV0_2 => {
+                    matches!(
+                        text(def, "kind"),
+                        "input" | "filter" | "map" | "lookup_join"
+                    )
+                }
+                ReplayProfile::MapFilterJoinGroupV0_3 => {
+                    matches!(
+                        text(def, "kind"),
+                        "input" | "filter" | "map" | "lookup_join" | "group"
+                    )
+                }
+            };
+            if group == "nodes" && !node_supported {
                 return Err(ReplayError::UnsupportedFeature {
                     anchor: anchor.into(),
                     feature: text(def, "kind").into(),
@@ -378,12 +490,24 @@ fn scan(ir: &Value, b: &mut Budget) -> Result<()> {
                     Value::Object(m) => {
                         if let Some((_, Value::String(op), _)) =
                             m.iter().find(|(k, _, _)| k == "op")
-                            && matches!(op.as_str(), "exists_rows" | "count_where" | "sum_where")
                         {
-                            return Err(ReplayError::UnsupportedFeature {
-                                anchor: anchor.into(),
-                                feature: op.clone(),
-                            });
+                            let op_rejected = match profile {
+                                ReplayProfile::MapFilterV0_1 | ReplayProfile::MapFilterJoinV0_2 => {
+                                    matches!(
+                                        op.as_str(),
+                                        "exists_rows" | "count_where" | "sum_where"
+                                    )
+                                }
+                                ReplayProfile::MapFilterJoinGroupV0_3 => {
+                                    op.as_str() == "exists_rows"
+                                }
+                            };
+                            if op_rejected {
+                                return Err(ReplayError::UnsupportedFeature {
+                                    anchor: anchor.into(),
+                                    feature: op.clone(),
+                                });
+                            }
                         }
                         b.charge(ReplayResource::ValueCells, m.len())?;
                         stack.extend(m.iter().map(|(_, v, _)| v));
@@ -399,22 +523,22 @@ fn scan(ir: &Value, b: &mut Budget) -> Result<()> {
     }
     Ok(())
 }
-fn get<'a>(v: &'a Value, key: &str) -> &'a Value {
+pub(crate) fn get<'a>(v: &'a Value, key: &str) -> &'a Value {
     let Value::Object(m) = v else {
         unreachable!("P1/P2 object")
     };
     &m.iter().find(|(k, _, _)| k == key).expect("P1/P2 member").1
 }
-fn string(v: &Value) -> &str {
+pub(crate) fn string(v: &Value) -> &str {
     let Value::String(s) = v else {
         unreachable!("P1/P2 string")
     };
     s
 }
-fn text<'a>(v: &'a Value, key: &str) -> &'a str {
+pub(crate) fn text<'a>(v: &'a Value, key: &str) -> &'a str {
     string(get(v, key))
 }
-fn array(v: &Value) -> &[Value] {
+pub(crate) fn array(v: &Value) -> &[Value] {
     let Value::Array(a) = v else {
         unreachable!("P1/P2 array")
     };

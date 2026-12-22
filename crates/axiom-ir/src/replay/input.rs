@@ -40,6 +40,7 @@ impl<'a> Engine<'a> {
             let table = self.table_types[tt];
             let raw = j.array(j.get(entry, "rows")?)?;
             b.charge(R::Rows, raw.len())?;
+            self.has_input_rows |= !raw.is_empty();
             let mut rows = Vec::with_capacity(raw.len());
             for (i, &r) in raw.iter().enumerate() {
                 let (v, invalid) = self.read_value(j, r, table.record_type.as_str(), b)?;

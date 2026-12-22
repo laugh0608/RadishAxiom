@@ -42,6 +42,12 @@ pub(super) enum Cause<'a> {
         source: &'a str,
         cause: usize,
     },
+    JoinMatch {
+        node: &'a str,
+        left_key: Vec<usize>,
+        matches: usize,
+        right_keys: Vec<Vec<usize>>,
+    },
 }
 pub(super) struct Table {
     pub ready: bool,
@@ -50,9 +56,13 @@ pub(super) struct Table {
     pub selected: Arc<Vec<usize>>,
     pub cause: Option<usize>,
 }
+pub(super) enum RangeSource {
+    Binary([usize; 2]),
+    Aggregate { matched_rows: usize },
+}
 pub(super) struct Range<'a> {
     pub location: usize,
-    pub operands: [usize; 2],
+    pub source: RangeSource,
     pub value: usize,
     pub ty: &'a Value,
 }
@@ -64,6 +74,7 @@ pub(super) enum Observation<'a> {
         reason: &'static str,
     },
     Pre {
+        contract_index: usize,
         contract: &'a str,
         reason: &'static str,
         location: usize,
@@ -100,6 +111,16 @@ pub(super) enum Detail<'a> {
         key: Vec<usize>,
         matches: usize,
     },
+    GroupConservation {
+        node: &'a str,
+        ready: bool,
+        cause: Option<usize>,
+        reason: Option<&'static str>,
+        key: Vec<usize>,
+        aggregate: &'a str,
+        expected: Option<usize>,
+        actual: Option<usize>,
+    },
     Guarantee {
         contract: &'a str,
         reason: Option<&'static str>,
@@ -107,7 +128,7 @@ pub(super) enum Detail<'a> {
         location: Option<usize>,
     },
 }
-type Evaluated = std::result::Result<usize, usize>;
+pub(super) type Evaluated = std::result::Result<usize, usize>;
 pub(super) struct Engine<'a> {
     pub ir: &'a Value,
     pub kind: ObligationKind,
@@ -117,6 +138,7 @@ pub(super) struct Engine<'a> {
     pub enums: BTreeMap<&'a str, &'a EnumType>,
     pub table_types: BTreeMap<&'a str, &'a TableType>,
     pub interfaces: BTreeMap<(&'a str, &'a str), &'a str>,
+    pub has_input_rows: bool,
     pub computed: BTreeMap<&'a str, Table>,
     pub values: Vec<Val<'a>>,
     pub causes: Vec<Cause<'a>>,
@@ -231,6 +253,7 @@ impl<'a> Engine<'a> {
                 .map(|t| (t.id(), t.definition()))
                 .collect(),
             interfaces,
+            has_input_rows: false,
             computed: BTreeMap::new(),
             values: Vec::new(),
             causes: Vec::new(),
@@ -337,8 +360,17 @@ impl<'a> Engine<'a> {
             .collect())
     }
     pub fn scalar_cmp(&self, a: usize, c: usize, b: &mut Budget) -> Result<Ordering> {
+        self.scalar_cmp_across(a, self, c, b)
+    }
+    pub(super) fn scalar_cmp_across(
+        &self,
+        a: usize,
+        other: &Self,
+        c: usize,
+        b: &mut Budget,
+    ) -> Result<Ordering> {
         b.charge(R::Comparisons, 1)?;
-        match (&self.values[a], &self.values[c]) {
+        match (&self.values[a], &other.values[c]) {
             (Val::Bool(a), Val::Bool(c)) => Ok(a.cmp(c)),
             (Val::Int(a), Val::Int(c)) | (Val::Fixed(_, a), Val::Fixed(_, c)) => {
                 arithmetic::compare(a, c, b)
@@ -357,8 +389,17 @@ impl<'a> Engine<'a> {
         }
     }
     pub fn key_cmp(&self, a: &[usize], c: &[usize], b: &mut Budget) -> Result<Ordering> {
+        self.key_cmp_across(a, self, c, b)
+    }
+    pub(super) fn key_cmp_across(
+        &self,
+        a: &[usize],
+        other: &Self,
+        c: &[usize],
+        b: &mut Budget,
+    ) -> Result<Ordering> {
         for (&a, &c) in a.iter().zip(c) {
-            let order = self.scalar_cmp(a, c, b)?;
+            let order = self.scalar_cmp_across(a, other, c, b)?;
             if order != Ordering::Equal {
                 return Ok(order);
             }
@@ -387,13 +428,13 @@ impl<'a> Engine<'a> {
         }
         Ok(())
     }
-    fn context_push(&mut self, node: &'a str, row: usize, b: &mut Budget) -> Result<()> {
+    pub(super) fn context_push(&mut self, node: &'a str, row: usize, b: &mut Budget) -> Result<()> {
         let key = self.key(row, self.table_type(node), b)?;
         b.charge(R::ValueCells, 1)?;
         self.context.push(Context { node, key });
         Ok(())
     }
-    fn child(
+    pub(super) fn child(
         &mut self,
         e: &'a Value,
         key: &str,
@@ -407,7 +448,7 @@ impl<'a> Engine<'a> {
         path.pop();
         v
     }
-    fn bool(&self, id: usize) -> bool {
+    pub(super) fn bool(&self, id: usize) -> bool {
         let Val::Bool(v) = self.values[id] else {
             unreachable!("P1 Bool")
         };
@@ -423,7 +464,7 @@ impl<'a> Engine<'a> {
             .position(|f| f.name == name)
             .expect("P1 field")]
     }
-    fn equal(&self, a: usize, c: usize, b: &mut Budget) -> Result<bool> {
+    pub(super) fn equal(&self, a: usize, c: usize, b: &mut Budget) -> Result<bool> {
         let mut left = a;
         let mut right = c;
         loop {
@@ -554,6 +595,9 @@ impl<'a> Engine<'a> {
                         return self.child(e, "none", env, anchor, path, b);
                     }
                     Val::Some(child) => {
+                        if let Some(trace) = self.active_trace(anchor) {
+                            trace.some(e);
+                        }
                         b.charge(R::ValueCells, 1)?;
                         env.push(child);
                         let result = self.child(e, "some", env, anchor, path, b);
@@ -605,8 +649,8 @@ impl<'a> Engine<'a> {
                 };
                 let v = if op == "eq" {
                     let equal = self.equal(a, c, b)?;
-                    if !equal && let Some(trace) = self.active_trace(anchor) {
-                        trace.unequal(e, a, c);
+                    if let Some(trace) = self.active_trace(anchor) {
+                        trace.equality(e, a, c, equal);
                     }
                     equal
                 } else {
@@ -663,7 +707,7 @@ impl<'a> Engine<'a> {
                     if selected && self.range.is_none() {
                         self.range = Some(Range {
                             location,
-                            operands: [a, c],
+                            source: RangeSource::Binary([a, c]),
                             value: id,
                             ty,
                         });
@@ -751,6 +795,9 @@ impl<'a> Engine<'a> {
                     }
                 }
             }
+            "count_where" | "sum_where" => {
+                return self.eval_aggregate(e, env, anchor, path, selected, b);
+            }
             _ => return Err(ReplayError::Internal("scanned P1 op")),
         };
         Ok(Ok(self.push(value, b)?))
@@ -761,6 +808,12 @@ impl<'a> Engine<'a> {
         let def = get(entry, "definition");
         if text(def, "kind") == "input" {
             return Ok(());
+        }
+        if text(def, "kind") == "lookup_join" {
+            return self.join_node(id, def, b);
+        }
+        if text(def, "kind") == "group" {
+            return self.group_node(id, def, b);
         }
         let source = text(def, "source");
         let upstream = &self.computed[source];
@@ -878,18 +931,10 @@ impl<'a> Engine<'a> {
         );
         Ok(())
     }
-    pub fn run(
-        &mut self,
-        world: &super::flat::Json,
-        root: usize,
-        b: &mut Budget,
-    ) -> Result<(Observation<'a>, ReplayOutcome)> {
-        if let Some(rejected) = self.read_inputs(world, root, b)? {
-            return Ok((rejected, ReplayOutcome::InputRejected));
-        }
+    pub(super) fn check_pre(&mut self, b: &mut Budget) -> Result<Option<Observation<'a>>> {
         b.stage = ReplayStage::Pre;
         let mut first = None;
-        for c in array(get(self.ir, "contracts")) {
+        for (contract_index, c) in array(get(self.ir, "contracts")).iter().enumerate() {
             b.step()?;
             let def = get(c, "definition");
             if text(def, "kind") != "formula" || text(def, "role") != "assume" {
@@ -910,6 +955,7 @@ impl<'a> Engine<'a> {
                     Ok(_) => {
                         let location = self.location(anchor, &path, b)?;
                         first = Some(Observation::Pre {
+                            contract_index,
                             contract: anchor,
                             reason: "false",
                             location,
@@ -918,6 +964,7 @@ impl<'a> Engine<'a> {
                     Err(c) => {
                         let location = self.root_location(c);
                         first = Some(Observation::Pre {
+                            contract_index,
                             contract: anchor,
                             reason: "fault",
                             location,
@@ -926,14 +973,35 @@ impl<'a> Engine<'a> {
                 }
             }
         }
-        if let Some(result) = first {
-            return Ok((result, ReplayOutcome::PreRejected));
-        }
-        // Pre 求值可能到达 assume 中的目标位置；Pre 成立后才有有效目标域。
+        Ok(first)
+    }
+    pub(super) fn eval_nodes(&mut self, b: &mut Budget) -> Result<()> {
         b.stage = ReplayStage::Evaluation;
         for i in 0..self.nodes.len() {
             self.node(self.nodes[i], b)?;
         }
+        Ok(())
+    }
+    pub(super) fn first_program_fault(&self) -> Option<usize> {
+        self.nodes.iter().find_map(|n| {
+            let t = &self.computed[text(n, "id")];
+            if t.ok { None } else { t.cause }
+        })
+    }
+    pub fn run(
+        &mut self,
+        world: &super::flat::Json,
+        root: usize,
+        b: &mut Budget,
+    ) -> Result<(Observation<'a>, ReplayOutcome)> {
+        if let Some(rejected) = self.read_inputs(world, root, b)? {
+            return Ok((rejected, ReplayOutcome::InputRejected));
+        }
+        if let Some(result) = self.check_pre(b)? {
+            return Ok((result, ReplayOutcome::PreRejected));
+        }
+        // Pre 求值可能到达 assume 中的目标位置；Pre 成立后才有有效目标域。
+        self.eval_nodes(b)?;
         self.target(b)
     }
     pub fn root_location(&self, mut cause: usize) -> usize {
@@ -941,7 +1009,9 @@ impl<'a> Engine<'a> {
             match self.causes[cause] {
                 Cause::Range(id) => return id,
                 Cause::Dependency { cause: c, .. } => cause = c,
-                Cause::Capacity { .. } => unreachable!("input-only formula cannot capacity fault"),
+                Cause::Capacity { .. } | Cause::JoinMatch { .. } => {
+                    unreachable!("input-only formula cannot capacity or join-match fault")
+                }
             }
         }
     }

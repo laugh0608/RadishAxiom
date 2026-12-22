@@ -7,7 +7,7 @@ use crate::{
     syscall::{Call, ErrorKind},
 };
 use radishaxiom_solver_supervision_core::bootstrap_start::StartFields;
-use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
+use std::{cell::RefCell, collections::BTreeMap, ffi::c_char, rc::Rc};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Fault {
@@ -396,7 +396,7 @@ unsafe impl Kernel for SetupKernel {
                 assert_eq!(call.args[0], (-100i64) as u64);
                 assert_eq!(call.args[2], O_CLOEXEC | O_NOFOLLOW);
                 // SAFETY: typed path wrapper supplies a live NUL-terminated CStr.
-                let path = unsafe { CStr::from_ptr(call.args[1] as *const i8) }
+                let path = unsafe { CStr::from_ptr(call.args[1] as *const c_char) }
                     .to_str()
                     .unwrap();
                 let (kind, bytes) = self.bytes_for_path(path);
@@ -424,7 +424,7 @@ unsafe impl Kernel for SetupKernel {
             }
             NR_READLINKAT => {
                 // SAFETY: typed path wrapper supplies a live NUL-terminated CStr.
-                let path = unsafe { CStr::from_ptr(call.args[1] as *const i8) }
+                let path = unsafe { CStr::from_ptr(call.args[1] as *const c_char) }
                     .to_str()
                     .unwrap();
                 let data = namespace(path);

@@ -158,7 +158,109 @@ def read_bundle_file(path, maximum, size_error):
     return raw
 
 
-def check_bundle_result(result_raw, bundle_root, request_pin, batch_pin):
+def replay_bindings(result):
+    """Only a single check referencing this target, world and observation can count."""
+    matches = set()
+    for row in result["checks"]:
+        check = row["definition"]
+        if (check["kind"] == "counterexample-replay" and check["outcome"] == "passed"
+                and check["codes"] in (["verification-checked"], ["state-support-checked"])
+                and not check_refs(check, "trust")):
+            matches.add((check_refs(check, "obligation"), check_refs(check, "artifact")))
+    return matches
+
+
+def explain_companion(result_raw, request, blobs, expected):
+    """Only after bundle, result and individual support binding. No Checker execution."""
+    ir, p2, evidence = expected
+    result = review.strict(result_raw)
+    outcome = result["result"]["kind"]
+    batch = request["source_binding"]["batch"]
+    review.require(evidence == request["evidence"], "explanation-evidence-mismatch")
+    document = review.strict(blobs[evidence]) if evidence in blobs else None
+    if document is not None:
+        review.require(document["subject"]["ir_artifact"] == ir, "explanation-ir-mismatch")
+    if batch in blobs:
+        review.require(review.strict(blobs[batch])["obligation_set"] == p2, "explanation-p2-mismatch")
+    checker = result["checker"]
+    lines = [
+        f"合成回执 v0.2 {review.digest(result_raw)}，批次 {batch}，Evidence 原件 {evidence}",
+        f"消费策略 {request['assurance_policy']['proof_support']}，Checker 报告 {outcome}",
+        f"工具声明 {checker['name']} {ascii(checker['version'])} {checker['artifact']}",
+        "仅说明回执引用和报告的覆盖。未认证执行来源，不计入本机直接输入或实际证明。",
+    ]
+    accepted = outcome in {"accepted", "accepted-with-trust"}
+    if not accepted:
+        lines.append("回执未接受，不计覆盖。")
+        lines.extend(f"缺少原件 {pin}" for pin in result["missing_artifacts"])
+        reasons = {code for c in result["checks"] if c["definition"]["outcome"] in {"incomplete", "rejected"}
+                   for code in c["definition"]["codes"]}
+        lines.append(f"未接受原因 {sorted(reasons)}")
+        if result["missing_artifacts"] or outcome == "rejected":
+            return "\n".join(lines)
+    review.require(not result["missing_artifacts"], "check-coverage")
+    targets = review.strict(blobs[p2])
+    core = [r for r in document["obligations"] if r["definition"]["kind"] != "trust-boundary"]
+    review.require(targets["format"] == "axiom-obligation-set" and targets["format_version"] == "0.2"
+                   and targets["ir_artifact"] == ir and targets["ir_document_digest"] == document["subject"]["ir_document_digest"]
+                   and targets["obligations"] == [{"id": r["id"], "definition": r["definition"]} for r in core],
+                   "explanation-p2-mismatch")
+    lines.append(f"IR {ir}，P2 {p2}，Evidence 文档 {result['evidence']['document_digest']['value']}")
+    review.require(document["conclusion"] == backend_conclusion({r["id"]: r for r in core}), "check-coverage")
+    lines.append(f"Evidence 程序结论 {document['conclusion']['kind']}，回执列出剩余信任 {len(result['remaining_trust'])} 项")
+    trust = {r["id"]: r["definition"]["category"] for r in document["trust"]}
+    lines.extend(f"  trust {pin} {ascii(trust[pin])}" for pin in result["remaining_trust"])
+    runs = {r["id"]: r["definition"] for r in document["executions"]}
+    # Count only selected, completed replay attempts. A generic category check,
+    # a previous attempt or a passing structure check cannot cover an input.
+    replay_checks = replay_bindings(result)
+    proofs = attested = rules = concrete = replayed = 0
+    for row in core:
+        target, definition, claim = row["id"], row["definition"], row["result"]
+        kind, state = definition["kind"], claim["kind"]
+        proofs += definition["expectation"] == "prove"
+        if state in {"failed", "unknown"}:
+            attempts = claim["attempts"] if state == "unknown" else [claim["execution"]]
+            review.ordered(attempts)
+            lines.append(f"{target} {kind} {state}，" + ("有反例，未证明" if state == "failed" else "未决，缺证明或反例"))
+            for execution in attempts:
+                run = runs[execution]
+                review.require(run["obligation"] == target, "check-coverage")
+                if run["mode"] != "p4-target-replay-v0.1" or run["result"]["kind"] != "completed":
+                    lines.append(f"  {execution} 无完整输入重放")
+                    continue
+                refs = {r["role"]: r["artifact"] for r in run["inputs"] + run["outputs"]}
+                world, observation = refs["world"], refs["target-replay"]
+                check = (frozenset([target]), frozenset([world, observation]))
+                credit = accepted and check in replay_checks
+                replayed += credit
+                concrete += 1
+                reason = "回执逐项匹配" if credit else ("缺逐项引用" if accepted else "回执未接受")
+                lines.append(f"  {reason}，执行 {execution}，工具 {run['tool']}，world {world} target-replay {observation}")
+            continue
+        support = claim.get("support", claim)
+        execution = support["execution"]
+        run = runs[execution]
+        refs = {r["role"]: r["artifact"] for r in run["inputs"] + run["outputs"]}
+        if state == "checked":
+            detail = "仅结构检查，不计输入或证明"
+        elif support["kind"] == "backend-attestation":
+            attested += accepted
+            detail = f"依赖 backend-attestation，未独立证明，query {support['query']} response {support['response']}"
+        else:
+            review.require((kind, run["mode"]) in {("field-origin", "core-field-origin-v0.1"),
+                                                  ("effect-empty", "core-empty-effects-v0.1")}
+                           and support["kind"] == "kernel-replay" and not claim["assumptions"], "check-coverage")
+            rules += accepted
+            detail = f"kernel-replay {run['rule']} derivation {refs['derivation']}"
+        lines.append(f"{target} {kind} {detail}，执行 {execution}，工具 {run['tool']}")
+        lines.extend(f"  假设 {review.pin(pin)}" for pin in claim["assumptions"])
+    lines.append(f"具体输入或反例独立重放 {replayed}/{concrete}，依赖后端声明 {attested}/{proofs}，"
+                 f"独立规则或证书验证 {rules}/{proofs}。零分母表示不适用。")
+    return "\n".join(lines)
+
+
+def check_bundle_result(result_raw, bundle_root, request_pin, batch_pin, *, explain=None):
     bundle_root = bundle_root.absolute()
     blob_root = bundle_root / "blobs/sha256"
     review.require(blob_root.resolve(strict=True) == blob_root, "noncanonical-bundle-path")
@@ -179,7 +281,14 @@ def check_bundle_result(result_raw, bundle_root, request_pin, batch_pin):
             blobs[content] = read_bundle_file(entry.path, sizes[content], "length-mismatch")
     missing = review.bundle_binding(request_raw, manifest_raw, blobs, request_pin, batch_pin)
     request = review.strict(request_raw)
-    return check_result(result_raw, request_raw, blobs.get(request["evidence"]), observed_missing=missing)
+    outcome = check_result(result_raw, request_raw, blobs.get(request["evidence"]), observed_missing=missing)
+    if explain is not None:
+        review.require(request["source_binding"]["kind"] == "backend-batch", "source-binding-mismatch")
+        try:
+            print(explain_companion(result_raw, request, blobs, explain))
+        except (KeyError, TypeError) as error:
+            raise review.Error("check-coverage") from error
+    return outcome
 
 
 def main():
@@ -191,7 +300,11 @@ def main():
     parser.add_argument("--evidence", type=Path, help="omit if the companion reports missing Evidence")
     parser.add_argument("--request-pin", help="caller-supplied raw request digest for --bundle-root")
     parser.add_argument("--batch-pin", help="caller-supplied raw batch digest for a backend bundle")
+    parser.add_argument("--explain", nargs=3, metavar=("IR", "P2", "EVIDENCE"),
+                        help="explain a simulation bundle bound to these three external raw digests")
     args = parser.parse_args()
+    if args.explain and (args.bundle_root is None or args.batch_pin is None):
+        parser.error("--explain requires --bundle-root and --batch-pin")
     if args.bundle_root is not None:
         if args.request_pin is None or args.evidence is not None:
             parser.error("--bundle-root requires --request-pin and reads Evidence from the bundle")
@@ -201,7 +314,7 @@ def main():
     try:
         if args.bundle_root is not None:
             result_raw = read_bundle_file(args.result, MAX_ARTIFACT_BYTES, "review-input-limit")
-            outcome = check_bundle_result(result_raw, args.bundle_root, args.request_pin, args.batch_pin)
+            outcome = check_bundle_result(result_raw, args.bundle_root, args.request_pin, args.batch_pin, explain=args.explain)
         else:
             evidence_raw = None if args.evidence is None else args.evidence.read_bytes()
             outcome = check_result(args.result.read_bytes(), args.request.read_bytes(), evidence_raw)

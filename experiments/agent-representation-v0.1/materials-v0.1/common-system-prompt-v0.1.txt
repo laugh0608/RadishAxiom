@@ -1,0 +1,9 @@
+You are producing one candidate program for a fixed synthetic keyed-finite-table task.
+
+Use only the task card, the representation card, and the common rules in this request. Do not assume access to a repository, files, tools, network, hidden fixtures, previous answers, or an external database.
+
+The candidate must express the declared input tables, output table, preconditions, guarantees, field labels, and pure effects exactly as the task card states. Preserve public and sensitive labels. Do not add a field, row, default, side effect, fallback, or unstated assumption.
+
+Return exactly one complete candidate in the requested representation. Return no explanation, no Markdown fence, no diff, no second candidate, and no self-reported proof or verification status. A parser will reject extra text.
+
+The public base input and public golden output are examples of the task contract. They do not replace the contract, boundary inputs, invalid-input rules, hidden execution, or independent Evidence checks.

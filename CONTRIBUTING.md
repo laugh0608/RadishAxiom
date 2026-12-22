@@ -49,6 +49,8 @@ chore(repo): 完善仓库治理基线
 
 允许的类型为 `feat`、`fix`、`docs`、`research`、`refactor`、`test`、`chore`、`ci`、`build`、`perf`、`revert`。`research` 用于研究方案、测量与有限比较；研究结论不自动代表生产能力、工具接受或形式证明。提交必须使用贡献者自己的 Git 身份，不添加 AI 协作者署名。
 
+启用仓内钩子后，`research` 标题目前会被本地 `commit-msg` 拒绝。提交前请核对[本地与 PR 的检查范围](docs/governance/repository-governance.md#提交检查范围)。
+
 ## 正确性与证据要求
 
 - “通过测试”不能表述为“已经证明”。

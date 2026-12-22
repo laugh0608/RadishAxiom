@@ -10,13 +10,17 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from urllib.parse import unquote
 
 from architecture_map import check_architecture_map
+from markdown_links import check_markdown_links
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MAX_PATH_LENGTH = 180
 MAX_FILE_BYTES = 10 * 1024 * 1024
+CLAUDE_POINTER = "# Claude Code Entry\n\nSee @AGENTS.md\n"
+MAX_AGENTS_LINES = 300
+MAX_AGENTS_BYTES = 20480
+MAX_CURRENT_STATUS_BYTES = 10000
 
 REQUIRED_FILES = (
     "docs/adr/0026-p4-concrete-target-replay.md",
@@ -225,6 +229,7 @@ REQUIRED_FILES = (
     "contracts/toolchain-payload-acceptance-v0.1/schemas/toolchain-payload-acceptance-record.schema.json",
     "contracts/toolchain-payload-acceptance-v0.1/schemas/toolchain-tar-inspection-observation.schema.json",
     "docs/README.md",
+    "docs/STANDARDS.md",
     "docs/adr/0001-branch-and-pr-governance.md",
     "docs/adr/0011-checker-runtime-launcher-installation-and-activation.md",
     "docs/adr/0012-product-checker-runtime-host-and-persistence-interface.md",
@@ -238,6 +243,7 @@ REQUIRED_FILES = (
     "docs/checker-runtime-rust-ustar-slice-review.md",
     "docs/experiments/agent-representation-preregistration-v0.md",
     "docs/governance/agent-collaboration.md",
+    "docs/governance/link-errata.md",
     "docs/governance/repository-governance.md",
     "docs/licensing-strategy.md",
     "docs/product-definition.md",
@@ -248,6 +254,8 @@ REQUIRED_FILES = (
     "scripts/check-repo.py",
     "scripts/check-repo.ps1",
     "scripts/check-repo.sh",
+    "scripts/markdown_links.py",
+    "scripts/test-doc-checks.py",
     "scripts/check-checker-runtime-launcher.py",
     "scripts/checker_runtime_launcher/__init__.py",
     "scripts/checker_runtime_launcher/core.py",
@@ -330,7 +338,9 @@ CONVENTIONAL_COMMIT = re.compile(
 ALLOWED_MERGE_COMMIT = re.compile(
     r"^Merge (pull request|branch|remote-tracking branch)"
 )
-MARKDOWN_LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+['\"][^'\"]*['\"])?\)")
+FRONTMATTER_EXEMPT = {"AGENTS.md", "CLAUDE.md", "README.md", "CHANGELOG.md", "SKILL.md"}
+VALID_FRONTMATTER_MAINTENANCE = {"frozen", "living", "normative"}
+VALID_FRONTMATTER_STATUS = {"open", "partial", "done", "blocked", "closed"}
 
 
 def git(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -415,33 +425,133 @@ def check_json_files(paths: list[Path], errors: list[str]) -> None:
             errors.append(f"invalid JSON: {relative(path)}: {exc}")
 
 
-def check_markdown_links(paths: list[Path], errors: list[str]) -> None:
-    for path in paths:
-        if not path.is_file() or path.suffix.lower() != ".md":
+def new_doc_paths(paths: list[Path], base_ref: str | None) -> set[Path]:
+    """Include local additions. In PRs also cover additions since the merge base."""
+    base = "HEAD"
+    if base_ref:
+        merge = git("merge-base", base_ref, "HEAD", check=False)
+        if merge.returncode:
+            return set()  # check_diff reports an invalid ref or missing merge base.
+        base = merge.stdout.strip()
+        # The first PR carrying STANDARDS.md also contains pre-standard documents.
+        if git("cat-file", "-e", f"{base}:docs/STANDARDS.md", check=False).returncode:
+            added = git("log", "--reverse", "--format=%H", "--diff-filter=A",
+                        f"{base}..HEAD", "--", "docs/STANDARDS.md")
+            if added.stdout:
+                base = added.stdout.splitlines()[0]
+    tree = git("ls-tree", "-r", "--name-only", "-z", base, "--", "docs")
+    existing = set(tree.stdout.split("\0"))
+    return {
+        path for path in paths
+        if path.suffix.lower() == ".md" and relative(path).startswith("docs/")
+        and relative(path) not in existing
+        and path.name not in FRONTMATTER_EXEMPT
+        and not {"third-party", "generated"}.intersection(path.relative_to(REPO_ROOT).parts)
+    }
+
+
+def parse_doc_frontmatter(text: str) -> dict[str, str] | None:
+    if text.startswith("---\n"):
+        rest = text[4:]
+    elif text.startswith("---\r\n"):
+        rest = text[5:]
+    else:
+        return None
+
+    fields: dict[str, str] = {}
+    closed = False
+    for raw_line in rest.splitlines():
+        if raw_line == "---":
+            closed = True
+            break
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#") or raw_line[0] in (" ", "\t"):
             continue
-        text = path.read_text(encoding="utf-8")
-        for match in MARKDOWN_LINK.finditer(text):
-            target = unquote(match.group(1))
-            if target.startswith(("#", "/", "http://", "https://", "mailto:")):
-                continue
-            target = target.split("#", 1)[0].split("?", 1)[0]
-            if not target:
-                continue
-            resolved = (path.parent / target).resolve()
-            try:
-                resolved.relative_to(REPO_ROOT)
-            except ValueError:
-                errors.append(f"relative link escapes repository: {relative(path)} -> {target}")
-                continue
-            if not resolved.exists():
-                errors.append(f"broken relative link: {relative(path)} -> {target}")
+        if ":" not in raw_line:
+            continue
+        key, raw_value = raw_line.split(":", 1)
+        key = key.strip()
+        if not key:
+            continue
+        value = raw_value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+            value = value[1:-1].strip()
+        fields[key] = value
+    return fields if closed else None
+
+
+def check_doc_frontmatter(new_docs: set[Path], errors: list[str]) -> None:
+    docs_root = REPO_ROOT / "docs"
+    if not docs_root.is_dir():
+        return
+
+    for path in sorted(set(docs_root.rglob("*.md")) | new_docs):
+        if not path.is_file():
+            continue
+        if ".tmp" in path.relative_to(docs_root).parts:
+            continue
+        rel = relative(path)
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        fields = parse_doc_frontmatter(text)
+        if path in new_docs and (fields is None or "maintenance" not in fields):
+            errors.append(f"new document requires frontmatter with maintenance: {rel}")
+        if fields is None:
+            continue
+
+        if "maintenance" in fields and fields["maintenance"] not in VALID_FRONTMATTER_MAINTENANCE:
+            errors.append(
+                f"invalid frontmatter maintenance in {rel}: {fields['maintenance']!r}"
+            )
+
+        status = fields.get("status")
+        if status is not None and status not in VALID_FRONTMATTER_STATUS:
+            errors.append(f"invalid frontmatter status in {rel}: {status!r}")
+
+        needs_note = status in {"partial", "blocked"}
+        if needs_note and not fields.get("statusNote"):
+            errors.append(
+                f"frontmatter status={status} in {rel} requires non-empty statusNote"
+            )
+
+        if "statusNote" in fields:
+            if "status" not in fields:
+                errors.append(f"frontmatter statusNote in {rel} requires status")
+            if not fields["statusNote"] and not needs_note:
+                errors.append(f"frontmatter statusNote in {rel} must be non-empty")
+
+        if "authority" in fields and fields["authority"] != "reference":
+            errors.append(
+                f"invalid frontmatter authority in {rel}: {fields['authority']!r}"
+            )
 
 
 def check_agent_files(errors: list[str]) -> None:
     agents = REPO_ROOT / "AGENTS.md"
     claude = REPO_ROOT / "CLAUDE.md"
-    if agents.is_file() and claude.is_file() and agents.read_bytes() != claude.read_bytes():
-        errors.append("AGENTS.md and CLAUDE.md must remain identical")
+    if claude.is_file() and claude.read_bytes() != CLAUDE_POINTER.encode("utf-8"):
+        errors.append("CLAUDE.md must match the @AGENTS.md pointer template")
+    if agents.is_file():
+        agents_bytes = agents.read_bytes()
+        agents_size = len(agents_bytes)
+        if agents_size > MAX_AGENTS_BYTES:
+            errors.append(
+                f"AGENTS.md exceeds {MAX_AGENTS_BYTES} bytes ({agents_size} bytes)"
+            )
+        agents_lines = len(agents_bytes.splitlines())
+        if agents_lines > MAX_AGENTS_LINES:
+            errors.append(
+                f"AGENTS.md exceeds {MAX_AGENTS_LINES} lines ({agents_lines} lines)"
+            )
+    current_status = REPO_ROOT / "docs/status/current.md"
+    if current_status.is_file():
+        status_size = current_status.stat().st_size
+        if status_size > MAX_CURRENT_STATUS_BYTES:
+            errors.append(
+                f"docs/status/current.md exceeds {MAX_CURRENT_STATUS_BYTES} bytes ({status_size} bytes)"
+            )
 
 
 def find_rule(rules: list[object], rule_type: str) -> dict[str, object] | None:
@@ -521,22 +631,26 @@ def check_workflow_contract(errors: list[str]) -> None:
         if re.findall(r"^    runs-on: (.+)$", body, re.M) != ["ubuntu-24.04"]:
             errors.append(f"{job} must run on ubuntu-24.04 Linux amd64")
 
-    rust_commands = {
+    rust_steps = {
         "rust-quality": (
-            "cargo +1.97.1-x86_64-unknown-linux-gnu fmt --all --check",
-            "cargo +1.97.1-x86_64-unknown-linux-gnu clippy --workspace --all-targets --all-features --locked --offline -- -D warnings",
+            "        run: cargo +1.97.1-x86_64-unknown-linux-gnu fmt --all --check\n",
+            "        run: cargo +1.97.1-x86_64-unknown-linux-gnu clippy --workspace --all-targets --all-features --locked --offline -- -D warnings\n",
         ),
         "rust-tests": (
-            "cargo +1.97.1-x86_64-unknown-linux-gnu test --workspace --all-targets --locked --offline",
+            "        env:\n"
+            '          CARGO_PROFILE_TEST_OPT_LEVEL: "1"\n'
+            '          CARGO_PROFILE_TEST_DEBUG_ASSERTIONS: "true"\n'
+            '          CARGO_PROFILE_TEST_OVERFLOW_CHECKS: "true"\n'
+            "        run: cargo +1.97.1-x86_64-unknown-linux-gnu test --workspace --all-targets --locked --offline\n",
         ),
     }
-    for job, commands in rust_commands.items():
+    for job, steps in rust_steps.items():
         body = jobs.get(job, "")
         for fragment in (
             "    timeout-minutes: 20\n",
             "        uses: ./.github/actions/setup-rust\n",
             "          ref: ${{ github.event.pull_request.head.sha || github.sha }}\n",
-            *(f"        run: {command}\n" for command in commands),
+            *steps,
         ):
             if fragment not in body:
                 errors.append(f"{job} is missing contract fragment: {fragment.strip()}")
@@ -954,7 +1068,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--base-ref",
-        help="optional base commit/ref for PR diff and commit-message checks",
+        help="optional base commit/ref for PR diff, new document and commit-message checks",
     )
     return parser.parse_args()
 
@@ -968,7 +1082,8 @@ def main() -> int:
     check_paths_and_sizes(paths, errors)
     check_text_files(paths, errors)
     check_json_files(paths, errors)
-    check_markdown_links(paths, errors)
+    check_markdown_links(REPO_ROOT, paths, errors)
+    check_doc_frontmatter(new_doc_paths(paths, args.base_ref), errors)
     check_agent_files(errors)
     check_architecture_map(REPO_ROOT, errors)
     check_ruleset_contract(errors)

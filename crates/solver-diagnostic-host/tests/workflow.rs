@@ -1,7 +1,5 @@
 //! Independent E1–E2 workflow acceptance. Every process observation is simulated.
-mod common;
-
-use common::*;
+use crate::common::*;
 use radishaxiom_ir::{
     json::canonicalize_json,
     replay::{ReplayInput, ReplayOutcome, ReplayProfile, ReplayWorldInput, replay_target},

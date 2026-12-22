@@ -1,6 +1,4 @@
-mod common;
-#[path = "common/e3_workflow.rs"]
-mod e3_workflow;
+use crate::e3_workflow_common as e3_workflow;
 use radishaxiom_digest::{Sha256, digest};
 use radishaxiom_solver_diagnostic_host::{bootstrap_manifest::*, e3_policy::*, raw_digest};
 

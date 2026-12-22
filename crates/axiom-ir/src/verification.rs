@@ -1,7 +1,24 @@
-//! 从规范 IR 准备整份验证计划或本机预览。不执行外部工具，不产生 Evidence。
+//! 从规范 IR 审阅输入标签、准备整份验证计划或本机预览。不执行外部工具，不产生 Evidence。
+mod batch;
+mod dual_world;
+mod explanation;
 mod preview;
+pub use batch::{
+    OfflineBatchCandidate, OfflineBatchError, OfflineBatchHandoffItem, OfflineBatchLimits,
+    OfflineBatchSummary, OfflineBatchSummaryLimits, OfflineVerificationBatch, build_offline_batch,
+    build_offline_batch_summary, check_offline_batch, check_offline_batch_handoff,
+    check_offline_batch_summary,
+};
+pub use dual_world::{
+    DualWorldPreviewError, DualWorldPreviewLimits, DualWorldStep, DualWorldVerificationPreview,
+    NoninterferenceCheck, SingleWorldDualCheck, preview_dual_world_verification,
+};
+pub use explanation::{
+    ExplanationError, FieldPreservationRequirement, InputLabelRequirement, OutputKeyRequirement,
+    review_input_labels,
+};
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 pub use preview::{
     PendingTarget, PreviewError, PreviewLimits, PreviewStep, VerificationPreview,
     preview_verification,

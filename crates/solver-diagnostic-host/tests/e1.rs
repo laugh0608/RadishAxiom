@@ -1,6 +1,4 @@
-mod common;
-
-use common::*;
+use crate::common::*;
 use radishaxiom_ir::{
     query::{QueryProfile, encode_query},
     solver::{

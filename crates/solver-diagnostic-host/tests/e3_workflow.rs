@@ -1,6 +1,4 @@
-mod common;
-#[path = "common/e3_workflow.rs"]
-mod e3_workflow;
+use crate::e3_workflow_common as e3_workflow;
 #[test]
 fn original_capacity_crosses_wire_supervisor_and_p4b_only_as_simulation() {
     let exported = e3_workflow::full_workflow();

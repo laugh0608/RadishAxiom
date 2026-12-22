@@ -1,6 +1,7 @@
 use super::*;
 
 mod cardinality;
+mod join;
 mod row_coverage;
 mod totality;
 use crate::{

@@ -1,0 +1,133 @@
+{
+  "format": "axiom-agent-execution-materials-manifest",
+  "version": "0.1",
+  "status": "prepared-partial",
+  "formal_model_calls_authorized": false,
+  "prepared_materials": {
+    "common_system_prompt": "common-system-prompt-v0.1.txt",
+    "representation_cards": [
+      "representation-cards/sql-select-v0.1.md",
+      "representation-cards/neutral-plan-json-v0.1.md",
+      "representation-cards/axiom-projection-v0.1.md"
+    ],
+    "few_shot_demonstrations": "few-shot-demonstrations-v0.1.md",
+    "public_task_cards": [
+      "task-cards/ax-b01.json",
+      "task-cards/ax-b02.json",
+      "task-cards/ax-b03.json",
+      "task-cards/ax-b04.json"
+    ],
+    "request_assembly_rules": "request-assembly-rules-v0.1.json",
+    "offline_request_assembler": "assemble-public-request.py",
+    "offline_assembly_check": "check-offline-assembly.py",
+    "bundle_index": "bundle-index-v0.1.json",
+    "component_matrix": "component-matrix.md"
+  },
+  "reusable_existing_components": {
+    "obligation_generator": {
+      "path": "crates/axiom-ir/src/obligations.rs",
+      "entrypoint": "generate_obligations",
+      "state": "source-reusable-after-adapter-lock"
+    },
+    "verification_backend": {
+      "path": "crates/axiom-ir/src/verification.rs",
+      "entrypoint": "preview_verification",
+      "state": "source-reusable-after-host-lock"
+    },
+    "evidence_review": {
+      "path": "crates/axiom-ir/src/evidence_review.rs",
+      "state": "source-reusable-after-evidence-profile-lock"
+    },
+    "independent_checker": {
+      "path": "../RadishAxiomChecker",
+      "state": "cross-repository-digest-and-entrypoint-still-pending"
+    }
+  },
+  "pending_execution_lock_materials": [
+    "exact-model-revisions",
+    "representation-adapters",
+    "host-executor",
+    "evidence-generator",
+    "independent-evidence-checker",
+    "scorer",
+    "deterministic-schedule-permutation"
+  ],
+  "files": [
+    {
+      "path": "experiments/agent-representation-v0.1/materials-v0.1/README.md",
+      "sha256": "sha256:1fcba7b8695f057860eb028197c62387c26ada55b38b280431652e19ad48508f"
+    },
+    {
+      "path": "experiments/agent-representation-v0.1/materials-v0.1/__pycache__/assemble-public-request.cpython-314.pyc",
+      "sha256": "sha256:ab867fc6670c9d6de0c7c47cd6364e2d172077e70053db8c04303f4adc73d483"
+    },
+    {
+      "path": "experiments/agent-representation-v0.1/materials-v0.1/assemble-public-request.py",
+      "sha256": "sha256:0548dbd29555476411492c3730d250c9f1aba38e53dc224f56326adabbf7ad36"
+    },
+    {
+      "path": "experiments/agent-representation-v0.1/materials-v0.1/build-material-manifest.py",
+      "sha256": "sha256:faee7a4bb2cd3302ddb6972722755c6e42c116c115ca6061cbd59fae2e140c78"
+    },
+    {
+      "path": "experiments/agent-representation-v0.1/materials-v0.1/bundle-index-v0.1.json",
+      "sha256": "sha256:15b055e265146871ce3a0cb1a941e026f3c1e3f7baeb134e62e5be6721c645ed"
+    },
+    {
+      "path": "experiments/agent-representation-v0.1/materials-v0.1/check-offline-assembly.py",
+      "sha256": "sha256:410bc6c7b1c4fe71b4c2d7bc79159e459db5d7dd658a2fe47a8e403a0854ac77"
+    },
+    {
+      "path": "experiments/agent-representation-v0.1/materials-v0.1/common-system-prompt-v0.1.txt",
+      "sha256": "sha256:85257d3ea5b93d67b2e3fc55d4c0f46cab8b01bbd08dbabe617f37205e586350"
+    },
+    {
+      "path": "experiments/agent-representation-v0.1/materials-v0.1/component-matrix.md",
+      "sha256": "sha256:1bf1778f21419b259c69f5a0620e3ec5bd380a05092ac5b1cb5bc492cd3d8703"
+    },
+    {
+      "path": "experiments/agent-representation-v0.1/materials-v0.1/enumerate-bundles.py",
+      "sha256": "sha256:aefdb5f89a2a28413afa150d57402925f4d042ff0a86c781b396d823f1f2fc07"
+    },
+    {
+      "path": "experiments/agent-representation-v0.1/materials-v0.1/few-shot-demonstrations-v0.1.md",
+      "sha256": "sha256:1bab2d97e138c23e0994fff14a50ebbfdf28e06493eb7b3ca3c08c71fbf20f2c"
+    },
+    {
+      "path": "experiments/agent-representation-v0.1/materials-v0.1/generate-public-task-cards.py",
+      "sha256": "sha256:cc7cba1bdd129c0ce08b5bb2df022d70a1488942ba9906a66ff620c800b33271"
+    },
+    {
+      "path": "experiments/agent-representation-v0.1/materials-v0.1/representation-cards/axiom-projection-v0.1.md",
+      "sha256": "sha256:072becbea66d5a232498a1f6e08d5a7740905bda42bb140125c6975831eba684"
+    },
+    {
+      "path": "experiments/agent-representation-v0.1/materials-v0.1/representation-cards/neutral-plan-json-v0.1.md",
+      "sha256": "sha256:455323088b8fd83b6bd334f779c39410a0bf1cdba391588d06c39c8d0411bc85"
+    },
+    {
+      "path": "experiments/agent-representation-v0.1/materials-v0.1/representation-cards/sql-select-v0.1.md",
+      "sha256": "sha256:a5c010e9ff664b8105635bd07708074beb5722ef2d601723fd89e4c0812a446f"
+    },
+    {
+      "path": "experiments/agent-representation-v0.1/materials-v0.1/request-assembly-rules-v0.1.json",
+      "sha256": "sha256:0897c73cce598feac92403e771bdccb0a41f04fc5d8ae6c6cbb7abe0a74db970"
+    },
+    {
+      "path": "experiments/agent-representation-v0.1/materials-v0.1/task-cards/ax-b01.json",
+      "sha256": "sha256:3fcd544c70099c69381b1dc7e0839ddf2a2bd13bad3752149ec98863a0e1bba5"
+    },
+    {
+      "path": "experiments/agent-representation-v0.1/materials-v0.1/task-cards/ax-b02.json",
+      "sha256": "sha256:eff6624bdbb739dd7601f189fd64d415cfe313da588fe289fc46bfa1f72a6c0b"
+    },
+    {
+      "path": "experiments/agent-representation-v0.1/materials-v0.1/task-cards/ax-b03.json",
+      "sha256": "sha256:23d7374d66bb513274aa75e806c6d4fb1744f1d7a35e0de2e382fbaa754bf89e"
+    },
+    {
+      "path": "experiments/agent-representation-v0.1/materials-v0.1/task-cards/ax-b04.json",
+      "sha256": "sha256:2dd8ff5960389bab153a8a9c82ff14283a7229dbc5e1c65d2216e7ed1a68455c"
+    }
+  ]
+}
