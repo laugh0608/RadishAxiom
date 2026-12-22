@@ -6,7 +6,7 @@ maintenance: living
 
 更新日期：2026-12-22
 
-**AX-B02 的 12 个单世界查询目标已全部完成隔离索引试验。** 本批三个双向行覆盖目标在原容量下每份从 1,685,644 降至 232,322 字节。B02 与 B04 合计已核对 15 / 27 项。P4-A 配对和拒绝路径保持，索引版本尚未立项。
+**AX-B04 的四个单世界总性目标已完成隔离对照。** B02 已核对 12 / 12 项，B04 已核对 7 / 15 项，合计 19 / 27 项。四份原查询均在 1 MiB 内，继续沿用现有配对。索引版本尚未立项。
 
 首题 AX-B01 的首个验收出口仍缺实际后端结果、完整 Evidence 和同摘要独立复核。G0 暂停，C3 受阻，P6 关闭。
 
@@ -21,7 +21,7 @@ maintenance: living
 | [语义与 IR](../topics.md#semantics-ir) | P1 / P2 内部组件，四题十二候选[义务族回归](../../crates/axiom-ir/tests/obligations.rs) | B04 的 `noninterference` 与 `contract-guarantee` 分开，组件通过不代表生产管线通过 |
 | [验证管线](../topics.md#verification-pipeline) | B01 每候选 13 项义务、4 项结构材料、9 份请求，已做[离线批次交接](../records/2026-12-20-offline-verification-batch.md)和限定 P5 本机接受。四题 P4-B 具体重放、诊断与缩减有本机记录 | B01 的 27 份请求均缺真实结果 |
 | [P3 连接查询](../query/verification-coverage.md#j5) | join v0.1 的 J5 已核对容量 2 六组和 B02 容量 3 的二值赋值、定向变异及 13 项预算 | 合法满表与下游超限另按样例核对。P4-A 仍拒绝该 profile |
-| [P3 索引试验](../query/high-capacity-index-review.md#完整查询试验) | B02 [双向行覆盖](../records/2026-12-22-b02-coverage.md)、键与容量、总性、保证各核对 50,528,256 次，B04 单世界保证核对 798,720 次。容量 2、3 二值域无双向差异，15 份原容量正文均小于 1 MiB | 容量 100 仅核对结构和定向样例。B04 单世界尚缺 12 项，双世界非干扰另计 |
+| [P3 索引试验](../query/high-capacity-index-review.md#完整查询试验) | 容量 2、3 二值域中，B02 四类各核对 50,528,256 次，B04 单世界保证 798,720 次、[总性](../records/2026-12-22-b04-totality.md) 1,064,960 次，均无双向差异。19 份原容量试验正文均小于 1 MiB | 容量 100 仅验结构和定向样例。B04 键与容量、行覆盖各缺 4 项，双世界非干扰另计 |
 | [P4-A 配对](../query/uf-pairing-review.md) | [27 项原容量复核](../records/2026-12-21-p4-scalar-worlds.md)中 B04 有 12 项可规划。另做[48 次函数模型投影](../records/2026-12-21-p4-uf-pairing.md) | B02 的 12 项版本不匹配，B04 的 3 项保证超过 stdin 限额。合成函数模型只由离线脚本读取 |
 | [Evidence 与 Checker](../topics.md#independent-checker) | v0.1 受限读取，v0.2 有[合成首题独立复核](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核)及五类归因 | 独立证明数为 0，真实 M1 与公共迁移待验。分仓当前提交另有[源码清单漂移](../records/2026-12-21-closeout.md#checker-source) |
 | [运行交付](../runtime/README.md) | 无 Poly 的 C1 限定输入接受，旧 L3 构建与 L4 离线验收 | 真实执行资格未取得，runtime policy 0.3 为 `specified-not-implemented`，active 为 0 |
@@ -36,11 +36,11 @@ maintenance: living
 
 ## 接下来的事项
 
-**主仓下一批建议先做 AX-B04 四个单世界 `totality` 目标的隔离对照。** [原容量基线](../records/2026-12-21-p3-capacity.tsv)均已在限内。先核对逐节点身份与适用成本，再评估是否需要替换旧表示。
+**主仓下一批建议做 AX-B04 四个单世界 `key-cardinality` 目标的隔离对照。** [原容量正文](../records/2026-12-21-p3-capacity.tsv)为 448,514–485,468 字节，均在限内。
 
-1. 三个候选共三个 map 和一个 filter。错误筛选候选的两个目标共享 P2，旧正文同为 261,018 字节且摘要相同。须按节点与义务分别绑定，拒绝互换。
-2. 复用[单世界保证](../records/2026-12-21-b04-index.md)的输入布局和小域枚举，区分上游失败、筛选空洞和当前节点容量。保留完整义务集，排除双世界非干扰目标。
-3. 核对原容量正文、构造预算及恰限和减一拒绝。超限、判定不一致或错绑未拒绝时停止并保留差异。键与容量、行覆盖各 4 项及[配对审查](../query/uf-pairing-review.md#立项前的下一步)顺延，不开放生产 profile、重放来源或执行。
+1. 沿用[总性试验](../records/2026-12-22-b04-totality.md)的三个 map、一个 filter 和完整 P2，按节点与义务绑定。只看容量前活动槽，分别核对输出键唯一性和行数。
+2. 复用三槽输入、两级容量一的合成案例。筛选自身超限应报告，来源失败使下游映射 `Ready` 关闭。另检验筛选空洞和重复输出键。
+3. 核对原容量字节、预算恰限与越界拒绝。超限、判定不一致或错绑未拒绝时保留差异并停止。四个行覆盖目标和[配对审查](../query/uf-pairing-review.md#立项前的下一步)顺延，不开放生产 profile、重放来源或执行。
 
 **Checker 交接前另核源码身份。** 在仅含候选树的干净副本中处理[清单多列的 5 项](../records/2026-12-21-closeout.md#checker-source)，复核源码清单和分仓门禁。该差异不阻断主仓的离线试验。真实 AX-B01 交接仍等待同一份 Evidence 和实际结果。
 
@@ -83,7 +83,7 @@ maintenance: living
 python3 -B scripts/test-doc-checks.py
 ```
 
-索引试验的[复跑命令](../records/2026-12-22-b02-coverage.md#复跑)覆盖 B02 四类目标与 B04 单世界保证。另见 [J5](../query/verification-coverage.md#j5)、[原容量](../records/2026-12-21-p3-capacity.md#复跑)、[原 P4-A](../query/high-capacity-model-review.md#离线复验)和[新配对](../records/2026-12-21-p4-uf-pairing.md#复跑)。
+索引试验的[复跑命令](../records/2026-12-22-b04-totality.md#复跑)覆盖 B02 四类目标与 B04 单世界保证、总性。另见 [J5](../query/verification-coverage.md#j5)、[原容量](../records/2026-12-21-p3-capacity.md#复跑)、[原 P4-A](../query/high-capacity-model-review.md#离线复验)和[新配对](../records/2026-12-21-p4-uf-pairing.md#复跑)。
 
 [PR #10 首跑](../records/2026-12-22-pr10-ci.md)的 Linux amd64 测试任务用时 4 分 23 秒，`Candidate Quality` 通过。以下是标准 PR Rust 命令，macOS 本机将工具链替换为 `1.97.1-aarch64-apple-darwin`。
 
