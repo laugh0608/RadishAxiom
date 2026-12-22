@@ -13,7 +13,7 @@
 | [v0.5 · 紧凑编码](map-filter-query-v0.5.md) | [原容量](ax-b01-query-size-review.md) · [压缩](ax-b01-query-compaction-review.md) · [冻结尺寸](compact-query-production-validation/ax-measurements.tsv) |
 | [lookup_join v0.1 · 独立 profile](map-filter-join-query-v0.1.md) | [恰好一次等值连接](../semantics/keyed-finite-table-semantics-v0.2.md#恰好一次等值连接) · [设计审阅](p3-lookup-join-query-review.md) · [原验收](../records/2026-12-20-p3-lookup-join-query-validation.md) · [计数与尺寸勘误](../records/2026-12-21-query-validation-errata.md) |
 
-[连接查询 J5 分组复核](verification-coverage.md#j5) · [原容量字节分解](../records/2026-12-21-p3-capacity.md) · [双端点索引设计审阅](high-capacity-index-review.md) · [B02 键与容量试验](../records/2026-12-22-b02-cardinality.md) · [B02 连接总性试验](../records/2026-12-22-b02-totality.md) · [B02 连接保证试验](../records/2026-12-21-b02-index.md) · [B04 单世界保证试验](../records/2026-12-21-b04-index.md)
+[连接查询 J5 分组复核](verification-coverage.md#j5) · [原容量字节分解](../records/2026-12-21-p3-capacity.md) · [双端点索引设计审阅](high-capacity-index-review.md) · [B02 双向行覆盖试验](../records/2026-12-22-b02-coverage.md) · [B02 键与容量试验](../records/2026-12-22-b02-cardinality.md) · [B02 连接总性试验](../records/2026-12-22-b02-totality.md) · [B02 连接保证试验](../records/2026-12-21-b02-index.md) · [B04 单世界保证试验](../records/2026-12-21-b04-index.md)
 
 ## P3 结构推导
 

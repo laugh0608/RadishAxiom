@@ -49,7 +49,7 @@ class ScalarQuery:
                 assert not params and term[0] == sort, name
                 self.names[name] = term
         assert self.assertions and self.free.keys() <= self.names.keys()
-        counts = {"contract-guarantee": 23, "totality": 10, "key-cardinality": 14}
+        counts = {"contract-guarantee": 23, "totality": 10, "key-cardinality": 14, "row-coverage": 18}
         assert self.functions == expected and len(expected) == counts[kind]
 
     def emit(self, sort, op, args):
@@ -84,7 +84,7 @@ class ScalarQuery:
             assert op in ("not", "=>") and sorts == ("Bool",) * (1 if op == "not" else 2), op
         return self.emit(result, op, refs)
 
-    def evaluate(self, assignment, tables):
+    def evaluate(self, assignment, tables, *, observe=None):
         assert assignment.keys() == self.free.keys() and tables.keys() == self.functions.keys()
         for name, sort in self.free.items():
             assert type(assignment[name]) is TYPES[sort], name
@@ -120,10 +120,14 @@ class ScalarQuery:
                     assert op == "+"
                     value = a + b
             values.append(value)
+        if observe is not None:
+            for name in observe:
+                observe[name] = values[self.names[name][1]]
         return [values[i] for i in self.assertions]
 
 
-def slot_tables(symbols, assignment, capacity, variant, *, kind="contract-guarantee", duplicate=False):
+def slot_tables(symbols, assignment, capacity, variant, *, kind="contract-guarantee",
+                duplicate=False, coverage_rows=None):
     """按 IR 字段顺序还原全部槽。不从索引端点反推连接结果。"""
     fields = {"orders": ("customer_id", "order_id", "region"),
               "customers": ("customer_id", "region", "tier")}
@@ -151,7 +155,8 @@ def slot_tables(symbols, assignment, capacity, variant, *, kind="contract-guaran
     ]
     misses = {}
     assert not duplicate or kind == "key-cardinality"
-    if kind in ("totality", "key-cardinality"):
+    assert coverage_rows is None or kind == "row-coverage"
+    if kind in ("totality", "key-cardinality", "row-coverage"):
         views = ((customers, key, ()), (customers, "customer_id", ()))
         if kind == "key-cardinality":
             # 只改变合成负例的输出，不改变参与输入 WF 检查的订单主键。
@@ -159,6 +164,16 @@ def slot_tables(symbols, assignment, capacity, variant, *, kind="contract-guaran
             if duplicate:
                 output[1]["order_id"] = output[0]["order_id"]
             views += ((output, "order_id", ()),)
+        if kind == "row-coverage":
+            # 参考投影和派生表分别构造，合成对照可以单独改变任一侧。
+            selected = [(o["active"], o["order_id"]) for o in orders]
+            produced = [(o["active"], o["order_id"]) for o in orders]
+            if coverage_rows is not None:
+                selected, produced = coverage_rows
+            for side in (selected, produced):
+                assert len(side) == capacity
+                table = [dict(active=a, order_id=k) for a, k in side]
+                views += ((table, "order_id", ()),)
     else:
         output = []
         for row in orders:
@@ -193,10 +208,13 @@ def signatures(variant, kind):
     functions = projections("ax-b02-" + variant)
     if kind == "contract-guarantee":
         return functions
-    assert kind in ("totality", "key-cardinality")
+    assert kind in ("totality", "key-cardinality", "row-coverage")
     # 按目标从冻结保证目录独立选取逆映射、端点、活动位和键。
     selected = functions[:6] + functions[8:12]
-    if kind == "key-cardinality":
+    if kind == "row-coverage":
+        selected += tuple(replace(f, origin="selected.orders.order_id." + f.origin.split(".")[-1])
+                          for f in functions[18:22])
+    if kind in ("key-cardinality", "row-coverage"):
         selected += functions[18:22]
     return tuple(replace(f, name=f"u{i:03}") for i, f in enumerate(selected))
 
@@ -228,14 +246,15 @@ def witness_checks(source, capacity, variant, raw: bytes, examples, *, kind="con
     symbols = source["symbols"]
     query = ScalarQuery(raw, symbols, functions, kind=kind)
     counts = dict(examples=0, hits=0, assertions=len(query.assertions), interpretations=0, tamper_rejections=0)
-    if kind == "key-cardinality":
+    guarded = kind in ("key-cardinality", "row-coverage")
+    if guarded:
         projected = ScalarQuery(guard, symbols, functions, kind=kind)
         counts["ready_examples"] = 0
     for label, assignment, expected in examples:
         cases, misses, inverse_ok = slot_tables(symbols, assignment, capacity, variant, kind=kind)
         counts["examples"] += 1
         counts["hits"] += expected
-        if kind == "key-cardinality":
+        if guarded:
             counts["ready_examples"] += guard_values[label]
         for outside in (0, -1, capacity):
             tables = tables_for(functions, cases, misses, outside)
@@ -244,7 +263,7 @@ def witness_checks(source, capacity, variant, raw: bytes, examples, *, kind="con
             assert results[:2 * capacity] == inverse_ok, (capacity, variant, label, outside, "inverse")
             assert all(results[2 * capacity:-1]), (capacity, variant, label, outside, "index")
             assert all(results) is expected, (capacity, variant, label, outside, results.count(False))
-            if kind == "key-cardinality":
+            if guarded:
                 diagnostic = projected.evaluate(assignment, tables)
                 assert diagnostic[:-1] == results[:-1]
                 assert all(diagnostic) is guard_values[label], (capacity, variant, label, outside, "Ready")
@@ -260,6 +279,6 @@ def witness_checks(source, capacity, variant, raw: bytes, examples, *, kind="con
                 assert not all(query.evaluate(assignment, broken)[:-1]), (capacity, variant, label, name)
                 counts["tamper_rejections"] += 1
     expected_hits = {"contract-guarantee": variant != "correct", "totality": variant == "wrong-region-join",
-                     "key-cardinality": False}
+                     "key-cardinality": False, "row-coverage": False}
     assert counts["examples"] and bool(counts["hits"]) == expected_hits[kind]
     return counts

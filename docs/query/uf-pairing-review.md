@@ -1,7 +1,7 @@
 ---
 maintenance: living
 status: blocked
-statusNote: 已核对合成模型的标量投影。另核对了 12 份单世界索引查询的离线身份。真实打印与重放来源仍待核。
+statusNote: 已核对合成模型的标量投影。另核对了 15 份单世界索引查询的离线身份。真实打印与重放来源仍待核。
 ---
 
 # P3 索引查询与 P4-A 函数模型配对审阅
@@ -77,4 +77,6 @@ body[A,R]  ::= constant[R]
 
 [B02 三份键与容量查询](../records/2026-12-22-b02-cardinality.md)使用 14 个辅助函数。输出主键的两个端点、活动位和键另行绑定。三个候选均核对了 801 个自由标量，互换总性与键容量目标会被拒绝。用于定向求值的函数表只存在于试验脚本中。
 
-27 项中尚有 15 项未做完整索引试验，失败矩阵仍待补齐。另行审查真实打印样本、解析峰值、受控宿主和 P4-B 来源。未经裁决不进入 ADR、生产 profile、[本地验证计划](../../crates/axiom-ir/src/verification.rs)、[诊断宿主](../../crates/solver-diagnostic-host/src/plan.rs)或 Evidence。首题出口和执行暂停条件见[当前状态](../status/current.md)。
+[B02 三份行覆盖查询](../records/2026-12-22-b02-coverage.md)使用 18 个辅助函数，单独绑定左表参考选择与容量前输出。两组函数的参数和返回类型相同，调换两侧的来源仍须拒绝。四批 B02 查询的函数清单随目标变化，均未形成可交付的求解请求。
+
+27 项中尚有 B04 的 12 项未做完整索引试验，失败矩阵仍待补齐。另行审查真实打印样本、解析峰值、受控宿主和 P4-B 来源。未经裁决不进入 ADR、生产 profile、[本地验证计划](../../crates/axiom-ir/src/verification.rs)、[诊断宿主](../../crates/solver-diagnostic-host/src/plan.rs)或 Evidence。首题出口和执行暂停条件见[当前状态](../status/current.md)。

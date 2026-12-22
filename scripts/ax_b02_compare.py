@@ -1,4 +1,5 @@
-"""AX-B02 保证、总性、键与容量目标的独立 IR 与原查询对照。仅消费导出的字节，不运行求解器。"""
+"""AX-B02 保证、总性、键与容量及行覆盖目标的独立 IR 与原查询对照。不运行求解器。"""
+from collections import Counter
 from pathlib import Path
 import runpy
 
@@ -13,7 +14,7 @@ SEM = CAP3["SEM"]
 def _original(source, capacity, variant, kind):
     """从规范输入重新推导目标。只转换空文本字面量的旧导出拼法。"""
     assert capacity in (2, 3, 100) and variant in CAP3["VARIANTS"]
-    assert kind in ("contract-guarantee", "totality", "key-cardinality")
+    assert kind in ("contract-guarantee", "totality", "key-cardinality", "row-coverage")
     doc = SEM["rescale_ax_b02"](variant, str(capacity))
     assert source["ir"] == SEM["canonical"](doc), (variant, capacity, "IR")
     target, = [t for t in SEM["dynamic_targets"](doc) if t["definition"]["kind"] == kind]
@@ -57,19 +58,47 @@ def oracle(source, capacity, variant, kind="contract-guarantee"):
         # 与 2026-12-21 的原 join v0.1 逐赋值记录对照。错值不一定导致节点无结果。
         hits = {2: 7_424, 3: 1_695_744}[capacity] if variant == "wrong-region-join" else 0
         assert expected.bit_count() == hits, (variant, capacity, kind, expected.bit_count())
-    elif kind == "key-cardinality":
+    elif kind in ("key-cardinality", "row-coverage"):
         assert expected == 0, (variant, capacity, kind, BITMAP["first"](expected))
     else:
         assert bool(expected) == (variant != "correct")
     return bindings, expected
 
 
-def _check_prepared(view, node, capacity):
+def coverage_counts(selected, outputs):
+    """分别按两侧活动行遍历，保留重复键的每次出现，不要求行序相同。"""
+    selected, outputs = tuple(selected), tuple(outputs)
+    source_counts, output_counts = Counter(selected), Counter(outputs)
+    return tuple(output_counts[k] for k in selected), tuple(source_counts[k] for k in outputs)
+
+
+def _check_coverage(view, node):
+    """从左表活动槽重建选择及键映射，实际键只读取容量检查前的派生行。"""
+    join = view.nodes[node]
+    left = view.nodes[join["left"]]
+    assert join["kind"] == "lookup_join" and left["kind"] == "input" and left["port"] == "orders"
+    selected = [slot["row"] for slot in view.world[left["port"]] if slot["active"]]
+    assert selected == view.selected_rows[node]
+    key, = view.tables[join["table_type"]]["primary_key"]
+    projection, = (field["expression"] for field in join["fields"] if field["name"] == key)
+    assert projection["op"] == "field" and projection["record"] == {"op": "bound", "index": "0"}
+    expected = [row[projection["field"]] for row in selected]
+    actual = [row[key] for row in view.prepared_rows[node]]
+    forward, backward = coverage_counts(expected, actual)
+    assert all(count == 1 for count in forward), ("Forward", forward)
+    assert all(count == 1 for count in backward), ("Backward", backward)
+
+
+def _check_prepared(view, node, capacity, kind):
     """仅用于三份固定 IR 的合法且满足外键前提的输入。读取容量检查前的候选行。"""
     view.node(node)
     if not view.ready[node]:
         assert node not in view.prepared_rows
+        assert node not in view.selected_rows
         return False
+    if kind == "row-coverage":
+        _check_coverage(view, node)
+        return True
     table = view.tables[view.nodes[node]["table_type"]]
     assert table["primary_key"] == ["order_id"] and int(table["capacity"]) == capacity
     keys = [row["order_id"] for row in view.prepared_rows[node]]
@@ -78,10 +107,11 @@ def _check_prepared(view, node, capacity):
     return True
 
 
-def ready_bitmap(source, capacity, variant):
+def ready_bitmap(source, capacity, variant, kind="key-cardinality"):
     """按 oracle 的原始赋值编号返回 WF ∧ Pre ∧ Ready 位图，独立读取解释器的 ready。"""
     assert capacity in (2, 3)
-    doc, target, symbols, _ = _original(source, capacity, variant, "key-cardinality")
+    assert kind in ("key-cardinality", "row-coverage")
+    doc, target, symbols, _ = _original(source, capacity, variant, kind)
     node = target["definition"]["subject"]["id"]
     assume, = [c for c in doc["contracts"] if c["definition"]["role"] == "assume"]
     ports, axes = BITMAP["layout"](doc, capacity)
@@ -100,7 +130,7 @@ def ready_bitmap(source, capacity, variant):
             if not view.wf():
                 continue
             pre = view.expr(assume["definition"]["expression"], [], assume["id"], ("expression",))
-            if pre is True and _check_prepared(view, node, capacity):
+            if pre is True and _check_prepared(view, node, capacity, kind):
                 block |= mask
         data = block.to_bytes(stride, "little")
         for index in indices:
@@ -175,7 +205,7 @@ def _totality_samples(capacity):
 
 
 def observations(source, capacity, variant, kind):
-    """手算、IR 和旧正文的定向对照。键与容量目标另保留 WF ∧ Pre ∧ Ready。"""
+    """手算、IR 和旧正文的定向对照。键与容量、行覆盖目标另保留 WF ∧ Pre ∧ Ready。"""
     doc, target, symbols, smt = _original(source, capacity, variant, kind)
     assume, = [c for c in doc["contracts"] if c["definition"]["role"] == "assume"]
 
@@ -202,9 +232,9 @@ def observations(source, capacity, variant, kind):
             assert pre is (label not in {"missing-foreign-key", "orders-only"}), (label, "Pre")
         expected = {"correct": False, "wrong-constant-tier": constant, "wrong-region-join": region}[variant]
         guard = None
-        if kind == "key-cardinality":
+        if kind in ("key-cardinality", "row-coverage"):
             # 同一组手算总性样例。连接失败时守卫关闭，成功时键与行数由订单逐行继承。
-            guard = valid and pre and _check_prepared(interp, target["definition"]["subject"]["id"], capacity)
+            guard = valid and pre and _check_prepared(interp, target["definition"]["subject"]["id"], capacity, kind)
             assert guard is (valid and pre and not expected), (variant, capacity, label, "Ready")
             expected = False
         assert interp.target_violated(target["definition"]) is expected, (variant, capacity, label, "IR")

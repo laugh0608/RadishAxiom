@@ -8,12 +8,15 @@ from pathlib import Path
 import runpy
 
 from ax_b02_compare import BITMAP, observations, oracle, ready_bitmap
-from ax_b02_eliminate import bitmap, check_cardinality_goal, check_totality_goal, eliminate
+from ax_b02_eliminate import bitmap, check_cardinality_goal, check_coverage_goal, check_totality_goal, eliminate
 from ax_b02_encode import LIMITS, MAX_COUNT, Writer, product
 from ax_b02_sources import CASES, ROOT, VARIANTS, canonical, digest
 from ax_b02_witness import signatures, witness_checks
 
 BASE = runpy.run_path(str(ROOT / "scripts/review-b02-index.py"))
+LABELS = {"totality": "totality", "key-cardinality": "cardinality", "row-coverage": "coverage"}
+GOALS = {"totality": check_totality_goal, "key-cardinality": check_cardinality_goal,
+         "row-coverage": check_coverage_goal}
 
 
 def budget_checks(src, n, v, result, encode):
@@ -28,9 +31,11 @@ def budget_checks(src, n, v, result, encode):
 
 def trial(src, n, v, result):
     kind = src["target"]["definition"]["kind"]
-    generator = {"totality": "ax_b02_totality.py", "key-cardinality": "ax_b02_cardinality.py"}[kind]
+    generator = f"ax_b02_{LABELS[kind]}.py"
     files = (generator, "ax_b02_encode.py", "ax_b02_sources.py", "review-b02-sources.rs",
              "p4_uf_review.py")
+    if kind == "row-coverage":
+        files += ("ax_b02_cardinality.py",)
     meta = BASE["trial"](src, n, v, result)
     meta["generator"] = {f: digest((ROOT / "scripts" / f).read_bytes()) for f in files}
     meta["old_rules_sha256"] = digest((ROOT / "docs/query/map-filter-join-query-v0.1.md").read_bytes())
@@ -72,18 +77,28 @@ def binding_checks(src, n, v, raw, meta, neighbors, encode):
     guarantee, = (o for o in p2["obligations"] if o["definition"]["kind"] == "contract-guarantee")
     alter(target=guarantee)
     reject("target", encode, src | dict(target=guarantee), n, v)
-    cardinality = src["target"]["definition"]["kind"] == "key-cardinality"
-    if cardinality:
-        totality, = (o for o in p2["obligations"] if o["definition"]["kind"] == "totality")
-        alter(target=totality)
-        reject("target", encode, src | dict(target=totality), n, v)
+    kind = src["target"]["definition"]["kind"]
+    previous = {"totality": (), "key-cardinality": ("totality",),
+                "row-coverage": ("totality", "key-cardinality")}
+    for wrong_kind in previous[kind]:
+        other, = (o for o in p2["obligations"] if o["definition"]["kind"] == wrong_kind)
+        alter(target=other)
+        reject("target", encode, src | dict(target=other), n, v)
     p2["obligations"].remove(guarantee)
     partial = canonical(p2)
     reject("p2", encode, src | dict(p2=partial, p2_digest="sha256:" + digest(partial)), n, v)
-    for i in ((2, 6, 10) if cardinality else (2, 6)):
+    for i in range(2, len(meta["functions"]), 4):
         fns = meta["functions"].copy()
         lo, hi = fns[i:i+2]
         fns[i:i+2] = [lo | dict(origin=hi["origin"]), hi | dict(origin=lo["origin"])]
+        alter(functions=fns)
+    if kind == "row-coverage":
+        # 两侧签名一致，交换参考选择和实际输出的来源仍须拒绝。
+        fns = meta["functions"].copy()
+        for i in range(10, 14):
+            left, right = fns[i], fns[i + 4]
+            fns[i] = left | dict(origin=right["origin"])
+            fns[i + 4] = right | dict(origin=left["origin"])
         alter(functions=fns)
     unused = next(s for s in meta["inputs"] if s["origin"]["kind"] == "text-literal")
     alter(inputs=[s for s in meta["inputs"] if s != unused])
@@ -99,8 +114,8 @@ def binding_checks(src, n, v, raw, meta, neighbors, encode):
 
 
 def review(inputs, destination, kind, encode, controls):
-    assert kind in ("totality", "key-cardinality")
-    cardinality = kind == "key-cardinality"
+    assert kind in GOALS
+    guarded = kind in ("key-cardinality", "row-coverage")
     assert tuple(inputs) == CASES
     w = Writer(LIMITS)
     w.charge("terms")
@@ -120,11 +135,7 @@ def review(inputs, destination, kind, encode, controls):
         neighbors = [materials[n, other] for other in VARIANTS if other != v]
         neighbors.append(materials[3 if n == 2 else 2, v])
         rejected = binding_checks(src, n, v, raw, meta, neighbors, encode)
-        guard = None
-        if cardinality:
-            guard = check_cardinality_goal(raw, src["symbols"], n, v)
-        else:
-            check_totality_goal(raw, src["symbols"], n, v)
+        guard = GOALS[kind](raw, src["symbols"], n, v)
         smt = eliminate(raw, src["symbols"], n, v, kind=kind)
         directed = list(observations(src, n, v, kind))
         samples = [(label, values, hit) for label, values, hit, _ in directed]
@@ -132,9 +143,11 @@ def review(inputs, destination, kind, encode, controls):
         assert len(guards) == len(samples)
         witness = witness_checks(src, n, v, raw, samples, kind=kind, guard=guard, guard_values=guards)
         assert witness.pop("assertions") == used["assertions"]
-        assert witness["tamper_rejections"] == used["functions"] == (14 if cardinality else 10)
+        assert witness["tamper_rejections"] == used["functions"] == {
+            "totality": 10, "key-cardinality": 14, "row-coverage": 18,
+        }[kind]
         checks = dict(assignments="", violations="", missing="", spurious="", mask_sha256="")
-        if cardinality:
+        if guarded:
             checks.update(ready="", ready_missing="", ready_spurious="", ready_sha256="")
         bindings = original = ready_mask = None
         if n in (2, 3):
@@ -147,11 +160,11 @@ def review(inputs, destination, kind, encode, controls):
             size = 1 << (8 * n)
             checks.update(assignments=size, violations=original.bit_count(), missing=missing.bit_count(),
                           spurious=spurious.bit_count(), mask_sha256=digest(indexed.to_bytes(size // 8, "little")))
-            if cardinality:
+            if guarded:
                 # 原目标在这六组都没有反例。独立核对守卫的整个输入集合。
                 projected = eliminate(guard, src["symbols"], n, v, kind=kind)
                 actual = bitmap(projected, bindings, n)
-                ready_mask = ready_bitmap(src, n, v)
+                ready_mask = ready_bitmap(src, n, v, kind)
                 missing, spurious = ready_mask & ~actual, actual & ~ready_mask
                 assert not missing and not spurious, (n, v, "Ready", BITMAP["first"](missing ^ spurious))
                 checks.update(ready=actual.bit_count(), ready_missing=missing.bit_count(),
@@ -159,7 +172,7 @@ def review(inputs, destination, kind, encode, controls):
                               ready_sha256=digest(actual.to_bytes(size // 8, "little")))
         else:
             assert smt is None
-        negative = controls(src, n, v, raw, samples, bindings, ready_mask if cardinality else original)
+        negative = controls(src, n, v, raw, samples, bindings, ready_mask if guarded else original)
         buf = canonical(meta)
         if destination:
             directory = destination / str(n) / v
@@ -180,7 +193,7 @@ def review(inputs, destination, kind, encode, controls):
 
 
 def main(description, kind, sources, encode, controls):
-    label = {"totality": "totality", "key-cardinality": "cardinality"}[kind]
+    label = LABELS[kind]
     record = ROOT / f"docs/records/2026-12-22-b02-{label}.tsv"
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--check", action="store_true", help="逐字节核对仓内 TSV")

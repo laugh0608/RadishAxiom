@@ -135,6 +135,31 @@ def check_cardinality_goal(raw, symbols, n, variant):
     return ("\n".join(lines) + "\n").encode("ascii")
 
 
+def check_coverage_goal(raw, symbols, n, variant):
+    """正向从左表选择查输出，反向从容量前输出查左表。另导出守卫诊断。"""
+    pins, _ = wiring(symbols, n, variant)
+    lines = raw.decode("ascii").splitlines()
+    ready, forward, backward, goal = map(SEM["parse_sexp"], lines[-5:-1])
+    wf, pre, joins = ["and"], ["and"], ["and"]
+    selected, produced = ["and"], ["and"]
+    for j, (active, _) in enumerate(pins[0]):
+        k = 2 * n + 7 * j
+        customer, _, _, tier = pins[12][j]
+        wf.append(["=>", customer, ["and", ["<=", "0", tier], ["<", tier, "2"]]])
+        pre.append(["=>", active, f"d{k+2}"])
+        joins.append(["=>", active, f"d{k+1}"])
+        selected.append(["=>", active, f"d{k+4}"])
+        produced.append(["=>", f"d{2*j}", f"d{k+6}"])
+    assert ready == ["define-fun", f"d{9*n}", [], "Bool", joins]
+    assert forward == ["define-fun", f"d{9*n+1}", [], "Bool", selected]
+    assert backward == ["define-fun", f"d{9*n+2}", [], "Bool", produced]
+    violation = ["and", ready[1], ["not", ["and", forward[1], backward[1]]]]
+    assert goal == ["assert", ["and", wf, pre, violation]]
+    goal[1][-1] = ready[1]
+    lines[-2] = render(goal)
+    return ("\n".join(lines) + "\n").encode("ascii")
+
+
 def eliminate(raw, symbols, n, variant, *, kind="contract-guarantee"):
     """按依赖顺序消费视图。容量 100 仅检查结构，不物化二次展开的扫描。"""
     assert n in (2, 3, 100) and raw.isascii() and raw.endswith(b"\n")
@@ -151,13 +176,16 @@ def eliminate(raw, symbols, n, variant, *, kind="contract-guarantee"):
         sorts[name] = sort
     views = {2: ("Bool", "Text", "Text", "Int"), 8: ("Bool", "Text"),
              12: ("Bool", "Text", "Text", "Int"), 18: ("Bool", "Text", "Int")}
-    assert kind in ("contract-guarantee", "totality", "key-cardinality")
+    assert kind in ("contract-guarantee", "totality", "key-cardinality", "row-coverage")
     node = kind != "contract-guarantee"
     cardinality = kind == "key-cardinality"
+    coverage = kind == "row-coverage"
     if node:
         views = {2: ("Bool", "Text"), 6: ("Bool", "Text")}
-    if cardinality:
+    if cardinality or coverage:
         views[10] = ("Bool", "Text")
+    if coverage:
+        views[14] = ("Bool", "Text")
     signatures = [("Text", "Int")] * 2
     for base, fields in views.items():
         assert len(signatures) == base
@@ -171,9 +199,15 @@ def eliminate(raw, symbols, n, variant, *, kind="contract-guarantee"):
         # 节点目标只投影活动位和键。外键仍按 customer_id，不能跟随错误的区域连接。
         pins[2] = [row[:2] for row in pins[2]]
         pins[6], probes[6] = pins[8], probes[8]
-    if cardinality:
+    if cardinality or coverage:
         pins[10] = [list(row) for row in pins[0]]
+    if cardinality:
         probes[10] = [key for _, key in pins[0]]
+    if coverage:
+        # 视图 10 是左表的参考选择。视图 14 的来源和反向查找键必须指向输出定义。
+        pins[14] = [[f"d{2*j}", f"d{2*j+1}"] for j in range(n)]
+        probes[14] = [key for _, key in pins[0]]
+        probes[10] = [key for _, key in pins[14]]
     small = n <= 3
     unique = []
     for i in range(2):
@@ -225,7 +259,7 @@ def eliminate(raw, symbols, n, variant, *, kind="contract-guarantee"):
         if small:
             matches = [["and", a, ["=", k, key]] for a, k, *_ in rows[base]]
             emit(hit, ["or", *matches])
-        if base in (2, 10):
+        if base in (2, 10, 14):
             one, expr = define("Bool")
             assert expr == ["and", hit, ["=", [symbol(base), key], hi]]
             if small:
@@ -242,18 +276,29 @@ def eliminate(raw, symbols, n, variant, *, kind="contract-guarantee"):
                     value = ["ite", match, row[-1], value]
                 emit(data, value)
 
-    rows = {base: bindings(base) for base in views if base != 18}
+    rows = {base: bindings(base) for base in views if base not in (14, 18)}
+    if coverage:
+        # 三案实际输出均保留左槽且直接投影订单号。逐项核对并保留别名，不合并两张表。
+        for active, key in pins[0]:
+            for sort, source in (("Bool", active), ("Text", key)):
+                alias, expr = define(sort)
+                assert expr == source and sorts[source] == sort
+                if small:
+                    emit(alias, expr)
+        rows[14] = bindings(14)
     for j in range(n):
         probe(2, j)
         probe(6 if node else 8, j)
-        if cardinality:
+        if coverage:
+            probe(14, j)
+        if cardinality or coverage:
             probe(10, j)
     if not node:
         rows[18] = bindings(18)
         for j in range(n):
             probe(12, j)
             probe(18, j)
-    for _ in range({"totality": 1, "contract-guarantee": 2, "key-cardinality": 3}[kind]):
+    for _ in range({"totality": 1, "contract-guarantee": 2, "key-cardinality": 3, "row-coverage": 3}[kind]):
         name, expr = define("Bool")
         emit(name, scalar(expr))
     cmd, goal = next(forms)
