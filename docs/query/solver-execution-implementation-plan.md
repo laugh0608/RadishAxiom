@@ -33,7 +33,7 @@ statusNote: 实际工具与宿主资格未闭合，保留模拟及离线组件
 [离线回归](../../crates/solver-diagnostic-host/tests/bootstrap_start/verification.rs)用合成身份逐项核对 AX-B01 三候选的 27 份声明和[冻结查询](compact-query-production-validation/ax-measurements.tsv)。`correct` 和 `wrong-add` 在 totality、key-cardinality、row-coverage 各有一对查询原字节完全相同，三对互换请求正文均被拒绝。保留 [F1 来源清单核对](../records/2026-10-17-solver-f1-validation.md#验证入口与保留材料)，重新导出时清单绑定当前宿主源码，历史记录保持原字节。
 
 ```sh
-cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-solver-diagnostic-host --test bootstrap_start --release --locked --offline
+cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-solver-diagnostic-host --test integration --release --locked --offline -- bootstrap_start::
 ```
 
 ## 分批实施与交付门禁

@@ -18,7 +18,7 @@
 ```bash
 python3 scripts/generate-p2-profile-review.py
 python3 scripts/generate-p2-profile-review.py --check
-cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --test obligations --locked --offline
+cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --test integration --locked --offline -- obligations::
 ```
 
 生成器复用项目自有独立 Python JSON / hashlib 规则，逐例数量由规范人工推导后固定，不调用 Rust 生产 helper、不读取 expected outcome 驱动清单。新增 IR 在 Rust 测试中先经过真实 P1 strict，之后才成为 P2 输入。计数、逐项定义 / ID、完整集合与 raw 摘要是独立期望；Rust strict 自身 round-trip 只是额外检查。

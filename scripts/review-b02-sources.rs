@@ -4,6 +4,15 @@ use std::fs;
 
 #[test]
 fn export_b02_guarantees() {
+    export_b02(ObligationKind::ContractGuarantee);
+}
+
+#[test]
+fn export_b02_totality() {
+    export_b02(ObligationKind::Totality);
+}
+
+fn export_b02(kind: ObligationKind) {
     // 与 ax_b02_original_capacity_size_audit 的显式构造预算相同。
     let mut base = limits();
     base.max_value_cells = 50_000_000;
@@ -26,7 +35,12 @@ fn export_b02_guarantees() {
             let ir = fs::read(dir.join("ir.jcs")).unwrap();
             let doc = check_canonical_document(&ir, json_limits()).unwrap();
             let obligations = set(&doc);
-            let id = guarantee(&obligations);
+            let mut targets = obligations
+                .obligations()
+                .iter()
+                .filter(|o| o.kind() == kind);
+            let id = targets.next().unwrap().id();
+            assert!(targets.next().is_none());
             let query =
                 encode_query(profile, &doc, &obligations, id, &identity(), budgets).unwrap();
             assert!(query.binding().matches_target(&doc, &obligations, id));

@@ -21,7 +21,7 @@ None 内载荷可不满足内类型范围；不活动行可含越界数值 / Enu
 python3 scripts/generate-p3-query-vectors.py
 python3 scripts/generate-p3-query-vectors.py --check
 cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir query::tests --locked --offline
-cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --test query --locked --offline
+cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --test integration --locked --offline -- query::
 ```
 
 仓库检查只读核对材料一致性，不执行 solver。Rust 测试使用已安装 Python 3 标准库，不下载或安装依赖。实际 SMT 临时输出不提交；只有小型手算字节向量进入版本控制。

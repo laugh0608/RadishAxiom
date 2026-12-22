@@ -1,4 +1,4 @@
-"""AX-B02 单保证目标的独立 IR 与原查询对照。仅消费导出的字节，不运行求解器。"""
+"""AX-B02 保证与总性目标的独立 IR 与原查询对照。仅消费导出的字节，不运行求解器。"""
 from pathlib import Path
 import runpy
 
@@ -10,12 +10,13 @@ BITMAP = CAP3["M"]
 SEM = CAP3["SEM"]
 
 
-def _original(source, capacity, variant):
+def _original(source, capacity, variant, kind):
     """从规范输入重新推导目标。只转换空文本字面量的旧导出拼法。"""
     assert capacity in (2, 3, 100) and variant in CAP3["VARIANTS"]
+    assert kind in ("contract-guarantee", "totality")
     doc = SEM["rescale_ax_b02"](variant, str(capacity))
     assert source["ir"] == SEM["canonical"](doc), (variant, capacity, "IR")
-    target, = [t for t in SEM["dynamic_targets"](doc) if t["definition"]["kind"] == "contract-guarantee"]
+    target, = [t for t in SEM["dynamic_targets"](doc) if t["definition"]["kind"] == kind]
     assert source["target"] == target, (variant, capacity, "target")
     pending = {(port, str(i), part) for port in ("customers", "orders")
                for i in range(capacity) for part in ("active", "0", "1", "2")}
@@ -37,10 +38,10 @@ def _original(source, capacity, variant):
     return doc, target, symbols, smt
 
 
-def oracle(source, capacity, variant):
+def oracle(source, capacity, variant, kind="contract-guarantee"):
     """第 j 位是原始赋值 j 的违反真值，保留脱活槽的全部二值载荷。"""
     assert capacity in (2, 3)
-    doc, target, symbols, smt = _original(source, capacity, variant)
+    doc, target, symbols, smt = _original(source, capacity, variant, kind)
     ports, axes = BITMAP["layout"](doc, capacity)
     bindings = BITMAP["bind_symbols"](symbols, axes)
     size = 1 << len(axes)
@@ -52,12 +53,17 @@ def oracle(source, capacity, variant):
     (expected,), counts, _ = BITMAP["expected"](doc, [target], ports)
     assert sum(counts.values()) == size
     assert expected == actual, (variant, capacity, "old query", BITMAP["first"](actual ^ expected))
-    assert bool(expected) == (variant != "correct")
+    if kind == "totality":
+        # 与 2026-12-21 的原 join v0.1 逐赋值记录对照。错值不一定导致节点无结果。
+        hits = {2: 7_424, 3: 1_695_744}[capacity] if variant == "wrong-region-join" else 0
+        assert expected.bit_count() == hits, (variant, capacity, kind, expected.bit_count())
+    else:
+        assert bool(expected) == (variant != "correct")
     return bindings, expected
 
 
 def _samples(capacity):
-    """客户行按 id、区域、等级，订单行按 id、外键、区域。末两列为两个错误候选的手算违反值。"""
+    """客户行按 id、区域、等级，订单行按 id、外键、区域。末两列为两个错误候选的保证违反值。"""
     a = ("A", "A", 0)
     b = ("B", "B", 1)
     x = ("O", "A", "A")
@@ -97,9 +103,30 @@ def _samples(capacity):
         yield "full" if n == capacity else "three-keys", customers, orders, True, False
 
 
-def examples(source, capacity, variant):
+def _totality_samples(capacity):
+    """外键均按客户主键查找。区域错连只有在合规输入上零或多匹配才违反总性。"""
+    for label, customers, orders, _, _ in _samples(capacity):
+        yield label, customers, orders, False, label in {"zero-match", "multi-match"}
+    # 只有未活动槽的默认区域与订单相同，不能算作命中。
+    yield "inactive-only-match", [("A", "A", 0)], [("O", "A", "")], False, True
+
+    if capacity == 100:
+        # 两张满表中仅中间订单连接失败。末笔订单改为合法复用首个客户，
+        # 使末位客户可与中间客户同区域，且不会额外引入零匹配。
+        mid = capacity // 2
+        ids = [f"M{i}" for i in range(capacity)]
+        customers = [(k, k, 1) for k in ids]
+        orders = [(k, k, k) for k in ids]
+        orders[mid] = (ids[mid], ids[mid], "absent")
+        yield "middle-zero", customers, orders, False, True
+        repeated = customers[:-1] + [(ids[-1], ids[mid], 1)]
+        shared = [(k, k, k) for k in ids[:-1]] + [(ids[-1], ids[0], ids[0])]
+        yield "middle-multi", repeated, shared, False, True
+
+
+def examples(source, capacity, variant, kind="contract-guarantee"):
     """逐项返回 (标签, 全部标量赋值, 违反布尔值)，定向样例不计入位图分母。"""
-    doc, target, symbols, smt = _original(source, capacity, variant)
+    doc, target, symbols, smt = _original(source, capacity, variant, kind)
     assume, = [c for c in doc["contracts"] if c["definition"]["role"] == "assume"]
 
     def slots(fields, rows, default):
@@ -107,7 +134,8 @@ def examples(source, capacity, variant):
         return [{"active": r is not None, "row": dict(zip(fields, r or default, strict=True))}
                 for r in rows + [None] * (capacity - len(rows))]
 
-    for label, customers, orders, constant, region in _samples(capacity):
+    samples = _totality_samples if kind == "totality" else _samples
+    for label, customers, orders, constant, region in samples(capacity):
         noise = label == "inactive-noise"
         world = {
             "customers": slots(("customer_id", "region", "tier"), customers,

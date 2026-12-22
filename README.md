@@ -30,7 +30,7 @@ RadishAxiom 是 Radish 家族中面向 AI Agent 的语言与可信语义项目�
 
 **从订单示例入手**。对同一笔订单，可以[定位错误并缩减输入](crates/axiom-ir/guides/order-diagnosis.md)，再[对照修正前后](crates/axiom-ir/guides/order-results.md)。只保留订单 `b` 时，净额从错误的 25 分恢复为 15 分。这份输入没有触发丢失零净额行的另一种错误，无法据此判断所有订单。
 
-**看清验证范围**。首题每个候选的 13 项义务可以离线准备 4 项结构材料和 9 份后端请求。实际后端结果、完整 Evidence 与同摘要独立复核仍待验收，P6 关闭。[四题覆盖表](docs/query/verification-coverage.md)分别列出查询编码、请求、重放和未覆盖范围。连接与工单导出的[六份单世界保证](docs/query/high-capacity-index-review.md#完整查询试验)已在隔离试验中满足原容量尺寸要求，现有求解请求入口仍不接收这种编码。
+**看清验证范围**。首题每个候选的 13 项义务可以离线准备 4 项结构材料和 9 份后端请求。实际后端结果、完整 Evidence 与同摘要独立复核仍待验收，P6 关闭。[四题覆盖表](docs/query/verification-coverage.md)分别列出查询编码、请求、重放和未覆盖范围。连接与工单导出的[六份单世界保证和三份连接总性查询](docs/query/high-capacity-index-review.md#完整查询试验)已在隔离试验中满足原容量尺寸要求，现有求解请求入口仍不接收这种编码。
 
 [当前状态与停止线](docs/status/current.md) · [开发目标与验收计划](docs/development-plan.md) · [能力专题地图](docs/topics.md)
 

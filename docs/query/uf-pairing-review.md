@@ -1,7 +1,7 @@
 ---
 maintenance: living
 status: blocked
-statusNote: 已核对合成模型的标量投影及 B02、B04 的六份单世界保证试验正文。真实打印与重放来源仍待核。
+statusNote: 已核对合成模型的标量投影。另有六份保证与三份总性查询的离线身份核对。真实打印与重放来源仍待核。
 ---
 
 # P3 索引查询与 P4-A 函数模型配对审阅
@@ -73,4 +73,6 @@ body[A,R]  ::= constant[R]
 
 [B04 单世界保证试验](../records/2026-12-21-b04-index.md)发现错误筛选和错误优先级的原容量自由标量数同为 602，辅助函数同为 7 个，限定二值域内的违反总数也相同。它们有不同的违反输入。两个目标不能互换，同一 P2 内的非干扰义务也不能替代逐行保证。试验清单同时核对完整 P2 和精确目标。
 
-下一批建议先在 B02 三个总性目标上复核节点失败条件。27 项中尚有 21 项未做完整索引试验，失败矩阵仍待补齐。另行审查真实打印样本、解析峰值、受控宿主和 P4-B 来源。未经裁决不进入 ADR、生产 profile、[本地验证计划](../../crates/axiom-ir/src/verification.rs)、[诊断宿主](../../crates/solver-diagnostic-host/src/plan.rs)或 Evidence。首题出口和执行暂停条件见[当前状态](../status/current.md)。
+[B02 三份总性查询](../records/2026-12-22-b02-totality.md)只保留 10 个辅助函数，不能沿用 23 个函数的保证目录。正确与常量错误候选的正文逐字节相同，清单仍须绑定各自的 IR、P2 与精确义务。本批没有函数模型输出。
+
+27 项中尚有 18 项未做完整索引试验，失败矩阵仍待补齐。另行审查真实打印样本、解析峰值、受控宿主和 P4-B 来源。未经裁决不进入 ADR、生产 profile、[本地验证计划](../../crates/axiom-ir/src/verification.rs)、[诊断宿主](../../crates/solver-diagnostic-host/src/plan.rs)或 Evidence。首题出口和执行暂停条件见[当前状态](../status/current.md)。

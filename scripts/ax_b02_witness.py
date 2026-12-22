@@ -1,4 +1,5 @@
 """在 AX-B02 隔离试验的实际 SMT 字节上检查具体 UF 解释。仅作定向样例，不穷举函数空间。"""
+from dataclasses import replace
 from pathlib import Path
 import re
 import runpy
@@ -15,7 +16,7 @@ TYPES = {"Bool": bool, "Int": int, "Text": str}
 class ScalarQuery:
     """按声明次序检查类型并编译成标量指令。所有 assert 和分支都求值。"""
 
-    def __init__(self, raw, symbols, functions):
+    def __init__(self, raw, symbols, functions, *, totality=False):
         assert raw.isascii() and b"\r" not in raw and b";" not in raw and raw.endswith(b"\n")
         lines = raw.decode("ascii").splitlines()
         assert lines[:2] == ["(set-logic QF_UFLIA)", "(declare-sort Text 0)"]
@@ -48,7 +49,7 @@ class ScalarQuery:
                 assert not params and term[0] == sort, name
                 self.names[name] = term
         assert self.assertions and self.free.keys() <= self.names.keys()
-        assert self.functions == expected and len(expected) == 23
+        assert self.functions == expected and len(expected) == (10 if totality else 23)
 
     def emit(self, sort, op, args):
         self.steps.append((op, args))
@@ -121,7 +122,7 @@ class ScalarQuery:
         return [values[i] for i in self.assertions]
 
 
-def slot_tables(symbols, assignment, capacity, variant):
+def slot_tables(symbols, assignment, capacity, variant, *, totality=False):
     """按 IR 字段顺序还原全部槽。不从索引端点反推连接结果。"""
     fields = {"orders": ("customer_id", "order_id", "region"),
               "customers": ("customer_id", "region", "tier")}
@@ -137,15 +138,6 @@ def slot_tables(symbols, assignment, capacity, variant):
     customers, orders = rows["customers"], rows["orders"]
     key = "region" if variant == "wrong-region-join" else "customer_id"
     other = "customer_id" if key == "region" else "region"
-    output = []
-    for row in orders:
-        tier = 0
-        for customer in customers:
-            if customer["active"] and customer[key] == row[key]:
-                tier = customer["tier"]
-        output.append(dict(active=row["active"], order_id=row["order_id"],
-                           tier=1 if variant == "wrong-constant-tier" else tier))
-
     def inverse(table, field):
         # 重复活动主键只留下最后一个下标，另一个槽的逆映射断言必然失败。
         return {row[field]: j for j, row in enumerate(table) if row["active"]}
@@ -157,12 +149,24 @@ def slot_tables(symbols, assignment, capacity, variant):
         for table, field in primary for j, row in enumerate(table)
     ]
     misses = {}
-    for table, field, payload in (
-        (customers, key, (other, "tier")),
-        (customers, "customer_id", ()),
-        (customers, "customer_id", ("region", "tier")),
-        (output, "order_id", ("tier",)),
-    ):
+    if totality:
+        views = ((customers, key, ()), (customers, "customer_id", ()))
+    else:
+        output = []
+        for row in orders:
+            tier = 0
+            for customer in customers:
+                if customer["active"] and customer[key] == row[key]:
+                    tier = customer["tier"]
+            output.append(dict(active=row["active"], order_id=row["order_id"],
+                               tier=1 if variant == "wrong-constant-tier" else tier))
+        views = (
+            (customers, key, (other, "tier")),
+            (customers, "customer_id", ()),
+            (customers, "customer_id", ("region", "tier")),
+            (output, "order_id", ("tier",)),
+        )
+    for table, field, payload in views:
         lo, hi = {}, {}
         for j, row in enumerate(table):
             if row["active"]:
@@ -176,30 +180,54 @@ def slot_tables(symbols, assignment, capacity, variant):
     return cases, misses, inverse_ok
 
 
-def witness_checks(source, capacity, variant, raw: bytes, examples):
-    """对同一赋值构造三种全函数解释。正例逐个修改已约束点，检查断言会拒绝。"""
+def signatures(variant, totality):
     assert variant in ("correct", "wrong-constant-tier", "wrong-region-join")
     functions = projections("ax-b02-" + variant)
+    if not totality:
+        return functions
+    # 从冻结保证目录独立选取两个逆映射，以及连接与前提的端点、活动位和键。
+    selected = functions[:6] + functions[8:12]
+    return tuple(replace(f, name=f"u{i:03}") for i, f in enumerate(selected))
+
+
+def tables_for(functions, cases, misses, outside):
+    tables = {}
+    for i, (fn, entries) in enumerate(zip(functions, cases, strict=True)):
+        text = misses.get(i, "")
+        default = {"Int": outside, "Bool": outside != 0, "Text": text if outside else text + "!"}
+        tables[fn.name] = entries, default[fn.result]
+    return tables
+
+
+def evaluate_totality(symbols, capacity, variant, raw, assignment):
+    """负例也须完整解析，核对索引成立后再看目标的真假。"""
+    functions = signatures(variant, True)
+    query = ScalarQuery(raw, symbols, functions, totality=True)
+    cases, misses, inverse_ok = slot_tables(symbols, assignment, capacity, variant, totality=True)
+    results = query.evaluate(assignment, tables_for(functions, cases, misses, 0))
+    assert all(inverse_ok) and all(results[:-1])
+    return results[-1]
+
+
+def witness_checks(source, capacity, variant, raw: bytes, examples, *, totality=False):
+    """对同一赋值构造三种全函数解释。修改已约束点，逐个检查辅助断言会拒绝。"""
+    functions = signatures(variant, totality)
     symbols = source["symbols"]
-    query = ScalarQuery(raw, symbols, functions)
+    query = ScalarQuery(raw, symbols, functions, totality=totality)
     counts = dict(examples=0, hits=0, assertions=len(query.assertions), interpretations=0, tamper_rejections=0)
     for label, assignment, expected in examples:
-        cases, misses, inverse_ok = slot_tables(symbols, assignment, capacity, variant)
+        cases, misses, inverse_ok = slot_tables(symbols, assignment, capacity, variant, totality=totality)
         counts["examples"] += 1
         counts["hits"] += expected
         for outside in (0, -1, capacity):
-            tables = {}
-            for i, (fn, entries) in enumerate(zip(functions, cases, strict=True)):
-                text = misses.get(i, "")
-                default = {"Int": outside, "Bool": outside != 0, "Text": text if outside else text + "!"}
-                tables[fn.name] = entries, default[fn.result]
+            tables = tables_for(functions, cases, misses, outside)
             results = query.evaluate(assignment, tables)
-            # 先逐项核对两张表的主键逆映射及四个视图。假目标不能掩盖错误的辅助解释。
+            # 先逐项核对两张表的主键逆映射及各视图。假目标不能掩盖错误的辅助解释。
             assert results[:2 * capacity] == inverse_ok, (capacity, variant, label, outside, "inverse")
             assert all(results[2 * capacity:-1]), (capacity, variant, label, outside, "index")
             assert all(results) is expected, (capacity, variant, label, outside, results.count(False))
             counts["interpretations"] += 1
-        if expected and counts["hits"] == 1:
+        if (totality and label == "full") or (not totality and expected and counts["hits"] == 1):
             for name, (entries, default) in tables.items():
                 key = next(iter(entries))
                 value = entries[key]
@@ -208,5 +236,6 @@ def witness_checks(source, capacity, variant, raw: bytes, examples):
                 broken = tables | {name: (entries | {key: changed}, default)}
                 assert not all(query.evaluate(assignment, broken)[:-1]), (capacity, variant, label, name)
                 counts["tamper_rejections"] += 1
-    assert counts["examples"] and bool(counts["hits"]) == (variant != "correct")
+    assert counts["examples"] and bool(counts["hits"]) == (
+        variant == "wrong-region-join" if totality else variant != "correct")
     return counts

@@ -59,6 +59,15 @@ def wiring(symbols, n, variant):
     return pins, probes
 
 
+def leaves(expr):
+    if expr[0] == "+":
+        _, left, right = expr
+        yield from leaves(left)
+        yield from leaves(right)
+    else:
+        yield expr
+
+
 def check_goal(raw, symbols, n, variant):
     """逐槽核对程序、保证和顶层守卫。容量加法只核对叶顺序，不要求特定结合方式。"""
     pins, _ = wiring(symbols, n, variant)
@@ -77,22 +86,32 @@ def check_goal(raw, symbols, n, variant):
         k = 4 * (n + j)
         assert holds[4][j+1] == ["=>", order, ["and", f"d{k}", f"d{k+2}", ["=", f"d{k+1}", f"d{k+3}"]]]
 
-    def leaves(expr):
-        if expr[0] == "+":
-            _, left, right = expr
-            yield from leaves(left)
-            yield from leaves(right)
-        else:
-            yield expr
-
     op, total, bound = program[4][-1]
     assert op == "<=" and bound == str(n)
     assert list(leaves(total)) == [["ite", a, "1", "0"] for a, _ in pins[0]]
     assert goal == ["assert", ["and", wf, pre, ["not", ["and", program[1], holds[1]]]]]
 
 
-def eliminate(raw, symbols, n, variant):
-    """四个视图按依赖顺序消费。容量 100 仅检查结构，不物化二次展开的扫描。"""
+def check_totality_goal(raw, symbols, n, variant):
+    """独立核对目标。总性只看指定连接的成功条件，不读取输出值。"""
+    pins, _ = wiring(symbols, n, variant)
+    program, goal = map(SEM["parse_sexp"], raw.decode("ascii").splitlines()[-3:-1])
+    wf, pre, ok = ["and"], ["and"], ["and"]
+    for j, (active, _) in enumerate(pins[0]):
+        customer, _, _, tier = pins[12][j]
+        wf.append(["=>", customer, ["and", ["<=", "0", tier], ["<", tier, "2"]]])
+        pre.append(["=>", active, f"d{3*j+2}"])
+        ok.append(["=>", active, f"d{3*j+1}"])
+    assert program[:4] == ["define-fun", f"d{3*n}", [], "Bool"]
+    assert program[4][:-1] == ok
+    op, total, bound = program[4][-1]
+    assert op == "<=" and bound == str(n)
+    assert list(leaves(total)) == [["ite", a, "1", "0"] for a, _ in pins[0]]
+    assert goal == ["assert", ["and", wf, pre, ["not", program[1]]]]
+
+
+def eliminate(raw, symbols, n, variant, *, totality=False):
+    """按依赖顺序消费视图。容量 100 仅检查结构，不物化二次展开的扫描。"""
     assert n in (2, 3, 100) and raw.isascii() and raw.endswith(b"\n")
     assert b"\r" not in raw and b";" not in raw
     lines = raw.decode("ascii").splitlines()
@@ -107,6 +126,8 @@ def eliminate(raw, symbols, n, variant):
         sorts[name] = sort
     views = {2: ("Bool", "Text", "Text", "Int"), 8: ("Bool", "Text"),
              12: ("Bool", "Text", "Text", "Int"), 18: ("Bool", "Text", "Int")}
+    if totality:
+        views = {2: ("Bool", "Text"), 6: ("Bool", "Text")}
     signatures = [("Text", "Int")] * 2
     for base, fields in views.items():
         assert len(signatures) == base
@@ -116,6 +137,10 @@ def eliminate(raw, symbols, n, variant):
         assert next(forms) == ["declare-fun", symbol(i), [arg], sort]
 
     pins, probes = wiring(symbols, n, variant)
+    if totality:
+        # 总性只投影活动位和键。外键仍按 customer_id，不能跟随错误的区域连接。
+        pins[2] = [row[:2] for row in pins[2]]
+        pins[6], probes[6] = pins[8], probes[8]
     small = n <= 3
     unique = []
     for i in range(2):
@@ -175,7 +200,7 @@ def eliminate(raw, symbols, n, variant):
                 for match in matches:
                     count = ["+", count, ["ite", match, "1", "0"]]
                 emit(one, ["=", count, "1"])
-        if base != 8:
+        if not totality and base != 8:
             data, expr = define("Int")
             assert expr == ["ite", hit, [symbol(base + 1 + len(views[base])), hi], "0"]
             if small:
@@ -184,15 +209,17 @@ def eliminate(raw, symbols, n, variant):
                     value = ["ite", match, row[-1], value]
                 emit(data, value)
 
-    rows = {base: bindings(base) for base in (2, 8, 12)}
+    pre = 6 if totality else 8
+    rows = {base: bindings(base) for base in ((2, 6) if totality else (2, 8, 12))}
     for j in range(n):
         probe(2, j)
-        probe(8, j)
-    rows[18] = bindings(18)
-    for j in range(n):
-        probe(12, j)
-        probe(18, j)
-    for _ in range(2):
+        probe(pre, j)
+    if not totality:
+        rows[18] = bindings(18)
+        for j in range(n):
+            probe(12, j)
+            probe(18, j)
+    for _ in range(1 if totality else 2):
         name, expr = define("Bool")
         emit(name, scalar(expr))
     cmd, goal = next(forms)
