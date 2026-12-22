@@ -28,6 +28,8 @@ RadishAxiom 是 Radish 家族中面向 AI Agent 的语言与可信语义项目�
 
 项目处于设计到受控实现阶段。首域为有键有限表的确定性纯转换。目前可用[内部组件](crates/axiom-ir/README.md)核对 IR v0.2、生成义务并在具体输入上重放目标。完整 `raxc` 编译运行入口、产品 checker runtime 和 Agent 收益尚未验收。
 
+[横向开发路线](docs/development-plan.md#horizontal)从现有 IR 和诊断组件出发，首批计划让开发者直接从文件查看检查范围、对照修正，再把错误定位接回程序表达。参见[架构与能力缺口审阅](docs/records/2026-12-22-architecture-review.md)。
+
 **从订单示例入手**。对同一笔订单，可以[定位错误并缩减输入](crates/axiom-ir/guides/order-diagnosis.md)，再[对照修正前后](crates/axiom-ir/guides/order-results.md)。只保留订单 `b` 时，净额从错误的 25 分恢复为 15 分。这份输入没有触发丢失零净额行的另一种错误，无法据此判断所有订单。
 
 **看清验证范围**。首题每个候选的 13 项义务可以离线准备 4 项结构材料和 9 份后端请求。实际后端结果、完整 Evidence 与同摘要独立复核仍待验收，P6 关闭。[四题覆盖表](docs/query/verification-coverage.md)分别列出查询编码、请求、重放和未覆盖范围。[隔离索引试验](docs/query/high-capacity-index-review.md#完整查询试验)中，连接的 12 份查询和工单导出的 3 份保证、4 份总性查询在原容量下均小于 1 MiB。现有求解请求入口仍不接收这种编码。

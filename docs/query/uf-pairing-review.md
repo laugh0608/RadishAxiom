@@ -81,4 +81,4 @@ body[A,R]  ::= constant[R]
 
 [B04 四个单世界总性目标](../records/2026-12-22-b04-totality.md)均只用输入主键逆映射。错误筛选和下游映射共享 P2、旧正文和自由标量布局，仍须保留各自的节点和义务绑定。四份旧查询可按原配对规划，试验查询仍缺函数模型支持。
 
-27 项中尚有 B04 的 8 项未做完整索引试验，失败矩阵仍待补齐。另行审查真实打印样本、解析峰值、受控宿主和 P4-B 来源。未经裁决不进入 ADR、生产 profile、[本地验证计划](../../crates/axiom-ir/src/verification.rs)、[诊断宿主](../../crates/solver-diagnostic-host/src/plan.rs)或 Evidence。首题出口和执行暂停条件见[当前状态](../status/current.md)。
+27 项中 B04 的[余下八项索引试验暂停](../status/current.md#b04-index-pause)。以下属于重新评估配对时的缺口，不阻塞[仓内离线审阅](../development-plan.md#offline-review)。如重启配对审查，须说明覆盖哪些目标、未做索引试验的目标如何保留旧配对，另核失败矩阵、真实打印样本、解析峰值、受控宿主和 P4-B 来源。未经裁决不进入 ADR、生产 profile、[本地验证计划](../../crates/axiom-ir/src/verification.rs)、[诊断宿主](../../crates/solver-diagnostic-host/src/plan.rs)或 Evidence。

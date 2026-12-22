@@ -6,7 +6,7 @@ maintenance: living
 
 更新日期：2026-12-22
 
-**AX-B04 的四个单世界总性目标已完成隔离对照。** B02 已核对 12 / 12 项，B04 已核对 7 / 15 项，合计 19 / 27 项。四份原查询均在 1 MiB 内，继续沿用现有配对。索引版本尚未立项。
+**当前优先贯通仓内离线审阅工具。** [架构与能力缺口审阅](../records/2026-12-22-architecture-review.md)已完成。[横向开发路线](../development-plan.md#horizontal)首批从规范 IR 文件进入，查看义务并对照同输入下的修正。示例待实现，AX-B04 余下八项索引试验暂停。
 
 首题 AX-B01 的首个验收出口仍缺实际后端结果、完整 Evidence 和同摘要独立复核。G0 暂停，C3 受阻，P6 关闭。
 
@@ -20,9 +20,8 @@ maintenance: living
 | --- | --- | --- |
 | [语义与 IR](../topics.md#semantics-ir) | P1 / P2 内部组件，四题十二候选[义务族回归](../../crates/axiom-ir/tests/obligations.rs) | B04 的 `noninterference` 与 `contract-guarantee` 分开，组件通过不代表生产管线通过 |
 | [验证管线](../topics.md#verification-pipeline) | B01 每候选 13 项义务、4 项结构材料、9 份请求，已做[离线批次交接](../records/2026-12-20-offline-verification-batch.md)和限定 P5 本机接受。四题 P4-B 具体重放、诊断与缩减有本机记录 | B01 的 27 份请求均缺真实结果 |
-| [P3 连接查询](../query/verification-coverage.md#j5) | join v0.1 的 J5 已核对容量 2 六组和 B02 容量 3 的二值赋值、定向变异及 13 项预算 | 合法满表与下游超限另按样例核对。P4-A 仍拒绝该 profile |
-| [P3 索引试验](../query/high-capacity-index-review.md#完整查询试验) | 容量 2、3 二值域中，B02 四类各核对 50,528,256 次，B04 单世界保证 798,720 次、[总性](../records/2026-12-22-b04-totality.md) 1,064,960 次，均无双向差异。19 份原容量试验正文均小于 1 MiB | 容量 100 仅验结构和定向样例。B04 键与容量、行覆盖各缺 4 项，双世界非干扰另计 |
-| [P4-A 配对](../query/uf-pairing-review.md) | [27 项原容量复核](../records/2026-12-21-p4-scalar-worlds.md)中 B04 有 12 项可规划。另做[48 次函数模型投影](../records/2026-12-21-p4-uf-pairing.md) | B02 的 12 项版本不匹配，B04 的 3 项保证超过 stdin 限额。合成函数模型只由离线脚本读取 |
+| [查询与请求](../query/verification-coverage.md#四题矩阵) | B02 的 [J5](../query/verification-coverage.md#j5) 已做小域核对。B04 有 12 项可规划 | P4-A 拒绝 B02 的 join 版本，B04 的 3 项保证超限。B03 分组与 B04 双世界缺对应查询 |
+| [隔离索引试验](../query/high-capacity-index-review.md#完整查询试验) | B02 为 12 / 12，B04 为 7 / 15。19 份试验正文在原容量下均小于 1 MiB | 容量 100 仅验结构和定向样例。[函数模型配对](../query/uf-pairing-review.md)未开放 |
 | [Evidence 与 Checker](../topics.md#independent-checker) | v0.1 受限读取，v0.2 有[合成首题独立复核](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核)及五类归因 | 独立证明数为 0，真实 M1 与公共迁移待验。分仓当前提交另有[源码清单漂移](../records/2026-12-21-closeout.md#checker-source) |
 | [运行交付](../runtime/README.md) | 无 Poly 的 C1 限定输入接受，旧 L3 构建与 L4 离线验收 | 真实执行资格未取得，runtime policy 0.3 为 `specified-not-implemented`，active 为 0 |
 | [实验评估](../experiments/README.md) | 2 × 3 × 4 × 3 共 72 个预注册 trial，48 组 P0/P1 离线装配核对 | 未形成 `execution-lock.json`，未启动真实 adapter 或正式模型调用 |
@@ -36,18 +35,24 @@ maintenance: living
 
 ## 接下来的事项
 
-**主仓下一批建议做 AX-B04 四个单世界 `key-cardinality` 目标的隔离对照。** [原容量正文](../records/2026-12-21-p3-capacity.tsv)为 448,514–485,468 字节，均在限内。
+**先交付[一个仓内示例的两种操作](../development-plan.md#offline-review)。** 复用 `axiom-ir`，使维护者可以更换合成文件，无需修改测试代码。
 
-1. 沿用[总性试验](../records/2026-12-22-b04-totality.md)的三个 map、一个 filter 和完整 P2，按节点与义务绑定。只看容量前活动槽，分别核对输出键唯一性和行数。
-2. 复用三槽输入、两级容量一的合成案例。筛选自身超限应报告，来源失败使下游映射 `Ready` 关闭。另检验筛选空洞和重复输出键。
-3. 核对原容量字节、预算恰限与越界拒绝。超限、判定不一致或错绑未拒绝时保留差异并停止。四个行覆盖目标和[配对审查](../query/uf-pairing-review.md#立项前的下一步)顺延，不开放生产 profile、重放来源或执行。
+1. 从一份规范 IR v0.2 查看完整 P2、身份和检查位置。先用四题十二候选核对，再验改名、非法结构与超限拒绝。
+2. 两份规范 IR 共用一份直接输入。先用 B01 验证错加、漏零、未触发、改变契约与错绑。报告原条件、改动及仍缺的真实结果。
+3. 同步推进[程序表达与反向定位](../research/research-plan.md#surface-syntax)。从订单义务查回 IR，再核对三种候选写法。随后接入分版本重放、缩减、首题离线交接与独立合成用例。
 
 **Checker 交接前另核源码身份。** 在仅含候选树的干净副本中处理[清单多列的 5 项](../records/2026-12-21-closeout.md#checker-source)，复核源码清单和分仓门禁。该差异不阻断主仓的离线试验。真实 AX-B01 交接仍等待同一份 Evidence 和实际结果。
 
 ### 近期边界与恢复条件
 
 - **维持两级出口**。上述设计不解除 B01 的运行阻断。按[原依赖审阅](../axiom-pipeline-first-slice-dependency-review.md#收口顺序与两级出口2026-11-10)，先为 `correct` 闭合 9 项实际结果、4 项结构支持及同摘要独立复核，再完成 P0–P9。[E5 / E6](../query/solver-execution-implementation-plan.md#e6-scope)仅是校准与单次诊断。
-- **日常范围**。本机 macOS 推进语义、编译和契约。Linux / Windows 兼容留到发布准备期。通用 guest / runner、headers / GCC / Binutils 补证、SDK / IDE、正式实验与[表面语法前端](../research/surface-syntax-examples.md)后置。[Rattle](../research/rattle-tracking.md)每四周复核，不引入依赖。
+- **日常范围**。本机 macOS 推进语义、语言设计与工具链。前端原型另审。公开 `raxc`、语法定稿、SDK / IDE、通用 guest / runner、headers / GCC / Binutils 补证与正式实验后置。Linux / Windows 兼容留到发布准备期。[Rattle](../research/rattle-tracking.md)每四周复核，不引入依赖。
+
+<a id="b04-index-pause"></a>
+
+### AX-B04 索引试验暂停范围
+
+暂停四个 `key-cardinality` 和四个 `row-coverage` 的新增索引试验。[八份旧查询](../records/2026-12-22-architecture-review.md#为什么暂停八个索引目标)均在现有限额内且可规划。保留原表示、既有回归和四题验收范围。若原容量出现可复现的资源或正确性问题，或新配对决策确需这些对照，再按受影响目标复审。记录触发依据、最小验证范围和停止条件，经确认后恢复。
 
 <a id="实际验证恢复条件"></a>
 <a id="solver-与运行交付"></a>
@@ -83,7 +88,7 @@ maintenance: living
 python3 -B scripts/test-doc-checks.py
 ```
 
-索引试验的[复跑命令](../records/2026-12-22-b04-totality.md#复跑)覆盖 B02 四类目标与 B04 单世界保证、总性。另见 [J5](../query/verification-coverage.md#j5)、[原容量](../records/2026-12-21-p3-capacity.md#复跑)、[原 P4-A](../query/high-capacity-model-review.md#离线复验)和[新配对](../records/2026-12-21-p4-uf-pairing.md#复跑)。
+[本轮组件回归](../records/2026-12-22-architecture-review.md#本轮复核边界) · [订单对照基线](../../crates/axiom-ir/guides/order-results.md#ax-b01-订单修正前后对照) · [既有索引复跑](../records/2026-12-22-b04-totality.md#复跑) · [原容量与请求](../query/verification-coverage.md#四题矩阵)
 
 [PR #10 首跑](../records/2026-12-22-pr10-ci.md)的 Linux amd64 测试任务用时 4 分 23 秒，`Candidate Quality` 通过。以下是标准 PR Rust 命令，macOS 本机将工具链替换为 `1.97.1-aarch64-apple-darwin`。
 

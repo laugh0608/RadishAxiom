@@ -5,6 +5,7 @@
 | 要回答的问题 | 从这里开始 |
 | --- | --- |
 | 现在做什么，何时停下 | [当前状态](status/current.md) · [恢复依据](status/current.md#实际验证恢复条件) · [验证命令](status/current.md#验证入口) |
+| 如何贯通语言和开发工具 | [架构与能力缺口审阅](records/2026-12-22-architecture-review.md) · [横向开发路线](development-plan.md#horizontal) · [首批验收](development-plan.md#offline-review) |
 | 为谁解决什么问题，怎样验收 | [产品定义](product-definition.md) · [开发目标与两个出口](development-plan.md#里程碑与完成标准) |
 | 哪个专题负责，依赖什么 | [能力专题地图](topics.md) · [架构与进度图（离线 HTML）](architecture/architecture-map.html) |
 | 查决策与替代关系 | [ADR 索引](adr/README.md) |

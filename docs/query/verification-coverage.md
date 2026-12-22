@@ -19,7 +19,7 @@ P2 数量按表中候选顺序，第一项均为 `correct`。见[十二候选测
 
 [原容量逐项尺寸与勘误](../records/2026-12-21-query-validation-errata.md#capacity)给出 B02 / B04 的 27 项测量，与首题的 27 份请求是两组材料。尺寸、profile 接受、工具与宿主资格、实际结果、独立复核逐层判断。[分项复测](../records/2026-12-21-p3-capacity.md)定位了输入主键、连接和契约查找的展开成本。[P4-A 探针](high-capacity-model-review.md)复现了函数定义的拒绝，现有 profile 与 1 MiB 限额维持。
 
-[索引试验](high-capacity-index-review.md)已在原容量隔离核对 19 份完整正文，均在 1 MiB 内。容量 2、3 的限定二值域逐赋值与原判定一致。试验独立计量，表中 join v0.1 和 v0.5 的尺寸与配对结论不变。
+[索引试验](high-capacity-index-review.md)已在原容量隔离核对 19 份完整正文，均在 1 MiB 内。容量 2、3 的限定二值域逐赋值与原判定一致。B04 剩余八项[暂停新增索引试验](../status/current.md#b04-index-pause)。试验独立计量，表中 join v0.1 和 v0.5 的尺寸与配对结论不变。
 
 - B02 的 [连接总性](../records/2026-12-22-b02-totality.md)、[键与容量](../records/2026-12-22-b02-cardinality.md)、[双向行覆盖](../records/2026-12-22-b02-coverage.md)和[连接保证](../records/2026-12-21-b02-index.md)各三份。零匹配和多匹配由总性报告，唯一匹配后的错值由保证报告。键与容量、双向行覆盖另核对了就绪输入集合，用合成副本检验超限、删行、增行、重键与换序。
 - [B04 单世界保证](../records/2026-12-21-b04-index.md)三份核对筛选空洞、公开字段、命中守卫及两种错误的违反集合。[四个节点总性](../records/2026-12-22-b04-totality.md)核对逐槽活动位与筛选故障传播。两批均保留完整 P2，未编码非干扰目标。
