@@ -24,4 +24,8 @@ maintenance: living
 | `readback_v02_with_backend` | 显式接收 `BackendReviewContext` 和包外核定的批次摘要，按[原后端候选](../../../docs/evidence/evidence-v0.2-machine-contract/README.md#完整文档的本地候选读回2026-11-13)核对执行历史、支持材料和信任。 |
 | `readback_v02_with_backend_v02` | 显式选择[批次及结构化中止 v0.2](../../../docs/records/2026-11-14-evidence-structured-backend.md)，复用原语义检查，保留旧版入口和字节。 |
 
+[查询发送中止](../../../docs/evidence/ax-b01-stdin-v0.2.md)只补充 `readback_v02_with_backend_v02` 与分仓 `check-v0.2`。请求始终绑定完整查询。已启动后，实测写入零字节或短写时保留原始流前缀。写完但未确认关闭时复用完整查询并标 `prefix`，确认关闭后才标 `complete`。前缀不能支持正常响应。未启动时须有调度失败事实并标 `absent`。
+
+[跨仓回归](../../../docs/records/2026-12-23-stdin-contract.md)分别验证已知矛盾和原件缺失。分仓能从剩余材料判定矛盾时仍拒绝，并保留缺件事实。若只有已声明的原件缺失，主仓给出 `MissingArtifact`，分仓报告 `incomplete`。当前分仓可独立核实的求解外层中止首因仅有 `deadline`，对应目标保持 `unknown / timeout`。
+
 两个后端入口都只接受 `simulation`。消费策略返回 `TrustAllowed` 或 `Incomplete`，与程序结论和独立 Checker 的四态分开。核对已有合成回执的原件、目标、支持与信任见[本仓离线命令](../../../docs/records/2026-11-07-ax-b01-evidence-m1-preflight.md#后端回执逐义务覆盖复核)。实际来源认证、完整 [M1 迁移](../../../docs/records/2026-11-07-ax-b01-evidence-m1-preflight.md#阻断与恢复顺序)和独立复核仍待验收。

@@ -6,6 +6,20 @@ maintenance: living
 
 供实现者和复核者按候选核对义务、查询、请求与重放。本页是[首切片依赖审阅](../axiom-pipeline-first-slice-dependency-review.md)的现行补充，仅列主仓有限证据。验收出口见[开发计划](../development-plan.md#里程碑与完成标准)，实际顺位见[当前状态](../status/current.md)。
 
+<a id="files"></a>
+
+## 从文件复核四题
+
+[仓内示例](../../crates/axiom-ir/guides/offline-review.md)用 `inspect --target` 从候选的完整义务 ID [定位规范条件](../records/2026-12-22-language-location.md)。下表区分用具体输入能做的操作和需要后端结果的工作。
+
+| 输入 | 已复核的操作 | 容易混淆的边界 |
+| --- | --- | --- |
+| [B01 订单](../../crates/axiom-ir/guides/offline-review.md#batch) | [批次入口](../records/2026-12-23-order-batch.md)可从三份规范 IR 原件中选择一至三份，不能重复。`--manifest` 一次导出一个候选，`--check` 按 IR 顺序核对等量清单和汇总 | 请求和查询在本地重建。即使直接重放未违反目标，`backend_result` 仍为 `missing` |
+| [B02 连接与 B03 汇总](../../crates/axiom-ir/guides/offline-review.md#replay) | 按显式版本和目标重放、诊断及缩减。[84 次连接和 165 次分组观察](../records/2026-12-23-direct-replay.md)覆盖多个输入 | 连接的多匹配故障与唯一错连分列。对直接来源守恒仍可能违反原始业务保证 |
+| [B04 工单](../../crates/axiom-ir/guides/offline-review.md#pair) | [35 组输入对](../records/2026-12-23-pair-replay.md)先查良构、前提及公开等价。拒绝时不运行左右单世界目标。非干扰违例可同步删行后复核 | 两侧同时漏行时，公开输出可能一致。另列单世界保证，双世界报告隐藏键和取值 |
+
+[独立库存案例](../../crates/axiom-ir/guides/offline-review.md#stock)复用文件入口，单独核对修正、收窄前提与削弱保证。七份库存候选不计入四题十二候选，也未开展[真人首次定位](../development-plan.md#agent-装置与人类反馈)。
+
 ## 四题矩阵
 
 P2 数量按表中候选顺序，第一项均为 `correct`。见[十二候选测试](../../crates/axiom-ir/tests/obligations.rs)、[义务族记录](../records/2026-12-20-four-benchmark-obligation-family-regression.md)与[映射后的规范输入](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/)。P4-B 可以由具体世界直接进入。得到有限观察不要求已经从 P4-A 获得模型。
