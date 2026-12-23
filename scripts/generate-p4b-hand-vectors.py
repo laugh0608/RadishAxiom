@@ -27,7 +27,7 @@ def write_case(dest, name, doc, world):
 
 
 def stock_review(dest):
-    """独立规范审查输入。仅生成原件，手算期望由 Rust 回归单独给出。"""
+    """独立规范审查输入。仅生成原件，手算期望由回归单独给出。"""
     identify, normal = IR["identified"], IR["normal_expression"]
     field, access = IR["field"], IR["access"]
     count = {"kind": "int", "lower": "0", "upper": "100"}
@@ -153,11 +153,14 @@ def deep_world(doc):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
+    parser.add_argument("--stock-only", action="store_true", help="只生成独立库存案例的 IR 和输入世界")
     args = parser.parse_args()
     dest = args.directory
     dest.mkdir(parents=True, exist_ok=True)
     # 与下方 P4-B 历史矩阵隔离，不加入 names 或冻结语料。
     stock_review(dest)
+    if args.stock_only:
+        return
     names = []
     for variant in ["correct", "wrong-add", "wrong-drop-zero"]:
         name = "ax-b01-" + variant

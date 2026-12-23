@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""从临时工作目录运行已构建的 offline_review，核对冻结义务、订单批次、合成修正和具体目标重放。"""
+"""从临时工作目录运行已构建的 offline_review，核对冻结义务、订单批次、库存契约和具体目标重放。"""
 import argparse
 import csv
 from hashlib import sha256
@@ -622,13 +622,121 @@ def pair_replay(run, tmp, pairs):
     assert "WorldBytes" in error and target in error
 
 
-def contracts_and_privacy(run, tmp, ir):
+def stock_review(run, tmp):
+    """从合成文件核对库存契约。独立 P2 和 Python 解释器仅供进程外验收。"""
+    from p4b_replay_semantics import canonical, observe, world_bytes
+    p2 = runpy.run_path(str(ROOT / "scripts/generate-p2-profile-review.py"))
+    options = ("--profile", "axiom-p4-map-filter-replay-v0.1", "--target")
+    zero = [("A", 1, 0)]
+    inventory_rows = [("A", 1, 7), ("B", 1, 0), ("C", 0, 9)]
+    identities = {}
+    goals = {}
+    observations = {}
+
+    def candidate(name):
+        return tmp / f"stock-{name}.ir.jcs"
+
+    def exercise(name, rows, world):
+        path = candidate(name)
+        doc = json.loads(path.read_bytes())
+        # 在售与已下架分别为枚举第 1 和第 0 个成员。每组共用一份世界原件。
+        assert doc["enum_types"][0]["definition"]["members"] == ["withdrawn", "listed"]
+        inputs = {"items": [{"active": True, "row": dict(sku=k, status=s, stock=n)} for k, s, n in rows]}
+        assert world_bytes(doc, inputs) == world.read_bytes() == (tmp / f"stock-{name}.world.jcs").read_bytes()
+        doc_id = p2["identity"]("axiom-ir-v0.2:document", doc)
+        targets = p2["proposed_definitions"](doc, doc_id)
+        manifest = p2["obligation_set"](dict(ir=doc, ir_artifact=digest(path),
+                                             ir_document_digest=doc_id, definitions=targets))
+        identities[name] = (doc_id, digest(path), p2["raw_digest"](canonical(manifest)))
+        listing = run("inspect", path)
+        assert all(s in listing for s in identities[name])
+        lines = [line for line in listing.splitlines() if re.match(r"^\d+\. ", line)]
+        count = 9 if len(rows) == 1 else 12
+        assert len(lines) == count and f"义务数量  {count}\n" in listing
+        dynamic = 0
+        for i, (line, item) in enumerate(zip(lines, targets, strict=True), 1):
+            definition, target = item["definition"], item["id"]
+            kind = definition["kind"]
+            assert line.split()[:3] == [f"{i}.", kind, target] and line.endswith(location(doc, definition["subject"]))
+            if kind in ("ir-structure", "effect-empty", "field-origin"):
+                continue
+            dynamic += 1
+            args = ("replay", path, world, *options, target)
+            report = run(*args, "--reduce") if kind == "contract-guarantee" else run(*args)
+            expected = observe(doc, inputs, definition)
+            assert report_json(report, "原始观察") == expected, (name, kind, target)
+            assert all(s in report for s in (*identities[name], line, digest(world), digest(WORLDS / "main.rs")))
+            violation = kind == "contract-guarantee" and name in ("baseline", "value-equality")
+            outcome = "target-violated" if violation else "target-not-violated"
+            assert expected["kind"] == ("pre-rejected" if name == "narrow" else outcome)
+            if kind != "contract-guarantee":
+                continue
+            assert name not in goals
+            goals[name] = target
+            observations[name], = (s.split()[-1] for s in report.splitlines() if s.startswith("原始观察摘要  "))
+            position = run("inspect", path, "--target", target)
+            assert line in position and "then/none  literal_bool false" in position
+            if name == "weak":
+                assert "/expression/body/condition/values/1  gt" in position
+            if name == "baseline":
+                assert "/definition/predicate/values/1  gt" in position and "扫描无可删行" in report
+                assert "路径 expression/body/then/none" in report and '"sku" = "A"' in report
+            if name == "value-equality":
+                assert "then/some  eq" in position and "路径 expression/body/then/some" in report
+                assert '"stock" 应为 7，实际为 0' in report and "同一目标复核一致，合计删除 2 行" in report
+                smaller = write_json(tmp / "stock-only-a", report_json(report, "缩减输入"))
+                assert smaller.read_bytes() == world_bytes(doc, {"items": inputs["items"][:1]})
+                again = run("replay", path, smaller, *options, target)
+                assert report_json(again, "原始观察") == report_json(report, "缩减观察") == expected
+                assert "缩减输入摘要  " + digest(smaller) in report
+                reduced, = (s.split()[-1] for s in report.splitlines() if s.startswith("缩减观察摘要  "))
+                assert reduced != observations[name] and "原始观察摘要  " + reduced in again
+        assert dynamic == count - 5 and name in goals
+
+    def compare(before, after, world):
+        args = ("compare", candidate(before), candidate(after), world)
+        report = run(*args)
+        assert run(*args) == report
+        for name in (before, after):
+            assert all(s in report for s in (*identities[name], goals[name], observations[name], digest(world)))
+        assert "仅限本次输入" in report and "未执行求解器" in report
+        return report
+
     baseline = tmp / "stock-baseline.ir.jcs"
     world = tmp / "stock-baseline.world.jcs"
-    for variant, phrase in (("narrow", "前提收窄"), ("weak", "保证削弱")):
-        report = run("compare", baseline, tmp / f"stock-{variant}.ir.jcs", world)
-        assert phrase in report and "实现修正" not in report
+    for name in ("baseline", "fixed", "narrow", "weak"):
+        exercise(name, zero, world)
+    for variant, phrase in (("fixed", "原键已恢复"), ("narrow", "前提收窄"), ("weak", "保证削弱")):
+        report = compare("baseline", variant, world)
+        assert phrase in report and ("实现修正" in report) == (variant == "fixed")
+        assert ('"sku" = "A"，输出 "catalog" 缺少该键对应的行' in report
+                and "原始 4 项，候选 4 项" in report and report.count("5 项结构材料，4 项本机观察") == 2)
+        assert ("节点或输出绑定有变化" in report) == (variant == "fixed")
+        assert ("前提有变化" in report) == (variant == "narrow")
+        assert ("保证有变化" in report) == (variant == "weak")
         assert ("输入未通过前置条件检查" in report) == (variant == "narrow")
+        if variant == "narrow":
+            assert "前提未通过 4，未违反 0，违反 0" in report and "未执行转换" in report
+        if variant == "weak":
+            assert "原键仍缺行" in report and "失去出现保证" in report
+    for name in ("fixed-weak", "pre-fault"):
+        report = run("compare", baseline, candidate(name), world)
+        assert "归因未确定" in report and "实现修正" not in report and "前提收窄" not in report
+
+    values = tmp / "stock-value-equality.world.jcs"
+    for name in ("value-presence", "value-equality", "value-fixed"):
+        exercise(name, inventory_rows, values)
+    extra = compare("value-presence", "value-equality", values)
+    assert "是否遗漏业务约束未确定" in extra and "节点或输出绑定未变" in extra
+    repair = compare("value-equality", "value-fixed", values)
+    assert "实现修正" in repair and "保证未变" in repair and "原始 7 项，候选 7 项" in repair
+    assert '"stock" 应为 7，实际为 0' in extra and '"stock" 应为 7，实际为 0' in repair
+
+    # 输入符合 map/filter 重放范围，也不能冒充首题候选，结构义务不能作重放目标。
+    run("batch", world, baseline, "--manifest", error="仅限 AX-B01")
+    structure, = (line.split()[2] for line in run("inspect", baseline).splitlines() if " ir-structure " in line)
+    run("replay", baseline, world, *options, structure, error="不支持")
+    run("replay", baseline, world, *options, goals["fixed"], error="完整义务 ID")
 
     # 独立要求与实际标签分别检查。漏标时应在尝试读取世界文件前停止。
     require = ("compare", "--require-sensitive", "items", "stock")
@@ -640,6 +748,8 @@ def contracts_and_privacy(run, tmp, ir):
     run("compare", "--require-sensitive", "items", MARKER, baseline, baseline, tmp / "absent", error="字段")
     run("compare", *(require[1:] * 33), sensitive, sensitive, hidden, error="外部字段要求超限")
 
+
+def contracts_and_privacy(run, tmp, ir):
     # 增加未使用的敏感声明，不改输入类型。无论哪一侧含非公开字段，都应保护两侧。
     doc = json.loads(CORRECT.read_bytes())
     extra = ir["identified"]("record-type", {"fields": [ir["field"](MARKER, ir["TEXT"], "sensitive")]})
@@ -723,13 +833,20 @@ def rejections(run, tmp, ir):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
-    exe = parser.parse_args().binary.resolve(strict=True)
+    parser.add_argument("--stock-only", action="store_true", help="只复跑独立库存案例")
+    args = parser.parse_args()
+    exe = args.binary.resolve(strict=True)
     with TemporaryDirectory(prefix="axiom-offline-review-") as directory:
         tmp = Path(directory)
         work = tmp / "empty"
         work.mkdir()
-        subprocess.run([sys.executable, "-B", ROOT / "scripts/generate-p4b-hand-vectors.py", tmp],
-                       check=True, timeout=60)
+        generate = [sys.executable, "-B", ROOT / "scripts/generate-p4b-hand-vectors.py", tmp]
+        if args.stock_only:
+            generate.append("--stock-only")
+        subprocess.run(generate, check=True, timeout=60)
+        if args.stock_only:
+            assert all(p == work or p.name.startswith("stock-") and p.name.endswith((".ir.jcs", ".world.jcs"))
+                       for p in tmp.iterdir())
 
         def run(*args, error=None):
             proc = subprocess.run([exe, *args], capture_output=True, cwd=work, timeout=180 if args[0] == "batch" else 15,
@@ -742,6 +859,11 @@ def main():
             assert proc.returncode == 0 and not proc.stderr and proc.stdout, proc.stderr
             return proc.stdout
 
+        stock_review(run, tmp)
+        assert not list(work.iterdir())
+        if args.stock_only:
+            print("offline_review OK · 库存 7 份候选、37 项具体观察、修正与契约变化、缩减和拒绝路径")
+            return
         usage = run("--help")
         assert all(s in usage for s in ("VerificationV0_2", "MapFilterV0_1", digest(WORLDS / "main.rs")))
         order = run("replay", ADD, FULL, "--profile", "axiom-p4-map-filter-replay-v0.1",
@@ -758,7 +880,7 @@ def main():
         contracts_and_privacy(run, tmp, ir)
         rejections(run, tmp, ir)
         assert not list(work.iterdir())
-    print("offline_review OK · 十二个候选、144 项义务定位、绑定与来源、订单修正与 27 份离线请求、连接与分组重放及缩减、35 组双世界输入、契约变化、字段保护和拒绝路径")
+    print("offline_review OK · 十二个候选、144 项义务定位、绑定与来源、订单修正与 27 份离线请求、连接与分组重放及缩减、35 组双世界输入、库存 37 项具体观察、契约变化、字段保护和拒绝路径")
 
 
 if __name__ == "__main__":

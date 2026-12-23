@@ -14,7 +14,7 @@ maintenance: living
 
 ```sh
 cargo +1.97.1-aarch64-apple-darwin build -p radishaxiom-ir --example offline_review --locked --offline
-review=target/debug/examples/offline_review
+review="${CARGO_TARGET_DIR:-target}/debug/examples/offline_review"
 ir=crates/axiom-ir/tests/fixtures/v0.2/migrated
 world=crates/axiom-ir/examples/offline_review
 "$review" --help
@@ -170,6 +170,34 @@ drop="$ir/ax-b01-wrong-drop-zero.jcs"
 三行订单上有 12 项结构材料、27 份请求。重放 25 项未违反，错加和漏零各违反一项保证，用完整 ID 回查 `inspect --target`。工具身份为合成声明，27 项均缺实际结果（`backend_result=missing`）。
 
 `--check` 按 IR 顺序逐字节核对清单及汇总，不导入外部请求或查询正文。换输入沿用旧清单或给汇总追加换行均会失败。见[本机记录](../../../docs/records/2026-12-23-order-batch.md)。
+
+<a id="stock"></a>
+
+## 换成库存案例，检查保证是否变弱
+
+要求每件在售商品都出现在目录中，包括库存为零的商品。沿用开头的 `review`，用同一行 `A / listed / 0` 对照三个改动。命令只需要仓内示例和[合成文件生成器](../../../scripts/generate-p4b-hand-vectors.py)。
+
+```sh
+stock=$(mktemp -d)
+python3 -B scripts/generate-p4b-hand-vectors.py --stock-only "$stock"
+original="$stock/stock-baseline.ir.jcs"
+zero="$stock/stock-baseline.world.jcs"
+for variant in fixed narrow weak
+do
+  "$review" compare "$original" "$stock/stock-$variant.ir.jcs" "$zero"
+done
+goal=$("$review" inspect "$original" | awk '$2 == "contract-guarantee" {print $3}')
+"$review" inspect "$original" --target "$goal"
+"$review" replay "$original" "$zero" --profile axiom-p4-map-filter-replay-v0.1 --target "$goal" --reduce
+```
+
+从 `then/none` 回查缺行。保证要求在售键出现，筛选却多查了 `stock > 0`。只有 `fixed` 保留原保证并恢复了 A。`narrow` 在执行前排除了 A，`weak` 仍漏掉 A，却不再要求它出现。每个候选仍缺 4 项实际结果。
+
+库存原值是[另一项要求](stock-review.md#库存值与遗漏的业务约束)。库存可以重放，但用 `"$review" batch "$zero" "$original" --manifest` 应收到“仅限 AX-B01”的拒绝。以下[专项回归](../../../docs/records/2026-12-23-stock-files.md)自动核对两组输入及拒绝路径。
+
+```sh
+python3 -B scripts/test-offline-review.py "$review" --stock-only
+```
 
 ## 保护字段与辨认错误
 

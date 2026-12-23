@@ -19,11 +19,19 @@ fn false_pre_bundle() -> Bundle {
     )
     .unwrap();
     *field_mut(&mut document, "contracts") = copied(get(&pre, "contracts"));
-    let path = root().join(format!(
-        "target/evidence-backend-review-pre-false-{}.jcs",
+    // CARGO_TARGET_DIR 可以在源码树外，干净副本中没有仓根 target 目录。
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let path = std::env::temp_dir().join(format!(
+        "radishaxiom-evidence-pre-false-{}-{stamp}.jcs",
         std::process::id()
     ));
-    std::fs::write(&path, encode(&document)).unwrap();
+    std::fs::File::create_new(&path)
+        .unwrap()
+        .write_all(&encode(&document))
+        .unwrap();
     let bundle = Bundle::new(path.to_str().unwrap());
     std::fs::remove_file(path).unwrap();
     bundle

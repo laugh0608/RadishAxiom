@@ -8,7 +8,7 @@
 | 接入 IR | [规范化与迁移](guides/ir-inputs.md) · [资源与回归](guides/ir-validation.md) |
 | 复核验证管线 | [义务与查询](guides/obligations-and-queries.md) · [请求、计划与重放](guides/verification.md) · [回执与 Evidence](guides/receipts-and-evidence.md) |
 | 排查订单错误 | [定位和缩减](guides/order-diagnosis.md) · [解释和对照](guides/order-results.md) · [逐键核对](guides/order-rows.md) · [换输入与越界](guides/order-inputs.md) |
-| 审阅库存契约 | [前提、标签和保证](guides/stock-review.md) · [报告导出与复核](guides/stock-review.md#导出与复核) |
+| 审阅库存契约 | [从文件区分修正与保证削弱](guides/offline-review.md#stock) · [前提、标签和保证](guides/stock-review.md) · [报告导出与复核](guides/stock-review.md#导出与复核) |
 
 ## 读取和校验 IR
 
