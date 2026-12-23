@@ -29,4 +29,4 @@
 
 ## 运行交接
 
-- [离线批次与单目标声明](solver-execution-implementation-plan.md#验证计划与单目标启动声明) · [E0–E6 实施与限制](solver-execution-implementation-plan.md) · [执行资格与宿主](../runtime/README.md)
+- [离线批次与单目标声明](solver-execution-implementation-plan.md#验证计划与单目标启动声明) · [E0 制品身份与用途](solver-tool-acceptance-plan.md) · [E0–E6 实施与限制](solver-execution-implementation-plan.md) · [执行资格与宿主](../runtime/README.md)

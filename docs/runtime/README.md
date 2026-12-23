@@ -4,7 +4,7 @@
 
 ## Solver 执行与校准
 
-- [E0–E6 实施清单](../query/solver-execution-implementation-plan.md) · [单台 Mac 路线复审](../query/solver-execution-implementation-plan.md#single-mac-review) · [执行设计](../query/solver-execution-preparation.md) · [模拟规则](../query/solver-diagnostic-simulation-v0.1.md) · [E6 单次诊断与首题结果](../query/solver-execution-implementation-plan.md#e6-scope)
+- [E0 制品接受与复用](../query/solver-tool-acceptance-plan.md) · [E0–E6 实施清单](../query/solver-execution-implementation-plan.md) · [单台 Mac 路线复审](../query/solver-execution-implementation-plan.md#single-mac-review) · [执行设计](../query/solver-execution-preparation.md) · [模拟规则](../query/solver-diagnostic-simulation-v0.1.md) · [E6 单次诊断与首题结果](../query/solver-execution-implementation-plan.md#e6-scope)
 - [Linux 监督](../query/solver-linux-supervision-design.md) · [ABI](../query/solver-linux-abi-v0.1.md) · [syscall](../query/solver-linux-syscall-policy.md) · [监督策略](../query/solver-supervisor-policy-v0.1.md) · [监督模拟](../query/solver-supervisor-simulation-v0.1.md)
 - [bootstrap 封套](../query/solver-bootstrap-wire-v0.1.md) · [启动声明](../query/solver-bootstrap-start-v0.1.md) · [原生边界](../query/solver-bootstrap-native-boundary.md) · [原生监督器](../query/solver-bootstrap-native-supervisor.md)
 - [FFI 审阅](../query/solver-bootstrap-ffi-review.md) · [F1 / F2 计划](../query/solver-bootstrap-ffi-implementation-plan.md) · [共享规则](../../crates/solver-supervision-core/README.md) · [F2 后续复核](../records/2026-12-08-closeout.md#代码与文档复核)

@@ -6,7 +6,7 @@ statusNote: 实际工具与宿主资格未闭合，保留模拟及离线组件
 
 # P4 窄入口执行层实施清单
 
-初版 2026-10-17，2026-12-23 复核单机选型范围。依据 [ADR 0028（Accepted）](../adr/0028-bounded-solver-calibration-entry.md)及[执行设计](solver-execution-preparation.md)。本文供项目所有者与实现者核对实施范围，不授予执行权限，也不代表闭合格式与 syscall 策略均已冻结。
+初版 2026-10-17，2026-12-23 复核单机选型与 E0 接受范围。依据 [ADR 0028（Accepted）](../adr/0028-bounded-solver-calibration-entry.md)及[执行设计](solver-execution-preparation.md)。本文供项目所有者与实现者核对实施范围，不授予执行权限，也不代表闭合格式与 syscall 策略均已冻结。
 
 本清单最初随精确 CLI 补证提交为 `ff2e4ed`；随后项目所有者授权 E1–E2 纯组件与模拟测试，具体内部类型和边界以[模拟规则](solver-diagnostic-simulation-v0.1.md)为准。下文真实执行类型仍须取得 E0 / E4 资格并检验 E3 的运行前提，不能把模拟记录解释为这些能力。原容量、query / P4 旧字节、十二项参数、stdin 1 MiB、stdout 4 MiB、stderr 64 KiB、内存 128 MiB、外层 6 s、内部 5 s / 1,000,000 steps 全部保持。
 
@@ -23,6 +23,8 @@ statusNote: 实际工具与宿主资格未闭合，保留模拟及离线组件
 | macOS 原生执行 | 能否独立强制内存、时间和进程限制，限制输入与副作用，失联后终止并确认回收。逐项标出当前 Linux 监督策略缺少的对应证据。 |
 | macOS 制品来源 | 分别核对现成离线制品与本地受控构建的来源、许可、精确组成、身份和复核成本。不能把 Linux 的 C1 接受移给 macOS，旧发布包仍未接受。 |
 | 按需 Linux 环境 | 仅在本机原生方案存在明确缺口时比较。列明每次重建、隔离、留证、清理与复验成本。若重选原受控构建路径，仍须满足 [G0](solver-local-cvc5-control-plane-plan.md#g0-scope)。 |
+
+当前只评估[无 Poly 固定输入](solver-cvc5-no-poly-offline.md)在单台 Mac 上的最小 Linux 受控构建。按 [E0 接受计划](solver-tool-acceptance-plan.md)核对来源与制品，先审存储独占、硬限、冻结和失联终止的可行性与成本。G0 限于这条构建路线，E4 另验运行环境。没有恢复专用虚拟机或改选执行宿主。
 
 对可组合的候选沿用相同的查询、限额和失败判据。逐项列出已有证据、缺口、须重审的 ADR、最小验证范围、新增可信代码和持续维护责任。结论可为提请审定某一候选或保留阻塞。条件不明时不自动安装、构建、重建虚拟机或启动求解器。后续 E0、E4、校准与真实目标执行分别验收。
 
@@ -56,7 +58,7 @@ cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-solver-diagnostic-host --
 
 | 批次 | 精确交付 | 完成证据 / 停止线 |
 | --- | --- | --- |
-| E0：工具身份与接受闭合 | 原发布包须闭合[补证 B1–B3](../records/2026-10-17-cvc5-cli-dependencies.md#剩余缺口与有界接续)，核对精确 ZIP、CLI、完整库存和许可来源。本地构建候选按 [ADR 0031](../adr/0031-local-cvc5-build-provenance-boundary.md)核对实际 ELF、完整组成与来源。分别审阅接受范围、schema 和生成器扩展 | 当前阻断。C1 输入接受与离线声明均不能授予工具资格。旧接受记录保持原字节，新增格式需正反例 |
+| [E0 工具接受](solver-tool-acceptance-plan.md) | C4 从冻结产物独立核对 ELF、组成和许可。本地另封归档，分验归档、CLI 和外部指定的接受记录 | 仅规划本地诊断。实际制品未接受。真实 Evidence 增量复审 C1 与 E0，分发另审。原发布包保留 B1–B3 缺口 |
 | E1：纯执行计划 / 观察格式 | 定义下表类型与闭合本地记录；从同一 SolverRequest 生成执行计划，strict 检查身份、资源、argv、stdin；不启动外部进程 | 纯模拟组件已随 `a0150c6` 提交并验收。已补[流超限事实、P4 响应与重放原件核对](../records/2026-10-17-solver-simulation-validation.md#捕获事实与-p4-交接复核)。真实接受与观察格式仍须 E0 和 E3，不把 Simulation 类型改名复用 |
 | E2：控制端与传输 | 新私有 crate 中分开 identity / observation / controller / transport；参数数组、精确 Docker CLI / context / daemon / image 身份，独立控制诊断流，单次容器状态机 | 内存状态机和模拟传输已验收；E3 bootstrap 封套已实现离线字节编解码；真实 Docker adapter 待实现与资格，不计宿主资格 |
 | E3：Linux bootstrap 与兜底终止设计收口 | 固定 ELF 装载、空环境、FD、权限、syscall 白名单、资源读回和独立终止机制；提交具体 Linux ABI / unsafe 审阅表 | [ADR 0029（Accepted）](../adr/0029-solver-linux-supervision-and-capabilities.md)与[具体设计](solver-linux-supervision-design.md)已形成；D1–D3 已接受并提交为 `e2d36ce`；具体 ABI / W 与 S 过滤器 / 封套 / 监督及 cgroup 纯组件已完成[离线验收](../records/2026-10-17-solver-e3-components-validation.md)，B4 / B5 / B6 未取得实际资格前不执行 |
@@ -72,7 +74,7 @@ E1–E3 是最小私有执行切片，不扩大到 installer、产品 launcher�
 
 [ADR 0028](../adr/0028-bounded-solver-calibration-entry.md)限定 E5 为最多八份小查询，校准通过后 E6 仅允许另行申请一次原容量 `wrong-add` 的 `contract-guarantee`。不能合并计为 `correct` 的九项实际结果。任何失败按原停止条件留存，不自动重试。
 
-进入[首题完整验证](../records/2026-11-07-ax-b01-evidence-m1-preflight.md#阻断与恢复顺序)前，须另审正确候选的九个义务与请求、工具和宿主身份、限额、逐项结果 / 失败与信任绑定、独立复核材料和执行授权。与四项结构支持共同装配后，按同一 Evidence 摘要交接。旧校准、合成声明和 `target-not-violated` 均不能补项。当前安排见[恢复条件](../status/current.md#实际验证恢复条件)。
+进入[首题完整验证](../records/2026-11-07-ax-b01-evidence-m1-preflight.md#阻断与恢复顺序)前，须先[复审 C1 和 E0 的适用范围](solver-tool-acceptance-plan.md#用途与复用)，再审正确候选的九个义务与请求、工具和宿主身份、限额、逐项结果 / 失败与信任绑定、独立复核材料和执行授权。与四项结构支持共同装配后，按同一 Evidence 摘要交接。旧校准、合成声明和 `target-not-violated` 均不能补项。当前安排见[恢复条件](../status/current.md#实际验证恢复条件)。
 
 ## E1 的具体接口与记录清单
 
@@ -80,7 +82,7 @@ E1–E3 是最小私有执行切片，不扩大到 installer、产品 launcher�
 
 | 类型 / 记录 | 必须承载 | 必须拒绝 |
 | --- | --- | --- |
-| `AcceptedSolverPayload` | archive raw、CLI member / raw、实际依赖库存与许可证来源、acceptance raw / scope、平台 | 仅形状合法但不存在 / 不适用的接受记录；SDK / 其他 CLI 摘要替换 |
+| `AcceptedSolverPayload` | [三份原件](solver-tool-acceptance-plan.md#identity)与成员路径、平台、构建来源、依赖和许可库存、适用范围 | 形状合法但未核对的记录、归档与成员错绑、SDK 替换、生产者自批、用途越界 |
 | `SolverHostQualification` | 选定 daemon / kernel / runtime / image / bootstrap / 策略 / 工具摘要及负向探针结果 | 只拿 docker info、历史主机或另一镜像作资格；未知 / 未通过项 |
 | `SolverExecutionPlan` | immutable request raw、完整身份链、argv 顺序、stdin raw / bytes、所有固定资源、一次运行状态 | 任意参数、shell、环境、路径、隐式默认、current context 跟随和容量缩减 |
 | `CapturedSolverResponse` | 来自同一已启动计划的完整 stdout / stderr、各自摘要、exit、外层终止、完成与清理认证 | 把纯 parser 的合成 `SolverResponseInput` 标为真实；调用方随意声称 exited=0 |

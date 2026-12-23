@@ -35,9 +35,9 @@ AX-B01 已统一[发送中止契约](../evidence/ax-b01-stdin-v0.2.md)，[14 个
 
 ## 接下来的事项
 
-**[单台 Mac 选型](../query/solver-execution-implementation-plan.md#single-mac-review)。** 分别核对 cvc5 1.3.4 来源与许可、宿主硬限、失联终止、回收和维护成本。未找到可行组合时保留阻塞。
+**[单台 Mac](../query/solver-execution-implementation-plan.md#single-mac-review) 先审最小 Linux 受控构建。** [E0](../query/solver-tool-acceptance-plan.md) 先限本地诊断，尚无合格制品。真实 Evidence 另审 C1 和 E0 用途。
 
-[AX-B01 交付计划](../evidence/ax-b01-delivery-plan.md)分列求解、交付与独立复核预算。选型后按实际制品核定总额，另审来源版本与授权。分验前缀保全、中止原因和模型开销。未批准改限、安装、构建或真实执行。
+[AX-B01 交付计划](../evidence/ax-b01-delivery-plan.md)分列求解、交付与复核预算。按实物核定总额，另审来源版本与授权。分验前缀、中止原因和模型开销。未批准改限、安装、构建或执行。
 
 Checker 用干净树交接。现有 v0.2 后端读回仅限 `simulation`，单件 1 MiB、合计 8 MiB 保持不变。[九份查询加一次超限 stdout 的必留前缀](../records/2026-12-23-ax-b01-delivery.md#boundaries)已超总额 543,998 字节。
 
@@ -74,7 +74,7 @@ Checker 用干净树交接。现有 v0.2 后端读回仅限 `simulation`，单�
 - 求解保持原容量、stdin 1 MiB、128 MiB / 6 s。旧规范、ADR、实验、IR / Evidence 与查询绑定字节保持不变。
 - P4-A 纯解析不产生 attempt 或五态。P4-B `target-not-violated`、`accepted-with-trust` 与主仓 strict 重建均不等价于独立证明。新 IR / P2 / query 不配旧 Evidence，P6 为 `closed / p6-not-evaluated`。
 - 不开放 native 旁路、root broker、URL boot 或 warm VM fallback。PID 1 / `USER_NOTIF` 设计不能代替硬隔离。
-- Darwin payload 维持 `registered-inactive` / `RequiredNotProven`。来源接受、fetch/install、执行、公共迁移、激活与远程写入分别授权。headers / GCC / Binutils / LibPoly 缺口保留。
+- Darwin payload 维持 `registered-inactive` / `RequiredNotProven`。来源接受、fetch/install、执行、公共迁移、激活与远程写入分别授权。headers / GCC / Binutils 及旧 Poly 候选缺口保留。
 - 使用容器或模拟器前核对授权、隔离与空间，结束后仅清理本批资源。
 
 <a id="验证入口与本次审阅"></a>

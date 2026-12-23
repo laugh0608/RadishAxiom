@@ -159,4 +159,4 @@ Docker [卷文档](https://docs.docker.com/engine/storage/volumes/)允许同一�
 
 随后 `g0-block-01` 和 `g0-block-timing-01` 各消耗一次 `block-write` 登记。两批均在 60 秒到期时仍有可用块。计时批次剩余 7,473 块，最后一个完整检查点确认 7,168 步，累计耗时的 99.66% 在来宾 `fsync`。首个 `ENOSPC` 与耗尽后的独立只读回查均待验收。分段 v2 只完成离线验证。见[首案回执](../records/2026-12-03-ax-b01-g0-block-01-write.md)、[计时诊断](../records/2026-12-03-ax-b01-g0-block-timing-review.md#停止决定与留存)、[分段试验](../records/2026-12-13-ax-b01-g0-block-segmented-v2.md)和[现行复审条件](#g0-scope)。
 
-无 Poly 候选沿既有 C1 限定接受。环境资格和执行授权齐备后，依次开展 C3 构建、C4 / E0 本地制品接受、C5 的 E4 / E5 运行验收。原启用 Poly 的候选仍待固定 LibPoly 版本的许可澄清。沿用原容量、旧四版字节和拒绝、1 MiB 与 solver 资源界限。 [宿主部署与凭据预检](../records/2026-11-22-ax-b01-g0-diskless-host-deployment.md) · [C1 限定接受](../records/2026-11-22-cvc5-no-poly-c1-acceptance.md)
+无 Poly 候选沿既有 C1 限定接受。环境资格和执行授权齐备后，依次开展 C3 构建、C4 对账与 [E0 本地诊断制品接受](solver-tool-acceptance-plan.md)、C5 的 E4 / E5 运行验收。旧含 Poly 候选仍暂停，见[上游澄清与保留缺口](solver-tool-acceptance-plan.md#来源备选)。沿用原容量、旧四版字节和拒绝、1 MiB 与 solver 资源界限。 [宿主部署与凭据预检](../records/2026-11-22-ax-b01-g0-diskless-host-deployment.md) · [C1 限定接受](../records/2026-11-22-cvc5-no-poly-c1-acceptance.md)
