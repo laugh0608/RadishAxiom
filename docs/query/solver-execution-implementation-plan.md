@@ -26,6 +26,8 @@ statusNote: 实际工具与宿主资格未闭合，保留模拟及离线组件
 
 对可组合的候选沿用相同的查询、限额和失败判据。逐项列出已有证据、缺口、须重审的 ADR、最小验证范围、新增可信代码和持续维护责任。结论可为提请审定某一候选或保留阻塞。条件不明时不自动安装、构建、重建虚拟机或启动求解器。后续 E0、E4、校准与真实目标执行分别验收。
 
+选型还须对照[首题交付预算](../evidence/ax-b01-delivery-plan.md#budgets)。工具侧分列实际归档、可执行文件、加载依赖和资格材料的字节数与共用范围。宿主侧核对实际写入与关闭、stdout 和 stderr 同块跨限时的必留前缀、实测字节数及首因。将[前缀保全和原因复核](../evidence/ax-b01-delivery-plan.md#acceptance)分别纳入所选路线的验收，不为此预先恢复旧环境。
+
 ## 已有入口与复用范围
 
 - `crates/axiom-ir/src/solver.rs` 已提供 immutable SolverRequest、strict 重建、响应与候选；`SolverToolIdentity::new` 只核对形状，不能承担真实工具认证。

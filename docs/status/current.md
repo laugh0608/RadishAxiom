@@ -35,11 +35,11 @@ AX-B01 已统一[发送中止契约](../evidence/ax-b01-stdin-v0.2.md)，[14 个
 
 ## 接下来的事项
 
-**先审阅 AX-B01 真实来源接口与版本。** 从[已核对的来源缺口](../records/2026-12-23-checker-source.md#source-review)出发，明确谁授权工具、宿主、批次和每次调用，如何绑定实际发送与关闭记录，以及旧包如何隔离。
+**[单台 Mac 选型](../query/solver-execution-implementation-plan.md#single-mac-review)。** 分别核对 cvc5 1.3.4 来源与许可、宿主硬限、失联终止、回收和维护成本。未找到可行组合时保留阻塞。
 
-再审[大件交付预算](../records/2026-12-23-ax-b01-delivery.md#raw-review)，按[单台 Mac 的条件](../query/solver-execution-implementation-plan.md#single-mac-review)比较制品来源、执行隔离与维护成本。未批准改限、安装或实际执行。
+[AX-B01 交付计划](../evidence/ax-b01-delivery-plan.md)分列求解、交付与独立复核预算。选型后按实际制品核定总额，另审来源版本与授权。分验前缀保全、中止原因和模型开销。未批准改限、安装、构建或真实执行。
 
-Checker 用干净树交接。两仓后端读回仅限 `simulation`。v0.2 单件 1 MiB、合计 8 MiB，九份查询加一次超限 stdout 的必留前缀已超总额。真实工具尺寸待测。
+Checker 用干净树交接。现有 v0.2 后端读回仅限 `simulation`，单件 1 MiB、合计 8 MiB 保持不变。[九份查询加一次超限 stdout 的必留前缀](../records/2026-12-23-ax-b01-delivery.md#boundaries)已超总额 543,998 字节。
 
 [库存操作](../../crates/axiom-ir/guides/offline-review.md#stock)已自动核对修正、前提收窄、保证削弱及拒绝路径。[真人首次定位](../development-plan.md#agent-装置与人类反馈)另行验收。
 

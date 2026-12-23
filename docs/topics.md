@@ -49,6 +49,7 @@ maintenance: living
 | [v0.1 读取](evidence/axiom-evidence-v0.md) | 按旧身份与策略验证原件，不混配新 IR、P2、查询或结果 | [验证说明](evidence/axiom-evidence-v0-validation.md) · [ADR 0009](adr/0009-axiom-evidence-v0-drift-and-migration.md) |
 | [v0.2 候选与迁移](evidence/README.md) | M1 核四项结构与九项实际结果，M2 分核 group 覆盖和守恒，M3 保留历史状态与角色。公共入口另验版本拒绝 | [迁移矩阵](evidence/evidence-v0.2-minimal-support-review.md#adr-0009-迁移演练) |
 | [独立交换](evidence/evidence-v0.2-independent-check-review.md) | 同摘要离线包 → 逐目标独立结论。拒绝错绑、伪归因或缺少策略要求的支持 | [合成范围](records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核) · [跨仓职责](development-plan.md#独立-checker-语义验收与跨仓交接) |
+| [AX-B01 真实原件交付](evidence/ax-b01-delivery-plan.md) | 工具与宿主材料、执行历史 → 有界只读交付。分别核算求解、交付与独立复核预算 | [容量边界](records/2026-12-23-ax-b01-delivery.md#boundaries) · [中止与复核验收](evidence/ax-b01-delivery-plan.md#acceptance) |
 | [结果消费](checker-runtime-result-consumer-slice-review.md) | 分开展示程序结论、接受状态、逐项覆盖及外层运行保证。`accepted-with-trust` 不增加证明数 | [覆盖分母](development-plan.md#真实管线与证明覆盖) |
 
 <a id="runtime-delivery"></a>
