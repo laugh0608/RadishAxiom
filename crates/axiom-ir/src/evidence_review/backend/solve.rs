@@ -134,15 +134,7 @@ pub(super) fn rebuild(
     {
         return Err(invalid("backend", "symbols or layout binding"));
     }
-    let capture = source::capture(
-        run,
-        entry,
-        batch,
-        artifacts,
-        &tools[run.tool],
-        &request,
-        review_limits,
-    )?;
+    let capture = source::capture(run, entry, batch, materials, &tools[run.tool], &request)?;
     let (response, code) = if let Some(code) = capture.interruption {
         (None, Some(code))
     } else {

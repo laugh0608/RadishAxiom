@@ -154,11 +154,13 @@ pub(super) fn capture<'a>(
     run: &Execution<'_>,
     entry: &Entry,
     batch: &Batch,
-    artifacts: &Artifacts<'_, 'a>,
+    materials: Materials<'_, '_, 'a>,
     tool: &Tool<'_>,
     request: &crate::solver::SolverRequest,
-    limits: ReviewLimits,
 ) -> Result<Capture<'a>> {
+    let Materials {
+        artifacts, limits, ..
+    } = materials;
     let value = record(
         artifacts,
         run.provenance,
@@ -273,6 +275,15 @@ pub(super) fn capture<'a>(
     let elapsed = decimal(text(observation, "elapsed_ms")?, "elapsed_ms")?;
     let out_count = decimal(text(observation, "stdout_observed")?, "stdout_observed")?;
     let err_count = decimal(text(observation, "stderr_observed")?, "stderr_observed")?;
+    let stdin = member(observation, "stdin");
+    let stdin_complete = check_stdin(
+        stdin,
+        started,
+        run,
+        artifacts,
+        materials.contract,
+        Some(request.stdin_bytes()),
+    )?;
     let stdout = stream(
         member(observation, "stdout"),
         artifacts,
@@ -280,26 +291,6 @@ pub(super) fn capture<'a>(
         out_count,
     )?;
     let stderr = stream(member(observation, "stderr"), artifacts, 65_536, err_count)?;
-    let stdin = member(observation, "stdin");
-    let stdin_complete = match kind(stdin)? {
-        "absent" => {
-            shape(stdin, "stdin", &["kind"])?;
-            false
-        }
-        "complete" | "prefix" => {
-            let row = shape(stdin, "stdin", &["kind", "artifact"])?;
-            let raw = artifacts.get(text(row, "artifact")?, None)?;
-            if raw.len() > 1_048_576 || !request.stdin_bytes().starts_with(raw) {
-                return Err(invalid("backend source", "actual stdin"));
-            }
-            let complete = text(row, "kind")? == "complete";
-            if complete && raw != request.stdin_bytes() {
-                return Err(invalid("backend source", "stdin completeness"));
-            }
-            complete
-        }
-        _ => return Err(invalid("backend source", "stdin kind")),
-    };
     let exit = process_exit(member(observation, "exit"))?;
     let cleanup = text(observation, "cleanup")?;
     if !matches!(cleanup, "confirmed-empty" | "incomplete") {
@@ -363,6 +354,110 @@ pub(super) fn capture<'a>(
         interruption,
         terminal: encode(member(envelope, "terminal")),
     })
+}
+
+// Inspect available declarations before reporting missing bytes. In particular,
+// a missing query cannot make a different pin a valid complete stdin.
+pub(super) fn partial_stdin(
+    run: &Execution<'_>,
+    entry: &Entry,
+    artifacts: &Artifacts<'_, '_>,
+    limits: JsonLimits,
+) -> Result<()> {
+    let query = *run
+        .inputs
+        .get("query")
+        .ok_or(invalid("backend", "missing query"))?;
+    let desc = artifacts.descriptor(query)?;
+    if (desc.format, desc.version) != ("axiom-smtlib2-qf-uflia-query0.3", "0.3")
+        || desc.length > 1_048_576
+    {
+        return Err(invalid("backend source", "query descriptor"));
+    }
+    if let Some(request) = artifacts.descriptor(&entry.request)?.bytes {
+        let request = strict(request, limits, "backend request")?;
+        let binding = named(&request, "query")?;
+        if string(named(binding, "raw_digest")?, "query")? != query
+            || string(named(binding, "byte_length")?, "query length")? != desc.length.to_string()
+        {
+            return Err(invalid("backend source", "query binding"));
+        }
+    }
+    let capture = record(
+        artifacts,
+        run.provenance,
+        "axiom-evidence-backend-capture",
+        limits,
+    )?;
+    let pin = string(named(&capture, "observation")?, "observation")?;
+    let obs = record(artifacts, pin, "axiom-evidence-capture-observation", limits)?;
+    let Value::Bool(started) = named(&obs, "started")? else {
+        return Err(invalid("backend source", "boolean"));
+    };
+    check_stdin(
+        named(&obs, "stdin")?,
+        *started,
+        run,
+        artifacts,
+        BackendContract::StructuredV02,
+        desc.bytes,
+    )?;
+    Ok(())
+}
+
+fn check_stdin(
+    stdin: &Value,
+    started: bool,
+    run: &Execution<'_>,
+    artifacts: &Artifacts<'_, '_>,
+    contract: BackendContract,
+    query: Option<&[u8]>,
+) -> Result<bool> {
+    let tag = kind(stdin)?;
+    let structured = contract == BackendContract::StructuredV02;
+    if tag == "absent" {
+        shape(stdin, "stdin", &["kind"])?;
+        if structured && started {
+            return Err(invalid("backend source", "started without stdin"));
+        }
+        return Ok(false);
+    }
+    if !matches!(tag, "complete" | "prefix") {
+        return Err(invalid("backend source", "stdin kind"));
+    }
+    let row = shape(stdin, "stdin", &["kind", "artifact"])?;
+    let pin = text(row, "artifact")?;
+    let complete = tag == "complete";
+    let query_pin = run.inputs["query"];
+    let mut format = None;
+    if structured {
+        if !started {
+            return Err(invalid("backend source", "unstarted attempt"));
+        }
+        if !complete && matches!(run.attempt, Attempt::Completed) {
+            return Err(invalid("backend source", "completed with stdin prefix"));
+        }
+        // Writing the last byte and confirming EOF are separate events. Both
+        // full-length observations share the already verified query descriptor.
+        if pin != query_pin {
+            if complete {
+                return Err(invalid("backend source", "stdin completeness"));
+            }
+            if artifacts.descriptor(pin)?.length >= artifacts.descriptor(query_pin)?.length {
+                return Err(invalid("backend source", "stdin prefix length"));
+            }
+            format = Some(("raw-stream", "0.1"));
+        }
+    }
+    let raw = artifacts.get(pin, format)?;
+    let query = query.ok_or_else(|| ReviewError::MissingArtifact(query_pin.to_owned()))?;
+    if raw.len() > 1_048_576 || !query.starts_with(raw) {
+        return Err(invalid("backend source", "actual stdin"));
+    }
+    if complete && raw != query {
+        return Err(invalid("backend source", "stdin completeness"));
+    }
+    Ok(complete)
 }
 
 fn boolean(row: &Members, key: &str) -> Result<bool> {

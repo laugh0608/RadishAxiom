@@ -1,0 +1,42 @@
+{
+  "stdin-empty-prefix": {
+    "artifact_count": "101",
+    "batch_raw": "sha256:9a4af1f837d48bbb1b12ad8a73ba4fff97af0a6b791940c63f1e25a3336e9b2c",
+    "bundle_bytes": "5737138",
+    "evidence_raw": "sha256:dfa66bcabd358ef087eca12253d24428e5e7ecbd4b7170dfc3b93a7e6df202d5",
+    "manifest_document": "sha256:63d03286aa81152836ee6c3f63b118e58e6b2be240038a62ca059fcd5ec401ae",
+    "manifest_raw": "sha256:37f3314768111682343d786593a63c6b54ae1e6f6667f3d71c7f3c7b64461d15",
+    "request_document": "sha256:08d08670275dd2f9bc4b93c84f5200c2cd76fd0c591517f329aa58d7cdae1705",
+    "request_raw": "sha256:3db51611e0ebb941f555b3a1a4d103fe1a04c6f2f530e2203ade8da3a5d44827"
+  },
+  "stdin-full-prefix": {
+    "artifact_count": "101",
+    "batch_raw": "sha256:de6de297d918d55d012a3809b0d95dc6a579f9822fef94f5d8aa3307f5ddf406",
+    "bundle_bytes": "5737138",
+    "evidence_raw": "sha256:869afa06eca81a489aa38ee49fdb2b6291225f693f43a4ce54f98479cadafbd4",
+    "manifest_document": "sha256:4ff2a4dbc4fd4269aec9d19075ad0240f7145a66d769cb5ed7ae7c313b81064c",
+    "manifest_raw": "sha256:16dca8b5f36bc1a24bb30e574864e04121e4e727031d03eac864e0fdcc511ffb",
+    "request_document": "sha256:a77daafaff2dceedcbda59a336739058096d09ee816a89a0b86f7f1b907d3254",
+    "request_raw": "sha256:d69d4e1f95a7f9d29cf822cae04210bd07629b8dec9201a9fce4912480432578"
+  },
+  "stdin-started-absent": {
+    "artifact_count": "101",
+    "batch_raw": "sha256:5e608566a409a3a30288b1f796195a105c8b44acea569bf1cd98db062b59c411",
+    "bundle_bytes": "5737053",
+    "evidence_raw": "sha256:4cbf144f0ef5810da2184ab1cf4c0c65a42f5c0c8083f478490997e3d2560df7",
+    "manifest_document": "sha256:b83445c691f6a32dc2db0f1af0e32f2097b0f7985281a9b17863f86872f7fd4a",
+    "manifest_raw": "sha256:527c4d5d32f9a54e7a00cb1d8d97dd94f85db2d87d8e5ec89655d1fd1fb40eb4",
+    "request_document": "sha256:3935302b9e44016098bc757cc55bd13c73b92c9a937c2c325806a769619dad6e",
+    "request_raw": "sha256:637e80473777f250b18d23510c7d984814d8f51534020573d2c4a9084c3d68ec"
+  },
+  "stdin-wrong-format": {
+    "artifact_count": "102",
+    "batch_raw": "sha256:0286237ddb388ce0ff1ff05e6915132f5fb86906142522348bb71e4475eff326",
+    "bundle_bytes": "5737332",
+    "evidence_raw": "sha256:e9c2b8fc251057263e5cf5949550c4d9be6cbe2494af8549dcb6a069e517f777",
+    "manifest_document": "sha256:fbae2e69e62a51d52331a6344784cb9582112367d4110fa43d1fc4644d086aca",
+    "manifest_raw": "sha256:656150a67b4d7bb9359594ae88a76410d24e0e098ce95b90520b18b6c83a180c",
+    "request_document": "sha256:426325fe4f1f4dc574994957cf0134e0b5267f113712ee64e0895477c9f67257",
+    "request_raw": "sha256:ef1ca802e8599f18d947cf28ad796820b194621f6cdec0de30120bd399f6eff5"
+  }
+}

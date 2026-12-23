@@ -193,8 +193,13 @@ fn check_sensitive_control<'a>(raw: &[u8], mut resolve: impl FnMut(&str) -> Opti
     let Value::Object(root) = &doc else {
         panic!("expected evidence object");
     };
-    let artifacts =
-        Artifacts::read(items(root, "artifacts").unwrap(), &mut resolve, limits).unwrap();
+    let artifacts = Artifacts::read(
+        items(root, "artifacts").unwrap(),
+        &mut resolve,
+        limits,
+        false,
+    )
+    .unwrap();
     let subject = Subject::read(member(root, "subject"), &artifacts, limits.p2).unwrap();
     let tools = read_tools(
         items(root, "tools").unwrap(),

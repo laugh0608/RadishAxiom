@@ -300,7 +300,9 @@ fn references<'a>(
         let role = text(row, "role")?;
         let artifact = text(row, "artifact")?;
         ordered(&mut previous, (role, artifact), "execution references")?;
-        artifacts.get(artifact, None)?;
+        // Validate references even when a structured exchange lacks a blob.
+        // The backend requires all bytes before it can return support.
+        artifacts.descriptor(artifact)?.used.set(true);
         if refs.insert(role, artifact).is_some() {
             return Err(invalid("execution", "repeated reference role"));
         }
