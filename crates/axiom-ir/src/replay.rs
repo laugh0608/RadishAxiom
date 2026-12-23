@@ -423,6 +423,7 @@ fn run(
             _ => None,
         },
         reason: result.reason(),
+        join_matches: result.join_matches(&engine.causes),
         excluded_by_filter,
         diagnosis,
         usage: b.usage,

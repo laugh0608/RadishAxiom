@@ -2,7 +2,7 @@
 maintenance: living
 ---
 
-# 从文件查看义务与对照修正
+# 从文件查看义务、重放目标与对照修正
 
 [组件导航](../README.md) · [首批验收条件](../../../docs/development-plan.md#offline-review) · [清单与修正验收](../../../docs/records/2026-12-22-offline-review.md) · [定位验收](../../../docs/records/2026-12-22-language-location.md)
 
@@ -41,7 +41,58 @@ world=crates/axiom-ir/examples/offline_review
 2. **字段属于哪一行？** `bound 0 ← …/then/subject` 指命中后解包的输出行。进入 `then/some` 后，原输入行移到 `bound 1`。`else` 的查键重新从 0 读原订单。每个箭头右侧都是本份 IR 中的来源位置。
 3. **谁丢了这行？** 漏零版的输出指向 `/nodes/0`，沿 `source` 回到 `/nodes/2`。其 `predicate/values/1` 排除了折扣等于小计的订单。该谓词没选中 `a`，所以筛选自身的行覆盖可以未违反，业务保证仍会在 `then/none` 失败。修正后的筛选移到 `/nodes/0`，只查结算状态。
 
-`--target` 在本次重建的完整 P2 中精确查找，保留原序号。短前缀、契约 ID、其他候选的目标都被拒绝。节点沿前驱回溯，契约沿引用接口追踪，字段从命名输出回查。文档和程序目标停在对应范围。位置报告不读世界，不判断实际走了哪个分支。具体观察仍查 `compare`。另见[四题与三种候选写法](../../../docs/research/obligation-location.md)。
+`--target` 在本次重建的完整 P2 中精确查找，保留原序号。短前缀、契约 ID、其他候选的目标都被拒绝。节点沿前驱回溯，契约沿引用接口追踪，字段从命名输出回查。文档和程序目标停在对应范围。位置报告不读世界，不判断实际走了哪个分支。具体观察查 `replay`，订单修正对照查 `compare`。另见[四题与三种候选写法](../../../docs/research/obligation-location.md)。
+
+<a id="replay"></a>
+
+## 用同一目标重放与缩减
+
+每笔订单恰好连到一位客户，能说明客户等级一定正确吗？使用上面的 `review`、`ir` 变量。下面的[连接](../../../scripts/generate-p4b-join-vectors.py)与[分组](../../../scripts/generate-p4b-group-vectors.py)生成器只在临时目录准备合成材料。工具只读显式指定的 IR 和世界。示例所选种类各有一项，若清单中同类有多项，按主体位置选定一项并复制完整 ID。
+
+```sh
+cases=$(mktemp -d)
+python3 -B scripts/generate-p4b-join-vectors.py "$cases/join"
+python3 -B scripts/generate-p4b-group-vectors.py "$cases/group"
+join_profile=axiom-p4-map-filter-join-replay-v0.2
+region="$ir/ax-b02-wrong-region-join.jcs"
+base="$cases/join/ax-b02-wrong-region-join-base.world.jcs"
+unique="$cases/join/ax-b02-wrong-region-join-wrong-unique-match.world.jcs"
+goal=$("$review" inspect "$region" | awk '$2 == "contract-guarantee" {print $3}')
+coverage=$("$review" inspect "$region" | awk '$2 == "row-coverage" {print $3}')
+"$review" inspect "$region" --target "$goal"
+"$review" replay "$region" "$base" --profile "$join_profile" --target "$goal"
+"$review" replay "$region" "$base" --profile "$join_profile" --target "$coverage"
+"$review" replay "$region" "$unique" --profile "$join_profile" --target "$coverage"
+"$review" replay "$region" "$unique" --profile "$join_profile" --target "$goal" --reduce
+```
+
+- 两位客户都在同区时，O1 匹配两行，程序求值失败。行覆盖报告含 `ready=false`，表示关系检查不适用。
+- 换为唯一错连，覆盖已就绪且未违反。O1 的客户编号指向 C1，按地区却连到 C2。保证报告显示应为 `gold`、实际为 `silver`。三行均须保留才能维持同一诊断。
+
+换一个实现后重新取 ID。等级常量候选用同一份四行输入，先删 O2，再删 C2，最终保留 C1 与 O1。
+
+```sh
+constant="$ir/ax-b02-wrong-constant-tier.jcs"
+goal=$("$review" inspect "$constant" | awk '$2 == "contract-guarantee" {print $3}')
+"$review" replay "$constant" "$base" --profile "$join_profile" --target "$goal" --reduce
+```
+
+汇总候选在分组前把每笔用量改成 1。分别查看节点守恒与原始事件的业务保证。
+
+```sh
+group_profile=axiom-p4-map-filter-join-group-replay-v0.3
+unit="$ir/ax-b03-wrong-unit-sum.jcs"
+events="$cases/group/ax-b03-wrong-unit-sum-base.world.jcs"
+direct=$("$review" inspect "$unit" | awk '$2 == "group-conservation" {print $3}')
+goal=$("$review" inspect "$unit" | awk '$2 == "contract-guarantee" {print $3}')
+"$review" replay "$unit" "$events" --profile "$group_profile" --target "$direct"
+"$review" inspect "$unit" --target "$goal"
+"$review" replay "$unit" "$events" --profile "$group_profile" --target "$goal" --reduce
+```
+
+守恒只检查分组的直接来源。定位报告显示上游映射写入常量 1，保证按原事件求和。A1 的两笔用量为 4 和 6，实际合计 2，缩减后仍保留 E1、E2。改用 `unit-one-only` 时原错未触发。
+
+**读缩减报告。** [单目标说明](../src/verification/explanation/direct.rs)先列原始观察和可用的逐行诊断。`--reduce` 仅对全公开且能定位的保证违例按确定顺序尝试删行，直至一整轮无可删行。保留原文件，用相同版本、IR、P2、目标及生成器重放缩减输入，核对原诊断与缩减观察。没有全局最小性声明。报告中的观察 JSON 只展示 `result`，观察摘要对应完整观察原件。单行 JSON 对控制字符另作转义，另存输入须按规范重新编码并核对输入摘要。
 
 ## 用换输入检验判断
 
@@ -60,22 +111,22 @@ world=crates/axiom-ir/examples/offline_review
 
 ## 保护字段与辨认错误
 
-公开声明可能使表达式、键名和行值进入报告。`inspect --target` 可展开公开 IR 中的名称和字面量，遇到非公开声明只列结构与依赖。`compare` 任一侧含非公开字段时省略两侧详情。若有独立的[敏感字段要求](stock-review.md#输入字段标签审查)，在 `compare` 的路径之前逐项给出，最多 32 项。以下命令**预期失败**，用公开订单模拟外部要求将订单号列为敏感。
+公开声明可能使表达式、键名和行值进入报告。`inspect --target` 可展开公开 IR 中的名称和字面量，遇到非公开声明只列结构与依赖。`compare` 任一侧含非公开字段时省略两侧详情。`replay` 遇非公开声明只报告结论和固定原因，不展开行值或缩减。若有独立的[敏感字段要求](stock-review.md#输入字段标签审查)，在 `compare` 或 `replay` 的路径之前逐项给出，最多 32 项。以下命令**预期失败**，用公开订单模拟外部要求将订单号列为敏感。
 
 ```sh
 "$review" compare --require-sensitive orders order_id \
   "$ir/ax-b01-wrong-add.jcs" "$ir/ax-b01-correct.jcs" "$world/orders.world.jcs"
 ```
 
-两侧都必须声明相应输入端口的该顶层字段为 `sensitive`。重复、未知或漏标在读世界前终止。没有外部要求的字段仍未确定，不能从候选自身推断应有标签。审阅成功不授予披露权限。
+每份 IR 都必须声明相应输入端口的该顶层字段为 `sensitive`。重复、未知或漏标在读世界前终止。没有外部要求的字段仍未确定，不能从候选自身推断应有标签。审阅成功不授予披露权限。
 
 - **退出 0** 表示报告生成并写出。重复主键属于输入拒绝，未达到前提、程序求值失败和目标违反分别见观察。不要只看退出码。
 - **退出非零** 时看标准错误。先查参数与文件，再查 P1 结构或首个非规范字节、P2 预算或 P4-B 的目标 ID 和原因。检查失败不输出部分成功报告，不修改原件或自动重试。规范文件不带尾换行。
-- P4-B 本入口固定 `MapFilterV0_1`。连接、分组和双世界目标须按[各自的支持范围](../../../docs/query/verification-coverage.md#四题矩阵)另查。订单每侧 13 项中有 4 项结构材料、9 项具体观察，仍缺 9 项实际后端结果。示例不执行求解器，不签发 Evidence，也没有新增公共 `raxc` 命令。
+- `compare` 固定 `MapFilterV0_1`。订单每侧 13 项中有 4 项结构材料、9 项具体观察，仍缺 9 项实际后端结果。`replay` 显式选单世界 v0.1、v0.2 或 v0.3，只接[支持范围](../../../docs/query/verification-coverage.md#四题矩阵)内的具体目标。结构义务、双世界非干扰和未知版本均拒绝。示例不执行求解器，不签发 Evidence，也没有新增公共 `raxc` 命令。
 
 ## 预算与复现
 
-`--help` 列出[显式预算](../examples/offline_review/limits.rs)和编译时[入口源文件](../examples/offline_review/main.rs)的原始 SHA-256。该声明只标识入口源文件，不能认证构建或完整依赖。每文件与最终报告各限 1 MiB。每侧 IR 至多 100,000 个 JSON 值、128 层，P2 至多 256 项、2 MiB。每侧预览计入的材料至多 16 MiB，重放按目标独立计费，额外逐行诊断受同一组限额约束。
+`--help` 列出[显式预算](../examples/offline_review/limits.rs)和编译时[入口源文件](../examples/offline_review/main.rs)的原始 SHA-256。该声明只标识入口源文件，不能认证构建或完整依赖。每文件与最终报告各限 1 MiB。每侧 IR 至多 100,000 个 JSON 值、128 层，P2 至多 256 项、2 MiB。每侧预览计入的材料至多 16 MiB。每次重放与本次诊断共用一份重放预算。缩减所有轮次合计至多尝试 128 次、构造 8 MiB 候选，包含被拒的删除和最后一轮。任一超限均不返回部分报告。
 
 [进程回归](../../../scripts/test-offline-review.py)在临时目录运行[手算向量生成器](../../../scripts/generate-p4b-hand-vectors.py)。三行文件取自 `ax-b01-correct.world.jcs`，同时核对另两个候选的世界原件。单行文件只保留第二行 `b`，保留接口及类型身份，按原规范编码。脚本逐字节复核这两份输入，并按[冻结集合](../../../contracts/ir-derived-obligations-v0.2/sets/)检查四题清单。
 

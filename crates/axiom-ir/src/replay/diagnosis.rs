@@ -2,7 +2,7 @@
 use super::{
     Budget, ReplayError, ReplayInput, ReplayLimits, ReplayProfile, ReplayResource as R,
     ReplayStage, ReplayUsage, Result, TargetReplayObservation, Trace, array,
-    engine::{Detail, Engine, Observation, Val},
+    engine::{Cause, Detail, Engine, Observation, Val},
     get, text,
 };
 use crate::{
@@ -21,6 +21,8 @@ pub struct DiagnosedReplay {
     pub(crate) rejected_assumption: Option<usize>,
     /// 只保留未违反范围目标时写入本次观察的 instances。拒绝或越界时没有此项。
     pub(crate) range_instances: Option<usize>,
+    /// 当前观察直接记录的 join-match 数量。依赖失败不推测为当前节点的错连。
+    pub(crate) join_matches: Option<usize>,
     /// 仅供本机解释，保留原观察的原因或适用性，不改变删行时比较的诊断身份。
     pub reason: Option<&'static str>,
     /// 缺行时若能从实际选择定位，记录直接筛掉该输入行的节点。
@@ -30,6 +32,25 @@ pub struct DiagnosedReplay {
 }
 
 impl Observation<'_> {
+    pub(super) fn join_matches(&self, causes: &[Cause<'_>]) -> Option<usize> {
+        let detail = match self {
+            Self::Holds { detail } | Self::Violated { detail } => detail,
+            Self::Input { .. } | Self::Pre { .. } => return None,
+        };
+        let index = match detail {
+            Detail::Totality { cause, .. }
+            | Detail::Cardinality { cause, .. }
+            | Detail::Coverage { cause, .. }
+            | Detail::GroupConservation { cause, .. }
+            | Detail::Guarantee { cause, .. } => *cause,
+            Detail::RangeHolds | Detail::RangeViolation => None,
+        }?;
+        match causes[index] {
+            Cause::JoinMatch { matches, .. } => Some(matches),
+            _ => None,
+        }
+    }
+
     pub(super) fn reason(&self) -> Option<&'static str> {
         let detail = match self {
             Self::Input { reason, .. } | Self::Pre { reason, .. } => return Some(reason),
@@ -189,7 +210,10 @@ impl fmt::Display for RowViolation {
             } => write!(
                 f,
                 "关联输入 {reference_input:?} 的 {reference_key_field:?} = {reference_key:?}，{reference_field:?} = {enum_type}::{expected}\n输出 {:?} 的 {output_field:?} 应为 {enum_type}::{expected}，实际为 {enum_type}::{actual}",
-                self.output
+                self.output,
+                enum_type = enum_type.escape_debug(),
+                expected = expected.escape_debug(),
+                actual = actual.escape_debug(),
             ),
             RowIssue::MissingReferenceRow {
                 reference_input,

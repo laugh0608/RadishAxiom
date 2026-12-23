@@ -10,11 +10,15 @@ mod tests;
 use radishaxiom_ir::{
     declarations::Label,
     document::{CanonicalDocument, check_canonical_document},
-    obligations::{ObligationProfile, generate_obligations},
+    obligations::{ObligationProfile, ObligationSet, generate_obligations},
     query::GeneratorIdentity,
+    replay::{
+        REPLAY_PROFILE, REPLAY_PROFILE_V0_2, REPLAY_PROFILE_V0_3, ReplayInput, ReplayProfile,
+        ReplayWorldInput,
+    },
     verification::{
-        InputLabelRequirement, explain_obligation_context, inspect_input_labels,
-        preview_verification,
+        InputLabelRequirement, explain_direct_replay, explain_obligation_context,
+        inspect_input_labels, preview_verification,
     },
     version::IrVersion,
 };
@@ -30,7 +34,9 @@ use std::{
 const USAGE: &str = "用法
   offline_review inspect IR [--target ID]
   offline_review compare [--require-sensitive INPUT FIELD]... BEFORE AFTER WORLD
+  offline_review replay [--require-sensitive INPUT FIELD]... IR WORLD --profile PROFILE --target ID [--reduce]
 --target 使用本候选清单中的完整义务 ID。公开字段会展开表达式和字面量。
+--reduce 仅缩减可逐行解释的保证违例。公开合成输入缩减后会在报告中显示。
 仅用本地合成文件。0 表示审阅完成，输入拒绝、前提未通过和目标违反均须看报告。
 未声明外部要求的字段无法审查漏标。公开声明可能导致输出行值。";
 const MAX_RULES: usize = 32;
@@ -75,13 +81,26 @@ impl fmt::Write for Report {
     }
 }
 
-fn inspect(bytes: &[u8], target: Option<&str>) -> Result<String, String> {
+fn inventory(
+    bytes: &[u8],
+    target: Option<&str>,
+) -> Result<(CanonicalDocument, ObligationSet, Report), String> {
     let doc = checked(bytes)?;
     let set = generate_obligations(&doc, ObligationProfile::VerificationV0_2, limits::P2)
         .map_err(diagnostics::obligations)?;
+    if let Some(id) = target
+        && !set.obligations().iter().any(|item| item.id() == id)
+    {
+        return Err("目标不属于本候选，请使用清单中的完整义务 ID".into());
+    }
     let mut out = Report::default();
     inventory::render(&doc, &set, target, limits::JSON, &mut out)?;
     writeln!(out, "{SCOPE}").map_err(|_| "报告预算超限")?;
+    Ok((doc, set, out))
+}
+
+fn inspect(bytes: &[u8], target: Option<&str>) -> Result<String, String> {
+    let (doc, set, mut out) = inventory(bytes, target)?;
     if let Some(id) = target {
         let context =
             explain_obligation_context(&doc, &set, id, limits::JSON, limits::REPORT - out.0.len())
@@ -97,9 +116,12 @@ fn generator() -> Result<GeneratorIdentity, String> {
     GeneratorIdentity::new(&format!("sha256:{digest}")).map_err(|_| "生成器声明无效".into())
 }
 
-fn check_labels(bytes: &[u8], rules: &[InputLabelRequirement<'_>]) -> Result<usize, String> {
-    let review = inspect_input_labels(&checked(bytes)?, rules, limits::REPORT)
-        .map_err(diagnostics::explanation)?;
+fn check_labels(
+    doc: &CanonicalDocument,
+    rules: &[InputLabelRequirement<'_>],
+) -> Result<usize, String> {
+    let review =
+        inspect_input_labels(doc, rules, limits::REPORT).map_err(diagnostics::explanation)?;
     if review.missed > 0 {
         return Err(format!("敏感字段漏标 {} 项，未读取输入世界", review.missed));
     }
@@ -118,7 +140,9 @@ fn compare(
         writeln!(out, "未提供外部字段要求，漏标未确定。").map_err(|_| "报告预算超限")?;
     } else {
         for (side, bytes) in [("原始", before), ("候选", after)] {
-            let unknown = check_labels(bytes, rules).map_err(|e| format!("{side} {e}"))?;
+            let unknown = checked(bytes)
+                .and_then(|doc| check_labels(&doc, rules))
+                .map_err(|e| format!("{side} {e}"))?;
             writeln!(
                 out,
                 "{side}输入标签 · 指定的 {} 项敏感声明一致，另有 {unknown} 项未确定。",
@@ -149,10 +173,77 @@ fn compare(
     Ok(out.0)
 }
 
+fn replay(args: &[OsString], rules: &[InputLabelRequirement<'_>]) -> Result<String, String> {
+    let [
+        ir,
+        world,
+        profile_flag,
+        profile,
+        target_flag,
+        target,
+        tail @ ..,
+    ] = args
+    else {
+        return Err(USAGE.into());
+    };
+    if profile_flag != "--profile"
+        || target_flag != "--target"
+        || [ir, world]
+            .iter()
+            .any(|p| p.as_encoded_bytes().starts_with(b"--"))
+    {
+        return Err(USAGE.into());
+    }
+    let reduce = match tail {
+        [] => false,
+        [flag] if flag == "--reduce" => true,
+        _ => return Err(USAGE.into()),
+    };
+    let profile = ReplayProfile::from_id(profile.to_str().ok_or("重放版本应为 UTF-8")?)
+        .map_err(|_| "P4-B 不支持该重放版本，请查 --help")?;
+    let id = target.to_str().ok_or("需要完整义务 ID")?;
+    let (doc, set, mut out) = inventory(&read_file(ir, "IR")?, Some(id))?;
+    let unknown = check_labels(&doc, rules)?;
+    writeln!(
+        out,
+        "输入标签 · 已核对 {} 项外部要求，另有 {unknown} 项未确定。",
+        rules.len()
+    )
+    .map_err(|_| "报告预算超限")?;
+    let world = read_file(world, "输入世界")?;
+    let details = explain_direct_replay(
+        profile,
+        ReplayInput {
+            document: &doc,
+            obligations: &set,
+            obligation_id: id,
+            generator: &generator()?,
+            world: ReplayWorldInput::Provided(&world),
+        },
+        limits::REDUCTION,
+        reduce,
+        limits::REPORT - out.0.len(),
+    )
+    .map_err(diagnostics::explanation)?;
+    out.0.push_str(&details);
+    Ok(out.0)
+}
+
 fn run(args: &[OsString]) -> Result<String, String> {
     match args {
         [cmd] if cmd == "--help" => Ok(format!(
-            "{USAGE}\n{SCOPE} · P4-B MapFilterV0_1\n生成器声明为 main.rs 摘要 {}\n文件 {} 字节，报告 {} 字节，外部要求至多 {MAX_RULES} 项。每侧预算如下\n{:#?}\n",
+            "{USAGE}
+{SCOPE} · compare 固定 P4-B MapFilterV0_1
+replay 必须指定以下单世界版本之一
+  {REPLAY_PROFILE}
+  {REPLAY_PROFILE_V0_2}
+  {REPLAY_PROFILE_V0_3}
+缩减共用 {} 次尝试、{} 字节候选，每次重放沿用下列 replay 预算。
+生成器声明为 main.rs 摘要 {}
+文件 {} 字节，报告 {} 字节，外部要求至多 {MAX_RULES} 项。每侧预算如下
+{:#?}\n",
+            limits::REDUCTION.max_attempts,
+            limits::REDUCTION.max_candidate_bytes,
             generator()?.source_digest(),
             limits::FILE,
             limits::REPORT,
@@ -168,7 +259,7 @@ fn run(args: &[OsString]) -> Result<String, String> {
             };
             inspect(&read_file(ir, "IR")?, target)
         }
-        [cmd, rest @ ..] if cmd == "compare" => {
+        [cmd, rest @ ..] if cmd == "compare" || cmd == "replay" => {
             let mut rules = Vec::new();
             let mut rest = rest;
             while let [flag, input, field, tail @ ..] = rest {
@@ -184,6 +275,9 @@ fn run(args: &[OsString]) -> Result<String, String> {
                     expected: Label::Sensitive,
                 });
                 rest = tail;
+            }
+            if cmd == "replay" {
+                return replay(rest, &rules);
             }
             let [before, after, world] = rest else {
                 return Err(USAGE.into());

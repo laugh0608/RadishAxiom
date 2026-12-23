@@ -3,7 +3,7 @@ use radishaxiom_ir::{
     declarations::{DeclarationError, DeclarationErrorKind},
     document::DocumentError,
     obligations::GenerationError,
-    replay::ReplayError,
+    replay::{ReductionError, ReplayError},
     verification::{ExplanationError, PlanError, PreviewError},
 };
 use std::error::Error;
@@ -44,6 +44,7 @@ fn replay(obligation: &str, source: ReplayError) -> String {
     let message = match source {
         ReplayError::UnsupportedFeature { .. }
         | ReplayError::UnsupportedKind(_)
+        | ReplayError::NotProve(_)
         | ReplayError::UnsupportedProfile
         | ReplayError::UnsupportedIrVersion(_) => "不支持",
         ReplayError::ResourceLimit { .. } => "预算超限",
@@ -73,6 +74,16 @@ pub fn explanation(error: ExplanationError) -> String {
             format!("输入字段要求 {number} 无效，{reason}")
         }
         ExplanationError::Replay { obligation, source } => replay(&obligation, source),
+        ExplanationError::Reduction { obligation, source } => match source {
+            ReductionError::Original(e) => replay(&obligation, e),
+            ReductionError::Preparation(e) => format!("缩减准备失败，{}", replay(&obligation, e)),
+            ReductionError::Candidate { attempt, source } => {
+                format!("缩减尝试 {attempt}，{}", replay(&obligation, source))
+            }
+            ReductionError::AttemptLimit { .. } | ReductionError::CandidateBytesLimit { .. } => {
+                format!("P4-B 缩减预算超限，目标 {obligation}，{source}")
+            }
+        },
         _ => format!("解释失败，{error}"),
     }
 }

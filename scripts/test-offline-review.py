@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""从临时工作目录运行已构建的 offline_review，核对冻结义务及合成修正。"""
+"""从临时工作目录运行已构建的 offline_review，核对冻结义务、合成修正和具体目标重放。"""
 import argparse
 from hashlib import sha256
 import json
@@ -93,12 +93,17 @@ def inventory(run, tmp):
         assert report == run("inspect", renamed), frozen.name
 
 
-def binding_contexts(run, tmp):
-    def guarantee(path):
-        entries = json.loads((SETS / path.name).read_bytes())["obligations"]
-        item, = (o for o in entries if o["definition"]["kind"] == "contract-guarantee")
-        return item["id"]
+def target_id(path, kind):
+    entries = json.loads((SETS / path.name).read_bytes())["obligations"]
+    item, = (o for o in entries if o["definition"]["kind"] == kind)
+    return item["id"]
 
+
+def guarantee(path):
+    return target_id(path, "contract-guarantee")
+
+
+def binding_contexts(run, tmp):
     order = guarantee(DROP)
     context = run("inspect", DROP, "--target", order)
     renamed = tmp / "same.ir"
@@ -186,6 +191,197 @@ def orders(run, tmp):
     assert "program-fault" in report and "候选仍有" in report
 
 
+def report_json(report, label):
+    prefix = label + "  "
+    value, = (line.removeprefix(prefix) for line in report.splitlines() if line.startswith(prefix))
+    return json.loads(value)
+
+
+def replay_vectors(run, tmp, family, profile, candidates, scenarios):
+    """用冻结 P2 选择全部动态目标。独立生成器只为测试提供输入和期望。"""
+    directory = tmp / family
+    subprocess.run([sys.executable, "-B", ROOT / f"scripts/generate-p4b-{family}-vectors.py", directory],
+                   check=True, timeout=60)
+    for name in candidates:
+        path = IR / f"{name}.jcs"
+        frozen = SETS / path.name
+        targets = [item["id"] for item in json.loads(frozen.read_bytes())["obligations"]
+                   if item["definition"]["kind"] not in ("effect-empty", "ir-structure", "field-origin")]
+        assert targets
+        identities = (profile, digest(path), digest(frozen))
+        for scenario in scenarios:
+            case = f"{name}-{scenario}"
+            world = directory / f"{case}.world.jcs"
+            original = world.read_bytes()
+            expected = json.loads((directory / f"{case}.expected.jcs").read_bytes())
+            assert expected["name"] == case and expected["targets"] == targets, case
+            assert (directory / f"{case}.ir.jcs").read_bytes() == path.read_bytes(), case
+            for target, result in zip(targets, expected["results"], strict=True):
+                report = run("replay", path, world, "--profile", profile, "--target", target)
+                assert report_json(report, "原始观察") == result, (case, target)
+                assert all(s in report for s in (*identities, target, "原始输入摘要  " + digest(world))), case
+                assert "缩减输入  " not in report
+            assert world.read_bytes() == original, case
+    return directory
+
+
+def join_replay(run, tmp, ir):
+    profile = "axiom-p4-map-filter-join-replay-v0.2"
+    cases = replay_vectors(
+        run, tmp, "join", profile,
+        ("ax-b02-correct", "ax-b02-wrong-region-join", "ax-b02-wrong-constant-tier"),
+        ("base", "only-o2", "zero-match", "wrong-unique-match", "invalid", "empty-orders", "empty-both"),
+    )
+    region = IR / "ax-b02-wrong-region-join.jcs"
+    constant = IR / "ax-b02-wrong-constant-tier.jcs"
+    base = cases / f"{region.stem}-base.world.jcs"
+    unique = cases / f"{region.stem}-wrong-unique-match.world.jcs"
+    assert base.read_bytes() == (cases / f"{constant.stem}-base.world.jcs").read_bytes()
+    options = ("--profile", profile, "--target")
+    region_id = guarantee(region)
+    # 同一个错误连接，按地区查到两个客户时，并没有得到可用于检查覆盖的表。
+    failure = run("replay", region, base, *options, region_id, "--reduce")
+    witness = report_json(failure, "原始观察")["witness"]
+    assert witness["reason"] == "program-fault" and "缩减不适用" in failure
+    assert witness["cause"]["kind"] == "join-match" and witness["cause"]["matches"] == "2"
+    assert "匹配了 2 行" in failure
+    zero = cases / f"{region.stem}-zero-match.world.jcs"
+    assert "匹配了 0 行" in run("replay", region, zero, *options, target_id(region, "totality"))
+    for world, ready in ((base, False), (unique, True)):
+        report = run("replay", region, world, *options, target_id(region, "row-coverage"))
+        assert report_json(report, "原始观察")["observation"]["ready"] is ready
+        assert ("关系检查不适用" in report) == (not ready)
+
+    # 唯一错连需同时保留 C1、C2 和 O1。等级常量的四行输入则能经两轮删行保留 C1 与 O1。
+    for path, world in ((region, unique), (constant, base)):
+        target = guarantee(path)
+        original = world.read_bytes()
+        args = ("replay", path, world, *options, target, "--reduce")
+        report = run(*args)
+        assert run(*args) == report and world.read_bytes() == original
+        assert report_json(report, "原始观察")["witness"]["reason"] == "false"
+        for detail in ('"order_id" = "O1"', '"customer_id" = "C1"', "应为 CustomerTier::gold，实际为 CustomerTier::silver"):
+            assert detail in report, detail
+        if path == region:
+            assert "无可删行" in report and "缩减输入  " not in report
+            continue
+        tables = json.loads(original)
+        assert [len(t["rows"]) for t in tables] == [2, 2]
+        reduced = report_json(report, "缩减输入")
+        assert reduced == [dict(t, rows=t["rows"][:1]) for t in tables]
+        assert "同一目标复核一致" in report
+        assert report.count("缩减第 ") == 2 and "删行尝试 9 次" in report
+        saved = write_json(tmp / "reduced", reduced)
+        assert "缩减输入摘要  " + digest(saved) in report
+        rerun = run("replay", path, saved, *options, target, "--reduce")
+        assert report_json(rerun, "原始观察") == report_json(report, "缩减观察")
+        assert "无可删行" in rerun and "CustomerTier::gold" in rerun and "CustomerTier::silver" in rerun
+
+    run("replay", region, base, "--target", region_id, error="用法")
+    run("replay", region, base, *options, region_id, "--reduce", "--reduce", error="用法")
+    run("replay", region, base, *options, region_id, "--target", region_id, error="用法")
+    for wrong in (region_id[:15], guarantee(constant), MARKER):
+        run("replay", region, tmp / "absent", *options, wrong, error="完整义务 ID")
+    for wrong in ("axiom-p4-map-filter-replay-v0.1", "auto"):
+        run("replay", region, base, "--profile", wrong, "--target", region_id, error="不支持")
+    run("replay", region, base, *options, target_id(region, "effect-empty"), error="不支持")
+    oversized = tmp / "oversized-world"
+    oversized.write_bytes(b"x" * (1_048_576 + 1))
+    run("replay", region, oversized, *options, region_id, "--reduce", error="超限")
+    other = tmp / "world-without-expected"
+    other.write_bytes(unique.read_bytes())
+    moved = tmp / "candidate-without-name"
+    moved.write_bytes(region.read_bytes())
+    assert run("replay", moved, other, *options, region_id) == run("replay", region, unique, *options, region_id)
+    other.write_bytes(unique.read_bytes() + b"\n")
+    error = run("replay", moved, other, *options, region_id, error="P4-B 解析失败")
+    assert "WorldFormat" in error and "trailing bytes" in error and region_id in error
+    other.write_bytes(unique.read_bytes().replace(b'"O1"', b'"\\u004f1"'))
+    run("replay", moved, other, *options, region_id, error="非规范输入世界")
+    # 公开键中的分隔符不能拆开单行报告，规范化后仍须恢复原键和世界摘要。
+    key = "O1\u2028\u202e\x7f"
+    other.write_bytes(base.read_bytes().replace(b'"O1"', f'"{key}"'.encode()))
+    control = run("replay", constant, other, *options, guarantee(constant), "--reduce")
+    assert not any(char in control for char in key[2:])
+    restored = write_json(tmp / "restored", report_json(control, "缩减输入"))
+    assert key.encode() in restored.read_bytes() and "缩减输入摘要  " + digest(restored) in control
+    require = ("replay", "--require-sensitive", "orders", "region")
+    run(*require, region, tmp / "absent", *options, region_id, error="敏感字段漏标")
+    sensitive = cases / "ax-b02-sensitive-wrong-tier.ir.jcs"
+    hidden = cases / "ax-b02-sensitive-wrong-tier.world.jcs"
+    hidden.write_bytes(hidden.read_bytes().replace(b'"north"', f'"{MARKER}"'.encode()))
+    assert MARKER.encode() in hidden.read_bytes()
+    target, = (line.split()[2] for line in run("inspect", sensitive).splitlines() if " contract-guarantee " in line)
+    masked = run(*require, sensitive, hidden, *options, target, "--reduce")
+    assert "非公开" in masked and "缩减不适用" in masked
+    assert not any(s in masked for s in ("原始观察  ", "缩减输入  ", "CustomerTier", "gold", "silver"))
+    # 仅改连接键并重算节点身份。非公开字段隐藏行值，但不能丢失 ready=false。
+    doc = json.loads(sensitive.read_bytes())
+    join, = (node for node in doc["nodes"] if node["definition"]["kind"] == "lookup_join")
+    join["definition"]["pairs"] = [{"left": "region", "right": "region"}]
+    join.update(ir["identified"]("node", join["definition"]))
+    doc["outputs"][0]["node"] = join["id"]
+    multi = write_json(tmp / "private-join", ir["ordered_document"](doc))
+    coverage, = (line.split()[2] for line in run("inspect", multi).splitlines() if " row-coverage " in line)
+    masked = run(*require, multi, hidden, *options, coverage)
+    assert "关系检查不适用" in masked and "非公开" in masked
+    assert not any(s in masked for s in ("原始观察  ", "匹配了 2 行", "C1", "C2", "O1"))
+    hidden.write_bytes(hidden.read_bytes()[:-1])
+    run(*require, sensitive, hidden, *options, target, "--reduce", error="P4-B")
+
+
+def group_replay(run, tmp):
+    profile = "axiom-p4-map-filter-join-group-replay-v0.3"
+    cases = replay_vectors(
+        run, tmp, "group", profile,
+        ("ax-b03-correct", "ax-b03-wrong-single-group", "ax-b03-wrong-unit-sum"),
+        ("base", "unit-one-only", "zero-unit-event", "boundary", "invalid"),
+    )
+    unit = IR / "ax-b03-wrong-unit-sum.jcs"
+    single = IR / "ax-b03-wrong-single-group.jcs"
+    options = ("--profile", profile, "--target")
+    base = cases / f"{unit.stem}-base.world.jcs"
+    original = base.read_bytes()
+    table, = json.loads(original)
+    for path, keep, phrase in (
+        (unit, 2, '"total_units"（sum_where）应为 10，实际为 2'),
+        (single, 1, '缺少分组键 "account_id" = "A1" 对应的汇总行'),
+    ):
+        # 分别按完整 ID 核对直接来源与原始事件，不从一个目标的结果推断另一个。
+        conservation = target_id(path, "group-conservation")
+        direct = run("replay", path, base, *options, conservation, "--reduce")
+        assert "直接来源" in direct and "缩减不适用" in direct
+        result = report_json(direct, "原始观察")
+        assert result["kind"] == "target-not-violated"
+        assert all(result["observation"][k] is True for k in ("ready", "per_group", "global"))
+        target = guarantee(path)
+        args = ("replay", path, base, *options, target, "--reduce")
+        report = run(*args)
+        assert run(*args) == report and base.read_bytes() == original
+        assert report_json(report, "原始观察")["witness"]["reason"] == "false"
+        assert '"event_id" = "E1"' in report and '"A1"' in report and phrase in report
+        reduced = report_json(report, "缩减输入")
+        assert reduced == [dict(table, rows=table["rows"][:keep])]
+        saved = write_json(tmp / "smaller-group", reduced)
+        assert "同一目标复核一致" in report and "缩减输入摘要  " + digest(saved) in report
+        rerun = run("replay", path, saved, *options, target, "--reduce")
+        assert report_json(rerun, "原始观察") == report_json(report, "缩减观察")
+        assert "无可删行" in rerun and phrase in rerun
+        for old in ("axiom-p4-map-filter-replay-v0.1", "axiom-p4-map-filter-join-replay-v0.2"):
+            run("replay", path, base, "--profile", old, "--target", target, error="不支持")
+
+    for case, outcome, phrase in (
+        ("unit-one-only", "target-not-violated", "缩减不适用"),
+        ("zero-unit-event", "target-violated", "应为 0，实际为 1"),
+        ("invalid", "input-rejected", "主键重复"),
+        ("boundary", "target-not-violated", "缩减不适用"),
+    ):
+        world = cases / f"{unit.stem}-{case}.world.jcs"
+        report = run("replay", unit, world, *options, guarantee(unit), "--reduce")
+        assert report_json(report, "原始观察")["kind"] == outcome
+        assert phrase in report and "缩减输入  " not in report
+
+
 def contracts_and_privacy(run, tmp, ir):
     baseline = tmp / "stock-baseline.ir.jcs"
     world = tmp / "stock-baseline.world.jcs"
@@ -263,6 +459,9 @@ def rejections(run, tmp, ir):
         ni, = (o for o in json.loads((SETS / path.name).read_bytes())["obligations"]
                if o["definition"]["kind"] == "noninterference")
         assert "Noninterference" in error and ni["id"] in error, error
+        error = run("replay", path, world, "--profile", "axiom-p4-map-filter-join-group-replay-v0.3",
+                    "--target", ni["id"], error="不支持")
+        assert "Noninterference" in error and ni["id"] in error
 
     # AX-B01 原有 13 项。每个额外 filter 产生三项，最后一条常量保证再产生一项。
     doc = json.loads(CORRECT.read_bytes())
@@ -304,15 +503,20 @@ def main():
 
         usage = run("--help")
         assert all(s in usage for s in ("VerificationV0_2", "MapFilterV0_1", digest(WORLDS / "main.rs")))
+        order = run("replay", ADD, FULL, "--profile", "axiom-p4-map-filter-replay-v0.1",
+                    "--target", guarantee(ADD), "--reduce")
+        assert "应为 0，实际为 20" in order and "同一目标复核一致" in order
         run("compare", ADD, CORRECT, error="用法")
         inventory(run, tmp)
         binding_contexts(run, tmp)
         orders(run, tmp)
         ir = runpy.run_path(str(ROOT / "scripts/generate-ir-v02-vectors.py"))
+        join_replay(run, tmp, ir)
+        group_replay(run, tmp)
         contracts_and_privacy(run, tmp, ir)
         rejections(run, tmp, ir)
         assert not list(work.iterdir())
-    print("offline_review OK · 十二个候选、144 项义务定位、绑定与来源、订单修正、契约变化、字段保护和拒绝路径")
+    print("offline_review OK · 十二个候选、144 项义务定位、绑定与来源、订单修正、连接与分组重放及缩减、契约变化、字段保护和拒绝路径")
 
 
 if __name__ == "__main__":

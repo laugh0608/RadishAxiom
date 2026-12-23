@@ -66,7 +66,7 @@ done
 
 ## 如何验证以上观察
 
-`inspect` 只读结构。`compare` 仅接单世界 map/filter。订单可直接换文件复跑，另三题的观察分别来自[连接 v0.2](../../crates/axiom-ir/src/replay/tests_join.rs)、[分组 v0.3](../../crates/axiom-ir/src/replay/tests_group.rs)和[双世界 v0.1](../../crates/axiom-ir/src/replay/tests_noninterference.rs)组件。在仓根执行以下命令，第二条应选中四项回归。
+`inspect` 只读结构。`compare` 仅接单世界 map/filter。连接 v0.2 和分组 v0.3 可用 [`replay` 从文件重放](../../crates/axiom-ir/guides/offline-review.md#replay)，工单输入对仍查[双世界 v0.1 组件](../../crates/axiom-ir/src/replay/tests_noninterference.rs)。在仓根执行以下命令，第二条应选中四项回归。
 
 ```sh
 python3 -B scripts/test-offline-review.py target/debug/examples/offline_review

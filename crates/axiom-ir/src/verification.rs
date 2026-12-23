@@ -15,7 +15,8 @@ pub use dual_world::{
 };
 pub use explanation::{
     ExplanationError, FieldPreservationRequirement, InputLabelRequirement, InputLabelReview,
-    OutputKeyRequirement, explain_obligation_context, inspect_input_labels, review_input_labels,
+    OutputKeyRequirement, explain_direct_replay, explain_obligation_context, inspect_input_labels,
+    review_input_labels,
 };
 #[cfg(test)]
 pub(crate) mod tests;

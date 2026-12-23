@@ -1,6 +1,7 @@
 //! 本机审阅文本。标签与义务定位直接对照规范 IR，观察与修正报告使用不可变预览。
 mod change;
 mod claims;
+mod direct;
 mod labels;
 mod location;
 mod preconditions;
@@ -13,6 +14,7 @@ use crate::{
     replay::{REPLAY_PROFILE, RowDiagnosis, RowIssue, array, get, string, text},
 };
 pub use change::{FieldPreservationRequirement, OutputKeyRequirement};
+pub use direct::explain_direct_replay;
 pub use labels::{
     InputLabelRequirement, InputLabelReview, inspect_input_labels, review_input_labels,
 };
@@ -26,6 +28,10 @@ pub enum ExplanationError {
     Replay {
         obligation: String,
         source: crate::replay::ReplayError,
+    },
+    Reduction {
+        obligation: String,
+        source: crate::replay::ReductionError,
     },
     Review(ReviewError),
     Binding(&'static str),
@@ -45,6 +51,7 @@ impl std::error::Error for ExplanationError {
         match self {
             Self::Json(e) => Some(e),
             Self::Replay { source, .. } => Some(source),
+            Self::Reduction { source, .. } => Some(source),
             Self::Review(e) => Some(e),
             _ => None,
         }
@@ -86,7 +93,10 @@ fn requirement(kind: ObligationKind) -> &'static str {
             "来源及局部求值成功时，按实际筛选或映射得到的键与容量检查前的候选行须双向恰好匹配一次。"
         }
         ObligationKind::ContractGuarantee => "全图成功，且指定业务保证求值成功并为真。",
-        ObligationKind::Noninterference | ObligationKind::GroupConservation => "当前未展开该目标。",
+        ObligationKind::GroupConservation => "按分组节点的直接来源核对各组聚合与全局守恒。",
+        ObligationKind::Noninterference => {
+            "比较公开等价输入下的行存在性、公开值与故障，需要两个世界。"
+        }
     }
 }
 

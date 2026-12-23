@@ -12,6 +12,7 @@ use crate::{
 };
 use std::fmt::Write;
 
+mod direct;
 mod guarantees;
 mod inputs;
 mod location;

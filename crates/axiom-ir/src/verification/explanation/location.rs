@@ -48,10 +48,6 @@ pub fn explain_obligation_context(
         target
     )?;
     let rule = match item.kind() {
-        ObligationKind::Noninterference => {
-            "比较公开等价输入下的行存在性、公开值与故障，需要两个世界。"
-        }
-        ObligationKind::GroupConservation => "按分组节点的直接来源核对各组聚合与全局守恒。",
         ObligationKind::RowCoverage => {
             "按节点的直接来源核对键。筛选看谓词选中的键，映射看源键，连接看左键，分组看分组键。"
         }
