@@ -8,7 +8,7 @@ maintenance: living
 
 **[横向第三批](../development-plan.md#horizontal)本机验收完成。** [独立库存案例](../records/2026-12-23-stock-files.md)已从干净副本复跑。[订单离线批次](../records/2026-12-23-order-batch.md)、[连接与汇总](../records/2026-12-23-direct-replay.md)及[工单双世界](../records/2026-12-23-pair-replay.md)已有文件操作入口。四题十二候选的 [144 项义务可定位](../records/2026-12-22-language-location.md)，三种写法仍由人工核对。B04 八项索引试验继续暂停。
 
-首题 AX-B01 的[真实来源接入审阅](../records/2026-12-23-checker-source.md#source-review)已核对九份离线请求。第一出口仍缺实际后端结果、完整 Evidence 和同摘要独立复核。G0 暂停，C3 受阻，P6 关闭。
+首题 AX-B01 已核对[原件交付与复核预算](../records/2026-12-23-ax-b01-delivery.md)。第一出口仍缺实际后端结果、完整 Evidence 和同摘要独立复核。G0 暂停，C3 受阻，P6 关闭。
 
 [两个出口与里程碑](../development-plan.md#里程碑与完成标准) · [专题归属](../topics.md) · [架构与进度图](../architecture/architecture-map.html) · [四题覆盖](../query/verification-coverage.md) · [历史记录](../records/README.md)
 
@@ -22,7 +22,7 @@ maintenance: living
 | [验证管线](../topics.md#verification-pipeline) | B01 每候选 13 项义务、4 项结构材料、9 份请求，已做[离线批次交接](../records/2026-12-20-offline-verification-batch.md)和限定 P5 本机接受。四题 P4-B 具体重放、诊断与缩减有本机记录 | B01 的 27 份请求均缺真实结果 |
 | [查询与请求](../query/verification-coverage.md#四题矩阵) | B02 的 [J5](../query/verification-coverage.md#j5) 已做小域核对。B04 有 12 项可规划 | P4-A 拒绝 B02 的 join 版本，B04 的 3 项保证超限。B03 分组与 B04 双世界缺对应查询 |
 | [隔离索引试验](../query/high-capacity-index-review.md#完整查询试验) | B02 为 12 / 12，B04 为 7 / 15。19 份试验正文在原容量下均小于 1 MiB | 容量 100 仅验结构和定向样例。[函数模型配对](../query/uf-pairing-review.md)未开放 |
-| [Evidence 与 Checker](../topics.md#independent-checker) | v0.1 受限读取，v0.2 有[合成首题独立复核](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核)及五类归因。[分仓清单修正候选](../records/2026-12-23-checker-source.md)通过干净副本门禁 | 独立证明数为 0，真实来源、M1 与公共迁移待验 |
+| [Evidence 与 Checker](../topics.md#independent-checker) | v0.1 受限读取，v0.2 有[合成首题独立复核](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核)及五类归因。[分仓清单修正](../records/2026-12-23-checker-source.md) `36ffaed` 通过干净副本门禁 | 独立证明数为 0，真实来源、M1 与公共迁移待验 |
 | [运行交付](../runtime/README.md) | 无 Poly 的 C1 限定输入接受，旧 L3 构建与 L4 离线验收 | 真实执行资格未取得，runtime policy 0.3 为 `specified-not-implemented`，active 为 0 |
 | [实验评估](../experiments/README.md) | 2 × 3 × 4 × 3 共 72 个预注册 trial，48 组 P0/P1 离线装配核对 | 未形成 `execution-lock.json`，未启动真实 adapter 或正式模型调用 |
 
@@ -35,11 +35,11 @@ maintenance: living
 
 ## 接下来的事项
 
-**[首题第一出口](../development-plan.md#里程碑与完成标准)下一步先核对真实制品交付预算。** Checker v0.2 单件上限 1 MiB，合计 8 MiB，仍受请求限额约束。按[读取层对照](../records/2026-12-23-checker-source.md#capacity-test)清点归档、CLI、捕获和历史材料，先审原件如何有界复核，再审来源与版本。未批准改限或真实执行。
+**[首题第一出口](../development-plan.md#里程碑与完成标准)下一步审阅真实来源接口与版本。** 先用同一合成中止包核对[部分 stdin 发送的跨仓归因](../records/2026-12-23-checker-source.md#source-review)，再审外部授权、[大件原件读取与计费](../records/2026-12-23-ax-b01-delivery.md#raw-review)。未批准改限或真实执行。
 
 [库存操作](../../crates/axiom-ir/guides/offline-review.md#stock)已自动核对修正、前提收窄、保证削弱及拒绝路径。[真人首次定位](../development-plan.md#agent-装置与人类反馈)另行验收。
 
-**Checker 交接仍须使用干净候选树。** 分仓 `288eb49` 的清单修正只移除 5 个 IDE 条目，保留排除规则。两仓后端读回仍限 `simulation`，须另核部分 stdin 发送后中止的跨仓归因。
+Checker 仍用干净树交接。两仓读回仅限 `simulation`。v0.2 单件 1 MiB、合计 8 MiB，九份查询加一次超限 stdout 的必留前缀已超总额。真实工具尺寸待测。
 
 ### 近期边界与恢复条件
 

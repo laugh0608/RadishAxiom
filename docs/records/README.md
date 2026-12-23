@@ -52,7 +52,7 @@
 | 11-14 | 两仓适配 | [Rust batch 与结构化中止](2026-11-14-evidence-structured-backend.md) · [分仓 Go checker 首批交换](2026-11-14-evidence-checker-v0.2-exchange.md) |
 | 11-22 | 复核交接 | [独立复核与真实 solver 路径裁决](2026-11-22-ax-b01-checker-and-solver-path-review.md) |
 | 12-13 | 早期运行 | [候选交接与准备](2026-12-13-ax-b01-handoff-history.md) |
-| 12-23 | 第一出口 | [Checker 源码清单核正与真实来源接入审阅](2026-12-23-checker-source.md) |
+| 12-23 | 第一出口 | [Checker 源码清单核正与真实来源接入审阅](2026-12-23-checker-source.md) · [原件交付与复核预算](2026-12-23-ax-b01-delivery.md) |
 
 ## 库存案例与 Agent 实验
 
