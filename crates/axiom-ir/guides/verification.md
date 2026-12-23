@@ -78,6 +78,8 @@ cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --release --lock
 
 ### 双世界非干扰与预览
 
+从文件验证一对输入见[工单双世界操作](offline-review.md#pair)。[指定目标说明](../src/verification/explanation/pair.rs)先重放所选非干扰义务，合格输入另用整份预览共用的左右重放路径分列单世界目标。下文的整份预览还会推导结构材料，并处理完整 P2 中的所有非干扰义务。
+
 独立双世界入口 `replay::replay_noninterference` 与 `replay::check_noninterference_replay`（`NoninterferenceReplayProfile::PairV0_1`，`axiom-p4-noninterference-replay-v0.1`）按 [ADR 0037](../../../docs/adr/0037-p4-noninterference-concrete-replay.md) 与 [P4-B 双世界 `noninterference` v0.1](../../../docs/query/p4-noninterference-replay-v0.1.md) 消费一对规范输入世界，导出 `format: "axiom-p4-noninterference-replay-observation"`（`version: "0.1"`）。按固定次序核验整图支持集（复用 v0.3 节点/表达式集合，继续拒绝 `exists_rows`）、双侧 `WF`（带 `side`）、双侧 `Pre`（带 `side`）与公开等价 `I1 ~=public I2`（不满足时返回独立 `pair-not-public-equivalent`），再对两侧 DAG 求值并比较终止对称性（`termination-mismatch`；双侧均故障返回 `target-not-violated` + `program_ok: false`）、输出行存在性（`row-presence-mismatch`）与全字段值（`field-value-mismatch`）；敏感输入位置仅记录 `{interface, key, path}`，输出敏感字段或含敏感子字段的 `Option<Record>` 固定 `values_redacted: true` 绝不回显原文。
 
 配套 `replay::reduce_noninterference_witness` 按接口序与规范主键序同步试删左右行对，仅在严格保持同一 `result_bytes()` 时保留删除（AX-B04 两类泄漏从 2 行输入对缩减至 1 行 `T1`，非违例 0 尝试，不声称最小性且绝不回显敏感原文）。单世界 v0.1 / v0.2 / v0.3 冻结字节与拒绝 `noninterference` 保持不变。

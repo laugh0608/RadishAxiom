@@ -81,6 +81,35 @@ pub struct NoninterferenceReplayObservation {
     digest: String,
     usage: ReplayUsage,
     outcome: NoninterferenceReplayOutcome,
+    pub(crate) summary: PairSummary,
+}
+
+// 本机文本只读固定原因、方向与计数。即使规范观察含公开键、路径和字段值，
+// 也不把这些由输入决定的字符串传给终端。该视图不参与规范编码或缩减比较。
+#[derive(Clone, Copy)]
+pub(crate) enum PairSummary {
+    Rejected {
+        side: &'static str,
+        reason: &'static str,
+    },
+    NotEquivalent {
+        reason: &'static str,
+    },
+    Termination {
+        left_ok: bool,
+        right_ok: bool,
+    },
+    Presence {
+        left_present: bool,
+        right_present: bool,
+    },
+    Value {
+        values_redacted: bool,
+    },
+    Compared {
+        program_ok: bool,
+        changed_locations: usize,
+    },
 }
 
 impl NoninterferenceReplayObservation {
@@ -179,6 +208,52 @@ enum PairResult<'a> {
         outputs_checked: Vec<&'a str>,
         changed_sensitive: Vec<ChangedSensitive<'a>>,
     },
+}
+
+impl PairResult<'_> {
+    fn summary(&self) -> Result<PairSummary> {
+        Ok(match self {
+            Self::InputRejected { side, observation } | Self::PreRejected { side, observation } => {
+                PairSummary::Rejected {
+                    side: side.as_str(),
+                    reason: observation
+                        .reason()
+                        .ok_or(ReplayError::Internal("missing rejection reason"))?,
+                }
+            }
+            Self::NotPublicEquivalent(diff) => PairSummary::NotEquivalent {
+                reason: diff.reason,
+            },
+            Self::TerminationMismatch {
+                left_ok, right_ok, ..
+            } => PairSummary::Termination {
+                left_ok: *left_ok,
+                right_ok: *right_ok,
+            },
+            Self::RowPresenceMismatch {
+                left_present,
+                right_present,
+                ..
+            } => PairSummary::Presence {
+                left_present: *left_present,
+                right_present: *right_present,
+            },
+            Self::FieldValueMismatch {
+                values_redacted, ..
+            } => PairSummary::Value {
+                values_redacted: *values_redacted,
+            },
+            Self::BothFailed {
+                changed_sensitive, ..
+            }
+            | Self::Holds {
+                changed_sensitive, ..
+            } => PairSummary::Compared {
+                program_ok: matches!(self, Self::Holds { .. }),
+                changed_locations: changed_sensitive.len(),
+            },
+        })
+    }
 }
 
 pub fn replay_noninterference(
@@ -307,6 +382,7 @@ pub fn replay_noninterference(
         digest,
         usage,
         outcome,
+        summary: pair_result.summary()?,
     })
 }
 

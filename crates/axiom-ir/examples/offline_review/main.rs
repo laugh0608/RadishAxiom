@@ -10,15 +10,16 @@ mod tests;
 use radishaxiom_ir::{
     declarations::Label,
     document::{CanonicalDocument, check_canonical_document},
-    obligations::{ObligationProfile, ObligationSet, generate_obligations},
+    obligations::{ObligationKind, ObligationProfile, ObligationSet, generate_obligations},
     query::GeneratorIdentity,
     replay::{
+        NONINTERFERENCE_REPLAY_PROFILE, NoninterferenceReplayInput, NoninterferenceReplayProfile,
         REPLAY_PROFILE, REPLAY_PROFILE_V0_2, REPLAY_PROFILE_V0_3, ReplayInput, ReplayProfile,
         ReplayWorldInput,
     },
     verification::{
         InputLabelRequirement, explain_direct_replay, explain_obligation_context,
-        inspect_input_labels, preview_verification,
+        explain_pair_replay, inspect_input_labels, preview_verification,
     },
     version::IrVersion,
 };
@@ -35,8 +36,9 @@ const USAGE: &str = "用法
   offline_review inspect IR [--target ID]
   offline_review compare [--require-sensitive INPUT FIELD]... BEFORE AFTER WORLD
   offline_review replay [--require-sensitive INPUT FIELD]... IR WORLD --profile PROFILE --target ID [--reduce]
+  offline_review replay [--require-sensitive INPUT FIELD]... IR LEFT RIGHT --profile PAIR_PROFILE --target ID [--reduce]
 --target 使用本候选清单中的完整义务 ID。公开字段会展开表达式和字面量。
---reduce 仅缩减可逐行解释的保证违例。公开合成输入缩减后会在报告中显示。
+--reduce 单世界缩减可解释的公开保证违例并显示缩减输入。双世界同步删行，只显示摘要与固定分类。
 仅用本地合成文件。0 表示审阅完成，输入拒绝、前提未通过和目标违反均须看报告。
 未声明外部要求的字段无法审查漏标。公开声明可能导致输出行值。";
 const MAX_RULES: usize = 32;
@@ -174,35 +176,57 @@ fn compare(
 }
 
 fn replay(args: &[OsString], rules: &[InputLabelRequirement<'_>]) -> Result<String, String> {
-    let [
-        ir,
-        world,
-        profile_flag,
-        profile,
-        target_flag,
-        target,
-        tail @ ..,
-    ] = args
-    else {
+    let (args, reduce) = match args {
+        [rest @ .., flag] if flag == "--reduce" => (rest, true),
+        _ => (args, false),
+    };
+    let [files @ .., profile_flag, profile, target_flag, target] = args else {
         return Err(USAGE.into());
     };
     if profile_flag != "--profile"
         || target_flag != "--target"
-        || [ir, world]
+        || files
             .iter()
             .any(|p| p.as_encoded_bytes().starts_with(b"--"))
     {
         return Err(USAGE.into());
     }
-    let reduce = match tail {
-        [] => false,
-        [flag] if flag == "--reduce" => true,
+    let profile = profile.to_str().ok_or("重放版本应为 UTF-8")?;
+    enum Worlds<'a> {
+        Single(ReplayProfile, &'a OsStr),
+        Pair(NoninterferenceReplayProfile, &'a OsStr, &'a OsStr),
+    }
+    let unsupported = "P4-B 不支持该版本与输入文件数量的组合，请查 --help";
+    let (ir, worlds) = match files {
+        [ir, world] => (
+            ir,
+            Worlds::Single(
+                ReplayProfile::from_id(profile).map_err(|_| unsupported)?,
+                world,
+            ),
+        ),
+        [ir, left, right] => (
+            ir,
+            Worlds::Pair(
+                NoninterferenceReplayProfile::from_id(profile).map_err(|_| unsupported)?,
+                left,
+                right,
+            ),
+        ),
         _ => return Err(USAGE.into()),
     };
-    let profile = ReplayProfile::from_id(profile.to_str().ok_or("重放版本应为 UTF-8")?)
-        .map_err(|_| "P4-B 不支持该重放版本，请查 --help")?;
     let id = target.to_str().ok_or("需要完整义务 ID")?;
     let (doc, set, mut out) = inventory(&read_file(ir, "IR")?, Some(id))?;
+    if matches!(worlds, Worlds::Pair(..))
+        && !set
+            .obligations()
+            .iter()
+            .any(|item| item.id() == id && item.kind() == ObligationKind::Noninterference)
+    {
+        return Err(format!(
+            "P4-B 双世界不支持目标 {id}，请选择 noninterference 义务"
+        ));
+    }
     let unknown = check_labels(&doc, rules)?;
     writeln!(
         out,
@@ -210,20 +234,38 @@ fn replay(args: &[OsString], rules: &[InputLabelRequirement<'_>]) -> Result<Stri
         rules.len()
     )
     .map_err(|_| "报告预算超限")?;
-    let world = read_file(world, "输入世界")?;
-    let details = explain_direct_replay(
-        profile,
-        ReplayInput {
-            document: &doc,
-            obligations: &set,
-            obligation_id: id,
-            generator: &generator()?,
-            world: ReplayWorldInput::Provided(&world),
-        },
-        limits::REDUCTION,
-        reduce,
-        limits::REPORT - out.0.len(),
-    )
+    let generator = generator()?;
+    let remaining = limits::REPORT - out.0.len();
+    let details = match worlds {
+        Worlds::Single(profile, world) => explain_direct_replay(
+            profile,
+            ReplayInput {
+                document: &doc,
+                obligations: &set,
+                obligation_id: id,
+                generator: &generator,
+                world: ReplayWorldInput::Provided(&read_file(world, "输入世界")?),
+            },
+            limits::REDUCTION,
+            reduce,
+            remaining,
+        ),
+        Worlds::Pair(profile, left, right) => explain_pair_replay(
+            profile,
+            NoninterferenceReplayInput {
+                document: &doc,
+                obligations: &set,
+                obligation_id: id,
+                generator: &generator,
+                world_left: &read_file(left, "左输入世界")?,
+                world_right: &read_file(right, "右输入世界")?,
+            },
+            limits::REDUCTION,
+            reduce,
+            limits::PREVIEW.max_total_artifact_bytes,
+            remaining,
+        ),
+    }
     .map_err(diagnostics::explanation)?;
     out.0.push_str(&details);
     Ok(out.0)
@@ -234,10 +276,12 @@ fn run(args: &[OsString]) -> Result<String, String> {
         [cmd] if cmd == "--help" => Ok(format!(
             "{USAGE}
 {SCOPE} · compare 固定 P4-B MapFilterV0_1
-replay 必须指定以下单世界版本之一
+单文件 WORLD 的 PROFILE 任选其一
   {REPLAY_PROFILE}
   {REPLAY_PROFILE_V0_2}
   {REPLAY_PROFILE_V0_3}
+双文件 LEFT RIGHT 的 PAIR_PROFILE 为 {NONINTERFERENCE_REPLAY_PROFILE}
+两侧共享双世界重放预算。公开等价通过后，原输入另按 {REPLAY_PROFILE_V0_3} 分列左右观察。
 缩减共用 {} 次尝试、{} 字节候选，每次重放沿用下列 replay 预算。
 生成器声明为 main.rs 摘要 {}
 文件 {} 字节，报告 {} 字节，外部要求至多 {MAX_RULES} 项。每侧预算如下

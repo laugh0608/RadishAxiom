@@ -4,7 +4,7 @@ use radishaxiom_ir::{
     document::DocumentError,
     obligations::GenerationError,
     replay::{ReductionError, ReplayError},
-    verification::{ExplanationError, PlanError, PreviewError},
+    verification::{DualWorldPreviewError, ExplanationError, PlanError, PreviewError},
 };
 use std::error::Error;
 
@@ -74,6 +74,19 @@ pub fn explanation(error: ExplanationError) -> String {
             format!("输入字段要求 {number} 无效，{reason}")
         }
         ExplanationError::Replay { obligation, source } => replay(&obligation, source),
+        ExplanationError::DualWorld(error) => match error {
+            DualWorldPreviewError::Replay {
+                obligation,
+                side,
+                source,
+            } => {
+                format!("单世界 {side}，{}", replay(&obligation, source))
+            }
+            DualWorldPreviewError::Preparation(PlanError::ArtifactLimit { .. }) => {
+                format!("双世界累计材料预算超限，{error}")
+            }
+            _ => format!("双世界预览失败，{error}"),
+        },
         ExplanationError::Reduction { obligation, source } => match source {
             ReductionError::Original(e) => replay(&obligation, e),
             ReductionError::Preparation(e) => format!("缩减准备失败，{}", replay(&obligation, e)),

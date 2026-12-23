@@ -4,6 +4,7 @@ mod claims;
 mod direct;
 mod labels;
 mod location;
+mod pair;
 mod preconditions;
 mod simulation;
 use super::*;
@@ -19,6 +20,7 @@ pub use labels::{
     InputLabelRequirement, InputLabelReview, inspect_input_labels, review_input_labels,
 };
 pub use location::explain_obligation_context;
+pub use pair::explain_pair_replay;
 use std::fmt::Write;
 
 #[derive(Debug)]
@@ -33,6 +35,7 @@ pub enum ExplanationError {
         obligation: String,
         source: crate::replay::ReductionError,
     },
+    DualWorld(DualWorldPreviewError),
     Review(ReviewError),
     Binding(&'static str),
     InputLabelRequirement {
@@ -52,6 +55,7 @@ impl std::error::Error for ExplanationError {
             Self::Json(e) => Some(e),
             Self::Replay { source, .. } => Some(source),
             Self::Reduction { source, .. } => Some(source),
+            Self::DualWorld(e) => Some(e),
             Self::Review(e) => Some(e),
             _ => None,
         }

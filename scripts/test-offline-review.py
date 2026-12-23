@@ -382,6 +382,133 @@ def group_replay(run, tmp):
         assert phrase in report and "缩减输入  " not in report
 
 
+def pair_outcome(report, result):
+    """只核对独立解释器结果中的固定分类和方向，不要求工具打印见证原件。"""
+    kind = result["kind"]
+    assert [line for line in report.splitlines() if line.startswith("双世界结论  ")] == ["双世界结论  " + kind]
+    detail = result.get("witness", result.get("observation", result))
+    if "reason" in detail:
+        assert "原因  " + detail["reason"] in report
+    if "side" in result:
+        assert "拒绝侧  " + result["side"] in report
+    for fields in (("left_present", "right_present"), ("left_ok", "right_ok"),
+                   ("values_redacted",), ("program_ok",)):
+        if fields[0] in detail:
+            assert " ".join(f"{key}={str(detail[key]).lower()}" for key in fields) in report
+    # 双侧均失败仍须标明 program_ok=false。拒绝的输入对不作单世界目标检查。
+    if not kind.startswith("target-"):
+        assert not re.search(r"^单世界 [a-z-]+ sha256:", report, re.MULTILINE)
+        assert "target-violated" not in report and "target-not-violated" not in report
+    for token in ("@example.test", "different secret", "manual review", "known issue",
+                  "contact_email", "internal_note", "ticket_id", "tickets", "priority", "T1", "T2",
+                  "SECRET_LEFT_ALPHA", "SECRET_RIGHT_BETA", "NONE_FLAG", "TOP_SECRET_DO_NOT_ECHO",
+                  "secret_token", "secret_note", '"kind":', '"value":', '"rows":'):
+        assert token not in report
+
+
+def ticket_sides(report, path, scenario):
+    # 单世界保证独立验算。按敏感字段筛选的候选在只改备注时两侧仍漏行，双世界却未违例。
+    entries = json.loads((SETS / path.name).read_bytes())["obligations"]
+    expected = []
+    for item in entries:
+        kind = item["definition"]["kind"]
+        if kind in ("ir-structure", "effect-empty", "field-origin", "noninterference"):
+            continue
+        left = right = "target-not-violated"
+        if kind == "contract-guarantee":
+            if path.stem == "ax-b04-wrong-sensitive-filter":
+                left = right = "target-violated"
+            elif path.stem == "ax-b04-wrong-sensitive-priority" and scenario == "base-boundary":
+                right = "target-violated"
+        expected.append(f'单世界 {kind} {item["id"]}  左 {left}  右 {right}')
+    assert expected == [line for line in report.splitlines() if re.match(r"^单世界 [a-z-]+ sha256:", line)]
+
+
+def pair_replay(run, tmp, pairs):
+    profile = "axiom-p4-noninterference-replay-v0.1"
+    options = ("--profile", profile, "--target")
+    candidates = sorted(IR.glob("ax-b04-*.jcs"))
+    vectors = sorted(pairs.glob("*.expected.jcs"))
+    assert len(vectors) == 35
+    covered = set()
+    for vector in vectors:
+        data = json.loads(vector.read_bytes())
+        case = data["name"]
+        target, = data["targets"]
+        result, = data["results"]
+        ir = pairs / f"{case}.ir.jcs"
+        left = pairs / f"{case}.left.world.jcs"
+        right = pairs / f"{case}.right.world.jcs"
+        before = digest(left), digest(right)
+        args = ("replay", ir, left, right, *options, target)
+        report = run(*args, "--reduce")
+        assert all(s in report for s in (profile, target, digest(ir),
+                   "左输入摘要  " + before[0], "右输入摘要  " + before[1])), case
+        pair_outcome(report, result)
+        if result["kind"] != "target-violated":
+            assert "缩减不适用" in report and "缩减左输入摘要" not in report, case
+        if case in ("pair-group-sensitive-count-leak", "pair-lookup-join-termination-leak"):
+            assert "无可删行对" in report and "缩减左输入摘要" not in report
+        for path in candidates:
+            if not case.startswith(path.stem + "-"):
+                continue
+            scenario = case.removeprefix(path.stem + "-")
+            covered.add((path.stem, scenario))
+            assert ir.read_bytes() == path.read_bytes() and digest(SETS / path.name) in report
+            assert target == target_id(path, "noninterference")
+            if scenario in ("base-boundary", "base-note-only"):
+                ticket_sides(report, path, scenario)
+            if result["kind"] == "target-violated":
+                assert run(*args, "--reduce") == report and "同一目标复核一致" in report
+                # 两侧独立按手算保留 T1，复核摘要和另存后重放；工具不输出缩减输入。
+                smaller = []
+                for side, world in (("左", left), ("右", right)):
+                    table, = json.loads(world.read_bytes())
+                    assert len(table["rows"]) == 2
+                    saved = write_json(tmp / f"smaller-{side}", [dict(table, rows=table["rows"][:1])])
+                    assert f"缩减{side}输入摘要  " + digest(saved) in report
+                    smaller.append(saved)
+                again = run("replay", path, *smaller, *options, target, "--reduce")
+                pair_outcome(again, result)
+                assert "无可删行对" in again
+                reduced_digest, = (s.split()[-1] for s in report.splitlines() if s.startswith("缩减双世界观察摘要  "))
+                assert "双世界观察摘要  " + reduced_digest in again
+        assert before == (digest(left), digest(right)), case
+    assert covered == {(p.stem, s) for p in candidates for s in (
+        "base-boundary", "base-note-only", "public-priority-diff", "drop-t2", "invalid-left", "invalid-right",
+    )}
+
+    path = IR / "ax-b04-wrong-sensitive-filter.jcs"
+    target = target_id(path, "noninterference")
+    left = pairs / f"{path.stem}-base-boundary.left.world.jcs"
+    right = pairs / f"{path.stem}-base-boundary.right.world.jcs"
+    rules = ("--require-sensitive", "tickets", "contact_email", "--require-sensitive", "tickets", "internal_note")
+    reversed_report = run("replay", *rules, path, right, left, *options, target)
+    assert "left_present=false right_present=true" in reversed_report
+    assert "左输入摘要  " + digest(right) in reversed_report and "右输入摘要  " + digest(left) in reversed_report
+    assert "缩减左输入摘要" not in reversed_report
+    for wrong in (target[:15], target_id(IR / "ax-b04-correct.jcs", "noninterference"), MARKER):
+        run("replay", path, left, right, *options, wrong, error="完整义务 ID")
+    run("replay", path, left, right, *options, guarantee(path), error="不支持")
+    run("replay", path, tmp / "no-left", tmp / "no-right", *options, guarantee(path), error="不支持")
+    run("replay", path, left, *options, target, error="不支持")
+    run("replay", path, left, right, "--profile", "axiom-p4-map-filter-replay-v0.1", "--target", target,
+        error="不支持")
+    run("replay", path, left, right, "--target", target, error="用法")
+    run("replay", "--require-sensitive", "tickets", "priority", path, tmp / "missing-left",
+        tmp / "missing-right", *options, target, error="敏感字段漏标")
+    marked = tmp / "hidden-right"
+    marked.write_bytes(right.read_bytes().replace(b"different secret", MARKER.encode()))
+    assert MARKER.encode() in marked.read_bytes()
+    assert "row-presence-mismatch" in run("replay", *rules, path, left, marked, *options, target, "--reduce")
+    marked.write_bytes(marked.read_bytes()[:-1])
+    run("replay", *rules, path, left, marked, *options, target, "--reduce", error="P4-B")
+    # 两个文件分别未超限，合并超出双世界 world_bytes 时须在解析前失败。
+    marked.write_bytes(MARKER.encode().ljust(524_289))
+    error = run("replay", path, marked, marked, *options, target, "--reduce", error="预算超限")
+    assert "WorldBytes" in error and target in error
+
+
 def contracts_and_privacy(run, tmp, ir):
     baseline = tmp / "stock-baseline.ir.jcs"
     world = tmp / "stock-baseline.world.jcs"
@@ -453,6 +580,7 @@ def rejections(run, tmp, ir):
     pairs = tmp / "pairs"
     subprocess.run([sys.executable, "-B", ROOT / "scripts/generate-p4b-noninterference-vectors.py", pairs],
                    check=True, timeout=60)
+    pair_replay(run, tmp, pairs)
     for path in sorted(IR.glob("ax-b04-*.jcs")):
         world = pairs / f"{path.stem}-base-boundary.left.world.jcs"
         error = run("compare", path, path, world, error="不支持")
@@ -516,7 +644,7 @@ def main():
         contracts_and_privacy(run, tmp, ir)
         rejections(run, tmp, ir)
         assert not list(work.iterdir())
-    print("offline_review OK · 十二个候选、144 项义务定位、绑定与来源、订单修正、连接与分组重放及缩减、契约变化、字段保护和拒绝路径")
+    print("offline_review OK · 十二个候选、144 项义务定位、绑定与来源、订单修正、连接与分组重放及缩减、35 组双世界输入、契约变化、字段保护和拒绝路径")
 
 
 if __name__ == "__main__":

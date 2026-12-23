@@ -25,6 +25,7 @@ use crate::{
 use budget::Budget;
 pub use diagnosis::{DiagnosedReplay, RowDiagnosis, RowIssue, RowViolation};
 use flat::Json;
+pub(crate) use noninterference::PairSummary;
 pub use noninterference::{
     NONINTERFERENCE_REPLAY_ARTIFACT, NONINTERFERENCE_REPLAY_PROFILE, NoninterferenceReplayInput,
     NoninterferenceReplayObservation, NoninterferenceReplayOutcome, NoninterferenceReplayProfile,

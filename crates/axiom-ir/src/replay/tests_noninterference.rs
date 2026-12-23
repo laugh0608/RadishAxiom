@@ -4,7 +4,7 @@ use std::sync::OnceLock;
 const RULE_NONINTERFERENCE_V0_1: &[u8] =
     include_bytes!("../../../../docs/query/p4-noninterference-replay-v0.1.md");
 
-fn noninterference_dir() -> &'static std::path::Path {
+pub(crate) fn noninterference_dir() -> &'static std::path::Path {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
         let dir = temp("noninterference-v01");

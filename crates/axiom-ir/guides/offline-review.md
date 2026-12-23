@@ -94,6 +94,38 @@ goal=$("$review" inspect "$unit" | awk '$2 == "contract-guarantee" {print $3}')
 
 **读缩减报告。** [单目标说明](../src/verification/explanation/direct.rs)先列原始观察和可用的逐行诊断。`--reduce` 仅对全公开且能定位的保证违例按确定顺序尝试删行，直至一整轮无可删行。保留原文件，用相同版本、IR、P2、目标及生成器重放缩减输入，核对原诊断与缩减观察。没有全局最小性声明。报告中的观察 JSON 只展示 `result`，观察摘要对应完整观察原件。单行 JSON 对控制字符另作转义，另存输入须按规范重新编码并核对输入摘要。
 
+<a id="pair"></a>
+
+## 比较两个世界的工单导出
+
+公开输入不变，只改敏感字段，导出结果会变吗？沿用仓根的 `review`、`ir` 变量。[生成器](../../../scripts/generate-p4b-noninterference-vectors.py)在临时目录准备合成输入对。以下每个候选只有一个 `noninterference` 目标，换候选须重新取 ID。左右文件顺序决定方向。
+
+```sh
+pairs=$(mktemp -d)
+python3 -B scripts/generate-p4b-noninterference-vectors.py "$pairs"
+pair_profile=axiom-p4-noninterference-replay-v0.1
+for variant in correct wrong-sensitive-filter wrong-sensitive-priority
+do
+  ticket="$ir/ax-b04-$variant.jcs"
+  goal=$("$review" inspect "$ticket" | awk '$2 == "noninterference" {print $3}')
+  for scenario in base-boundary base-note-only public-priority-diff
+  do
+    pair="$pairs/ax-b04-$variant-$scenario"
+    printf '%s %s\n' "$variant" "$scenario"
+    "$review" replay --require-sensitive tickets contact_email \
+      --require-sensitive tickets internal_note "$ticket" \
+      "$pair.left.world.jcs" "$pair.right.world.jcs" \
+      --profile "$pair_profile" --target "$goal" --reduce
+  done
+done
+```
+
+1. **先看双世界结论。** `base-boundary` 改邮箱与备注。正确候选未触发违例。错误筛选让一行仅在左侧出现（`row-presence-mismatch`），错误优先级使同键输出值不同（`field-value-mismatch`）。两例均可同步删除一对无关行。
+2. **再看左右保证。** `base-note-only` 仅改备注，三份候选均未出现非干扰违例。但错误筛选在两侧都漏行，两侧 `contract-guarantee` 都违反。每侧观察按单世界 v0.3 对原始输入分别重放。
+3. **辨认拒绝。** `public-priority-diff` 改动了公开输入，返回 `pair-not-public-equivalent`。输入或前提拒绝另列左右侧。这些情况都停在输出比较之前。若两侧程序都求值失败，`program_ok=false` 表示终止情况相同，没有成功输出可比。
+
+双世界报告隐藏字段名、行键及取值。`values_redacted` 描述规范观察的脱敏情况。即使为 `false`，终端仍省略取值。双世界 `--reduce` 只对该非干扰违例同步扫描一轮，保留原文件，列出缩减输入对摘要。复核要求原目标下的规范结果字节不变，并重新核对缩减观察原件。见[本机验收](../../../docs/records/2026-12-23-pair-replay.md)。
+
 ## 用换输入检验判断
 
 ```sh
@@ -111,7 +143,7 @@ goal=$("$review" inspect "$unit" | awk '$2 == "contract-guarantee" {print $3}')
 
 ## 保护字段与辨认错误
 
-公开声明可能使表达式、键名和行值进入报告。`inspect --target` 可展开公开 IR 中的名称和字面量，遇到非公开声明只列结构与依赖。`compare` 任一侧含非公开字段时省略两侧详情。`replay` 遇非公开声明只报告结论和固定原因，不展开行值或缩减。若有独立的[敏感字段要求](stock-review.md#输入字段标签审查)，在 `compare` 或 `replay` 的路径之前逐项给出，最多 32 项。以下命令**预期失败**，用公开订单模拟外部要求将订单号列为敏感。
+公开声明可能使表达式、键名和行值进入报告。`inspect --target` 可展开公开 IR 中的名称和字面量，遇到非公开声明只列结构与依赖。`compare` 任一侧含非公开字段时省略两侧详情。单世界 `replay` 遇非公开声明只报告结论和固定原因，不展开行值或缩减。若有独立的[敏感字段要求](stock-review.md#输入字段标签审查)，在 `compare` 或 `replay` 的路径之前逐项给出，最多 32 项。以下命令**预期失败**，用公开订单模拟外部要求将订单号列为敏感。
 
 ```sh
 "$review" compare --require-sensitive orders order_id \
@@ -122,11 +154,11 @@ goal=$("$review" inspect "$unit" | awk '$2 == "contract-guarantee" {print $3}')
 
 - **退出 0** 表示报告生成并写出。重复主键属于输入拒绝，未达到前提、程序求值失败和目标违反分别见观察。不要只看退出码。
 - **退出非零** 时看标准错误。先查参数与文件，再查 P1 结构或首个非规范字节、P2 预算或 P4-B 的目标 ID 和原因。检查失败不输出部分成功报告，不修改原件或自动重试。规范文件不带尾换行。
-- `compare` 固定 `MapFilterV0_1`。订单每侧 13 项中有 4 项结构材料、9 项具体观察，仍缺 9 项实际后端结果。`replay` 显式选单世界 v0.1、v0.2 或 v0.3，只接[支持范围](../../../docs/query/verification-coverage.md#四题矩阵)内的具体目标。结构义务、双世界非干扰和未知版本均拒绝。示例不执行求解器，不签发 Evidence，也没有新增公共 `raxc` 命令。
+- `compare` 固定 `MapFilterV0_1`。订单每侧 13 项中有 4 项结构材料、9 项具体观察，仍缺 9 项实际后端结果。`replay` 单世界显式选 v0.1、v0.2 或 v0.3，双世界只接非干扰 v0.1。结构义务、输入数量与版本错配、[未支持目标](../../../docs/query/verification-coverage.md#四题矩阵)均拒绝。示例不执行求解器，不签发 Evidence，也没有新增公共 `raxc` 命令。
 
 ## 预算与复现
 
-`--help` 列出[显式预算](../examples/offline_review/limits.rs)和编译时[入口源文件](../examples/offline_review/main.rs)的原始 SHA-256。该声明只标识入口源文件，不能认证构建或完整依赖。每文件与最终报告各限 1 MiB。每侧 IR 至多 100,000 个 JSON 值、128 层，P2 至多 256 项、2 MiB。每侧预览计入的材料至多 16 MiB。每次重放与本次诊断共用一份重放预算。缩减所有轮次合计至多尝试 128 次、构造 8 MiB 候选，包含被拒的删除和最后一轮。任一超限均不返回部分报告。
+`--help` 列出[显式预算](../examples/offline_review/limits.rs)和编译时[入口源文件](../examples/offline_review/main.rs)的原始 SHA-256。该声明只标识入口源文件，不能认证构建或完整依赖。每文件与最终报告各限 1 MiB。每侧 IR 至多 100,000 个 JSON 值、128 层，P2 至多 256 项、2 MiB。每次重放与本次诊断共用一份重放预算。双世界两份输入合计至多 1 MiB。每侧预览或整份双世界报告所计材料至多 16 MiB。缩减合计至多尝试 128 次、构造 8 MiB 候选，包含左右两侧、被拒的删除和最后一轮。任一超限均不返回部分报告。
 
 [进程回归](../../../scripts/test-offline-review.py)在临时目录运行[手算向量生成器](../../../scripts/generate-p4b-hand-vectors.py)。三行文件取自 `ax-b01-correct.world.jcs`，同时核对另两个候选的世界原件。单行文件只保留第二行 `b`，保留接口及类型身份，按原规范编码。脚本逐字节复核这两份输入，并按[冻结集合](../../../contracts/ir-derived-obligations-v0.2/sets/)检查四题清单。
 

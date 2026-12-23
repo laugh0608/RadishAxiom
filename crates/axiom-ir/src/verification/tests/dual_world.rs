@@ -1,18 +1,16 @@
 use super::*;
 use crate::{
     query::{QueryError, QueryProfile, encode_query},
-    replay::{NoninterferenceReplayOutcome, ReplayOutcome, ReplayProfile},
+    replay::{
+        NoninterferenceReplayInput, NoninterferenceReplayOutcome, NoninterferenceReplayProfile,
+        ReductionError, ReplayOutcome, ReplayProfile, reduce_noninterference_witness,
+        tests::noninterference_dir,
+    },
     solver::{
         SolverError, SolverResource, SolverStage, SolverToolIdentity,
         tests::verification::plan_limits,
     },
 };
-use std::path::PathBuf;
-
-fn root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
 fn synthetic_tool() -> SolverToolIdentity {
     SolverToolIdentity::new(
         "linux-arm64",
@@ -35,20 +33,9 @@ fn dual_limits() -> DualWorldPreviewLimits {
     }
 }
 
-fn noninterference_vectors_dir() -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("radishaxiom-dual-preview-{}", std::process::id()));
-    let r = std::process::Command::new("python3")
-        .arg(root().join("scripts/generate-p4b-noninterference-vectors.py"))
-        .arg(&dir)
-        .output()
-        .unwrap();
-    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
-    dir
-}
-
 #[test]
 fn ax_b04_original_capacity_local_dual_preview_and_stdin_size_audit() {
-    let dir = noninterference_vectors_dir();
+    let dir = noninterference_dir();
     let left = std::fs::read(dir.join("ax-b04-correct-base-boundary.left.world.jcs")).unwrap();
     let right = std::fs::read(dir.join("ax-b04-correct-base-boundary.right.world.jcs")).unwrap();
     let g = generator();
@@ -218,7 +205,7 @@ fn ax_b04_original_capacity_local_dual_preview_and_stdin_size_audit() {
 
 #[test]
 fn dual_world_preview_with_tool_plans_single_world_compact_requests_and_replays_noninterference() {
-    let dir = noninterference_vectors_dir();
+    let dir = noninterference_dir();
     let ir = std::fs::read(dir.join("pair-nested-sensitive-holds.ir.jcs")).unwrap();
     let left = std::fs::read(dir.join("pair-nested-sensitive-holds.left.world.jcs")).unwrap();
     let right = std::fs::read(dir.join("pair-nested-sensitive-holds.right.world.jcs")).unwrap();
@@ -256,7 +243,7 @@ fn dual_world_preview_with_tool_plans_single_world_compact_requests_and_replays_
 
 #[test]
 fn dual_world_preview_handles_group_without_tool_and_fails_closed_when_tool_requested() {
-    let dir = noninterference_vectors_dir();
+    let dir = noninterference_dir();
     let ir = std::fs::read(dir.join("pair-group-sensitive-count-leak.ir.jcs")).unwrap();
     let left = std::fs::read(dir.join("pair-group-sensitive-count-leak.left.world.jcs")).unwrap();
     let right = std::fs::read(dir.join("pair-group-sensitive-count-leak.right.world.jcs")).unwrap();
@@ -309,7 +296,7 @@ fn dual_world_preview_handles_group_without_tool_and_fails_closed_when_tool_requ
 
 #[test]
 fn dual_world_preview_enforces_world_and_total_artifact_byte_limits() {
-    let dir = noninterference_vectors_dir();
+    let dir = noninterference_dir();
     let left = std::fs::read(dir.join("ax-b04-correct-base-boundary.left.world.jcs")).unwrap();
     let right = std::fs::read(dir.join("ax-b04-correct-base-boundary.right.world.jcs")).unwrap();
     let ir = include_bytes!("../../../tests/fixtures/v0.2/migrated/ax-b04-correct.jcs");
@@ -367,4 +354,145 @@ fn dual_world_preview_enforces_world_and_total_artifact_byte_limits() {
             PlanError::ArtifactLimit { .. }
         ))
     ));
+}
+
+#[test]
+fn pair_report_binds_ordered_inputs_and_counts_all_observations() {
+    let dir = noninterference_dir();
+    let read = |part| {
+        std::fs::read(dir.join(format!(
+            "ax-b04-wrong-sensitive-priority-base-boundary.{part}.jcs"
+        )))
+        .unwrap()
+    };
+    let (ir, left, right) = (read("ir"), read("left.world"), read("right.world"));
+    let g = generator();
+    let mut config = dual_limits();
+    config.replay.world_bytes = left.len() + right.len();
+    let preview = preview_dual_world_verification(
+        &ir,
+        &left,
+        &right,
+        ReplayProfile::MapFilterJoinGroupV0_3,
+        &g,
+        None,
+        config,
+    )
+    .unwrap();
+    let (target, original) = preview.noninterference_checks().next().unwrap();
+    let pair = NoninterferenceReplayInput {
+        document: preview.document(),
+        obligations: preview.obligations(),
+        obligation_id: target.id(),
+        generator: &g,
+        world_left: &left,
+        world_right: &right,
+    };
+    let profile = NoninterferenceReplayProfile::PairV0_1;
+    let mut budget = ReductionLimits {
+        replay: config.replay,
+        max_attempts: 2,
+        max_candidate_bytes: 1_000_000,
+    };
+    let pass = reduce_noninterference_witness(profile, pair, budget).unwrap();
+    assert_eq!(pass.attempts, 2);
+    budget.max_candidate_bytes = pass.candidate_bytes;
+    let reduced = pass.reduced.unwrap();
+    let singles: usize = preview
+        .steps()
+        .map(|(_, step)| match step {
+            DualWorldStep::SingleWorld(check) => {
+                check.left_replay.observation.canonical_bytes().len()
+                    + check.right_replay.observation.canonical_bytes().len()
+            }
+            _ => 0,
+        })
+        .sum();
+    let total = ir.len()
+        + pair.obligations.canonical_bytes().len()
+        + left.len()
+        + right.len()
+        + original.replay.canonical_bytes().len()
+        + singles
+        + reduced.world_left.len()
+        + reduced.world_right.len()
+        + reduced.observation.canonical_bytes().len();
+    let show = |input, limits, bytes, output| {
+        explain_pair_replay(profile, input, limits, true, bytes, output)
+    };
+    let report = show(pair, budget, total, 64_000).unwrap();
+    assert!(report.contains(original.replay.artifact_digest()));
+    assert!(report.contains(reduced.observation.artifact_digest()));
+    assert_eq!(show(pair, budget, total, report.len()).unwrap(), report);
+    assert!(matches!(
+        show(pair, budget, total, report.len() - 1),
+        Err(ExplanationError::OutputLimit)
+    ));
+    assert!(matches!(
+        show(pair, budget, total - 1, 64_000),
+        Err(ExplanationError::DualWorld(
+            DualWorldPreviewError::Preparation(PlanError::ArtifactLimit {
+                obligation: Some(_)
+            })
+        ))
+    ));
+    let mut small = budget;
+    small.replay.world_bytes -= 1;
+    assert!(matches!(
+        show(pair, small, total, 64_000),
+        Err(ExplanationError::Reduction {
+            source: ReductionError::Original(ReplayError::ResourceLimit {
+                resource: ReplayResource::WorldBytes,
+                ..
+            }),
+            ..
+        })
+    ));
+    let mut small = budget;
+    small.max_candidate_bytes -= 1;
+    assert!(matches!(
+        show(pair, small, total, 64_000),
+        Err(ExplanationError::Reduction {
+            source: ReductionError::CandidateBytesLimit { attempt: 2 },
+            ..
+        })
+    ));
+    let mut small = budget;
+    small.max_attempts -= 1;
+    assert!(matches!(
+        show(pair, small, total, 64_000),
+        Err(ExplanationError::Reduction {
+            source: ReductionError::AttemptLimit { completed: 1 },
+            ..
+        })
+    ));
+
+    let other = check_canonical_document(
+        include_bytes!("../../../tests/fixtures/v0.2/migrated/ax-b04-correct.jcs"),
+        config.obligations.ir_json,
+    )
+    .unwrap();
+    assert!(matches!(
+        show(
+            NoninterferenceReplayInput {
+                document: &other,
+                ..pair
+            },
+            budget,
+            total,
+            64_000
+        ),
+        Err(ExplanationError::Reduction {
+            source: ReductionError::Original(ReplayError::BindingMismatch),
+            ..
+        })
+    ));
+    let swapped = NoninterferenceReplayInput {
+        world_left: &right,
+        world_right: &left,
+        ..pair
+    };
+    let reversed = show(swapped, budget, config.max_total_artifact_bytes, 64_000).unwrap();
+    assert!(!reversed.contains(original.replay.artifact_digest()));
+    assert!(!reversed.contains(reduced.observation.artifact_digest()));
 }
