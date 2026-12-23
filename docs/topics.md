@@ -59,10 +59,10 @@ maintenance: living
 
 | 子专题 | 输入、输出与拒绝条件 | 核对依据 |
 | --- | --- | --- |
-| [E0–E6 执行层](query/solver-execution-implementation-plan.md) | E0 工具，E1–E3 计划、控制与监督，E4 宿主，E5 最多八份小查询，E6 单次 wrong-add。模拟不授予运行资格 | [ADR 0028](adr/0028-bounded-solver-calibration-entry.md) |
+| [E0–E6 执行层](query/solver-execution-implementation-plan.md) | E0 工具，E1–E3 计划、控制与监督，E4 宿主，E5 最多八份小查询，E6 单次 wrong-add。模拟不授予运行资格 | [单台 Mac 路线复审](query/solver-execution-implementation-plan.md#single-mac-review) · [ADR 0028](adr/0028-bounded-solver-calibration-entry.md) |
 | [F1 / F2 原生监督](query/solver-bootstrap-ffi-implementation-plan.md) | 规则、FD 与 syscall → 协议与监督。源码回归不能代替目标制品、真实终止和回收 | [FFI 审阅](query/solver-bootstrap-ffi-review.md) |
 | [C0–C5 工具来源](query/solver-cvc5-no-poly-offline.md) | 无 Poly 固定输入 → 受控构建和稳定链接对账。C1 不授予 E0，按 ADR 0031 撤下完整逐次读取声明 | [C1 限定输入](records/2026-11-22-cvc5-no-poly-c1-acceptance.md) · [A1–A10](query/solver-local-cvc5-build-provenance-review.md#必需验收矩阵) |
-| [G0 控制面](query/solver-local-cvc5-control-plane-plan.md) | 块、inode、期限、终止及只读回查 → 宿主准入。超时拒绝实际登记 | [暂停决定](records/2026-12-13-ax-b01-g0-block-segmented-v2.md#实际准入评审与暂停决定) |
+| [G0 控制面](query/solver-local-cvc5-control-plane-plan.md#g0-scope) | Linux 构建宿主准入。块与 inode 硬限、冻结、独立终止和只读回查分别取证 | [功能与计时](query/solver-local-cvc5-control-plane-plan.md#g0-budget) · [历史暂停决定](records/2026-12-13-ax-b01-g0-block-segmented-v2.md#实际准入评审与暂停决定) |
 | [L1–L5 管理通道](query/solver-linux-channel-build-and-delivery-plan.md) | 采集和传输 → 固定来源的目标制品 → 真实负载。修订版须重做 L3 / L4 和 Mac 绑定回归 | [L5 裁决](records/2026-12-08-linux-channel-l5-path-review.md) |
 | [P7 运行资格](records/2026-12-08-ax-b01-p7-preflight.md) | Node 来源与外层硬限分验。V8 参数不替代进程硬限制 | [恢复条件](status/current.md#实际验证恢复条件) |
 | [Checker 产品化](checker-runtime-productization-dependency-review.md) | 来源、逐次隔离、真实负载和维护预算分别验收。native 旁路与特权 broker 不列入执行计划 | [ADR 0013](adr/0013-darwin-checker-hard-isolation.md) |

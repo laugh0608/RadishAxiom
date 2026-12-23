@@ -1,6 +1,37 @@
+---
+maintenance: living
+status: blocked
+statusNote: 原 Linux 构建路线缺合格宿主，专用虚拟机与存储验收工作后置
+---
+
 # 本地 cvc5：控制面、冻结与真实资格接线方案
 
-日期：2026-11-01。状态：**方案审阅完成；随后 G0 有限盘点以证据不足结束，真实接线不放行**。用途：把[阶段计划](solver-local-cvc5-phase-plan.md)中剩余的控制面职责、实现位置、负向资格和结束决定收敛为一批可审阅工作。读者为实施者、验收者与项目所有者。本文不定义公共格式，不接受宿主 / 工具，不授权组装、探针、构建或 solver，也不改变 [ADR 0031](../adr/0031-local-cvc5-build-provenance-boundary.md)的信任边界。当前顺位只由[当前状态](../status/current.md)维护；方案事实见[前批记录](../records/2026-11-01-cvc5-control-plane-review.md)，有限能力结果见 [G0 接续](../records/2026-11-01-cvc5-g0-capability-review.md)。
+初版 2026-11-01，2026-12-23 复审。本文供构建实施者与验收者核对[原 Linux 构建路线](solver-local-cvc5-phase-plan.md)的宿主、存储、冻结与终止条件。沿用 [ADR 0031](../adr/0031-local-cvc5-build-provenance-boundary.md) 的信任边界，不授予工具接受、组装、探测、构建或执行权限。排期见[当前状态](../status/current.md)。
+
+<a id="g0-scope"></a>
+
+## G0 的适用范围与恢复条件
+
+G0 只核定 AX-B01 在 Linux AArch64 上受控构建 cvc5 1.3.4 的环境。按项目所有者 2026-12-23 提供的现状，开发设备为一台 Mac，原专用虚拟机已删除。**保留方案、源码、失败回执和离线测试，后置虚拟机重建、样盘试验与外围工具开发。** 旧实例的首启和读盘结果只说明当时的观察。该路线的 C3 未获准，Mac 上的离线验证与[求解器路线复审](solver-execution-implementation-plan.md#single-mac-review)可独立推进。
+
+只有再次选定这条构建路线，具名宿主、可复核的时间和空间估算、单批投入上限及维护负责人明确后，才复审 G0。须说明预期解决哪项资格缺口、失败如何停止与留证。宿主变化须重新核定身份与资格。实际探测、重建及执行分别取得当次授权。缺少依据时保留缺口，不自动重跑。
+
+<a id="g0-budget"></a>
+
+### 存储功能与计时分开验收
+
+| 范围 | 判据 |
+| --- | --- |
+| 存储功能 | 分别验证块与 inode 硬限，核对首个失败、分区余量及留证预留。验证未授权写入被拒、输入与产物可冻结、失联时能独立终止整棵进程树，留下可独立只读回查的原始回执。超时未触及目标限额时，记录未验收。 |
+| 耗时与停止 | 每批事前固定有限期限。依据同配置的写入与同步、近耗尽阶段、启动、回收、发布及封盘耗时，为内外层分别留出余量。到期停止并保留失败，不续期、不事后放宽。调整步长或同步频率须说明观察能力变化，重新审阅批次、制品和回执绑定。 |
+
+**60 秒只作旧存储试验的历史基准，今后不将其作为跨宿主的功能要求。** [原实现](../../scripts/cvc5-build-support/g0-storage/block_write_evidence.go)仍执行 60 秒工作期限，来宾写入角色与 Mac 实例另有 [90 秒和 100 秒窗口](../records/2026-12-13-ax-b01-g0-block-segmented-v2.md#原宿主与工作期限复核)。本次未指定新秒数，也未改变原容量、首错判据、同步检查或到期拒绝。不得据新规划追认旧超时批次。
+
+[正式构建末尾的 60 秒](#资源记录与终止)仍预留给失联检测、调度、终止和留证。求解进程仍按 128 MiB / 6 秒核定。三项预算分别审阅，互不借用。
+
+### 原方案与盘点记录
+
+[控制面审阅](../records/2026-11-01-cvc5-control-plane-review.md) · [G0 有限盘点](../records/2026-11-01-cvc5-g0-capability-review.md)
 
 原方案随后形成[同一 OrbStack daemon 的一次性非 root 只读诊断](solver-linux-management-channel-minimum-plan.md)，用于有限拓扑读回。诊断启动器后续完成 L3 构建和 L4 离线制品验收，镜像接受与运行权限仍待核定。 [G0 / L5 运行前复核](../records/2026-11-22-linux-channel-g0-l5-preflight.md)
 
@@ -10,7 +41,7 @@
 
 已完成的 v0.2 是离线阶段 / 链接前材料检查。`phase_rules.check_declarations` 检查 `frozen`、`writers`、`writable_aliases` 和 `control_record_sha256` 等声明，但不观察 OS；`capture_link.py` 的输出位于构建可写目录，属于不可信工具观察。给这些结果外包一层容器命令，不能补出实际冻结或认证捕获。
 
-G0 原盘点未从 OrbStack 取得与同一 Linux 实例绑定的管理入口、私有根与独立终止证据。项目所有者随后选择单独评审 AX-B01 专用 Linux AArch64 虚拟机及其单向 virtio 串行通道。专用宿主仍须核定下表中的实际存储、权限和独立终止。受信任控制面负责独占保管私有存储、按既定四阶段发布只读输入，以及在 daemon 失联时独立终止整树。 [宿主评审决定与范围](../records/2026-11-22-ax-b01-g0-linux-host-decision.md)
+G0 原盘点未从 OrbStack 取得与同一 Linux 实例绑定的管理入口、私有根与独立终止证据。随后评审了[专用虚拟机与单向 virtio 串行通道](../records/2026-11-22-ax-b01-g0-linux-host-decision.md)。采用此路线时，受信任控制面负责独占保管私有存储、按既定四阶段发布只读输入，以及在 daemon 失联时独立终止整树。
 
 | G0 必需事实 | 取得方式与可审阅出口 | 否定 / 停止条件 |
 | --- | --- | --- |
@@ -23,7 +54,7 @@ G0 不组装 SDK，不执行 compiler / solver；若已有管理通道仍需启�
 
 G0 的最小报告只取同一个 Linux 管理上下文中的内核 / boot 身份、`/proc/self/mountinfo`、`/proc/filesystems`、cgroup 控制器 / 目录权限，以及候选存储根的文件系统身份、硬限读回和允许访问主体。不用 Docker inspect 的容器配置替代 Linux 读回，也不扫描用户目录或保留凭据 / 完整环境。盘点既有入口时，缺失入口就报告，创建新环境另行授权。检查建议单次最多 10 分钟、单项最多 8 秒，超时保留失败，不自动重试；只读检查不留下后台进程或临时卷，筛选报告保留。仅这些事实足以判断是否值得进入接线设计；PID / inode 候选数值和时间分配仍须说明依据，后续资格失败就拒绝，不承诺用只读查询测出最坏运行上界。
 
-实际 G0 结果：[本批观察](../records/cvc5-control-plane-2026-11-01/g0-observation.json)记录 `orbctl list --format json` 返回 `[]`，Docker 报告总容器数 / 运行数均为 0，已检查的 CLI 帮助没有宿主 shell 入口；未执行默认 `orb`、debug 或创建环境。macOS 原生文件视图存在，官方[文件视图文档](https://docs.orbstack.dev/features/native-files)说明其可读写容器 / 卷；[设置文档](https://docs.orbstack.dev/settings#hide-orbstack-volume)说明 `mount_hide_shared` 只隐藏 Finder 入口。上层目录 `os.access` 结果不构成子文件或普通宿主进程防写证据。此处不宣称平台绝无其他管理通道或任意存储都不可行；只是现有材料不足以放行本候选。
+2026-11-01 的 [G0 盘点](../records/cvc5-control-plane-2026-11-01/g0-observation.json)记录 `orbctl list --format json` 返回 `[]`，Docker 报告总容器数 / 运行数均为 0，已检查的 CLI 帮助没有宿主 shell 入口；未执行默认 `orb`、debug 或创建环境。macOS 原生文件视图存在，官方[文件视图文档](https://docs.orbstack.dev/features/native-files)说明其可读写容器 / 卷；[设置文档](https://docs.orbstack.dev/settings#hide-orbstack-volume)说明 `mount_hide_shared` 只隐藏 Finder 入口。上层目录 `os.access` 结果不构成子文件或普通宿主进程防写证据。此处不宣称平台绝无其他管理通道或任意存储都不可行；只是现有材料不足以放行本候选。
 
 ## 宿主基线与权限边界
 
@@ -120,10 +151,12 @@ Docker [卷文档](https://docs.docker.com/engine/storage/volumes/)允许同一�
 
 因此原 4–8 人日的接线 / 资格估算仅作上述拆分，另有 G0 最多 0.5 人日建议；整体仍低置信度，不能承诺可完成。进入实施时记录实际投入、新增可信代码规模 / 职责与估算变化，4 人日等效投入到点强制重评。既有产品 runtime 的行数、10 人日和每周维护预算不是本方案余额。新增维护仍由唯一负责人明确承接；任一宿主 / 存储 / 工具变更都触发资格复核，成本未知时不声称原每月 1–2 小时足够。
 
-**存储、独立终止及 PID / inode / 时间参数仍待验收，真实接线继续阻断。** 11 月 29 日，macOS `26A434` 上的专用进程只持有主组 850。五个固定样本的读取对照与三个 boot 文件的防写通过，原签名制品 `--preflight-paths` 退出 0。随后专用身份入口执行一次无盘首启，收到指定端口的来宾回执，同一实例主动关机，启动器读到 EOF 后退出 0。双 ext4 分区的存储候选已完成离线评审，格式化工具已定位。现有首启无数据盘，cgroup2 只读。256 MiB 合成样盘的两份启动输入已离线核对，普通宿主的可写和只读附件配置均通过框架校验。一次性宿主入口已离线绑定角色、实例退出、封盘身份与原始回执。七个固定文件交付后执行一次制备。来宾主动关机，宿主核对双分区和整盘摘要通过。原件实际分配比 256 MiB 逻辑长度少 25,247,744 bytes，封盘入口拒绝复制。首批失败现场已保留，该批读回仍受阻。 [宿主验收结果](../records/2026-11-29-ax-b01-g0-credential-preflight.md#宿主验收结果) · [单次首启结果](../records/2026-11-29-ax-b01-g0-first-boot-result.md) · [私有存储与独立终止评审](../records/2026-11-29-ax-b01-g0-storage-review.md) · [制备与只读启动输入](../records/2026-11-29-ax-b01-g0-storage-inputs.md) · [样盘入口与本机交付结果](../records/2026-11-29-ax-b01-g0-storage-entry.md#本机受保护交付结果) · [单次制备及封盘失败](../records/2026-11-29-ax-b01-g0-storage-prepare.md)
+### 原专用虚拟机的验收记录
+
+2026-11-29，专用身份通过宿主路径预检，完成一次无盘首启。当时 cgroup2 只读。首批 256 MiB 样盘制备后，来宾与宿主核对双分区和整盘摘要通过，但原件实际分配少于逻辑长度 25,247,744 bytes，封盘入口拒绝复制。以下记录仅适用于原实例。 [宿主验收结果](../records/2026-11-29-ax-b01-g0-credential-preflight.md#宿主验收结果) · [单次首启结果](../records/2026-11-29-ax-b01-g0-first-boot-result.md) · [私有存储与独立终止评审](../records/2026-11-29-ax-b01-g0-storage-review.md) · [制备与只读启动输入](../records/2026-11-29-ax-b01-g0-storage-inputs.md) · [样盘入口与本机交付结果](../records/2026-11-29-ax-b01-g0-storage-entry.md#本机受保护交付结果) · [单次制备及封盘失败](../records/2026-11-29-ax-b01-g0-storage-prepare.md)
 
 第二批 `storage-02` 完成受保护交付后，单次制备于 21:18 成功封盘。原件实际分配 243,187,712 bytes，封盘副本满分配 256 MiB。同卷两个 inode 的整盘摘要与来宾制备帧一致，已生成 `prepare.ok`。21:25 新来宾以只读方式挂载两个分区并主动关机，留证分区可用 42,720 个 4 KiB 块和 12,148 个空闲 inode。封盘身份与摘要在读回前后一致，已生成 `read.ok`。随后于 12 月 2 日完成[块与 inode 耗尽、独立留证用例和预算的离线评审](../records/2026-12-02-ax-b01-g0-storage-exhaustion-review.md)。 [分配对照](../records/2026-11-29-ax-b01-g0-storage-allocation.md) · [第二批入口与交付](../records/2026-11-29-ax-b01-g0-storage-02-entry.md) · [单次制备与封盘结果](../records/2026-11-29-ax-b01-g0-storage-02-prepare.md) · [单次只读启动](../records/2026-11-29-ax-b01-g0-storage-02-read.md)
 
-随后 `g0-block-01` 和 `g0-block-timing-01` 各消耗一次 `block-write` 登记。计时批次的工作进程达到 60 秒期限时仍有 7,473 个可用块。最后一个完整检查点确认 7,168 步，累计耗时的 99.66% 在来宾 `fsync`。逐块耗尽路径暂停，首个 `ENOSPC` 与耗尽后的独立只读留证均待验收。恢复须有能在原容量、逐步同步检查和期限内验证的具体候选，G0 与 C3 仍受阻。 [首案回执](../records/2026-12-03-ax-b01-g0-block-01-write.md) · [计时诊断与停止决定](../records/2026-12-03-ax-b01-g0-block-timing-review.md#停止决定与留存)
+随后 `g0-block-01` 和 `g0-block-timing-01` 各消耗一次 `block-write` 登记。两批均在 60 秒到期时仍有可用块。计时批次剩余 7,473 块，最后一个完整检查点确认 7,168 步，累计耗时的 99.66% 在来宾 `fsync`。首个 `ENOSPC` 与耗尽后的独立只读回查均待验收。分段 v2 只完成离线验证。见[首案回执](../records/2026-12-03-ax-b01-g0-block-01-write.md)、[计时诊断](../records/2026-12-03-ax-b01-g0-block-timing-review.md#停止决定与留存)、[分段试验](../records/2026-12-13-ax-b01-g0-block-segmented-v2.md)和[现行复审条件](#g0-scope)。
 
 无 Poly 候选沿既有 C1 限定接受。环境资格和执行授权齐备后，依次开展 C3 构建、C4 / E0 本地制品接受、C5 的 E4 / E5 运行验收。原启用 Poly 的候选仍待固定 LibPoly 版本的许可澄清。沿用原容量、旧四版字节和拒绝、1 MiB 与 solver 资源界限。 [宿主部署与凭据预检](../records/2026-11-22-ax-b01-g0-diskless-host-deployment.md) · [C1 限定接受](../records/2026-11-22-cvc5-no-poly-c1-acceptance.md)

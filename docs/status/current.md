@@ -8,7 +8,7 @@ maintenance: living
 
 **[横向第三批](../development-plan.md#horizontal)本机验收完成。** [独立库存案例](../records/2026-12-23-stock-files.md)已从干净副本复跑。[订单离线批次](../records/2026-12-23-order-batch.md)、[连接与汇总](../records/2026-12-23-direct-replay.md)及[工单双世界](../records/2026-12-23-pair-replay.md)已有文件操作入口。四题十二候选的 [144 项义务可定位](../records/2026-12-22-language-location.md)，三种写法仍由人工核对。B04 八项索引试验继续暂停。
 
-首题 AX-B01 已核对[原件交付与复核预算](../records/2026-12-23-ax-b01-delivery.md)。第一出口仍缺实际后端结果、完整 Evidence 和同摘要独立复核。G0 暂停，C3 受阻，P6 关闭。
+首题 AX-B01 已核对[原件交付预算](../records/2026-12-23-ax-b01-delivery.md)。在单台 Mac 上先做跨仓离线复核。第一出口仍缺实际后端结果、完整 Evidence 和同摘要独立复核。
 
 [两个出口与里程碑](../development-plan.md#里程碑与完成标准) · [专题归属](../topics.md) · [架构与进度图](../architecture/architecture-map.html) · [四题覆盖](../query/verification-coverage.md) · [历史记录](../records/README.md)
 
@@ -35,15 +35,17 @@ maintenance: living
 
 ## 接下来的事项
 
-**[首题第一出口](../development-plan.md#里程碑与完成标准)下一步审阅真实来源接口与版本。** 先用同一合成中止包核对[部分 stdin 发送的跨仓归因](../records/2026-12-23-checker-source.md#source-review)，再审外部授权、[大件原件读取与计费](../records/2026-12-23-ax-b01-delivery.md#raw-review)。未批准改限或真实执行。
+**先核对 AX-B01 查询发送中止时的跨仓判定。** 用同一组合成包对照 Rust 与 Go，覆盖完整发送、有效短前缀、错误前缀、短前缀误标完整。记录每例的判定阶段、原因码与证据状态。[源码差异](../records/2026-12-23-checker-source.md#source-review)待整包复现。
+
+随后审阅真实来源接口与版本、外部授权和[大件读取与计费](../records/2026-12-23-ax-b01-delivery.md#raw-review)，再按[单台 Mac 的条件](../query/solver-execution-implementation-plan.md#single-mac-review)比较制品来源、执行隔离与维护成本。未批准改限、安装或实际执行。
+
+Checker 用干净树交接。两仓后端读回仅限 `simulation`。v0.2 单件 1 MiB、合计 8 MiB，九份查询加一次超限 stdout 的必留前缀已超总额。真实工具尺寸待测。
 
 [库存操作](../../crates/axiom-ir/guides/offline-review.md#stock)已自动核对修正、前提收窄、保证削弱及拒绝路径。[真人首次定位](../development-plan.md#agent-装置与人类反馈)另行验收。
 
-Checker 仍用干净树交接。两仓读回仅限 `simulation`。v0.2 单件 1 MiB、合计 8 MiB，九份查询加一次超限 stdout 的必留前缀已超总额。真实工具尺寸待测。
-
 ### 近期边界与恢复条件
 
-- **维持两级出口**。上述设计不解除 B01 的运行阻断。按[原依赖审阅](../axiom-pipeline-first-slice-dependency-review.md#收口顺序与两级出口2026-11-10)，先为 `correct` 闭合 9 项实际结果、4 项结构支持及同摘要独立复核，再完成 P0–P9。[E5 / E6](../query/solver-execution-implementation-plan.md#e6-scope)仅是校准与单次诊断。
+- **维持[两级出口](../development-plan.md#里程碑与完成标准)**。先为 `correct` 闭合 9 项实际结果、4 项结构支持及同摘要独立复核，再完成 P0–P9。[E5 / E6](../query/solver-execution-implementation-plan.md#e6-scope)仅是校准与单次诊断。
 - **日常范围**。本机 macOS 推进语义、语言设计与工具链。前端原型另审。公开 `raxc`、语法定稿、SDK / IDE、通用 guest / runner、headers / GCC / Binutils 补证与正式实验后置。Linux / Windows 兼容留到发布准备期。[Rattle](../research/rattle-tracking.md)每四周复核，不引入依赖。
 
 <a id="b04-index-pause"></a>
@@ -59,7 +61,7 @@ Checker 仍用干净树交接。两仓读回仅限 `simulation`。v0.2 单件 1 
 
 | 轨道 | 当前事实 | 复审条件 |
 | --- | --- | --- |
-| [G0 → C3–C5](../records/2026-12-13-ax-b01-g0-block-segmented-v2.md#实际准入评审与暂停决定) | 块耗尽触及 60 s 期限，暂停追加取证。[C1](../records/2026-11-22-cvc5-no-poly-c1-acceptance.md)限 Linux AArch64 glibc、`USE_POLY=OFF` | 新宿主或时间依据、明确投入上限和维护承接后，复核块 / inode 硬限、独立终止、只读回查，再分别审 E0、E4–E6 |
+| [Linux 构建 G0](../query/solver-local-cvc5-control-plane-plan.md#g0-scope) | 原专用虚拟机已删除，当前无虚拟机。G0 后置，C3 仍受阻。60 秒仅为[旧存储用例期限](../query/solver-local-cvc5-control-plane-plan.md#g0-budget) | 重选此路线后，先明确宿主、时间与空间预算、投入与维护责任，再审硬限、冻结、独立终止及只读回查 |
 | [L5](../records/2026-12-08-linux-channel-l5-path-review.md) | 真实镜像缺发布者签署，`not-accepted`。旧 L4 后 53 项来源中 10 项已变 | 签署与宿主条件复核，修订版重审输入、重做 L3 / L4 和 Mac 绑定回归。旧制品不沿用 |
 | [P7](../records/2026-12-08-ax-b01-p7-preflight.md#p7-宿主选型结论) | 本机三种内存 `rlimit` 均返回 `EINVAL` | 宿主硬限条件变化再审，Node 摘要通过不能替代宿主资格 |
 

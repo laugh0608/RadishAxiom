@@ -6,11 +6,25 @@ statusNote: 实际工具与宿主资格未闭合，保留模拟及离线组件
 
 # P4 窄入口执行层实施清单
 
-初版 2026-10-17，2026-12-21 复核离线交接和实际执行边界。依据 [ADR 0028（Accepted）](../adr/0028-bounded-solver-calibration-entry.md)及[执行设计](solver-execution-preparation.md)。读者为项目所有者与实现者；本文不授权编写后直接运行 executor，也不表示闭合格式和 syscall 策略已经冻结。
+初版 2026-10-17，2026-12-23 复核单机选型范围。依据 [ADR 0028（Accepted）](../adr/0028-bounded-solver-calibration-entry.md)及[执行设计](solver-execution-preparation.md)。本文供项目所有者与实现者核对实施范围，不授予执行权限，也不代表闭合格式与 syscall 策略均已冻结。
 
 本清单最初随精确 CLI 补证提交为 `ff2e4ed`；随后项目所有者授权 E1–E2 纯组件与模拟测试，具体内部类型和边界以[模拟规则](solver-diagnostic-simulation-v0.1.md)为准。下文真实执行类型仍须取得 E0 / E4 资格并检验 E3 的运行前提，不能把模拟记录解释为这些能力。原容量、query / P4 旧字节、十二项参数、stdin 1 MiB、stdout 4 MiB、stderr 64 KiB、内存 128 MiB、外层 6 s、内部 5 s / 1,000,000 steps 全部保持。
 
 2026-10-27 接续：[ADR 0031 D1–D3（Accepted）](../adr/0031-local-cvc5-build-provenance-boundary.md)仅对本地 cvc5 新构建候选的来源要求作限定替代：完整逐次读取观察改由受控输入集合、阶段来源、稳定链接输入与独立对账验收；不重解释原发布 CLI 的缺口，保留旧配方字节与默认 v0.1 拒绝；[私有 v0.2 离线入口](solver-local-cvc5-offline-v0.2.md)已显式接续。C1、实际构建环境资格、E0 / E4 / E5 及外部动作授权保持独立；有限离线切片已按后续授权完成，见[本批记录](../records/2026-10-27-cvc5-offline-phases.md)；没有组装、构建或运行 solver。
+
+<a id="single-mac-review"></a>
+
+## 单台 Mac 上的求解器路线复审
+
+目标是为 AX-B01 原容量请求找到可持续维护的真实求解路径。先做书面比较，分开回答“制品从哪里来”和“由谁约束执行”。原 Linux 候选的接受范围见[停止线](solver-cvc5-no-poly-offline.md#停止线)。下列备选均未取得新的工具或宿主资格。
+
+| 比较对象 | 首先查明的条件 |
+| --- | --- |
+| macOS 原生执行 | 能否独立强制内存、时间和进程限制，限制输入与副作用，失联后终止并确认回收。逐项标出当前 Linux 监督策略缺少的对应证据。 |
+| macOS 制品来源 | 分别核对现成离线制品与本地受控构建的来源、许可、精确组成、身份和复核成本。不能把 Linux 的 C1 接受移给 macOS，旧发布包仍未接受。 |
+| 按需 Linux 环境 | 仅在本机原生方案存在明确缺口时比较。列明每次重建、隔离、留证、清理与复验成本。若重选原受控构建路径，仍须满足 [G0](solver-local-cvc5-control-plane-plan.md#g0-scope)。 |
+
+对可组合的候选沿用相同的查询、限额和失败判据。逐项列出已有证据、缺口、须重审的 ADR、最小验证范围、新增可信代码和持续维护责任。结论可为提请审定某一候选或保留阻塞。条件不明时不自动安装、构建、重建虚拟机或启动求解器。后续 E0、E4、校准与真实目标执行分别验收。
 
 ## 已有入口与复用范围
 
@@ -100,6 +114,6 @@ Linux ABI 清单须至少覆盖 memfd / seal、固定 FD 的 execveat、FD 清�
 
 E3 纯组件与验收已提交为 `c489ec2`。bootstrap / FFI 的所有权、调用顺序、错误处理及构建来源见[实施方案](solver-bootstrap-ffi-implementation-plan.md)与[独立审阅](solver-bootstrap-ffi-review.md)。[ADR 0030](../adr/0030-solver-bootstrap-ffi-and-build-provenance.md) 的 D1–D3 已接受，方案与补证已提交为 `f2ad466`。F1 共享纯规则与[启动描述](solver-bootstrap-start-v0.1.md)已完成[本机验收](../records/2026-10-17-solver-f1-validation.md)，D3 [构建候选方案](solver-cvc5-build-candidate-plan.md)已形成。F1 离线清单只绑定资源、W/S 策略与当前来源，不能确立完整策略或构建资格。[E0 后续补证](../records/2026-10-17-cvc5-provenance-followup.md)保留原发布 CLI 的来源缺口。
 
-截至 2026-12-13，[F2 原生监督源码](../records/2026-12-08-closeout.md#代码与文档复核)已有本机脚本后端回归。[无 Poly 候选](solver-cvc5-no-poly-offline.md)已取得 C1 限定输入接受和 C2 离线核对，C3 实际构建仍受 G0 阻塞。12 月 20 日接续的[整批交接](#验证计划与单目标启动声明)仅核对清单、请求、查询与声明。实际身份、宿主资格、校准及目标执行的顺序见[实际验证恢复条件](../status/current.md#实际验证恢复条件)。
+截至 2026-12-13，[F2 原生监督源码](../records/2026-12-08-closeout.md#代码与文档复核)已有本机脚本后端回归。[无 Poly 候选](solver-cvc5-no-poly-offline.md)已取得 C1 限定输入接受和 C2 离线核对，该 Linux 路线的 C3 仍缺 [G0 宿主资格](solver-local-cvc5-control-plane-plan.md#g0-scope)。12 月 20 日接续的[整批交接](#验证计划与单目标启动声明)仅核对清单、请求、查询与声明。实际身份、宿主资格、校准及目标执行的顺序见[实际验证恢复条件](../status/current.md#实际验证恢复条件)。
 
 在镜像构建、探针或 solver 授权前，必须交付具体制品 / 容器配置、精确命令与目标、预计持续时间与占用、失败保留目录和按精确 ID 清理办法；此时才申请对应外部动作。当前不列可直接复制运行的 docker 命令，避免尚未合格的组合被误当成已验收执行配方。
