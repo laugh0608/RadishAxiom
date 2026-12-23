@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""从临时工作目录运行已构建的 offline_review，核对冻结义务、合成修正和具体目标重放。"""
+"""从临时工作目录运行已构建的 offline_review，核对冻结义务、订单批次、合成修正和具体目标重放。"""
 import argparse
+import csv
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -189,6 +190,118 @@ def orders(run, tmp):
     report = run("compare", DROP, ADD, overflow)
     assert "归因未确定" in report and "实现修正" not in report
     assert "program-fault" in report and "候选仍有" in report
+
+
+def order_batch(run, tmp):
+    # 刻意打乱文件名顺序，按参数位置在进程外对照冻结 P2 和查询摘要。
+    paths = (DROP, CORRECT, ADD)
+    renamed = tmp / "renamed-order"
+    renamed.write_bytes(DROP.read_bytes())
+    impostor = tmp / CORRECT.name
+    impostor.write_bytes((tmp / "stock-baseline.ir.jcs").read_bytes())
+    for other in (impostor, *(IR / f"ax-b0{n}-correct.jcs" for n in (2, 3, 4))):
+        run("batch", FULL, other, error="不支持")
+    run("batch", FULL, DROP, renamed, error="重复")
+    run("batch", FULL, error="用法")
+    run("batch", FULL, *paths, renamed, error="用法")
+    run("batch", FULL, CORRECT, DROP, "--manifest", error="用法")
+    run("batch", "--require-sensitive", "orders", "order_id", tmp / "missing", CORRECT, error="敏感字段漏标")
+
+    def export(name, *args):
+        text = run("batch", *args)
+        value = json.loads(text)
+        # 直接保存 stdout，要求连尾换行都没有，不能由测试修正导出的清单。
+        assert text == json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        assert value["version"] == "0.1"
+        saved = tmp / name
+        saved.write_bytes(text.encode())
+        return saved, value
+
+    with (ROOT / "docs/query/compact-query-production-validation/ax-measurements.tsv").open() as source:
+        rows = list(csv.DictReader(source, delimiter="\t"))
+    assert len(rows) == 27
+    summary, batch = export("summary", FULL, *paths, "--summary")
+    assert batch["format"] == "axiom-offline-verification-batch-summary" and batch["backend_result"] == "missing"
+    assert batch["candidate_count"] == "3"
+    for field, count in (("obligations", 39), ("structural_artifacts", 12), ("solver_requests", 27),
+                         ("missing_backend_results", 27), ("local_observations", 27),
+                         ("local_target_not_violated", 25), ("local_target_violated", 2),
+                         ("local_input_rejected", 0), ("local_pre_rejected", 0)):
+        assert batch["total_" + field] == str(count)
+    manifests = []
+    for path, entry in zip(paths, batch["candidates"], strict=True):
+        saved, manifest = export(path.stem + ".manifest", FULL, renamed if path == DROP else path, "--manifest")
+        manifests.append(saved)
+        frozen = SETS / path.name
+        p2 = json.loads(frozen.read_bytes())
+        assert manifest["format"] == "axiom-offline-verification-batch"
+        assert entry["manifest_artifact"] == digest(saved) and entry["backend_result"] == "missing"
+        assert entry["local_target_violated_count"] == ("0" if path == CORRECT else "1")
+        assert entry["local_target_not_violated_count"] == ("9" if path == CORRECT else "8")
+        assert entry["solver_request_count"] == entry["missing_backend_result_count"] == "9"
+        for key, expected in (("document_id", p2["ir_document_digest"]), ("ir_artifact", digest(path)),
+                              ("obligation_set_artifact", digest(frozen)), ("world_artifact", digest(FULL)),
+                              ("generator", digest(WORLDS / "main.rs")),
+                              ("query_profile", "axiom-p3-map-filter-query-v0.5"),
+                              ("solver_profile", "axiom-p4-cvc5-1.3.4-query0.3-model-v0.1")):
+            assert manifest[key] == entry[key] == expected, (path, key)
+        # 按冻结 P2 逐项匹配，不能只比查询正文或统计总数。
+        queries = []
+        for item, target in zip(manifest["artifacts"], p2["obligations"], strict=True):
+            definition = target["definition"]
+            encoded = json.dumps(definition, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+            assert item["definition_artifact"] == "sha256:" + sha256(encoded).hexdigest()
+            assert item["obligation"] == target["id"] and item["kind"] == definition["kind"]
+            assert item["expectation"] == definition["expectation"]
+            assert item["world_artifact"] == entry["world_artifact"] and item["backend_result"] == "missing"
+            dynamic_artifacts = (item["request_artifact"], item["query_artifact"], item["local_observation_artifact"])
+            if item["kind"] in ("ir-structure", "effect-empty", "field-origin"):
+                assert re.fullmatch(r"sha256:[0-9a-f]{64}", item["structure_artifact"])
+                assert dynamic_artifacts == ("", "", "")
+                if item["kind"] == "ir-structure":
+                    assert item["structure_artifact"] == entry["ir_artifact"]
+            else:
+                assert item["structure_artifact"] == ""
+                assert all(re.fullmatch(r"sha256:[0-9a-f]{64}", value) for value in dynamic_artifacts)
+                queries.append((item["obligation"], item["kind"], item["query_artifact"]))
+        assert len(queries) == 9
+        assert queries == [(r["target"], r["kind"], r["query_raw"]) for r in rows if r["candidate"] == path.stem]
+
+    check = run("batch", FULL, *paths, "--check", summary, *manifests)
+    assert "清单和汇总逐字节复核一致" in check and "backend_result=missing" in check
+    assert digest(summary) in check and all(digest(path) in check for path in manifests)
+    assert "39 项义务，12 项结构材料，27 份请求，仍缺 27 项实际后端结果" in check
+    assert "未违反 25，违反 2，输入拒绝 0，前提拒绝 0" in check
+    assert [line.split() for line in check.splitlines() if "target-violated" in line] == [
+        ["target-violated", "contract-guarantee", guarantee(path)] for path in (DROP, ADD)
+    ]
+    run("batch", FULL, *paths, "--check", summary, *manifests[:-1], error="用法")
+    # 每份清单仍与其候选相配，只有汇总的顺序不对。
+    run("batch", FULL, *reversed(paths), "--check", summary, *reversed(manifests), error="汇总不匹配")
+    single, _ = export("single", FULL, DROP, "--summary")
+    report = run("batch", FULL, DROP)
+    assert digest(single) in report and digest(manifests[0]) in report
+    assert "backend_result=missing" in report and "未执行求解器" in report
+    run("batch", ONLY_B, DROP, "--check", single, manifests[0], error="清单不匹配")
+    run("batch", FULL, DROP, "--check", single, manifests[1], error="清单不匹配")
+    altered = tmp / "changed-batch"
+    altered.write_bytes(manifests[0].read_bytes().replace(b'"missing"', f'"{MARKER}"'.encode(), 1))
+    assert MARKER.encode() in altered.read_bytes()
+    run("batch", FULL, DROP, "--check", single, altered, error="清单不匹配")
+    altered.write_bytes(single.read_bytes() + b"\n")
+    run("batch", FULL, DROP, "--check", altered, manifests[0], error="汇总不匹配")
+    assert altered.read_bytes() == single.read_bytes() + b"\n"
+    marked = tmp / "batch-hidden"
+    marked.write_bytes(FULL.read_bytes().replace(b'"value":"c"', f'"value":"{MARKER}"'.encode(), 1))
+    assert MARKER.encode() in marked.read_bytes()
+    assert "本次输入未违反的目标  9 项" in run("batch", marked, CORRECT)
+    for kind, source, change in (("input", b'"value":"b"', b'"value":"a"'),
+                                 ("pre", b'"value":"5"', b'"value":"25"')):
+        world = tmp / (kind + "-rejected")
+        world.write_bytes(FULL.read_bytes().replace(source, change, 1))
+        _, rejected = export(kind + "-summary", world, CORRECT, "--summary")
+        assert rejected["total_local_" + kind + "_rejected"] == rejected["total_missing_backend_results"] == "9"
+        assert rejected["total_local_target_not_violated"] == rejected["total_local_target_violated"] == "0"
 
 
 def report_json(report, label):
@@ -619,7 +732,7 @@ def main():
                        check=True, timeout=60)
 
         def run(*args, error=None):
-            proc = subprocess.run([exe, *args], capture_output=True, cwd=work, timeout=15,
+            proc = subprocess.run([exe, *args], capture_output=True, cwd=work, timeout=180 if args[0] == "batch" else 15,
                                   encoding="utf-8", stdin=subprocess.DEVNULL)
             assert MARKER not in proc.stdout + proc.stderr
             assert "panicked" not in proc.stderr
@@ -638,13 +751,14 @@ def main():
         inventory(run, tmp)
         binding_contexts(run, tmp)
         orders(run, tmp)
+        order_batch(run, tmp)
         ir = runpy.run_path(str(ROOT / "scripts/generate-ir-v02-vectors.py"))
         join_replay(run, tmp, ir)
         group_replay(run, tmp)
         contracts_and_privacy(run, tmp, ir)
         rejections(run, tmp, ir)
         assert not list(work.iterdir())
-    print("offline_review OK · 十二个候选、144 项义务定位、绑定与来源、订单修正、连接与分组重放及缩减、35 组双世界输入、契约变化、字段保护和拒绝路径")
+    print("offline_review OK · 十二个候选、144 项义务定位、绑定与来源、订单修正与 27 份离线请求、连接与分组重放及缩减、35 组双世界输入、契约变化、字段保护和拒绝路径")
 
 
 if __name__ == "__main__":

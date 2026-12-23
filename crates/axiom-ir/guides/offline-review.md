@@ -141,9 +141,39 @@ done
 
 手算规则与整表见[订单对照](order-results.md#ax-b01-订单修正前后对照)。漏行的一侧没有可报金额。恢复值取自候选按同键实际执行的等式。前提收窄或保证削弱须单独审阅。即使本次输入不再违反，也没有判定所有输入都正确。
 
+<a id="batch"></a>
+
+## 准备和复核订单离线批次
+
+`batch` 按规范 IR 原字节识别一至三个不同的 AX-B01 候选，共用一个输入世界，分别准备[计划与预览](verification.md#离线批次交接)。先看报告，再导出清单与汇总，从文件复核。
+
+```sh
+orders="$world/orders.world.jcs"
+good="$ir/ax-b01-correct.jcs"
+add="$ir/ax-b01-wrong-add.jcs"
+drop="$ir/ax-b01-wrong-drop-zero.jcs"
+"$review" batch "$orders" "$good" "$add" "$drop"
+(
+  set -e
+  batch_dir=$(mktemp -d)
+  printf '批次目录  %s\n' "$batch_dir"
+  for variant in correct wrong-add wrong-drop-zero
+  do
+    "$review" batch "$orders" "$ir/ax-b01-$variant.jcs" --manifest > "$batch_dir/$variant.jcs"
+  done
+  "$review" batch "$orders" "$good" "$add" "$drop" --summary > "$batch_dir/summary.jcs"
+  "$review" batch "$orders" "$good" "$add" "$drop" --check "$batch_dir/summary.jcs" \
+    "$batch_dir/correct.jcs" "$batch_dir/wrong-add.jcs" "$batch_dir/wrong-drop-zero.jcs"
+)
+```
+
+三行订单上有 12 项结构材料、27 份请求。重放 25 项未违反，错加和漏零各违反一项保证，用完整 ID 回查 `inspect --target`。工具身份为合成声明，27 项均缺实际结果（`backend_result=missing`）。
+
+`--check` 按 IR 顺序逐字节核对清单及汇总，不导入外部请求或查询正文。换输入沿用旧清单或给汇总追加换行均会失败。见[本机记录](../../../docs/records/2026-12-23-order-batch.md)。
+
 ## 保护字段与辨认错误
 
-公开声明可能使表达式、键名和行值进入报告。`inspect --target` 可展开公开 IR 中的名称和字面量，遇到非公开声明只列结构与依赖。`compare` 任一侧含非公开字段时省略两侧详情。单世界 `replay` 遇非公开声明只报告结论和固定原因，不展开行值或缩减。若有独立的[敏感字段要求](stock-review.md#输入字段标签审查)，在 `compare` 或 `replay` 的路径之前逐项给出，最多 32 项。以下命令**预期失败**，用公开订单模拟外部要求将订单号列为敏感。
+公开声明可能使表达式、键名和行值进入报告。遇非公开声明，`inspect --target` 只列结构与依赖，`compare` 省略两侧详情，单世界 `replay` 只列结论和固定原因。`batch` 不显示行值。在 `compare`、`replay` 或 `batch` 的路径前可给出至多 32 项[敏感字段要求](stock-review.md#输入字段标签审查)。以下要求将公开订单号列为敏感，**预期失败**。
 
 ```sh
 "$review" compare --require-sensitive orders order_id \
@@ -158,7 +188,7 @@ done
 
 ## 预算与复现
 
-`--help` 列出[显式预算](../examples/offline_review/limits.rs)和编译时[入口源文件](../examples/offline_review/main.rs)的原始 SHA-256。该声明只标识入口源文件，不能认证构建或完整依赖。每文件与最终报告各限 1 MiB。每侧 IR 至多 100,000 个 JSON 值、128 层，P2 至多 256 项、2 MiB。每次重放与本次诊断共用一份重放预算。双世界两份输入合计至多 1 MiB。每侧预览或整份双世界报告所计材料至多 16 MiB。缩减合计至多尝试 128 次、构造 8 MiB 候选，包含左右两侧、被拒的删除和最后一轮。任一超限均不返回部分报告。
+`--help` 列出[显式预算](../examples/offline_review/limits.rs)和编译时[入口文件](../examples/offline_review/main.rs)的 SHA-256，不认证构建或依赖。每文件与报告各限 1 MiB，双世界输入合计限 1 MiB。每侧 IR 至多 100,000 个 JSON 值、128 层，P2 至多 256 项、2 MiB。每份计划、预览或双世界报告各计 16 MiB 材料。每次重放与诊断共用预算。缩减共限 128 次、8 MiB 候选，含左右两侧、被拒的删除和最后一轮。超限无部分报告。
 
 [进程回归](../../../scripts/test-offline-review.py)在临时目录运行[手算向量生成器](../../../scripts/generate-p4b-hand-vectors.py)。三行文件取自 `ax-b01-correct.world.jcs`，同时核对另两个候选的世界原件。单行文件只保留第二行 `b`，保留接口及类型身份，按原规范编码。脚本逐字节复核这两份输入，并按[冻结集合](../../../contracts/ir-derived-obligations-v0.2/sets/)检查四题清单。
 

@@ -40,6 +40,8 @@ cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --release --lock
 
 ### 离线批次交接
 
+从文件操作见[订单批次指南](offline-review.md#batch)。[仓内示例](../examples/offline_review/batch.rs)只接受 AX-B01 三份原候选，按每份 IR 独立规划，给同一候选的预览附上该计划。`--check` 复核外来的清单和汇总。请求与查询由本机重新生成，若要核对外部请求和查询原件，使用下文的 `check_offline_batch_handoff`。
+
 单候选调用 [`verification::build_offline_batch`](../src/verification.rs)，从同一候选的 `VerificationPlan` 和 [`VerificationPreview`](order-diagnosis.md#ax-b01-本地验证预览) 生成规范离线清单。实现位于私有模块 [`verification::batch::build_offline_batch`](../src/verification/batch.rs)。`check_offline_batch` 从相同输入逐字节重建并拒绝清单变异。
 
 - `build_offline_batch_summary` 按候选输入顺序生成 `axiom-offline-verification-batch-summary` v0.1，记录各清单摘要、结构材料数、待求解请求数、四类本机重放观察计数（`input-rejected` / `pre-rejected` / `target-not-violated` / `target-violated`）及缺失后端结果计数。

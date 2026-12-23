@@ -61,6 +61,27 @@ fn reject_before_opening_world_for_invalid_rules_or_missing_labels() {
 }
 
 #[test]
+fn order_batch_keeps_untriggered_failure_separate_from_backend_results() {
+    let report = review(&["batch", "examples/offline_review/orders-b.world.jcs", DROP]).unwrap();
+    assert!(report.contains("wrong-drop-zero · 13 项义务，4 项结构材料，9 份请求"));
+    assert!(report.contains("未违反 9，违反 0，输入拒绝 0，前提拒绝 0"));
+    assert!(report.contains("backend_result=missing"));
+    assert!(report.contains("仍缺 9 项实际后端结果"));
+    assert!(!report.contains("target-violated"));
+}
+
+#[test]
+fn batch_checks_all_inputs_before_opening_world() {
+    let other = "tests/fixtures/v0.2/migrated/ax-b04-correct.jcs";
+    for (last, reason) in [(other, "候选 2 不支持"), (CORRECT, "候选 2 重复")] {
+        let error = review(&["batch", "absent.world", CORRECT, last]).unwrap_err();
+        assert!(error.contains(reason), "{error}");
+    }
+    let error = review(&["batch", "absent.world", DROP, "--check", "summary"]).unwrap_err();
+    assert!(error.contains("用法"));
+}
+
+#[test]
 fn report_budget_is_bytes_and_never_splits_a_codepoint() {
     let mut report = Report("a".repeat(limits::REPORT - 3));
     assert!(report.write_str("订单").is_err());

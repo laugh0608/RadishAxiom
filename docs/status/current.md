@@ -6,7 +6,7 @@ maintenance: living
 
 更新日期：2026-12-23
 
-**开发工具链下一步接 AX-B01 离线批次。** [横向第三批](../development-plan.md#horizontal)已从文件重放[连接与汇总](../records/2026-12-23-direct-replay.md)及[工单双世界](../records/2026-12-23-pair-replay.md)，可按原目标复核缩减。四题十二候选的 [144 项义务可定位](../records/2026-12-22-language-location.md)，三种写法仍由人工核对。B04 八项索引试验继续暂停。
+**开发工具链下一步从干净副本复跑独立库存案例。** [横向第三批](../development-plan.md#horizontal)已接入[订单离线批次](../records/2026-12-23-order-batch.md)，支持[连接与汇总](../records/2026-12-23-direct-replay.md)及[工单双世界](../records/2026-12-23-pair-replay.md)文件重放与缩减复核。四题十二候选的 [144 项义务可定位](../records/2026-12-22-language-location.md)，三种写法仍由人工核对。B04 八项索引试验继续暂停。
 
 首题 AX-B01 的首个验收出口仍缺实际后端结果、完整 Evidence 和同摘要独立复核。G0 暂停，C3 受阻，P6 关闭。
 
@@ -35,10 +35,9 @@ maintenance: living
 
 ## 接下来的事项
 
-**继续横向第三批。** [仓内工具](../../crates/axiom-ir/guides/offline-review.md#pair)已验 B04 公开等价、行去留、值变化和仅改备注，按原输入分列非干扰与左右单世界观察。仅限本机合成输入。
+**继续横向第三批。** [仓内工具](../../crates/axiom-ir/guides/offline-review.md#batch)已用 B01 三份原候选核对计划、预览、清单与汇总。换候选、换世界或错序均拒绝沿用旧材料。仅限本机合成输入，B02–B04 不补占位请求。
 
-1. 只为 B01 接入[既有离线批次](../records/2026-12-20-offline-verification-batch.md)。复核同候选的计划、预览、清单与错绑拒绝。保留真实结果缺失，不为其他题补占位请求。
-2. 用[独立库存案例](../semantics/stock-review-acceptance.md)从干净副本复跑，核对削弱契约与工具能力拒绝。真人试读另记。
+从干净副本按指南复跑[独立库存案例](../semantics/stock-review-acceptance.md)，区分修正实现、收窄前提和削弱保证，核对工具能力拒绝。操作不依赖测试私有函数，真人试读另记。
 
 **Checker 交接前另核源码身份。** 在仅含候选树的干净副本中处理[清单多列的 5 项](../records/2026-12-21-closeout.md#checker-source)，复核源码清单和分仓门禁。该差异不阻断主仓的离线试验。真实 AX-B01 交接仍等待同一份 Evidence 和实际结果。
 

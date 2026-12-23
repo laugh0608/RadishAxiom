@@ -1,6 +1,7 @@
 //! 仓内合成文件审阅。这里只负责参数、限额和展示，不读取预期结果或执行求解器。
 #![forbid(unsafe_code)]
 
+mod batch;
 mod diagnostics;
 mod inventory;
 mod limits;
@@ -37,6 +38,7 @@ const USAGE: &str = "用法
   offline_review compare [--require-sensitive INPUT FIELD]... BEFORE AFTER WORLD
   offline_review replay [--require-sensitive INPUT FIELD]... IR WORLD --profile PROFILE --target ID [--reduce]
   offline_review replay [--require-sensitive INPUT FIELD]... IR LEFT RIGHT --profile PAIR_PROFILE --target ID [--reduce]
+  offline_review batch [--require-sensitive INPUT FIELD]... WORLD IR [IR ...] [--manifest | --summary | --check SUMMARY MANIFEST ...]
 --target 使用本候选清单中的完整义务 ID。公开字段会展开表达式和字面量。
 --reduce 单世界缩减可解释的公开保证违例并显示缩减输入。双世界同步删行，只显示摘要与固定分类。
 仅用本地合成文件。0 表示审阅完成，输入拒绝、前提未通过和目标违反均须看报告。
@@ -282,16 +284,25 @@ fn run(args: &[OsString]) -> Result<String, String> {
   {REPLAY_PROFILE_V0_3}
 双文件 LEFT RIGHT 的 PAIR_PROFILE 为 {NONINTERFERENCE_REPLAY_PROFILE}
 两侧共享双世界重放预算。公开等价通过后，原输入另按 {REPLAY_PROFILE_V0_3} 分列左右观察。
+batch 只接 AX-B01 的一至三个不同原候选，共享一份输入，按参数顺序准备计划与预览。
+工具身份为合成声明，未执行求解器，backend_result=missing。默认输出人读报告。
+--manifest 仅单候选，--summary 按整批，二者只输出规范原件，无尾换行。
+--check 逐字节核对汇总和每份清单，清单按 IR 顺序给出。
 缩减共用 {} 次尝试、{} 字节候选，每次重放沿用下列 replay 预算。
 生成器声明为 main.rs 摘要 {}
 文件 {} 字节，报告 {} 字节，外部要求至多 {MAX_RULES} 项。每侧预算如下
+{:#?}
+每候选计划与整批清单预算
+{:#?}
 {:#?}\n",
             limits::REDUCTION.max_attempts,
             limits::REDUCTION.max_candidate_bytes,
             generator()?.source_digest(),
             limits::FILE,
             limits::REPORT,
-            limits::PREVIEW
+            limits::PREVIEW,
+            limits::PLAN,
+            limits::BATCH
         )),
         [cmd, ir, options @ ..]
             if cmd == "inspect" && !ir.as_encoded_bytes().starts_with(b"--") =>
@@ -303,7 +314,7 @@ fn run(args: &[OsString]) -> Result<String, String> {
             };
             inspect(&read_file(ir, "IR")?, target)
         }
-        [cmd, rest @ ..] if cmd == "compare" || cmd == "replay" => {
+        [cmd, rest @ ..] if cmd == "compare" || cmd == "replay" || cmd == "batch" => {
             let mut rules = Vec::new();
             let mut rest = rest;
             while let [flag, input, field, tail @ ..] = rest {
@@ -319,6 +330,9 @@ fn run(args: &[OsString]) -> Result<String, String> {
                     expected: Label::Sensitive,
                 });
                 rest = tail;
+            }
+            if cmd == "batch" {
+                return batch::run(rest, &rules);
             }
             if cmd == "replay" {
                 return replay(rest, &rules);
