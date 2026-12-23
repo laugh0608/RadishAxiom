@@ -1,0 +1,42 @@
+{
+  "stdin-complete": {
+    "artifact_count": "101",
+    "batch_raw": "sha256:99b4df33a428dc936778d8a90dd637d3c4f424d62b06f780aa91d186ea3b36d9",
+    "bundle_bytes": "5737140",
+    "evidence_raw": "sha256:f6f6b78ebf89158c4f5f5c99d7e3dde787d5ba56cf190a75f1195b411041ddb9",
+    "manifest_document": "sha256:78f95db6e9672568e242cbb128a08035e54a7974b029bf179787e4f398ff564d",
+    "manifest_raw": "sha256:0cac244718136b476ae9962965fbb57e329a7b68eed8dbc645d593eb7e558c9e",
+    "request_document": "sha256:97166ed55a019b68a5ce58ac1abcfc335923a947be805253183bb7f8994b6a46",
+    "request_raw": "sha256:8ac83133b23b6921eba74c2e8b85a76beb208ef6069f0a939f45b11192beb61f"
+  },
+  "stdin-false-complete": {
+    "artifact_count": "102",
+    "batch_raw": "sha256:2960bf9982088f1cc73c56730f72a3a121e7bc499f87403e05398618bf573348",
+    "bundle_bytes": "5737329",
+    "evidence_raw": "sha256:bc4addac1edd32a64ea7827462e3bcfb4c0136dd4047132452c4c2b39f1cf091",
+    "manifest_document": "sha256:0d9cb8a4847b3b28578733320db24af3959c979f412e2e4cfd4d5f25c57def8b",
+    "manifest_raw": "sha256:b13d82f47c348d361cca00dda454492add93bc8c0c18f1ffc0194d0bf8c60786",
+    "request_document": "sha256:1280bace2230229fe9db5c34408a77ff76b038cd0d13f8b359121222187786b5",
+    "request_raw": "sha256:9672376e4c1a5fb1f4989759f6c09d5a5308fc0de69e2dbea3a93f9de9f27653"
+  },
+  "stdin-prefix": {
+    "artifact_count": "102",
+    "batch_raw": "sha256:0286237ddb388ce0ff1ff05e6915132f5fb86906142522348bb71e4475eff326",
+    "bundle_bytes": "5737327",
+    "evidence_raw": "sha256:a23121e4110c7e133b56025b6151f883a2e4344dae39d6118e2c613f6520715b",
+    "manifest_document": "sha256:a63dd4f2682c18477d29605d8510c6e5d971cf06b5b50796268a4f3baac6c2e5",
+    "manifest_raw": "sha256:512a12b7160edca33cf09872fdca5d80814170f9e6bfd8bb628e6be0f1ebd5b5",
+    "request_document": "sha256:83d3bba55c6e4763331a40f13bb29c8e86815f0072e2f483f4ee2bf66ee62ae3",
+    "request_raw": "sha256:d1fc2ce45c68bc4c4cc12e27db1e4949d6e051328dda64512a6107198e545bdb"
+  },
+  "stdin-wrong-prefix": {
+    "artifact_count": "102",
+    "batch_raw": "sha256:f2f0c64da92c4911d21f5f9761a0ac8a6c160f89f4ab4603e9fe59a84c83bfc8",
+    "bundle_bytes": "5737327",
+    "evidence_raw": "sha256:d1b74d0897c30f26c222825bdee3a3f25c6ab5f1c2f6b7220da31caa4370f73f",
+    "manifest_document": "sha256:133aed0e41b1278a7816b5137284825f435b452806ec21b074fcaede4635e987",
+    "manifest_raw": "sha256:d0beaf9f1e79706cee0c4bd8af405c2623ead8c04447ba7e7debba471633e835",
+    "request_document": "sha256:c8a1ef23447aef13211f7ee55d9baf36081d81cc124d9f90ea3d52236e2adc61",
+    "request_raw": "sha256:8b71b09083610f4d6102016fbde948c340f6a188f1c1e6d426dae85da44fb372"
+  }
+}

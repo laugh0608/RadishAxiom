@@ -1,5 +1,7 @@
 use super::*;
 
+mod stdin;
+
 // Re-key a completed synthetic bundle after a semantic mutation. Tests can then
 // distinguish a broken binding from rejection of a stale outer digest.
 fn replace(value: &mut Value, changes: &BTreeMap<String, String>) {

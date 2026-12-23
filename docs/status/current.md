@@ -8,7 +8,7 @@ maintenance: living
 
 **[横向第三批](../development-plan.md#horizontal)本机验收完成。** [独立库存案例](../records/2026-12-23-stock-files.md)已从干净副本复跑。[订单离线批次](../records/2026-12-23-order-batch.md)、[连接与汇总](../records/2026-12-23-direct-replay.md)及[工单双世界](../records/2026-12-23-pair-replay.md)已有文件操作入口。四题十二候选的 [144 项义务可定位](../records/2026-12-22-language-location.md)，三种写法仍由人工核对。B04 八项索引试验继续暂停。
 
-首题 AX-B01 已核对[原件交付预算](../records/2026-12-23-ax-b01-delivery.md)。在单台 Mac 上先做跨仓离线复核。第一出口仍缺实际后端结果、完整 Evidence 和同摘要独立复核。
+AX-B01 已在单台 Mac 上复现[查询发送中止的跨仓分歧](../records/2026-12-23-ax-b01-stdin.md)。第一出口仍缺实际后端结果、完整 Evidence 和同摘要独立复核。
 
 [两个出口与里程碑](../development-plan.md#里程碑与完成标准) · [专题归属](../topics.md) · [架构与进度图](../architecture/architecture-map.html) · [四题覆盖](../query/verification-coverage.md) · [历史记录](../records/README.md)
 
@@ -35,9 +35,9 @@ maintenance: living
 
 ## 接下来的事项
 
-**先核对 AX-B01 查询发送中止时的跨仓判定。** 用同一组合成包对照 Rust 与 Go，覆盖完整发送、有效短前缀、错误前缀、短前缀误标完整。记录每例的判定阶段、原因码与证据状态。[源码差异](../records/2026-12-23-checker-source.md#source-review)待整包复现。
+**先审定短 stdin 的原件和判定规则。** 四份合成包均无缺件。有效短前缀在 Rust 保留超时，在 Go 被判来源不匹配。两种错误输入均被拒。先明确独立原件、前缀长度、缺件与矛盾的区别和兼容范围，再决定是否改 Checker。
 
-随后审阅真实来源接口与版本、外部授权和[大件读取与计费](../records/2026-12-23-ax-b01-delivery.md#raw-review)，再按[单台 Mac 的条件](../query/solver-execution-implementation-plan.md#single-mac-review)比较制品来源、执行隔离与维护成本。未批准改限、安装或实际执行。
+随后审阅真实来源接口与版本、外部授权和[大件交付预算](../records/2026-12-23-ax-b01-delivery.md#raw-review)，再按[单台 Mac 的条件](../query/solver-execution-implementation-plan.md#single-mac-review)比较制品来源、执行隔离与维护成本。未批准改限、安装或实际执行。
 
 Checker 用干净树交接。两仓后端读回仅限 `simulation`。v0.2 单件 1 MiB、合计 8 MiB，九份查询加一次超限 stdout 的必留前缀已超总额。真实工具尺寸待测。
 
