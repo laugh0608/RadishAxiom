@@ -77,7 +77,8 @@ maintenance: living
 | --- | --- | --- |
 | [四题语料](benchmarks/keyed-finite-table-corpus-v0.md)与[预注册](experiments/agent-representation-preregistration-v0.md) | 固定注册、装置与执行锁 → 分层 H1/H4。装配检查不计为 trial，失败不剔除 | [执行锁缺项](records/2026-12-20-agent-experiment-execution-lock-preflight.md) |
 | [维护者反馈](development-plan.md#agent-装置与人类反馈) | 合成报告 → 定位、修正理解与剩余信任。区分引导试读和自主定位，不改 `strict_success` | [试读事实](records/2026-12-19-stock-review.md#维护者体验) |
-| [Rattle 与 AnTT](research/agent-oriented-language-design-evidence.md#rattle) | 公开材料 → 借鉴项与风险，外部示例不计入本仓验收 | [周期追踪](research/rattle-tracking.md) |
+| [Rattle 与 AnTT](research/agent-oriented-language-design-evidence.md#rattle) | 契约与证明 → 核对实际命题和剩余信任，外部示例不计入本仓验收 | [Rattle 追踪](research/rattle-tracking.md) |
+| [Blood](research/agent-oriented-language-design-evidence.md#blood) | 反例缩减与增量反馈 → 核对失败身份、未触达分支与复用条件，测试结果不替代独立复核 | [Blood 追踪](research/blood-tracking.md) · [区分用例](research/research-plan.md#blood-plan) |
 
 ## 任务来源与维护
 

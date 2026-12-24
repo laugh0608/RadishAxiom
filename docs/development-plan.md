@@ -6,7 +6,7 @@ statusNote: 横向前三批的本机范围已验，真人独立试读与真实�
 
 # RadishAxiom 开发目标与验收计划
 
-更新日期：2026-12-23
+更新日期：2026-12-24
 
 本计划供项目所有者、实现者与复核者判断交付是否完成。产品工作流见[产品定义](product-definition.md)，归属见[能力专题地图](topics.md)，排期与暂停条件只查[当前状态](status/current.md)。本页不授予执行权限，不改变语义、信任、公共格式或[既有决策](adr/README.md)。
 
@@ -214,7 +214,15 @@ ADR 0007 的完整管线入口与 ADR 0011–0014 的 launcher / isolation 边�
 
 ### Rattle 长期技术对标
 
-按[研究计划](research/research-plan.md#rattle-plan)复核参考项目的信任分层、故障材料与实现边界。技术跟踪不增加首题依赖或改变既有验收口径。
+按[研究计划](research/research-plan.md#rattle-plan)复核 Rattle 与 AnTT 的信任分层、契约表达和证明边界。用[首题结果解释](#claim-review)核对源码意图、实际命题和独立复核范围。
+
+<a id="blood-plan"></a>
+
+### Blood 长期技术对标
+
+以[可重放的失败与开发反馈](research/research-plan.md#blood-plan)为重点。语言设计审阅用[相差一分的订单](research/surface-syntax.md#blood)区分输入前提、运算范围和结果保证。诊断研究用双输入订单检验缩减后是否仍是同一失败、其他目标是否失去检查机会。复用材料时先与全量重算逐项对照，再讨论提速。指南的帮助程度留给[维护者试读](#agent-装置与人类反馈)检验。
+
+[Rattle](research/rattle-tracking.md) 与 [Blood](research/blood-tracking.md) 按[相同周期](research/research-plan.md#tracking)分别记录，每四周复核，重大变化提前检查，每季度汇总。两项研究均不增加首题依赖、不改变验收条件。引入工具、修改语义或调整正式实验均须另审。
 
 <a id="surface-syntax"></a>
 

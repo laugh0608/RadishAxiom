@@ -16,7 +16,7 @@
 - 历史读取 · [旧语义](semantics/keyed-finite-table-semantics.md) · [IR v0.1](ir/axiom-ir-v0.md)
 - [P2 义务、Evidence v0.1、v0.2 候选与独立复核](evidence/README.md)
 - [四题语料](benchmarks/keyed-finite-table-corpus-v0.md) · [实验注册、材料与维护者试读](experiments/README.md)
-- [表面语法、四题写法和外部对标](research/README.md)
+- [表面语法、四题写法与 Rattle、Blood 对标](research/README.md)
 
 ## 实现架构导航
 

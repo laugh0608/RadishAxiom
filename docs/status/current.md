@@ -4,7 +4,7 @@ maintenance: living
 
 # RadishAxiom 当前状态
 
-更新日期：2026-12-23
+更新日期：2026-12-24
 
 **[横向第三批](../development-plan.md#horizontal)本机验收完成。** [四题文件入口](../query/verification-coverage.md#files)可定位十二候选的 144 项义务并按题重放。仅订单支持离线批次。三种写法仍由人工核对。B04 八项索引试验继续暂停。
 
@@ -48,7 +48,7 @@ Checker 用干净树交接。现有 v0.2 后端读回仅限 `simulation`，单�
 ### 近期边界与恢复条件
 
 - **维持[两级出口](../development-plan.md#里程碑与完成标准)**。先为 `correct` 闭合 9 项实际结果、4 项结构支持及同摘要独立复核，再完成 P0–P9。[E5 / E6](../query/solver-execution-implementation-plan.md#e6-scope)仅是校准与单次诊断。
-- **日常范围**。本机 macOS 推进语义、语言设计与工具链。前端原型另审。公开 `raxc`、语法定稿、SDK / IDE、通用 guest / runner、headers / GCC / Binutils 补证与正式实验后置。Linux / Windows 兼容留到发布准备期。[Rattle](../research/rattle-tracking.md)每四周复核，不引入依赖。
+- **日常范围**。本机 macOS 推进语义、语言设计与工具链。前端原型另审。公开 `raxc`、语法定稿、SDK / IDE、通用 guest / runner、headers / GCC / Binutils 补证与正式实验后置。Linux / Windows 兼容留到发布准备期。[Rattle](../research/rattle-tracking.md) 与 [Blood](../research/blood-tracking.md) 每四周复核，不引入依赖。
 
 <a id="b04-index-pause"></a>
 

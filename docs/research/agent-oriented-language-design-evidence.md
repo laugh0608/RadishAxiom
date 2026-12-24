@@ -1,3 +1,8 @@
+---
+maintenance: living
+authority: reference
+---
+
 # 面向 Agent 的语言设计：证据与开放问题
 
 用途：记录与 RadishAxiom 定位直接相关的外部证据、证据边界和可检验假设，为后续目标领域、Axiom IR、语义与评测设计提供输入。
@@ -6,9 +11,7 @@
 
 不包含：正式语法、实现语言、验证后端、产品路线或已经接受的架构决策。本文是非规范性研究备忘；正式口径仍以产品定义、ADR 和专题规范为准。
 
-更新日期：2026-12-20
-
-状态：Research note
+更新日期：2026-12-24
 
 ## 当前结论
 
@@ -18,6 +21,7 @@
 4. 训练语料少、领域规则缺失和语义幻觉仍是新 DSL 的重要风险；新语言不能只依靠模型自行猜测。
 5. RadishAxiom 应先把这些判断转化为可复现实验，再把实验结果升级为语法、IR 或工具链决策。
 6. 将 [Rattle 与 AnTT](#rattle) 列为长期技术对标项目，重点考察维护者能否核对实际命题、Agent 能否按目标修复，以及独立复核能排除哪些错误。
+7. 将 [Blood](#blood) 列为长期技术对标项目，重点考察如何及时发现错误、重放同一失败并看清未检查的分支。两个项目提供可比较的设计，RadishAxiom 的正确性与 Agent 收益仍要分别验证。
 
 ## 输入材料处理
 
@@ -81,6 +85,26 @@ Rattle 纳入长期技术对标，但不成为 AX-B01 的运行前置，也不�
 若 Agent 让失败消失，究竟是改正了实现、排除了原输入，还是删除了原保证？以 [AX-B01 的缺行案例](../../crates/axiom-ir/README.md#ax-b01-本地验证预览)为例，内置覆盖检查以实际过滤谓词为准，业务契约另行要求保留全部已结算订单。对同一笔缺失的零净额订单，前者未观察到违反，后者观察到违反。可用这一区别检验维护者能否看懂实际检查的命题。
 
 在评审契约投影、独立证书或目标一致性方案时，按相关问题复查上述固定版本。若引用新版，记录提交、变化的假设、可复现的反例及对本仓验收的影响。实施范围见[开发计划](../development-plan.md#rattle-plan)。通用系统语言、自举编译器、机器码后端和处理器建模不在本轮规划内。
+
+<a id="blood"></a>
+
+### Blood 的长期技术对标
+
+同一笔零净额订单可以串起两项研究。借鉴 Rattle，先核对验证器收到的命题是否真的要求保留这笔订单。借鉴 Blood，再看缩减与重放能否复现这笔订单的错误。修正后若不再报错，维护者还要能看出工具是否检查了它。
+
+以下依据 Anomaly 的 [Blood 开发快照 `ace65a3d`](blood-tracking.md#复核记录)。仅静态核对公开材料。后续变化记入[追踪页](blood-tracking.md)，采用条件见[研究计划](research-plan.md#blood-plan)。
+
+| 上游做法 | 在 RadishAxiom 中值得借鉴的部分 | 需要避免的误判 |
+| --- | --- | --- |
+| [精化类型的范围判定](https://github.com/anomalyco/blood/blob/ace65a3d88fa65017cdff9783bb3189b9ce610e8/compiler/check/contracts/refine.blood#L416-L476)和[显式检查](https://github.com/anomalyco/blood/blob/ace65a3d88fa65017cdff9783bb3189b9ce610e8/site/Refinements.tsx#L753-L754) | 对照[三种写法](surface-syntax.md#blood)标出字段范围、输入前提、运算位置和输出保证 | 金额合法仍可能算错。不能靠收紧前提或隐式截断修复越界 |
+| [服务需求、失败类型与提供者](https://github.com/anomalyco/blood/blob/ace65a3d88fa65017cdff9783bb3189b9ce610e8/docs/guide/effects.md#L5-L24)分别表达 | 区分工具向宿主申请的能力、实际提供者及其失败。核心只接收物化表，保持[空效果](../semantics/keyed-finite-table-semantics-v0.2.md#核心效果) | 内存替身通过不说明真实文件系统或求解器已验收。服务声明不能授予宿主权限 |
+| [属性测试与差分测试](https://github.com/anomalyco/blood/blob/ace65a3d88fa65017cdff9783bb3189b9ce610e8/docs/guide/testing.md#L48-L71)能缩减并重放分歧 | 用合成输入对照独立手算期望，保留生成条件、原输入、缩减输入和各自的观察 | 种子不能代替原件。有限样例一致不代表全域等价，生产实现不能同时提供期望与实测值 |
+| [缩减器](https://github.com/anomalyco/blood/blob/ace65a3d88fa65017cdff9783bb3189b9ce610e8/pkg/verify/shrink.blood#L869-L879)拒绝用另一种失败替换原失败，[变异测试](https://github.com/anomalyco/blood/blob/ace65a3d88fa65017cdff9783bb3189b9ce610e8/pkg/verify/break_gate.blood#L45-L64)可指定预期操作和错误种类 | 选定本候选的完整义务、契约、路径和键。区分同一笔订单的漏行与金额错误，另报其他目标变化 | 只看失败数会漏掉换错目标。预算内缩减不保证全局最小，另一条保证失败不能替所选目标作证 |
+| [预先登记需要触达的位置](https://github.com/anomalyco/blood/blob/ace65a3d88fa65017cdff9783bb3189b9ce610e8/pkg/verify/reach.blood#L201-L205)，[结束时检查遗漏](https://github.com/anomalyco/blood/blob/ace65a3d88fa65017cdff9783bb3189b9ce610e8/pkg/verify/reach.blood#L408-L444) | 让测试作者区分空表、查找失败、进入金额比较三种情况。用[输入变化记录](../../crates/axiom-ir/guides/order-inputs.md#同一程序换输入后的逐目标观察)解释未覆盖范围 | 未触达可以暴露测试缺口，不能据此判程序违反，也不能把空表上的成立写成非空行已检查 |
+| [增量测试分类](https://github.com/anomalyco/blood/blob/ace65a3d88fa65017cdff9783bb3189b9ce610e8/compiler/query/close/test_schema.blood#L9-L39)按可达依赖判断复用资格。`TargetPure` 按目标平台区分，`HostEffectful` 和 `RunDependent` 不缓存判定 | 先核对该阶段能否复用，再按 [ADR 0007](../adr/0007-first-verification-first-compilation-pipeline.md#缓存恢复与离线重放)核对身份，逐项比较冷启动与复用结果 | 跨输入、工具、策略或限额沿用旧结论会漏检。上游的测试分类不能决定本仓 Evidence 的接受资格 |
+| [离线指南](https://github.com/anomalyco/blood/blob/ace65a3d88fa65017cdff9783bb3189b9ce610e8/docs/guide/README.md)随工具提供，配套示例纳入编译检查 | 研究如何把版本、适用范围、拒绝原因和下一次重放入口放在一起，先用[库存案例](../../crates/axiom-ir/guides/offline-review.md#stock)核对 | 示例能运行不说明读者理解了修正。不能给正式 H4 的一侧额外提示或把参考答案泄露给模型 |
+
+**尤其要分清测试断言与证据。** Blood 的 [`Proof<A>`](https://github.com/anomalyco/blood/blob/ace65a3d88fa65017cdff9783bb3189b9ce610e8/pkg/verify/model.blood#L675-L682) 包含 `Proved`、`Bounded`、`Sampled`、`Violated` 和 `Unknown`。[断言实现](https://github.com/anomalyco/blood/blob/ace65a3d88fa65017cdff9783bb3189b9ce610e8/pkg/verify/assert.blood#L41-L65)中，`assert_ok` 接受模型内证明或抽样通过，`assert_proved` 只接受前者。搜索到达深度或状态数上限会留下截断信息。这些结果与 Axiom Evidence 的 `proved`、`checked`、`unknown`、`failed`、`trusted` 没有逐项映射。即便穷尽所建模型，也要另查模型是否忠实于规范、实际目标是否绑定正确，以及独立 Checker 能复核哪些材料。
 
 ### Anka：受约束 DSL 的窄域实验
 

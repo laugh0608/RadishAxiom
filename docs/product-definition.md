@@ -70,7 +70,7 @@ RadishAxiom 是面向 AI Agent 的验证优先语言与可信语义层。项目�
 2. **修正改变了什么？** 对照任务所有者确认的基线，分别展示实现和契约的变化。若只因收紧前提或删去保证才消除原错误，应指出原来哪种输入或行为失去了约束，交由所有者审阅。缺少基线时明确说明无法比较。
 3. **结论能覆盖什么？** 区分本次输入的观察、依赖后端声明的结论和独立检查的范围。说明尚缺哪些材料、还须信任哪些组件。由维护者对照业务要求判断契约有无遗漏。
 
-Agent 可以提出契约草案、实现和修复建议。工具从原件计算身份和验证结果，维护者沿引用检查依据。可读说明只呈现有来源的内容，无法解释的部分保留原文定位与原因。设计依据见 [Rattle 长期对标](research/agent-oriented-language-design-evidence.md#rattle)，具体范围见[验收计划](development-plan.md#rattle-plan)。
+Agent 可以提出契约草案、实现和修复建议。工具从原件计算身份和验证结果，维护者沿引用检查依据。可读说明只呈现有来源的内容，无法解释的部分保留原文定位与原因。命题与信任边界参考 [Rattle](research/agent-oriented-language-design-evidence.md#rattle)，失败重放与反馈参考 [Blood](research/agent-oriented-language-design-evidence.md#blood)。具体范围见[验收计划](development-plan.md#agent-装置与人类反馈)。
 
 ## 产品价值的验收方式
 
