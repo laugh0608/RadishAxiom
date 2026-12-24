@@ -35,9 +35,7 @@ AX-B01 已统一[发送中止契约](../evidence/ax-b01-stdin-v0.2.md)，[14 个
 
 ## 接下来的事项
 
-**先只读审阅[单台 Mac 上的失联终止方案](../query/solver-execution-implementation-plan.md#link-review)。** 旧串口仅向 Mac 报告。评估限定心跳能否让 Linux 发现失联、独立终止并确认回收。不得传命令或延长总期限。
-
-同时核对宿主防写、SDK 悬空链接和五处权限变化。列明投入、维护责任及停止条件。本轮不重建虚拟机、不做探针。依据不足则保持 G0 后置。
+**先核对 AX-B01 接收端能保留哪些失败原件。** [两流跨限与容量预检](../records/2026-12-24-ax-b01-output.md)已离线验证。按同次尝试核对尾帧短写、缺件与首因，协议或信任变更另审。[单机失联审阅](../query/solver-execution-implementation-plan.md#link-review)后 G0 继续后置。
 
 [E0](../query/solver-tool-acceptance-plan.md) 先限本地诊断，尚无合格制品。真实 Evidence 另审 C1、E0 用途与来源版本。[交付计划](../evidence/ax-b01-delivery-plan.md)分列求解、原件和复核预算。未批准改限、安装、构建或执行。
 
@@ -63,8 +61,8 @@ Checker 用干净树交接。现有 v0.2 后端读回仅限 `simulation`，单�
 
 | 轨道 | 当前事实 | 复审条件 |
 | --- | --- | --- |
-| [Linux 构建 G0](../query/solver-local-cvc5-control-plane-plan.md#g0-scope) | 原专用虚拟机已删除，当前无虚拟机。G0 后置，C3 仍受阻。60 秒仅为[旧存储用例期限](../query/solver-local-cvc5-control-plane-plan.md#g0-budget) | 重选此路线后，先明确宿主、时间与空间预算、投入与维护责任，再审硬限、冻结、独立终止及只读回查 |
-| [L5](../records/2026-12-08-linux-channel-l5-path-review.md) | 真实镜像缺发布者签署，`not-accepted`。旧 L4 后 53 项来源中 10 项已变 | 签署与宿主条件复核，修订版重审输入、重做 L3 / L4 和 Mac 绑定回归。旧制品不沿用 |
+| [Linux 构建 G0](../query/solver-local-cvc5-control-plane-plan.md#g0-scope) | 原虚拟机已删除，G0 后置，C3 仍受阻。[旧存储试验和正式构建收尾](../query/solver-local-cvc5-control-plane-plan.md#g0-budget)各有独立的 60 秒预算 | 重选此路线后，先明确宿主、时间与空间预算、投入与维护责任，再审硬限、冻结、独立终止及只读回查 |
+| [L5](../records/2026-12-08-linux-channel-l5-path-review.md) | 真实镜像缺发布者签署，`not-accepted`。旧构建 [53 项来源中 13 项已变](../records/2026-12-24-ax-b01-output.md#sources) | 签署与宿主条件复核，修订版重审输入、重做 L3 / L4 和 Mac 绑定回归。旧制品不沿用 |
 | [P7](../records/2026-12-08-ax-b01-p7-preflight.md#p7-宿主选型结论) | 本机三种内存 `rlimit` 均返回 `EINVAL` | 宿主硬限条件变化再审，Node 摘要通过不能替代宿主资格 |
 
 详情见[暂停轨道归档](../records/2026-12-20-paused-tracks-archive.md)。历史授权不延续。

@@ -5,6 +5,7 @@ use crate::{
     setup::{BuildMaterial, Deadline, ExpectedLocalInstance, Material, Resources},
     test_support::{Script, Step, owned},
 };
+use radishaxiom_solver_diagnostic_host::{SeparatedStreams, StreamKind, TransportError};
 use radishaxiom_solver_supervision_core::{
     bootstrap_start::{StartDescription, StartFields},
     handshake::{HandshakeWindow, LocalReadyDeclaration, SupervisorHandshake},
@@ -256,7 +257,8 @@ fn zero_write_and_output_n_plus_one_fail_with_actual_bytes() {
                 chunk: &mut [0; 32]
             }
         ),
-        Err(SupervisorError::OutputLimit)
+        Err(SupervisorError::OutputLimit(limit)) if limit.stream == OutputStream::Stdout
+            && limit.observed_bytes == 3 && limit.forwarded == 0 && &*limit.tail == b"ab"
     ));
     linux.kernel.done();
     let mut p = fixture();
@@ -417,8 +419,26 @@ fn handoff_steps() -> Vec<Step> {
 }
 fn output_steps(p: &Prepared, encoder: &mut BootstrapEncoder) -> Vec<Step> {
     let stdout = b"sat\n".to_vec();
+    let data = encoder
+        .encode(&frame(p, BootstrapMessage::StdoutChunk(stdout.clone())))
+        .unwrap();
+    let query = p.query.clone();
+    let mut steps = vec![
+        Step::Poll(vec![(10, WRITE)]),
+        Step::Write(10, query.clone(), 3),
+        Step::Poll(vec![(10, WRITE)]),
+        Step::Write(10, query[3..].to_vec(), query.len() - 3),
+        Step::Scalar(abi::NR_CLOSE, Some(10), 0),
+        Step::Poll(vec![(11, READ)]),
+        Step::Read(11, stdout),
+        Step::Poll(vec![(1, WRITE)]),
+        Step::Write(1, data.clone(), data.len()),
+    ];
+    steps.extend(finish_steps(p, encoder));
+    steps
+}
+fn finish_steps(p: &Prepared, encoder: &mut BootstrapEncoder) -> Vec<Step> {
     let messages = [
-        BootstrapMessage::StdoutChunk(stdout.clone()),
         BootstrapMessage::StdoutEof,
         BootstrapMessage::StderrEof,
         BootstrapMessage::ChildExit(ChildExit::Exited(0)),
@@ -431,17 +451,7 @@ fn output_steps(p: &Prepared, encoder: &mut BootstrapEncoder) -> Vec<Step> {
         .into_iter()
         .map(|message| encoder.encode(&frame(p, message)).unwrap())
         .collect::<Vec<_>>();
-    let query = p.query.clone();
     let mut steps = vec![
-        Step::Poll(vec![(10, WRITE)]),
-        Step::Write(10, query.clone(), 3),
-        Step::Poll(vec![(10, WRITE)]),
-        Step::Write(10, query[3..].to_vec(), query.len() - 3),
-        Step::Scalar(abi::NR_CLOSE, Some(10), 0),
-        Step::Poll(vec![(11, READ)]),
-        Step::Read(11, stdout),
-        Step::Poll(vec![(1, WRITE)]),
-        Step::Write(1, frames[0].clone(), frames[0].len()),
         Step::Poll(vec![(14, READ), (15, 16), (11, 16), (12, 16)]),
         Step::Wait(Some(abi::ChildExit {
             pid: 2,
@@ -452,21 +462,21 @@ fn output_steps(p: &Prepared, encoder: &mut BootstrapEncoder) -> Vec<Step> {
         Step::Read(11, vec![]),
         Step::Scalar(abi::NR_CLOSE, Some(11), 0),
         Step::Poll(vec![(1, WRITE)]),
-        Step::Write(1, frames[1].clone(), frames[1].len()),
+        Step::Write(1, frames[0].clone(), frames[0].len()),
         Step::Poll(vec![(12, 16)]),
         Step::Read(12, vec![]),
         Step::Scalar(abi::NR_CLOSE, Some(12), 0),
         Step::Poll(vec![(1, WRITE)]),
-        Step::Write(1, frames[2].clone(), frames[2].len()),
+        Step::Write(1, frames[1].clone(), frames[1].len()),
         Step::Poll(vec![(1, WRITE)]),
-        Step::Write(1, frames[3].clone(), frames[3].len()),
+        Step::Write(1, frames[2].clone(), frames[2].len()),
     ];
     steps.extend(crate::observation::tests::reads(
         &crate::observation::tests::files("1\n", "1\n"),
     ));
     steps.extend([
         Step::Poll(vec![(1, WRITE)]),
-        Step::Write(1, frames[4].clone(), frames[4].len()),
+        Step::Write(1, frames[3].clone(), frames[3].len()),
         Step::Scalar(abi::NR_READ, Some(0), (-11i64) as u64),
     ]);
     steps
@@ -513,12 +523,9 @@ fn startup_steps(p: &Prepared, encoder: &mut BootstrapEncoder) -> Vec<Step> {
         Step::Scalar(abi::NR_READ, Some(0), (-11i64) as u64),
     ]
 }
-#[test]
-fn complete_run_uses_real_frozen_pointers_and_policy_checks_every_final_syscall() {
-    let mut p = fixture();
+fn running_steps(p: &Prepared, encoder: &mut BootstrapEncoder) -> Vec<Step> {
     let pointers = p.frozen.as_ref().unwrap().pointers();
-    let mut encoder = BootstrapEncoder::new(Direction::SupervisorToMac, p.configuration.wire);
-    let mut steps = startup_steps(&p, &mut encoder);
+    let mut steps = startup_steps(p, encoder);
     steps.extend(clone_steps());
     steps.extend(handoff_steps());
     steps.extend([
@@ -533,6 +540,259 @@ fn complete_run_uses_real_frozen_pointers_and_policy_checks_every_final_syscall(
         &crate::observation::tests::files("1\n2\n", "2\n"),
     ));
     steps.push(Step::Wait(None));
+    steps
+}
+fn stop_steps() -> [Step; 2] {
+    [
+        Step::Scalar(abi::NR_PIDFD_SEND_SIGNAL, Some(14), 0),
+        Step::Wait(None),
+    ]
+}
+fn failed_stream(mut p: Prepared, mut steps: Vec<Step>, operation: &str) -> Box<NativeFailure> {
+    let diagnostic = format!("AXB failure operation={operation} errno=none\n").into_bytes();
+    let len = diagnostic.len();
+    steps.push(Step::Write(2, diagnostic, len));
+    steps.extend((0..21).map(|_| Step::Scalar(abi::NR_CLOSE, None, 0)));
+    p.query.clear();
+    let mut linux = Linux::new(Script::new(steps));
+    let failure = run(&mut linux, p).err().expect("stream must fail");
+    linux.kernel.done();
+    assert!(matches!(failure.child, ChildFact::Running(2)));
+    assert!(matches!(failure.cleanup.kill, Some(Ok(()))));
+    assert!(matches!(failure.cleanup.wait, Some(Ok(None))));
+    assert!(matches!(failure.cleanup.emergency_write, Some(Ok(n)) if n == len));
+    failure
+}
+#[test]
+fn crossing_read_retains_the_valid_tail_after_stopping_the_child() {
+    enum Response {
+        Written(usize),
+        Errno(u16),
+        Expired,
+    }
+    use Response::*;
+    for response in [
+        Written(1),
+        Written(0),
+        Errno(11),
+        Errno(4),
+        Errno(32),
+        Expired,
+    ] {
+        let mut p = fixture();
+        p.configuration.wire.stdout_bytes = 2;
+        let mut encoder = BootstrapEncoder::new(Direction::SupervisorToMac, p.configuration.wire);
+        let mut steps = running_steps(&p, &mut encoder);
+        let prefix = encoder
+            .encode(&frame(&p, BootstrapMessage::StdoutChunk(b"ab".to_vec())))
+            .unwrap();
+        let size = prefix.len();
+        steps.extend([
+            Step::Poll(vec![(11, READ)]),
+            Step::Read(11, b"abc".to_vec()),
+        ]);
+        steps.extend(stop_steps());
+        steps.push(match response {
+            Expired => Step::Clock(5_000_000_000),
+            Written(n) => Step::Write(1, prefix, n),
+            Errno(errno) => Step::Scalar(abi::NR_WRITE, Some(1), (-i64::from(errno)) as u64),
+        });
+        let failure = failed_stream(p, steps, "output-limit");
+        let SupervisorError::OutputLimit(limit) = failure.primary_error else {
+            panic!()
+        };
+        assert_eq!(&*limit.tail, b"ab");
+        assert_eq!(limit.observed_bytes, 3);
+        let write = failure.cleanup.prefix_write.unwrap();
+        match response {
+            Expired => assert!(matches!(
+                write,
+                Err(SupervisorError::Setup(SetupError::Deadline))
+            )),
+            Written(0) => assert!(matches!(write, Err(SupervisorError::ZeroWrite))),
+            Written(n) => {
+                let result = write.unwrap();
+                assert_eq!((result.written, result.frame_bytes), (n, size));
+            }
+            Errno(errno) => assert!(
+                matches!(write, Err(SupervisorError::System(e)) if e.errno() == Some(errno))
+            ),
+        }
+    }
+}
+#[test]
+fn prefix_never_borrows_control_budget_or_replaces_the_limit_error() {
+    let mut p = fixture();
+    p.configuration.wire.stdout_bytes = 177;
+    let mut encoder = BootstrapEncoder::new(Direction::SupervisorToMac, p.configuration.wire);
+    let mut steps = running_steps(&p, &mut encoder);
+    for byte in 0..176 {
+        let data = encoder
+            .encode(&frame(&p, BootstrapMessage::StdoutChunk(vec![byte])))
+            .unwrap();
+        let len = data.len();
+        steps.extend([
+            Step::Poll(vec![(11, READ)]),
+            Step::Read(11, vec![byte]),
+            Step::Poll(vec![(1, WRITE)]),
+            Step::Write(1, data, len),
+        ]);
+    }
+    steps.extend([Step::Poll(vec![(11, READ)]), Step::Read(11, vec![176, 177])]);
+    steps.extend(stop_steps());
+    let failure = failed_stream(p, steps, "output-limit");
+    let SupervisorError::OutputLimit(limit) = failure.primary_error else {
+        panic!()
+    };
+    assert_eq!((limit.forwarded, limit.observed_bytes), (176, 178));
+    assert_eq!(&*limit.tail, &[176]);
+    assert!(matches!(
+        failure.cleanup.prefix_write,
+        Some(Err(SupervisorError::Wire(WireError::Limit("control"))))
+    ));
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Boundary {
+    Exact,
+    NextRead,
+    Crossing,
+    Timer,
+}
+#[test]
+fn both_streams_match_the_simulated_prefix_at_configured_limits() {
+    for (kind, stream, fd) in [
+        (StreamKind::Stdout, OutputStream::Stdout, 11),
+        (StreamKind::Stderr, OutputStream::Stderr, 12),
+    ] {
+        let n = kind.limit();
+        let bytes = (0..=n).map(|k| (k % 251) as u8).collect::<Vec<_>>();
+        for boundary in [
+            Boundary::Exact,
+            Boundary::NextRead,
+            Boundary::Crossing,
+            Boundary::Timer,
+        ] {
+            check_boundary(kind, stream, fd, &bytes, boundary);
+        }
+    }
+}
+fn check_boundary(
+    kind: StreamKind,
+    stream: OutputStream,
+    fd: i32,
+    bytes: &[u8],
+    boundary: Boundary,
+) {
+    let n = kind.limit();
+    let mut p = fixture();
+    assert_eq!(
+        n,
+        if fd == 11 {
+            p.configuration.wire.stdout_bytes
+        } else {
+            p.configuration.wire.stderr_bytes
+        }
+    );
+    let mut encoder = BootstrapEncoder::new(Direction::SupervisorToMac, p.configuration.wire);
+    let mut steps = running_steps(&p, &mut encoder);
+    let mut simulated = SeparatedStreams::new();
+    let forwarded = if boundary == Boundary::Crossing {
+        n - 2
+    } else {
+        n
+    };
+    for chunk in bytes[..forwarded].chunks(BOOTSTRAP_CHUNK_LIMIT) {
+        simulated.push(kind, chunk).unwrap();
+        let data = expected_chunk(&p, &mut encoder, kind, chunk);
+        let len = data.len();
+        steps.extend([
+            Step::Poll(vec![(fd, READ)]),
+            Step::Read(fd, chunk.to_vec()),
+            Step::Poll(vec![(1, WRITE)]),
+            Step::Write(1, data, len),
+        ]);
+    }
+    if boundary == Boundary::Exact {
+        simulated.eof(kind).unwrap();
+        assert!(simulated.stream(kind).complete());
+        assert_eq!(simulated.stream(kind).bytes(), &bytes[..n]);
+        assert_eq!(simulated.stream(kind).observed_bytes(), n as u64);
+        steps.extend([
+            Step::Poll(vec![(10, WRITE)]),
+            Step::Write(10, p.query.clone(), p.query.len()),
+            Step::Scalar(abi::NR_CLOSE, Some(10), 0),
+        ]);
+        steps.extend(finish_steps(&p, &mut encoder));
+        steps.extend((0..18).map(|_| Step::Scalar(abi::NR_CLOSE, None, 0)));
+        p.query.clear();
+        let mut linux = Linux::new(Script::new(steps));
+        let outcome = run(&mut linux, p).unwrap_or_else(|e| panic!("{:?}", e.primary_error));
+        assert_eq!(
+            (outcome.stdout_bytes, outcome.stderr_bytes),
+            if fd == 11 { (n, 0) } else { (0, n) }
+        );
+        linux.kernel.done();
+        return;
+    }
+    if boundary == Boundary::Timer {
+        steps.push(Step::Poll(vec![(fd, READ), (13, READ)]));
+        steps.extend(stop_steps());
+        let failure = failed_stream(p, steps, "deadline");
+        assert!(matches!(
+            failure.primary_error,
+            SupervisorError::Setup(SetupError::Deadline)
+        ));
+        assert!(failure.cleanup.prefix_write.is_none());
+        return;
+    }
+    let last = &bytes[forwarded..];
+    assert_eq!(
+        simulated.push(kind, last),
+        Err(TransportError::StreamLimit(kind))
+    );
+    let capture = simulated.stream(kind);
+    assert_eq!(capture.bytes(), &bytes[..n]);
+    assert_eq!(capture.observed_bytes(), n as u64 + 1);
+    assert!(capture.exceeded() && !capture.complete());
+    steps.extend([Step::Poll(vec![(fd, READ)]), Step::Read(fd, last.to_vec())]);
+    steps.extend(stop_steps());
+    if forwarded < n {
+        let data = expected_chunk(&p, &mut encoder, kind, &bytes[forwarded..n]);
+        let len = data.len();
+        steps.push(Step::Write(1, data, len));
+    }
+    let failure = failed_stream(p, steps, "output-limit");
+    let SupervisorError::OutputLimit(limit) = failure.primary_error else {
+        panic!()
+    };
+    assert_eq!(limit.stream, stream);
+    assert_eq!(limit.forwarded, forwarded);
+    assert_eq!(limit.observed_bytes, capture.observed_bytes());
+    assert_eq!(&*limit.tail, &capture.bytes()[forwarded..]);
+    if forwarded < n {
+        let write = failure.cleanup.prefix_write.unwrap().unwrap();
+        assert_eq!(write.written, write.frame_bytes);
+    } else {
+        assert!(failure.cleanup.prefix_write.is_none());
+    }
+}
+fn expected_chunk(
+    p: &Prepared,
+    encoder: &mut BootstrapEncoder,
+    kind: StreamKind,
+    bytes: &[u8],
+) -> Vec<u8> {
+    let message = match kind {
+        StreamKind::Stdout => BootstrapMessage::StdoutChunk(bytes.to_vec()),
+        StreamKind::Stderr => BootstrapMessage::StderrChunk(bytes.to_vec()),
+    };
+    encoder.encode(&frame(p, message)).unwrap()
+}
+#[test]
+fn complete_run_uses_real_frozen_pointers_and_policy_checks_every_final_syscall() {
+    let mut p = fixture();
+    let mut encoder = BootstrapEncoder::new(Direction::SupervisorToMac, p.configuration.wire);
+    let mut steps = running_steps(&p, &mut encoder);
     steps.extend(output_steps(&p, &mut encoder));
     for _ in 0..18 {
         steps.push(Step::Scalar(abi::NR_CLOSE, None, 0));
