@@ -16,6 +16,7 @@
 - [AX-B01 查询发送中止与 stdin 原件](ax-b01-stdin-v0.2.md) · [跨仓回归](../records/2026-12-23-stdin-contract.md)
 - [AX-B01 输出中止来源候选](ax-b01-delivery-plan.md#output-source) · [stderr 跨仓回归](../records/2026-12-24-ax-b01-stderr.md) · [stdout 交付审阅](../records/2026-12-24-ax-b01-stdout.md)
 - [AX-B01 stdout 尝试归属](ax-b01-delivery-plan.md#ownership) · [重试与多用途对照](../records/2026-12-24-ax-b01-stdout-ownership.md)
+- [AX-B01 整批预检与读取顺序](ax-b01-delivery-plan.md#preflight) · [目录枚举、重读与计费对照](../records/2026-12-24-ax-b01-preflight.md)
 - [AX-B01 真实原件交付与资源预算](ax-b01-delivery-plan.md) · [原件清点与边界测试](../records/2026-12-23-ax-b01-delivery.md)
 
 ## 迁移与独立验收

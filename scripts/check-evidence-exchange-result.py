@@ -260,6 +260,22 @@ def explain_companion(result_raw, request, blobs, expected):
     return "\n".join(lines)
 
 
+def check_directory(directory, expected, *, payloads=False):
+    # Each expected name can occur once. Stop at the first violation, so
+    # even an invalid directory costs at most len(expected) + 1 entries.
+    present = set()
+    with os.scandir(directory) as entries:
+        for entry in entries:
+            name = f"sha256:{entry.name}" if payloads else entry.name
+            review.require(name in expected and name not in present, "unlisted-artifact")
+            if payloads:
+                review.require(entry.is_file(follow_symlinks=False), "not-regular-file")
+            present.add(name)
+    if not payloads:
+        review.require(present == expected, "noncanonical-bundle-path")
+    return present
+
+
 def check_bundle_result(result_raw, bundle_root, request_pin, batch_pin, *, explain=None):
     bundle_root = bundle_root.absolute()
     blob_root = bundle_root / "blobs/sha256"
@@ -273,12 +289,11 @@ def check_bundle_result(result_raw, bundle_root, request_pin, batch_pin, *, expl
     sizes = {row["content_digest"]: int(row["byte_length"]) for row in manifest["artifacts"]}
     review.require(sum(sizes.values()) <= MAX_BUNDLE_BYTES and max(sizes.values()) <= MAX_ARTIFACT_BYTES,
                    "review-input-limit")
-    blobs = {}
-    with os.scandir(blob_root) as entries:
-        for entry in entries:
-            content = f"sha256:{entry.name}"
-            review.require(content in sizes, "unlisted-artifact")
-            blobs[content] = read_bundle_file(entry.path, sizes[content], "length-mismatch")
+    check_directory(bundle_root, {"request.jcs", "manifest.jcs", "blobs"})
+    check_directory(bundle_root / "blobs", {"sha256"})
+    present = check_directory(blob_root, sizes, payloads=True)
+    blobs = {pin: read_bundle_file(blob_root / pin.removeprefix("sha256:"), size, "length-mismatch")
+             for pin, size in sizes.items() if pin in present}
     missing = review.bundle_binding(request_raw, manifest_raw, blobs, request_pin, batch_pin)
     request = review.strict(request_raw)
     outcome = check_result(result_raw, request_raw, blobs.get(request["evidence"]), observed_missing=missing)

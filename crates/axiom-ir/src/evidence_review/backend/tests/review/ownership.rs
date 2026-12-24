@@ -261,6 +261,57 @@ fn retry_stdout_ownership_within_exchange_limits() {
     }
 }
 
+#[test]
+fn structured_inventory_precedes_every_resolution() {
+    let mut b = packet("owner-shared");
+    let batch = raw_digest(&encode(&b.batch));
+    let Value::Array(rows) = get(&b.document, "artifacts") else {
+        panic!()
+    };
+    let pins: Vec<_> = rows
+        .iter()
+        .map(|r| text_field(r, "content_digest").to_owned())
+        .collect();
+    let total: usize = pins.iter().map(|pin| b.blobs[pin].len()).sum();
+    assert!(!b.blobs[pins.last().unwrap()].is_empty());
+    let mut limits = exchange_limits();
+    limits.max_total_artifact_bytes = total;
+    // Each independent review resolves each descriptor once, in inventory
+    // order, even when two captures share the same stdout.
+    for _ in 0..2 {
+        let mut reads = Vec::new();
+        review_with(&b, &batch, limits, |pin| {
+            reads.push(pin.to_owned());
+            b.blobs.get(pin).map(Vec::as_slice)
+        })
+        .unwrap();
+        assert_eq!(reads, pins);
+    }
+
+    limits.max_total_artifact_bytes -= 1;
+    let mut reads = 0;
+    let result = review_with(&b, &batch, limits, |_| {
+        reads += 1;
+        None
+    });
+    assert!(matches!(result, Err(ReviewError::Limit("artifact bytes"))));
+    assert_eq!(reads, 0);
+
+    for (last, mut limits, expected) in [
+        (TRANSFER + 1, exchange_limits(), "artifact bytes"),
+        (usize::MAX, review_limits(), "artifact total"),
+    ] {
+        if last == usize::MAX {
+            limits.max_artifact_bytes = last;
+            limits.max_total_artifact_bytes = last;
+        }
+        let rows = array_mut(field_mut(&mut b.document, "artifacts"));
+        *field_mut(rows.last_mut().unwrap(), "byte_length") = value_string(&last.to_string());
+        let result = review_with(&b, &batch, limits, |_| panic!("premature resolution"));
+        assert!(matches!(result, Err(ReviewError::Limit(actual)) if actual == expected));
+    }
+}
+
 // Use the existing local fixture budget to inspect a real-sized synthetic
 // prefix. The exchange budget must still stop before resolving that stream.
 #[test]

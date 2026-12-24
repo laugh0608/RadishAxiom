@@ -22,7 +22,7 @@ AX-B01 已跨仓核对 [stdin 14 例](../records/2026-12-23-stdin-contract.md)�
 | [验证管线](../topics.md#verification-pipeline) | B01 每候选 13 项义务、4 项结构材料、9 份请求，已做[离线批次交接](../records/2026-12-20-offline-verification-batch.md)和限定 P5 本机接受。四题 P4-B 具体重放、诊断与缩减有本机记录 | B01 的 27 份请求均缺真实结果 |
 | [查询与请求](../query/verification-coverage.md#四题矩阵) | B02 的 [J5](../query/verification-coverage.md#j5) 已做小域核对。B04 有 12 项可规划 | P4-A 拒绝 B02 的 join 版本，B04 的 3 项保证超限。B03 分组与 B04 双世界缺对应查询 |
 | [隔离索引试验](../query/high-capacity-index-review.md#完整查询试验) | B02 为 12 / 12，B04 为 7 / 15。19 份试验正文在原容量下均小于 1 MiB | 容量 100 仅验结构和定向样例。[函数模型配对](../query/uf-pairing-review.md)未开放 |
-| [Evidence 与 Checker](../topics.md#independent-checker) | v0.1 受限读取，v0.2 有[合成首题独立复核](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核)及五类归因。分仓候选清单 746 项，干净副本门禁通过 | 独立证明数为 0，真实来源、M1 与公共迁移待验 |
+| [Evidence 与 Checker](../topics.md#independent-checker) | v0.1 受限读取，v0.2 有[合成首题独立复核](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核)及五类归因。分仓 `b2f7f8b` 清单 747 项，干净副本门禁通过 | 独立证明数为 0，真实来源、M1 与公共迁移待验 |
 | [运行交付](../runtime/README.md) | 无 Poly 的 C1 限定输入接受，旧 L3 构建与 L4 离线验收 | 真实执行资格未取得，runtime policy 0.3 为 `specified-not-implemented`，active 为 0 |
 | [实验评估](../experiments/README.md) | 2 × 3 × 4 × 3 共 72 个预注册 trial，48 组 P0/P1 离线装配核对 | 未形成 `execution-lock.json`，未启动真实 adapter 或正式模型调用 |
 
@@ -35,7 +35,7 @@ AX-B01 已跨仓核对 [stdin 14 例](../records/2026-12-23-stdin-contract.md)�
 
 ## 接下来的事项
 
-**下一步核对整批预检和读取顺序。** 按[交付方案](../evidence/ax-b01-delivery-plan.md#stdout)离线量测清单末项超限时已读取哪些文件，区分目录枚举、原件读取和重复计费。暂不扩容。实际读取量与首因待取证。[单机失联审阅](../query/solver-execution-implementation-plan.md#link-review)后 G0 继续后置。
+**[整批预检已离线核对](../records/2026-12-24-ax-b01-preflight.md)。** 末项字节超限不读原件。下一步审阅集合项不足时两仓的停止点、实读上限与回执资格。暂不扩容。求解输出实际观察量与首因待取证。[单机失联审阅](../query/solver-execution-implementation-plan.md#link-review)后 G0 继续后置。
 
 [E0](../query/solver-tool-acceptance-plan.md) 先限本地诊断，尚无合格制品。真实 Evidence 另审 C1、E0 用途与来源版本。[交付计划](../evidence/ax-b01-delivery-plan.md)分列求解、原件和复核预算。未批准改限、安装、构建或执行。
 

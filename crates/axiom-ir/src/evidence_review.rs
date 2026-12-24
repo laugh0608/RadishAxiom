@@ -564,8 +564,19 @@ impl<'a, 'b> Artifacts<'a, 'b> {
         values: &'a [Value],
         resolve: &mut impl FnMut(&str) -> Option<&'b [u8]>,
         limits: ReviewLimits,
-        defer_missing: bool,
+        structured: bool,
     ) -> Result<Self> {
+        let mut load = |id: &str, length: usize| {
+            let bytes = resolve(id);
+            if let Some(raw) = bytes {
+                if raw.len() != length || raw_digest(raw) != id {
+                    return Err(ReviewError::ArtifactIdentity(id.to_owned()));
+                }
+            } else if !structured {
+                return Err(ReviewError::MissingArtifact(id.to_owned()));
+            }
+            Ok(bytes)
+        };
         let mut map = BTreeMap::new();
         let mut previous = None;
         let mut total = 0usize;
@@ -587,16 +598,8 @@ impl<'a, 'b> Artifacts<'a, 'b> {
             if length > limits.max_artifact_bytes || total > limits.max_total_artifact_bytes {
                 return Err(ReviewError::Limit("artifact bytes"));
             }
-            // In the structured exchange, a missing blob must not hide a
-            // contradictory descriptor or a corrupt blob later in the inventory.
-            let bytes = resolve(id);
-            if let Some(raw) = bytes {
-                if raw.len() != length || raw_digest(raw) != id {
-                    return Err(ReviewError::ArtifactIdentity(id.to_owned()));
-                }
-            } else if !defer_missing {
-                return Err(ReviewError::MissingArtifact(id.to_owned()));
-            }
+            // Preserve the earlier readers' first-error order.
+            let bytes = if structured { None } else { load(id, length)? };
             map.insert(
                 id,
                 Artifact {
@@ -607,6 +610,13 @@ impl<'a, 'b> Artifacts<'a, 'b> {
                     used: Cell::new(false),
                 },
             );
+        }
+        // The structured reader must admit the whole inventory before any
+        // resolution. A missing blob must not hide later corrupt bytes.
+        if structured {
+            for (&id, artifact) in &mut map {
+                artifact.bytes = load(id, artifact.length)?;
+            }
         }
         Ok(Self(map))
     }

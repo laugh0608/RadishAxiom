@@ -34,4 +34,6 @@ maintenance: living
 
 [同请求重试](../../../docs/records/2026-12-24-ax-b01-stdout-ownership.md)时，先从批次中的 execution 找到本次 capture，再核对 invocation 和 observation。可以复用相同的 stdout 字节，不能复用另一调用的捕获或观察记录。若两份 capture 指向同一缺失的 observation，仍可确定冲突。若只有本次 capture 缺失，不能用前次的同摘要输出补齐。流兼作 stderr 时还须满足 stderr 的限额。
 
+[结构化读回](../../../docs/evidence/ax-b01-delivery-plan.md#preflight)先检查 Evidence 内全部描述符，再按摘要顺序每件调用一次解析器。缺件仍占声明额度。若调用方已预读目录或正文，解析器调用次数无法反映这些开销。交换包另含 Evidence、批次和后端契约，须在包入口独立验限。
+
 两个后端入口都只接受 `simulation`。消费策略返回 `TrustAllowed` 或 `Incomplete`，与程序结论和独立 Checker 的四态分开。核对已有合成回执的原件、目标、支持与信任见[本仓离线命令](../../../docs/records/2026-11-07-ax-b01-evidence-m1-preflight.md#后端回执逐义务覆盖复核)。实际来源认证、完整 [M1 迁移](../../../docs/records/2026-11-07-ax-b01-evidence-m1-preflight.md#阻断与恢复顺序)和独立复核仍待验收。
