@@ -35,7 +35,7 @@ AX-B01 已统一[发送中止契约](../evidence/ax-b01-stdin-v0.2.md)，[14 个
 
 ## 接下来的事项
 
-**先核对 AX-B01 接收端能保留哪些失败原件。** [两流跨限与容量预检](../records/2026-12-24-ax-b01-output.md)已离线验证。按同次尝试核对尾帧短写、缺件与首因，协议或信任变更另审。[单机失联审阅](../query/solver-execution-implementation-plan.md#link-review)后 G0 继续后置。
+**先只读审阅 AX-B01 输出中止的来源要求。** [两端离线对照](../records/2026-12-24-ax-b01-receiver.md)已区分完整帧、残帧和诊断。核对同次尝试的完整前缀、观察量与首因如何独立取证。协议或信任变更另审。[单机失联审阅](../query/solver-execution-implementation-plan.md#link-review)后 G0 继续后置。
 
 [E0](../query/solver-tool-acceptance-plan.md) 先限本地诊断，尚无合格制品。真实 Evidence 另审 C1、E0 用途与来源版本。[交付计划](../evidence/ax-b01-delivery-plan.md)分列求解、原件和复核预算。未批准改限、安装、构建或执行。
 

@@ -316,6 +316,56 @@ fn check_candidate(name: &str, plan: &VerificationPlan) {
     assert!(rows.next().is_none());
 }
 
+// Even if the solver saw identical query bytes, a tail from the other
+// obligation must not complete this attempt's prefix.
+fn reject_foreign_tail(start: &StartupDeclarationPlan, other_request: &[u8]) {
+    use radishaxiom_solver_diagnostic_host::transport::{
+        StreamKind,
+        bootstrap::{ReceiveError, SimulatedBootstrapReceiver},
+    };
+    let expected = start.description().binding([5; 32]);
+    let mut other = expected.clone();
+    other.request = radishaxiom_digest::digest(other_request);
+    assert_ne!(expected.request, other.request);
+    let ready = Ready {
+        linux_ready_ns: 10,
+        preparation_deadline_ns: 6_000_000_000,
+        boot_digest: [6; 32],
+        namespace_digest: [7; 32],
+        configuration_digest: start.description().fields().configuration,
+    };
+    let mut rx = SimulatedBootstrapReceiver::new(expected.clone(), ready.clone());
+    let mut tx = BootstrapEncoder::new(Direction::SupervisorToMac);
+    for message in [
+        BootstrapMessage::Ready(ready),
+        BootstrapMessage::StdoutChunk(b"sa".to_vec()),
+    ] {
+        let bytes = tx
+            .encode(&BootstrapFrame {
+                binding: expected.clone(),
+                message,
+            })
+            .unwrap();
+        rx.push(&bytes).unwrap();
+    }
+    let tail = tx
+        .encode(&BootstrapFrame {
+            binding: other,
+            message: BootstrapMessage::StdoutChunk(b"t\n".to_vec()),
+        })
+        .unwrap();
+    assert_eq!(rx.push(&tail), Err(ReceiveError::Wire(WireError::Binding)));
+    let receipt = rx.finish(None);
+    assert_eq!(receipt.expected_binding, expected);
+    assert_eq!(
+        receipt.fragment,
+        &tail[..BOOTSTRAP_HEADER_BYTES + BOOTSTRAP_BINDING_BYTES]
+    );
+    let stdout = receipt.streams.stream(StreamKind::Stdout);
+    assert_eq!(stdout.bytes(), b"sa");
+    assert!(!stdout.complete());
+}
+
 #[test]
 fn ax_b01_each_target_binds_its_own_request_even_when_queries_coincide() {
     let load = |name: &str| {
@@ -342,6 +392,8 @@ fn ax_b01_each_target_binds_its_own_request_even_when_queries_coincide() {
             shared += 1;
             let expected = batch[index];
             assert_ne!(expected.obligation_id, foreign.obligation_id);
+            let start = startup(plan, &batch, expected.obligation_id).unwrap();
+            reject_foreign_tail(&start, foreign.request_bytes);
             batch[index].request_bytes = foreign.request_bytes;
             assert!(matches!(
                 startup(plan, &batch, expected.obligation_id),

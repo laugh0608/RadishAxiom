@@ -1,6 +1,8 @@
 //! Pure, bounded simulation captures. Docker CLI already separates stdout and
 //! stderr; only synthetic Engine fixtures use the eight-byte frame decoder.
 
+pub mod bootstrap;
+
 pub const STDOUT_LIMIT: usize = radishaxiom_ir::solver::PROCESS_LIMITS.stdout_bytes;
 pub const STDERR_LIMIT: usize = radishaxiom_ir::solver::PROCESS_LIMITS.stderr_bytes;
 pub const CONTROL_DIAGNOSTIC_LIMIT: usize = 65_536;

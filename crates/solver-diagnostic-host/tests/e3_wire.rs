@@ -1,5 +1,7 @@
 use radishaxiom_solver_diagnostic_host::e3_wire::*;
 
+mod receiver;
+
 fn binding() -> BootstrapBinding {
     BootstrapBinding {
         attempt: [1; 32],

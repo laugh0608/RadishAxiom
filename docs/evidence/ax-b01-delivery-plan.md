@@ -54,8 +54,16 @@ statusNote: 真实工具与宿主尚未取得资格，交付总额和独立复�
 | 采集与中止 | stdout、stderr 分别覆盖恰限、下一次读取才超限、同一块跨限及同时遇到期限。核对前缀字节、观察量和首因。验证能交付原件后，再独立核对失败原因 |
 | 复核开销 | 对照原请求与单独授权的预算副本，逐项记录模型重建、重放和检查结论。分别测集合项、步数、时间与内存边界。不能解析的完整模型保留具体缺口 |
 
-**已验范围。** [Linux 监督组件](../query/solver-bootstrap-native-supervisor.md#output-limit)已用脚本后端核对两流各四种边界。超限时与[模拟传输](../../crates/solver-diagnostic-host/src/transport.rs)按相同分段对照。正常写完的帧正文加本地保留尾部等于必留前缀。对端能否取得这些字节仍待验证。
+**已验范围。** [Linux 监督组件](../query/solver-bootstrap-native-supervisor.md#output-limit)已用脚本后端核对两流各四种边界。另将脚本报告实际写出的字节交给[离线接收器](../query/solver-bootstrap-wire-v0.1.md#receive)，[十二组对照](../records/2026-12-24-ax-b01-receiver.md#paired)覆盖两流尾帧零写、短写和写完。真实宿主送达、持久留存及来源认证待验。
 
-**下一步。** 用同一次尝试的标识核对接收端已收帧、尾帧短写或缺失、实际观察量和首因。只有完整原件和来源都可核对时，才审查超限归因。分仓 `3a42670` 的 `internal/bundle/v02_history.go` 对求解外层中止仅独立确认 `deadline`。容量预检不能确认失败原因。若须新增传输字段、来源或信任，先提交契约审阅。
+**下一步只读审阅失败来源。** 按同次尝试比较监督端观察量、完整前缀身份、尾帧实写与接收端留存。分别覆盖下列情况，先核对可见矛盾，再列缺失事实。
+
+| 接收端事实 | 仍须独立核对 |
+| --- | --- |
+| 收满 N，缺终态 | 恰限后断连与读到 N+1 后停止均可能。须有同流的实际观察量、完整原件与时间顺序 |
+| 尾帧截断或没有送达 | 保留已确认正文和残帧。即使残帧已含部分正文，也不能据此凑足前缀。须有可信的完整原件方可补齐交付 |
+| FAILURE 声明超限，或 FD2 出现诊断 | 类别与诊断分列。不能据此选择 stdout 或 stderr、编造超限计数或判定与期限的先后 |
+
+分仓 `3a42670` 的 `internal/bundle/v02_history.go` 对求解外层中止仅独立确认 `deadline`。若须新增传输字段、来源、限额或信任，先提交契约审阅。
 
 复核依据见[原件清点与复跑](../records/2026-12-23-ax-b01-delivery.md)、[发送中止跨仓回归](../records/2026-12-23-stdin-contract.md)及分仓 `3a42670` 的 `docs/checker-exchange-v0.2-review.md`。真实执行沿用[单机选型与分批门禁](../query/solver-execution-implementation-plan.md#single-mac-review)。E5 校准和 E6 单目标诊断均不授予九目标执行资格。

@@ -28,7 +28,7 @@ statusNote: 实际工具与宿主资格未闭合，保留模拟及离线组件
 
 对可组合的候选沿用相同的查询、限额和失败判据。逐项列出已有证据、缺口、须重审的 ADR、最小验证范围、新增可信代码和持续维护责任。结论可为提请审定某一候选或保留阻塞。条件不明时不自动安装、构建、重建虚拟机或启动求解器。后续 E0、E4、校准与真实目标执行分别验收。
 
-选型还须对照[首题交付预算](../evidence/ax-b01-delivery-plan.md#budgets)。工具侧分列实际归档、可执行文件、加载依赖和资格材料的字节数与共用范围。宿主侧核对实际写入与关闭、stdout 和 stderr 同块跨限时的必留前缀、实测字节数及首因。[F2 脚本回归](../records/2026-12-24-ax-b01-output.md#streams)已核对本地观察与尾帧写入。所选路线须分别验收[对端取得原件和中止原因复核](../evidence/ax-b01-delivery-plan.md#acceptance)，不为此预先恢复旧环境。
+选型还须对照[首题交付预算](../evidence/ax-b01-delivery-plan.md#budgets)。工具侧分列实际归档、可执行文件、加载依赖和资格材料的字节数与共用范围。宿主侧核对实际写入与关闭、stdout 和 stderr 同块跨限时的必留前缀、实测字节数及首因。[F2 脚本回归](../records/2026-12-24-ax-b01-output.md#streams)和[两端离线对照](../records/2026-12-24-ax-b01-receiver.md#paired)分别核对本地观察、尾帧实写和接收量。真实环境仍须验收[原件送达和中止原因复核](../evidence/ax-b01-delivery-plan.md#acceptance)，不为此预先恢复旧环境。
 
 <a id="link-review"></a>
 
@@ -79,7 +79,7 @@ cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-solver-diagnostic-host --
 | --- | --- | --- |
 | [E0 工具接受](solver-tool-acceptance-plan.md) | C4 从冻结产物独立核对 ELF、组成和许可。本地另封归档，分验归档、CLI 和外部指定的接受记录 | 仅规划本地诊断。实际制品未接受。真实 Evidence 增量复审 C1 与 E0，分发另审。原发布包保留 B1–B3 缺口 |
 | E1：纯执行计划 / 观察格式 | 定义下表类型与闭合本地记录；从同一 SolverRequest 生成执行计划，strict 检查身份、资源、argv、stdin；不启动外部进程 | 纯模拟组件已随 `a0150c6` 提交并验收。已补[流超限事实、P4 响应与重放原件核对](../records/2026-10-17-solver-simulation-validation.md#捕获事实与-p4-交接复核)。真实接受与观察格式仍须 E0 和 E3，不把 Simulation 类型改名复用 |
-| E2：控制端与传输 | 新私有 crate 中分开 identity / observation / controller / transport；参数数组、精确 Docker CLI / context / daemon / image 身份，独立控制诊断流，单次容器状态机 | 内存状态机和模拟传输已验收；E3 bootstrap 封套已实现离线字节编解码；真实 Docker adapter 待实现与资格，不计宿主资格 |
+| E2：控制端与传输 | 新私有 crate 中分开 identity / observation / controller / transport；参数数组、精确 Docker CLI / context / daemon / image 身份，独立控制诊断流，单次容器状态机 | 内存状态机和模拟传输已验收。[E3 封套接收](solver-bootstrap-wire-v0.1.md#receive)按尝试分开保存两流、残帧和诊断。真实适配器、持久留存与宿主资格待验 |
 | E3：Linux bootstrap 与兜底终止设计收口 | 固定 ELF 装载、空环境、FD、权限、syscall 白名单、资源读回和独立终止机制；提交具体 Linux ABI / unsafe 审阅表 | [ADR 0029（Accepted）](../adr/0029-solver-linux-supervision-and-capabilities.md)与[具体设计](solver-linux-supervision-design.md)已形成；D1–D3 已接受并提交为 `e2d36ce`；具体 ABI / W 与 S 过滤器 / 封套 / 监督及 cgroup 纯组件已完成[离线验收](../records/2026-10-17-solver-e3-components-validation.md)，B4 / B5 / B6 未取得实际资格前不执行 |
 | E4：精确构建与宿主资格 | 先列 Linux arm64 Rust 工具 / 依赖接受与构建 recipe，再生成最小镜像；随后运行自有负向探针矩阵 | 构建、镜像写入与容器探针均须另行精确授权；当前禁止。任何宿主配置缺口报告，不修改系统或启用 privileged |
 | E5 · 最多八份小型协议校准 | 先生成并冻结 C1–C8 输入、完整请求、期望与清理清单，再分别用同一执行器 / host qualification 运行 | 当前禁止。任何身份、模型文法、完整性或资源失败停止；不追加选项 / 修改 parser 求通过 |
