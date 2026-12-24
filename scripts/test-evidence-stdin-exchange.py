@@ -47,7 +47,6 @@ def check_stderr(name, omit, outcome, checks, target, provenance):
 
 
 def check_stdout(name, omit, outcome, checks, document, observation):
-    expected = [("identity", "incomplete", ["artifact-missing"])] if omit else []
     # Only a directly referenced response can contradict a descriptor without
     # the capture. A digest swap needs both sides of the comparison.
     rejection = None
@@ -61,6 +60,37 @@ def check_stdout(name, omit, outcome, checks, document, observation):
         rejection = ("identity", "rejected", ["source-binding-mismatch"])
     elif (capture and bad_terminal) or (observation_visible and bad_observation):
         rejection = ("state-support", "rejected", ["invalid-state-support"])
+    check_output_result(omit, rejection, outcome, checks)
+    if not omit and not rejection:
+        review.require(name in {"stdout-response-valid", "stdout-deadline"}, "stdout-control")
+        if name == "stdout-deadline":
+            target, = document["conclusion"]["refs"]
+            check_timeout(checks, observation, target)
+
+
+def check_retry(name, omit, outcome, checks, document, observations):
+    # The prior capture never fills a gap in the retry. When both captures
+    # reference one observation, its absence cannot hide the contradiction.
+    capture = omit != "capture"
+    both_captures = capture and omit not in {"prior", "prior-observation"}
+    observed = capture and omit not in {"observation", "both", "prior-observation"}
+    rejection = None
+    if name == "owner-dual-over" and capture:
+        rejection = ("state-support", "rejected", ["invalid-state-support"])
+    elif (name == "owner-response" or (name == "owner-peer" and observed)
+          or (name == "owner-policy" and capture)
+          or (name == "owner-observation" and (observed or both_captures))):
+        rejection = ("identity", "rejected", ["source-binding-mismatch"])
+    check_output_result(omit, rejection, outcome, checks)
+    if not omit and not rejection:
+        review.require(name in {"owner-shared", "owner-dual"}, "retry-control")
+        target, = document["conclusion"]["refs"]
+        for observation in observations:
+            check_timeout(checks, observation, target)
+
+
+def check_output_result(omit, rejection, outcome, checks):
+    expected = [("identity", "incomplete", ["artifact-missing"])] if omit else []
     if rejection:
         expected.append(rejection)
     failures = [(c["kind"], c["outcome"], c["codes"]) for c in checks
@@ -70,12 +100,9 @@ def check_stdout(name, omit, outcome, checks, document, observation):
         review.require(outcome == ("rejected" if rejection else "incomplete")
                        and all(c["kind"] != "conclusion-recompute" for c in checks), "stdout-rejection-order")
         return
-    review.require(name in {"stdout-response-valid", "stdout-deadline"} and outcome == "accepted-with-trust"
+    review.require(outcome == "accepted-with-trust"
                    and any(c["kind"] == "conclusion-recompute" and c["outcome"] == "passed" for c in checks),
                    "stdout-control")
-    if name == "stdout-deadline":
-        target, = document["conclusion"]["refs"]
-        check_timeout(checks, observation, target)
 
 
 def check_timeout(checks, observation, target):
@@ -87,7 +114,11 @@ def check_timeout(checks, observation, target):
 
 def check_case(args, name, pins, identity, omit=None):
     bundle = args.packets / name / "bundle"
-    row = blob(bundle, pins["batch_raw"])["executions"][0]
+    rows = blob(bundle, pins["batch_raw"])["executions"]
+    retry = args.stream == "owner"
+    row = rows[1 if retry else 0]
+    prior = rows[0]["provenance"]
+    prior_observation = blob(bundle, prior)["observation"] if retry else None
     capture = blob(bundle, row["provenance"])
     observation = capture["observation"]
     document = blob(bundle, pins["evidence_raw"])
@@ -97,7 +128,7 @@ def check_case(args, name, pins, identity, omit=None):
     label = name
     if omit:
         obs = blob(bundle, observation)
-        stream = obs["stdin"] if args.stream == "stdin" else capture[args.stream]
+        stream = obs["stdin"] if args.stream == "stdin" else capture["stdout" if retry else args.stream]
         pin = stream.get("artifact")
         response = exporter["response_pin"](document, row) if completed else None
         missing = sorted({
@@ -106,6 +137,7 @@ def check_case(args, name, pins, identity, omit=None):
             "stderr": [pin], "stdout": [pin], "observation": [observation], "source": [obs["source"]],
             "response": [response], "response-stdout": [pin, response],
             "both": [pin, observation], "capture": [row["provenance"]],
+            "prior": [prior], "prior-observation": [prior, observation],
         }[omit])
         label += "-missing-" + omit
         # Never modify the pinned input. The request and manifest stay identical.
@@ -125,9 +157,11 @@ def check_case(args, name, pins, identity, omit=None):
     review.require(all(result["checker"][key] == value for key, value in identity.items()), "checker-identity")
     review.require(result["evidence"]["content_digest"] == pins["evidence_raw"]
                    and result["missing_artifacts"] == missing
-                   and len(result["remaining_trust"]) == (19 if completed else 18), "stream-companion-binding")
+                   and len(result["remaining_trust"]) == (19 if completed or retry else 18), "stream-companion-binding")
     checks = [check["definition"] for check in result["checks"]]
-    if args.stream == "stdout":
+    if retry:
+        check_retry(name, omit, outcome, checks, document, (prior_observation, observation))
+    elif args.stream == "stdout":
         check_stdout(name, omit, outcome, checks, document, observation)
     elif args.stream == "stderr":
         target, = document["conclusion"]["refs"]
@@ -155,6 +189,8 @@ def main():
         parser.add_argument("--" + option, type=lambda path: Path(path).resolve(), required=True)
     group = parser.add_mutually_exclusive_group()
     parser.set_defaults(stream="stdin")
+    group.add_argument("--ownership", action="store_const", const="owner", dest="stream",
+                       help="check stdout ownership across two attempts of one request")
     for stream in ("stderr", "stdout"):
         group.add_argument("--" + stream, action="store_const", const=stream, dest="stream",
                            help=f"run the {stream} matrix instead of stdin")
@@ -168,7 +204,9 @@ def main():
     args.results.mkdir()
     for name, binding in pins.items():
         check_case(args, name, binding, identity)
-        if args.stream == "stdout":
+        if args.stream == "owner":
+            omissions = ("stdout", "observation", "capture", "prior", "both", "prior-observation")
+        elif args.stream == "stdout":
             omissions = ("stdout", "observation", "capture", "both")
             if name.startswith("stdout-response-"):
                 omissions += ("response", "response-stdout")

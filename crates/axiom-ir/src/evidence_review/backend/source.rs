@@ -168,6 +168,23 @@ pub(super) fn capture<'a>(
         limits.evidence_json,
     )?;
     let envelope = capture_envelope(&value, entry, batch)?;
+    let launch = check_launch(envelope, |pin, fmt| {
+        artifacts.get(pin, Some((fmt, "0.1"))).map(|_| ())
+    })?;
+    if text(launch, "archive")? != request.tool().payload_digest()
+        || text(launch, "acceptance")? != request.tool().acceptance_record_digest()
+        || text(launch, "cli")? != tool.artifact
+        || text(launch, "cli")? == text(launch, "archive")?
+    {
+        return Err(invalid("backend source", "launch identity"));
+    }
+    inspect_streams(run, entry, envelope, materials, Some(request.stdin_bytes()))
+}
+
+fn check_launch(
+    envelope: &Members,
+    mut check: impl FnMut(&str, &str) -> Result<()>,
+) -> Result<&Members> {
     let launch = shape(
         member(envelope, "launch"),
         "launch",
@@ -192,16 +209,9 @@ pub(super) fn capture<'a>(
         ("qualification", "tool-qualification"),
         ("supervisor", "tool-executable"),
     ] {
-        artifacts.get(text(launch, role)?, Some((fmt, "0.1")))?;
+        check(text(launch, role)?, fmt)?;
     }
-    if text(launch, "archive")? != request.tool().payload_digest()
-        || text(launch, "acceptance")? != request.tool().acceptance_record_digest()
-        || text(launch, "cli")? != tool.artifact
-        || text(launch, "cli")? == text(launch, "archive")?
-    {
-        return Err(invalid("backend source", "launch identity"));
-    }
-    inspect_streams(run, entry, envelope, materials, Some(request.stdin_bytes()))
+    Ok(launch)
 }
 
 fn capture_envelope<'a>(value: &'a Value, entry: &Entry, batch: &Batch) -> Result<&'a Members> {
@@ -438,6 +448,7 @@ pub(super) fn partial_capture(
     entry: &Entry,
     batch: &Batch,
     materials: Materials<'_, '_, '_>,
+    solve_records: &mut BTreeSet<String>,
 ) -> Result<()> {
     let artifacts = materials.artifacts;
     let limits = materials.limits.evidence_json;
@@ -460,6 +471,9 @@ pub(super) fn partial_capture(
             return Err(invalid("backend source", "query binding"));
         }
     }
+    if !solve_records.insert(run.provenance.to_owned()) {
+        return Err(invalid("backend source", "reused capture"));
+    }
     let capture = artifacts
         .descriptor(run.provenance)?
         .bytes
@@ -473,6 +487,14 @@ pub(super) fn partial_capture(
         partial_response(run, entry, materials, envelope)?;
     }
     if let Some(envelope) = envelope {
+        if !solve_records.insert(text(envelope, "observation")?.to_owned()) {
+            return Err(invalid("backend source", "reused observation"));
+        }
+        check_launch(envelope, |pin, fmt| {
+            artifacts
+                .checked_descriptor(pin, Some((fmt, "0.1")))
+                .map(|_| ())
+        })?;
         inspect_streams(run, entry, envelope, materials, desc.bytes)?;
     }
     Ok(())

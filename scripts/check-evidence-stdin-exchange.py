@@ -19,13 +19,15 @@ STDOUT = ("stdout-primary", "stdout-complete", "stdout-secondary", "stdout-under
           "stdout-false-event", "stdout-deadline", "stdout-response-short",
           "stdout-response-leading-zero", "stdout-response-stderr", "stdout-response-pin",
           "stdout-response-valid")
-CASES = ORIGINAL + BOUNDARY + STDERR + STDOUT
+OWNER = ("owner-shared", "owner-peer", "owner-dual", "owner-dual-over", "owner-observation",
+         "owner-policy", "owner-response")
+CASES = ORIGINAL + BOUNDARY + STDERR + STDOUT + OWNER
 FIXTURES = review.ROOT / "crates/axiom-ir/src/evidence_review/backend/tests/fixtures"
 
 
 def fingerprints(stream="stdin"):
     if stream != "stdin":
-        cases = {"stderr": STDERR, "stdout": STDOUT}[stream]
+        cases = {"stderr": STDERR, "stdout": STDOUT, "owner": OWNER}[stream]
         pins = json.loads((FIXTURES / f"{stream}-fingerprints.json").read_bytes())
         review.require(set(pins) == set(cases), f"{stream}-fingerprint-set")
         return pins
@@ -40,6 +42,9 @@ def check_observation(name, packet):
         return json.loads(bytes.fromhex(packet["blobs"][pin]))
 
     rows = packet["batch"]["executions"]
+    if name in OWNER:
+        check_retry(name, packet, rows, read)
+        return
     review.require(len(rows) == 9, "stream-history-size")
     row = rows[0]
     capture = read(row["provenance"])
@@ -95,11 +100,49 @@ def check_stderr(name, packet, rows, capture, observation):
                    and observation["elapsed_ms"] == ("6001" if len(events) == 2 else "30"), "stderr-order")
 
 
-def response_pin(document, row):
+def solve(document, row):
     run, = (x["definition"] for x in document["executions"] if x["id"] == row["execution"])
+    return run
+
+
+def response_pin(document, row):
+    run = solve(document, row)
     output, = run["outputs"]
     review.require(output["role"] == "response", "stdout-response-role")
     return output["artifact"]
+
+
+def check_retry(name, packet, rows, read):
+    review.require(len(rows) == 10 and rows[0]["request"] == rows[1]["request"]
+                   and all(rows[0][k] != rows[1][k] for k in ("invocation", "execution", "provenance")),
+                   "retry-history")
+    size = {"owner-dual": 65536, "owner-dual-over": 65537}.get(name, 1048576)
+    raw = review.digest(b"x" * size)
+    stream = {"kind": "prefix", "artifact": raw}
+    first, retry = (read(row["provenance"]) for row in rows[:2])
+    document = packet["document"]
+    target = solve(document, rows[0])["obligation"]
+    result, = (x["result"] for x in document["obligations"] if x["id"] == target)
+    review.require(result == {"kind": "unknown", "reason": "timeout",
+                              "attempts": sorted(row["execution"] for row in rows[:2])}
+                   and (first["observation"] == retry["observation"]) == (name == "owner-observation"),
+                   "retry-target")
+    for i, cap in enumerate((first, retry)):
+        run = solve(document, rows[i])
+        obs = read(cap["observation"])
+        peer = i == 1 and name == "owner-peer"
+        dual = i == 1 and name in {"owner-dual", "owner-dual-over"}
+        borrowed = i == 1 and name == "owner-response"
+        outputs = solve(document, rows[2])["outputs"] if borrowed else []
+        observed = {"kind": "prefix", "artifact": review.digest(b"y" * size)} if peer else stream
+        review.require(run["obligation"] == target and run["outputs"] == outputs
+                       and cap["terminal"] == {"kind": "interrupted", "code": "deadline"}
+                       and cap["stdout"] == stream and obs["stdout"] == observed
+                       and obs["stdout_observed"] == str(size)
+                       and obs["invocation"] == rows[0 if name == "owner-observation" else i]["invocation"]
+                       and (cap["stderr"] == obs["stderr"] == stream) == dual
+                       and (cap["launch"]["policy"] == raw) == (i == 1 and name == "owner-policy"),
+                       "retry-stream-binding")
 
 
 def check_stdout(name, packet, row, capture, obs, read):

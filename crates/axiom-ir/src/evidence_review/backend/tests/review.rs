@@ -3,6 +3,7 @@ use super::*;
 use std::io::Write;
 use std::process::{Command, Stdio};
 
+mod ownership;
 mod stderr;
 mod stdin;
 mod stdout;
@@ -12,10 +13,14 @@ fn text_field<'a>(value: &'a Value, name: &str) -> &'a str {
 }
 
 fn first_capture(bundle: &Bundle) -> (String, Value) {
+    capture_at(bundle, 0)
+}
+
+fn capture_at(bundle: &Bundle, index: usize) -> (String, Value) {
     let Value::Array(rows) = get(&bundle.batch, "executions") else {
         panic!()
     };
-    let pin = text_field(&rows[0], "provenance");
+    let pin = text_field(&rows[index], "provenance");
     (
         pin.to_owned(),
         strict(&bundle.blobs[pin], json_limits(), "capture").unwrap(),
