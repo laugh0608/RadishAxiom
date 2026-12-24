@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export pinned AX-B01 stdin simulations without changing the v0.2 machine bytes."""
+"""Export pinned AX-B01 stdin and stderr simulations without changing the v0.2 machine bytes."""
 
 import argparse
 import json
@@ -13,11 +13,17 @@ import evidence_exchange_review as review
 
 ORIGINAL = ("stdin-complete", "stdin-prefix", "stdin-wrong-prefix", "stdin-false-complete")
 BOUNDARY = ("stdin-empty-prefix", "stdin-full-prefix", "stdin-started-absent", "stdin-wrong-format")
-CASES = ORIGINAL + BOUNDARY
+STDERR = ("stderr-limit", "stderr-extra", "stderr-late-deadline", "stderr-short", "stderr-complete",
+          "stderr-at-limit", "stderr-wrong-invocation", "stderr-reversed", "stderr-wrong-first")
+CASES = ORIGINAL + BOUNDARY + STDERR
 FIXTURES = review.ROOT / "crates/axiom-ir/src/evidence_review/backend/tests/fixtures"
 
 
-def fingerprints():
+def fingerprints(stderr=False):
+    if stderr:
+        pins = json.loads((FIXTURES / "stderr-fingerprints.json").read_bytes())
+        review.require(set(pins) == set(STDERR), "stderr-fingerprint-set")
+        return pins
     original = json.loads((FIXTURES / "stdin-fingerprints.json").read_bytes())
     boundary = json.loads((FIXTURES / "stdin-boundary-fingerprints.json").read_bytes())
     review.require(set(original) == set(ORIGINAL) and set(boundary) == set(BOUNDARY), "stdin-fingerprint-set")
@@ -29,11 +35,14 @@ def check_observation(name, packet):
         return json.loads(bytes.fromhex(packet["blobs"][pin]))
 
     rows = packet["batch"]["executions"]
-    review.require(len(rows) == 9, "stdin-history-size")
+    review.require(len(rows) == 9, "stream-history-size")
     row = rows[0]
-    query = bytes.fromhex(packet["blobs"][read(row["request"])["query"]["raw_digest"]])
     capture = read(row["provenance"])
     observation = read(capture["observation"])
+    if name in STDERR:
+        check_stderr(name, packet, rows, capture, observation)
+        return
+    query = bytes.fromhex(packet["blobs"][read(row["request"])["query"]["raw_digest"]])
     review.require(capture["terminal"] == {"kind": "interrupted", "code": "deadline"}
                    and observation["started"] is True and observation["elapsed_ms"] == "6001"
                    and observation["failures"] == [{"at_ms": "6000", "code": "deadline"}],
@@ -57,15 +66,36 @@ def check_observation(name, packet):
                         "byte_length": str(len(expected))} in packet["document"]["artifacts"], "stdin-format")
 
 
+def check_stderr(name, packet, rows, capture, observation):
+    stream = capture["stderr"]
+    expected = b"x" * (65535 if name == "stderr-short" else 65536)
+    tag = "complete" if name == "stderr-complete" else "prefix"
+    count = {"stderr-at-limit": "65536", "stderr-extra": "65538"}.get(name, "65537")
+    invocation = rows[int(name == "stderr-wrong-invocation")]["invocation"]
+    review.require(capture["terminal"] == {"kind": "interrupted", "code": "stderr-limit"}
+                   and observation["invocation"] == invocation and observation["started"] is True
+                   and stream == observation["stderr"] == {"kind": tag, "artifact": review.digest(expected)}
+                   and bytes.fromhex(packet["blobs"][stream["artifact"]]) == expected
+                   and observation["stderr_observed"] == count, "stderr-prefix")
+    tie = name in {"stderr-reversed", "stderr-wrong-first"}
+    events = [{"code": "stderr-limit", "at_ms": "6000" if tie else "20"}]
+    if tie or name == "stderr-late-deadline":
+        events.append({"code": "deadline", "at_ms": "6000"})
+    if name == "stderr-wrong-first":
+        events.reverse()
+    review.require(observation["failures"] == events
+                   and observation["elapsed_ms"] == ("6001" if len(events) == 2 else "30"), "stderr-order")
+
+
 def export(name, packet, root):
     base = root.resolve()
     tmp = review.ROOT / ".tmp"
     review.require(base != tmp and base.is_relative_to(tmp), "export-outside-task-temp")
-    pins = fingerprints()
-    review.require(name in CASES, "stdin-fingerprint-set")
+    pins = fingerprints(name in STDERR)
+    review.require(name in pins, "stream-fingerprint-set")
     # Even the semantic negatives must be intact, independently pinned exchanges.
     summary = review.check_packet(packet, native_backend=True)
-    review.require(summary == pins[name], "stdin-fingerprint-mismatch")
+    review.require(summary == pins[name], "stream-fingerprint-mismatch")
     check_observation(name, packet)
     request, manifest, blobs = review.wrap_packet(packet, native_backend=True)
     output = base / name
@@ -84,4 +114,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=CASES)
     args = parser.parse_args()
-    export(args.case, json.load(sys.stdin), Path(os.environ["AXIOM_STDIN_REVIEW_EXPORT"]))
+    dest = "AXIOM_STDERR_REVIEW_EXPORT" if args.case in STDERR else "AXIOM_STDIN_REVIEW_EXPORT"
+    export(args.case, json.load(sys.stdin), Path(os.environ[dest]))

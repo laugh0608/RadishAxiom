@@ -145,13 +145,19 @@ pub(super) fn rebuild(
     let (context, contract) =
         context.ok_or(invalid("backend", "separate source authority required"))?;
     let batch = source::Batch::read(context, subject, executions, review_limits, contract)?;
+    let materials = Materials {
+        subject,
+        artifacts,
+        limits: review_limits,
+        contract,
+    };
     if let Some((&pin, _)) = artifacts.0.iter().find(|(_, item)| item.bytes.is_none()) {
         // Only v0.2 defers missing blobs. Check the pinned batch and every
-        // visible stdin claim, then return the first missing pin without support.
+        // reachable stream claim, then return the first missing pin without support.
         for entry in &batch.entries {
             let run = &executions[entry.execution.as_str()];
             if run.mode == Mode::Solve {
-                match source::partial_stdin(run, entry, artifacts, review_limits.evidence_json) {
+                match source::partial_capture(run, entry, &batch, materials) {
                     Ok(()) | Err(ReviewError::MissingArtifact(_)) => continue,
                     Err(error) => return Err(error),
                 }
@@ -159,12 +165,6 @@ pub(super) fn rebuild(
         }
         return Err(ReviewError::MissingArtifact(pin.to_owned()));
     }
-    let materials = Materials {
-        subject,
-        artifacts,
-        limits: review_limits,
-        contract,
-    };
     let mut previous = None;
     for &category in context.allowed_trust_categories {
         ordered(&mut previous, category, "allowed trust")?;

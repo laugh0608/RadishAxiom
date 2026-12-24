@@ -249,7 +249,7 @@ fn missing_bytes_cannot_hide_a_later_identity_mismatch() {
 }
 
 // Keep this diagnostic outside the source-pinned v0.2 exchange generator.
-fn export(case: &str, bundle: &Bundle) {
+pub(super) fn export(case: &str, bundle: &Bundle) {
     let blobs = bundle
         .blobs
         .iter()

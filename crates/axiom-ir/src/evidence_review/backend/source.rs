@@ -167,31 +167,7 @@ pub(super) fn capture<'a>(
         "axiom-evidence-backend-capture",
         limits.evidence_json,
     )?;
-    let envelope = shape(
-        &value,
-        "capture",
-        &[
-            "format",
-            "version",
-            "scope",
-            "invocation",
-            "launch",
-            "observation",
-            "proof_policy",
-            "request",
-            "stdout",
-            "stderr",
-            "terminal",
-        ],
-    )?;
-    format(envelope, "axiom-evidence-backend-capture")?;
-    if text(envelope, "scope")? != "simulation"
-        || text(envelope, "invocation")? != entry.invocation
-        || text(envelope, "request")? != entry.request
-        || ProofPolicy::read(text(envelope, "proof_policy")?)? != batch.policy
-    {
-        return Err(invalid("backend source", "capture binding"));
-    }
+    let envelope = capture_envelope(&value, entry, batch)?;
     let launch = shape(
         member(envelope, "launch"),
         "launch",
@@ -225,14 +201,146 @@ pub(super) fn capture<'a>(
     {
         return Err(invalid("backend source", "launch identity"));
     }
+    inspect_streams(run, entry, envelope, materials, Some(request.stdin_bytes()))
+}
+
+fn capture_envelope<'a>(value: &'a Value, entry: &Entry, batch: &Batch) -> Result<&'a Members> {
+    let envelope = shape(
+        value,
+        "capture",
+        &[
+            "format",
+            "version",
+            "scope",
+            "invocation",
+            "launch",
+            "observation",
+            "proof_policy",
+            "request",
+            "stdout",
+            "stderr",
+            "terminal",
+        ],
+    )?;
+    format(envelope, "axiom-evidence-backend-capture")?;
+    if text(envelope, "scope")? != "simulation"
+        || text(envelope, "invocation")? != entry.invocation
+        || text(envelope, "request")? != entry.request
+        || ProofPolicy::read(text(envelope, "proof_policy")?)? != batch.policy
+    {
+        return Err(invalid("backend source", "capture binding"));
+    }
+    Ok(envelope)
+}
+
+// Check all facts reachable from the pinned capture before demanding raw
+// bytes. A missing observation hides its counts, not the stream descriptors.
+fn inspect_streams<'a>(
+    run: &Execution<'_>,
+    entry: &Entry,
+    envelope: &Members,
+    materials: Materials<'_, '_, 'a>,
+    query: Option<&[u8]>,
+) -> Result<Capture<'a>> {
+    let Materials {
+        artifacts, limits, ..
+    } = materials;
+    let terminal = member(envelope, "terminal");
+    let code = match kind(terminal)? {
+        "completed" => {
+            let row = shape(terminal, "terminal", &["kind", "status"])?;
+            if !matches!(text(row, "status")?, "sat" | "unsat" | "unknown") {
+                return Err(invalid("backend source", "capture terminal"));
+            }
+            None
+        }
+        "interrupted" => Some(text(
+            shape(terminal, "terminal", &["kind", "code"])?,
+            "code",
+        )?),
+        _ => return Err(invalid("backend source", "capture terminal")),
+    };
+    execution_terminal(run, code)?;
+    let stdout = Stream::read(
+        member(envelope, "stdout"),
+        artifacts,
+        STDOUT_LIMIT,
+        code,
+        "stdout-limit",
+    )?;
+    let stderr = Stream::read(
+        member(envelope, "stderr"),
+        artifacts,
+        STDERR_LIMIT,
+        code,
+        "stderr-limit",
+    )?;
     let observed = record(
         artifacts,
         text(envelope, "observation")?,
         "axiom-evidence-capture-observation",
         limits.evidence_json,
     )?;
+    let observation = bound_observation(&observed, entry, envelope)?;
+    let started = boolean(observation, "started")?;
+    let exit = process_exit(member(observation, "exit"))?;
+    let cleanup = text(observation, "cleanup")?;
+    if !matches!(cleanup, "confirmed-empty" | "incomplete") {
+        return Err(invalid("backend source", "cleanup kind"));
+    }
+    let primary = check_failures(observation, &stdout, &stderr, started, exit)?;
+    if primary.is_some()
+        || matches!(
+            code,
+            Some("stdout-limit" | "stderr-limit" | "deadline" | "memory" | "tool-unavailable")
+        )
+    {
+        execution_terminal(run, primary)?;
+    }
+    // Either input can be withheld. Check both declarations before
+    // retrieving the remaining bytes, including when the query is missing.
+    let source = text(observation, "source")?;
+    artifacts.checked_descriptor(source, Some(("captured-source", "0.1")))?;
+    let stdin_complete = check_stdin(
+        member(observation, "stdin"),
+        started,
+        run,
+        artifacts,
+        materials.contract,
+        query,
+    )?;
+    artifacts.get(source, None)?;
+    let interruption = primary.or_else(|| {
+        if exit != ProcessExit::Exited(0) {
+            Some("exit")
+        } else if cleanup != "confirmed-empty" {
+            Some("cleanup")
+        } else if !stdout.complete || !stderr.complete {
+            Some("streams-incomplete")
+        } else if !stdin_complete {
+            Some("protocol")
+        } else {
+            None
+        }
+    });
+    Ok(Capture {
+        stdout: stdout.bytes(artifacts)?,
+        stderr: stderr.bytes(artifacts)?,
+        stdout_complete: stdout.complete,
+        stderr_complete: stderr.complete,
+        exit,
+        interruption,
+        terminal: encode(terminal),
+    })
+}
+
+fn bound_observation<'a>(
+    observed: &'a Value,
+    entry: &Entry,
+    envelope: &Members,
+) -> Result<&'a Members> {
     let observation = shape(
-        &observed,
+        observed,
         "capture observation",
         &[
             "format",
@@ -267,35 +375,23 @@ pub(super) fn capture<'a>(
             "observation binding or unscheduled",
         ));
     }
-    artifacts.get(
-        text(observation, "source")?,
-        Some(("captured-source", "0.1")),
-    )?;
-    let started = boolean(observation, "started")?;
+    Ok(observation)
+}
+
+// Simulation ordering only. A canonical tie-break does not establish when
+// a pipe read happened relative to a physical deadline.
+fn check_failures(
+    observation: &Members,
+    stdout: &Stream<'_>,
+    stderr: &Stream<'_>,
+    started: bool,
+    exit: ProcessExit,
+) -> Result<Option<&'static str>> {
     let elapsed = decimal(text(observation, "elapsed_ms")?, "elapsed_ms")?;
     let out_count = decimal(text(observation, "stdout_observed")?, "stdout_observed")?;
     let err_count = decimal(text(observation, "stderr_observed")?, "stderr_observed")?;
-    let stdin = member(observation, "stdin");
-    let stdin_complete = check_stdin(
-        stdin,
-        started,
-        run,
-        artifacts,
-        materials.contract,
-        Some(request.stdin_bytes()),
-    )?;
-    let stdout = stream(
-        member(observation, "stdout"),
-        artifacts,
-        4_194_304,
-        out_count,
-    )?;
-    let stderr = stream(member(observation, "stderr"), artifacts, 65_536, err_count)?;
-    let exit = process_exit(member(observation, "exit"))?;
-    let cleanup = text(observation, "cleanup")?;
-    if !matches!(cleanup, "confirmed-empty" | "incomplete") {
-        return Err(invalid("backend source", "cleanup kind"));
-    }
+    stdout.check_count(out_count)?;
+    stderr.check_count(err_count)?;
     let mut primary = None;
     let mut seen = BTreeSet::new();
     let mut previous = None;
@@ -314,10 +410,10 @@ pub(super) fn capture<'a>(
         seen.insert(code);
     }
     if (elapsed >= 6_000 && !seen.contains("deadline"))
-        || (out_count > 4_194_304 && !seen.contains("stdout-limit"))
-        || (err_count > 65_536 && !seen.contains("stderr-limit"))
-        || (seen.contains("stdout-limit") && (out_count <= 4_194_304 || stdout.1))
-        || (seen.contains("stderr-limit") && (err_count <= 65_536 || stderr.1))
+        || (out_count > STDOUT_LIMIT && !seen.contains("stdout-limit"))
+        || (err_count > STDERR_LIMIT && !seen.contains("stderr-limit"))
+        || (seen.contains("stdout-limit") && (out_count <= STDOUT_LIMIT || stdout.complete))
+        || (seen.contains("stderr-limit") && (err_count <= STDERR_LIMIT || stderr.complete))
         || (started && seen.contains("tool-unavailable"))
     {
         return Err(invalid("backend source", "resource or start facts"));
@@ -326,44 +422,25 @@ pub(super) fn capture<'a>(
         && (primary != Some("tool-unavailable")
             || seen.contains("memory")
             || exit != ProcessExit::Unavailable
-            || kind(stdin)? != "absent"
+            || kind(member(observation, "stdin"))? != "absent"
             || kind(member(observation, "stdout"))? != "absent"
             || kind(member(observation, "stderr"))? != "absent")
     {
         return Err(invalid("backend source", "unstarted attempt"));
     }
-    let interruption = primary.or_else(|| {
-        if exit != ProcessExit::Exited(0) {
-            Some("exit")
-        } else if cleanup != "confirmed-empty" {
-            Some("cleanup")
-        } else if !stdout.1 || !stderr.1 {
-            Some("streams-incomplete")
-        } else if !stdin_complete {
-            Some("protocol")
-        } else {
-            None
-        }
-    });
-    Ok(Capture {
-        stdout: stdout.0,
-        stderr: stderr.0,
-        stdout_complete: stdout.1,
-        stderr_complete: stderr.1,
-        exit,
-        interruption,
-        terminal: encode(member(envelope, "terminal")),
-    })
+    Ok(primary)
 }
 
 // Inspect available declarations before reporting missing bytes. In particular,
 // a missing query cannot make a different pin a valid complete stdin.
-pub(super) fn partial_stdin(
+pub(super) fn partial_capture(
     run: &Execution<'_>,
     entry: &Entry,
-    artifacts: &Artifacts<'_, '_>,
-    limits: JsonLimits,
+    batch: &Batch,
+    materials: Materials<'_, '_, '_>,
 ) -> Result<()> {
+    let artifacts = materials.artifacts;
+    let limits = materials.limits.evidence_json;
     let query = *run
         .inputs
         .get("query")
@@ -389,19 +466,8 @@ pub(super) fn partial_stdin(
         "axiom-evidence-backend-capture",
         limits,
     )?;
-    let pin = string(named(&capture, "observation")?, "observation")?;
-    let obs = record(artifacts, pin, "axiom-evidence-capture-observation", limits)?;
-    let Value::Bool(started) = named(&obs, "started")? else {
-        return Err(invalid("backend source", "boolean"));
-    };
-    check_stdin(
-        named(&obs, "stdin")?,
-        *started,
-        run,
-        artifacts,
-        BackendContract::StructuredV02,
-        desc.bytes,
-    )?;
+    let envelope = capture_envelope(&capture, entry, batch)?;
+    inspect_streams(run, entry, envelope, materials, desc.bytes)?;
     Ok(())
 }
 
@@ -467,34 +533,68 @@ fn boolean(row: &Members, key: &str) -> Result<bool> {
     }
 }
 
-fn stream<'a>(
-    value: &Value,
-    artifacts: &Artifacts<'_, 'a>,
+const STDOUT_LIMIT: usize = 4_194_304;
+const STDERR_LIMIT: usize = 65_536;
+
+struct Stream<'a> {
+    pin: Option<&'a str>,
+    length: usize,
     maximum: usize,
-    observed: usize,
-) -> Result<(&'a [u8], bool)> {
-    match kind(value)? {
-        "absent" => {
-            shape(value, "stream", &["kind"])?;
-            if observed != 0 {
-                return Err(invalid("backend source", "absent stream length"));
+    complete: bool,
+}
+
+impl<'a> Stream<'a> {
+    fn read(
+        value: &'a Value,
+        artifacts: &Artifacts<'_, '_>,
+        maximum: usize,
+        code: Option<&str>,
+        limit_code: &str,
+    ) -> Result<Self> {
+        let tag = kind(value)?;
+        let (pin, length) = match tag {
+            "absent" => {
+                shape(value, "stream", &["kind"])?;
+                (None, 0)
             }
-            Ok((&[], false))
-        }
-        "complete" | "prefix" => {
-            let row = shape(value, "stream", &["kind", "artifact"])?;
-            let bytes = artifacts.get(text(row, "artifact")?, Some(("raw-stream", "0.1")))?;
-            let complete = text(row, "kind")? == "complete";
-            if bytes.len() > maximum
-                || observed < bytes.len()
-                || (complete && observed != bytes.len())
-                || (observed > maximum && bytes.len() != maximum)
-            {
-                return Err(invalid("backend source", "stream length"));
+            "complete" | "prefix" => {
+                let row = shape(value, "stream", &["kind", "artifact"])?;
+                let pin = text(row, "artifact")?;
+                let desc = artifacts.checked_descriptor(pin, Some(("raw-stream", "0.1")))?;
+                (Some(pin), desc.length)
             }
-            Ok((bytes, complete))
+            _ => return Err(invalid("backend source", "stream kind")),
+        };
+        if length > maximum
+            || (code == Some(limit_code) && (tag != "prefix" || length != maximum))
+            || (code.is_none() && tag != "complete")
+        {
+            return Err(invalid("backend source", "stream declaration"));
         }
-        _ => Err(invalid("backend source", "stream kind")),
+        Ok(Self {
+            pin,
+            length,
+            maximum,
+            complete: tag == "complete",
+        })
+    }
+
+    fn check_count(&self, observed: usize) -> Result<()> {
+        if (self.pin.is_none() && observed != 0)
+            || observed < self.length
+            || (self.complete && observed != self.length)
+            || (observed > self.maximum && self.length != self.maximum)
+        {
+            return Err(invalid("backend source", "stream length"));
+        }
+        Ok(())
+    }
+
+    fn bytes<'b>(&self, artifacts: &Artifacts<'_, 'b>) -> Result<&'b [u8]> {
+        match self.pin {
+            None => Ok(&[]),
+            Some(pin) => artifacts.get(pin, None),
+        }
     }
 }
 

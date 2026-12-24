@@ -28,4 +28,6 @@ maintenance: living
 
 [跨仓回归](../../../docs/records/2026-12-23-stdin-contract.md)分别验证已知矛盾和原件缺失。分仓能从剩余材料判定矛盾时仍拒绝，并保留缺件事实。若只有已声明的原件缺失，主仓给出 `MissingArtifact`，分仓报告 `incomplete`。当前分仓可独立核实的求解外层中止首因仅有 `deadline`，对应目标保持 `unknown / timeout`。
 
+[输出缺件回归](../../../docs/records/2026-12-24-ax-b01-stderr.md)使用同一 v0.2 入口。先核对 capture 中的流声明和终态，再核对可取得的 observation。声明 stderr 超限时，必须留下恰好 65,536 字节的 `prefix`。缺少观察或流文件也能发现短一字节的声明。观察量、事件顺序和首因只有在观察记录可达时才能核对。完整合成材料通过本地读回，仍不能独立确认真实超限。
+
 两个后端入口都只接受 `simulation`。消费策略返回 `TrustAllowed` 或 `Incomplete`，与程序结论和独立 Checker 的四态分开。核对已有合成回执的原件、目标、支持与信任见[本仓离线命令](../../../docs/records/2026-11-07-ax-b01-evidence-m1-preflight.md#后端回执逐义务覆盖复核)。实际来源认证、完整 [M1 迁移](../../../docs/records/2026-11-07-ax-b01-evidence-m1-preflight.md#阻断与恢复顺序)和独立复核仍待验收。

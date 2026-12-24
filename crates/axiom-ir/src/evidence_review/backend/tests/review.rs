@@ -1,5 +1,6 @@
 use super::*;
 
+mod stderr;
 mod stdin;
 
 // Re-key a completed synthetic bundle after a semantic mutation. Tests can then

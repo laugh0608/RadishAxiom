@@ -617,11 +617,20 @@ impl<'a, 'b> Artifacts<'a, 'b> {
             .ok_or(invalid("artifact", "undeclared reference"))
     }
 
-    fn get(&self, id: &str, format: Option<(&str, &str)>) -> Result<&'b [u8]> {
+    fn checked_descriptor(
+        &self,
+        id: &str,
+        format: Option<(&str, &str)>,
+    ) -> Result<&Artifact<'a, 'b>> {
         let artifact = self.descriptor(id)?;
         if format.is_some_and(|pair| pair != (artifact.format, artifact.version)) {
             return Err(invalid("artifact", "format or version"));
         }
+        Ok(artifact)
+    }
+
+    fn get(&self, id: &str, format: Option<(&str, &str)>) -> Result<&'b [u8]> {
+        let artifact = self.checked_descriptor(id, format)?;
         let bytes = artifact
             .bytes
             .ok_or_else(|| ReviewError::MissingArtifact(id.to_owned()))?;
