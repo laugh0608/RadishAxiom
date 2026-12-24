@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export pinned AX-B01 stdin and stderr simulations without changing the v0.2 machine bytes."""
+"""Export pinned AX-B01 stream simulations without changing the v0.2 machine bytes."""
 
 import argparse
 import json
@@ -15,14 +15,19 @@ ORIGINAL = ("stdin-complete", "stdin-prefix", "stdin-wrong-prefix", "stdin-false
 BOUNDARY = ("stdin-empty-prefix", "stdin-full-prefix", "stdin-started-absent", "stdin-wrong-format")
 STDERR = ("stderr-limit", "stderr-extra", "stderr-late-deadline", "stderr-short", "stderr-complete",
           "stderr-at-limit", "stderr-wrong-invocation", "stderr-reversed", "stderr-wrong-first")
-CASES = ORIGINAL + BOUNDARY + STDERR
+STDOUT = ("stdout-primary", "stdout-complete", "stdout-secondary", "stdout-underreported",
+          "stdout-false-event", "stdout-deadline", "stdout-response-short",
+          "stdout-response-leading-zero", "stdout-response-stderr", "stdout-response-pin",
+          "stdout-response-valid")
+CASES = ORIGINAL + BOUNDARY + STDERR + STDOUT
 FIXTURES = review.ROOT / "crates/axiom-ir/src/evidence_review/backend/tests/fixtures"
 
 
-def fingerprints(stderr=False):
-    if stderr:
-        pins = json.loads((FIXTURES / "stderr-fingerprints.json").read_bytes())
-        review.require(set(pins) == set(STDERR), "stderr-fingerprint-set")
+def fingerprints(stream="stdin"):
+    if stream != "stdin":
+        cases = {"stderr": STDERR, "stdout": STDOUT}[stream]
+        pins = json.loads((FIXTURES / f"{stream}-fingerprints.json").read_bytes())
+        review.require(set(pins) == set(cases), f"{stream}-fingerprint-set")
         return pins
     original = json.loads((FIXTURES / "stdin-fingerprints.json").read_bytes())
     boundary = json.loads((FIXTURES / "stdin-boundary-fingerprints.json").read_bytes())
@@ -41,6 +46,9 @@ def check_observation(name, packet):
     observation = read(capture["observation"])
     if name in STDERR:
         check_stderr(name, packet, rows, capture, observation)
+        return
+    if name in STDOUT:
+        check_stdout(name, packet, row, capture, observation, read)
         return
     query = bytes.fromhex(packet["blobs"][read(row["request"])["query"]["raw_digest"]])
     review.require(capture["terminal"] == {"kind": "interrupted", "code": "deadline"}
@@ -87,17 +95,61 @@ def check_stderr(name, packet, rows, capture, observation):
                    and observation["elapsed_ms"] == ("6001" if len(events) == 2 else "30"), "stderr-order")
 
 
+def response_pin(document, row):
+    run, = (x["definition"] for x in document["executions"] if x["id"] == row["execution"])
+    output, = run["outputs"]
+    review.require(output["role"] == "response", "stdout-response-role")
+    return output["artifact"]
+
+
+def check_stdout(name, packet, row, capture, obs, read):
+    completed = name.startswith("stdout-response-")
+    expected = b"unsat\n" if completed else b"x" * 1048576
+    tag = "complete" if completed or name == "stdout-complete" else "prefix"
+    stream = capture["stdout"]
+    review.require(obs["started"] is True and obs["invocation"] == row["invocation"]
+                   and stream == obs["stdout"] == {"kind": tag, "artifact": review.digest(expected)}
+                   and bytes.fromhex(packet["blobs"][stream["artifact"]]) == expected, "stdout-stream")
+    if completed:
+        response = read(response_pin(packet["document"], row))
+        length = {"stdout-response-short": "5", "stdout-response-leading-zero": "06"}.get(name, "6")
+        raw = b"other\n" if name == "stdout-response-pin" else expected
+        review.require(capture["terminal"] == {"kind": "completed", "status": "unsat"}
+                       and obs["stdout_observed"] == "6" and obs["failures"] == []
+                       and response["request"] == row["request"]
+                       and response["stdout"] == {"complete": True, "byte_length": length,
+                                                   "raw_digest": review.digest(raw)}
+                       and response["stderr"] == {"complete": True, "raw_digest": review.digest(b""),
+                                                   "byte_length": "1" if name == "stdout-response-stderr" else "0"},
+                       "stdout-response")
+        return
+    primary = name in {"stdout-primary", "stdout-complete"}
+    count = {"stdout-underreported": "1048575", "stdout-false-event": "1048576",
+             "stdout-deadline": "1048576"}.get(name, "4194305")
+    code = "stdout-limit" if primary else "deadline"
+    events = [{"code": code, "at_ms": "20" if primary else "6000"}]
+    if name in {"stdout-secondary", "stdout-false-event"}:
+        events.append({"code": "stdout-limit", "at_ms": "6001"})
+    review.require(capture["terminal"] == {"kind": "interrupted", "code": code}
+                   and obs["stdout_observed"] == count and obs["failures"] == events
+                   and obs["elapsed_ms"] == ("30" if primary else "6001"), "stdout-facts")
+
+
 def export(name, packet, root):
     base = root.resolve()
     tmp = review.ROOT / ".tmp"
     review.require(base != tmp and base.is_relative_to(tmp), "export-outside-task-temp")
-    pins = fingerprints(name in STDERR)
+    pins = fingerprints(name.split("-", 1)[0])
     review.require(name in pins, "stream-fingerprint-set")
     # Even the semantic negatives must be intact, independently pinned exchanges.
     summary = review.check_packet(packet, native_backend=True)
     review.require(summary == pins[name], "stream-fingerprint-mismatch")
     check_observation(name, packet)
     request, manifest, blobs = review.wrap_packet(packet, native_backend=True)
+    # The fixture request uses measured sizes. It cannot authorize a larger
+    # artifact or batch than the exchange allows.
+    review.require(max(map(len, blobs.values())) <= 1 << 20 and sum(map(len, blobs.values())) <= 8 << 20,
+                   "stream-exchange-limit")
     output = base / name
     output.mkdir(parents=True, exist_ok=False)
     bundle = output / "bundle"
@@ -114,5 +166,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=CASES)
     args = parser.parse_args()
-    dest = "AXIOM_STDERR_REVIEW_EXPORT" if args.case in STDERR else "AXIOM_STDIN_REVIEW_EXPORT"
+    dest = "AXIOM_" + args.case.split("-", 1)[0].upper() + "_REVIEW_EXPORT"
     export(args.case, json.load(sys.stdin), Path(os.environ[dest]))

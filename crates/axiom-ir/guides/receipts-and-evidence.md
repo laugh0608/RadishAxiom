@@ -30,4 +30,6 @@ maintenance: living
 
 [输出缺件回归](../../../docs/records/2026-12-24-ax-b01-stderr.md)使用同一 v0.2 入口。先核对 capture 中的流声明和终态，再核对可取得的 observation。声明 stderr 超限时，必须留下恰好 65,536 字节的 `prefix`。缺少观察或流文件也能发现短一字节的声明。观察量、事件顺序和首因只有在观察记录可达时才能核对。完整合成材料通过本地读回，仍不能独立确认真实超限。
 
+[stdout 对照](../../../docs/records/2026-12-24-ax-b01-stdout.md)区分交换与求解限额。1 MiB 前缀可随 deadline 交付，但不足以支持 `stdout-limit`，后者须留满 4 MiB，当前交换入口无法接收。完成执行还直接引用 response。若登记 6 字节，响应声称 `5` 或 `06`，即使缺原件或 capture 也可判定矛盾。等长换流须取得 capture 才能比较两边摘要。缺 response 时保留缺件，不从其他尝试推定本次声明。
+
 两个后端入口都只接受 `simulation`。消费策略返回 `TrustAllowed` 或 `Incomplete`，与程序结论和独立 Checker 的四态分开。核对已有合成回执的原件、目标、支持与信任见[本仓离线命令](../../../docs/records/2026-11-07-ax-b01-evidence-m1-preflight.md#后端回执逐义务覆盖复核)。实际来源认证、完整 [M1 迁移](../../../docs/records/2026-11-07-ax-b01-evidence-m1-preflight.md#阻断与恢复顺序)和独立复核仍待验收。

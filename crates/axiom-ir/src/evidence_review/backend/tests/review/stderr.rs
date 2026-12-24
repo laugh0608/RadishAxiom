@@ -1,20 +1,5 @@
 use super::*;
 
-fn text_field<'a>(value: &'a Value, name: &str) -> &'a str {
-    string(get(value, name), name).unwrap()
-}
-
-fn first_capture(bundle: &Bundle) -> (String, Value) {
-    let Value::Array(rows) = get(&bundle.batch, "executions") else {
-        panic!()
-    };
-    let pin = text_field(&rows[0], "provenance");
-    (
-        pin.to_owned(),
-        strict(&bundle.blobs[pin], json_limits(), "capture").unwrap(),
-    )
-}
-
 // Rebind every dependent digest before withholding any file. Only the
 // first of nine solves claims a stderr interruption.
 fn stderr_case(case: &str) -> Bundle {
@@ -102,7 +87,7 @@ fn visible_output_conflicts_take_precedence_over_missing_bytes() {
         assert_eq!(raw_digest(&evidence), text_field(expected, "evidence_raw"));
         assert_eq!(raw_digest(&batch), batch_pin);
         if std::env::var_os("AXIOM_STDERR_REVIEW_EXPORT").is_some() {
-            stdin::export(case, &bundle);
+            export(case, &bundle);
         }
         let (capture_pin, capture) = first_capture(&bundle);
         let observation = text_field(&capture, "observation");

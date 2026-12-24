@@ -460,14 +460,80 @@ pub(super) fn partial_capture(
             return Err(invalid("backend source", "query binding"));
         }
     }
-    let capture = record(
-        artifacts,
-        run.provenance,
-        "axiom-evidence-backend-capture",
-        limits,
+    let capture = artifacts
+        .descriptor(run.provenance)?
+        .bytes
+        .map(|raw| strict(raw, limits, "backend artifact"))
+        .transpose()?;
+    let envelope = capture
+        .as_ref()
+        .map(|value| capture_envelope(value, entry, batch))
+        .transpose()?;
+    if matches!(run.attempt, Attempt::Completed) {
+        partial_response(run, entry, materials, envelope)?;
+    }
+    if let Some(envelope) = envelope {
+        inspect_streams(run, entry, envelope, materials, desc.bytes)?;
+    }
+    Ok(())
+}
+
+// The execution binds the response independently of the capture. Only the
+// full path in solve::rebuild can parse a result and rebuild the response.
+fn partial_response(
+    run: &Execution<'_>,
+    entry: &Entry,
+    materials: Materials<'_, '_, '_>,
+    envelope: Option<&Members>,
+) -> Result<()> {
+    solve::roles(&run.outputs, &["response"])?;
+    let format_name = "axiom-p4-solver-response-observation";
+    let response = materials
+        .artifacts
+        .checked_descriptor(run.outputs["response"], Some((format_name, "0.1")))?;
+    let Some(raw) = response.bytes else {
+        return Ok(());
+    };
+    let value = strict(raw, materials.limits.evidence_json, "response")?;
+    let row = shape(
+        &value,
+        "response",
+        &[
+            "format",
+            "version",
+            "request",
+            "stdout",
+            "stderr",
+            "exit",
+            "outer_termination",
+        ],
     )?;
-    let envelope = capture_envelope(&capture, entry, batch)?;
-    inspect_streams(run, entry, envelope, materials, desc.bytes)?;
+    format(row, format_name)?;
+    if text(row, "request")? != entry.request || text(row, "outer_termination")? != "none" {
+        return Err(invalid("backend source", "response binding"));
+    }
+    for (name, limit) in [("stdout", STDOUT_LIMIT), ("stderr", STDERR_LIMIT)] {
+        let stream = shape(
+            member(row, name),
+            "response stream",
+            &["raw_digest", "byte_length", "complete"],
+        )?;
+        let pin = text(stream, "raw_digest")?;
+        let desc = materials
+            .artifacts
+            .checked_descriptor(pin, Some(("raw-stream", "0.1")))?;
+        if !boolean(stream, "complete")?
+            || desc.length > limit
+            || text(stream, "byte_length")? != desc.length.to_string()
+        {
+            return Err(invalid("backend source", "response stream descriptor"));
+        }
+        if let Some(capture) = envelope
+            && string(named(member(capture, name), "artifact")?, "stream")? != pin
+        {
+            return Err(invalid("backend source", "response stream binding"));
+        }
+    }
     Ok(())
 }
 

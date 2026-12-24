@@ -46,22 +46,66 @@ def check_stderr(name, omit, outcome, checks, target, provenance):
                    "stderr-rejection-order")
 
 
+def check_stdout(name, omit, outcome, checks, document, observation):
+    expected = [("identity", "incomplete", ["artifact-missing"])] if omit else []
+    # Only a directly referenced response can contradict a descriptor without
+    # the capture. A digest swap needs both sides of the comparison.
+    rejection = None
+    capture = omit != "capture"
+    observation_visible = capture and omit not in {"observation", "both"}
+    response_visible = omit not in {"response", "response-stdout"}
+    bad_length = name in {"stdout-response-short", "stdout-response-leading-zero", "stdout-response-stderr"}
+    bad_terminal = name in {"stdout-primary", "stdout-complete"}
+    bad_observation = name in {"stdout-secondary", "stdout-underreported", "stdout-false-event"}
+    if response_visible and (bad_length or (name == "stdout-response-pin" and capture)):
+        rejection = ("identity", "rejected", ["source-binding-mismatch"])
+    elif (capture and bad_terminal) or (observation_visible and bad_observation):
+        rejection = ("state-support", "rejected", ["invalid-state-support"])
+    if rejection:
+        expected.append(rejection)
+    failures = [(c["kind"], c["outcome"], c["codes"]) for c in checks
+                if c["outcome"] in ("incomplete", "rejected")]
+    review.require(sorted(failures) == sorted(expected), "stdout-failure-list")
+    if expected:
+        review.require(outcome == ("rejected" if rejection else "incomplete")
+                       and all(c["kind"] != "conclusion-recompute" for c in checks), "stdout-rejection-order")
+        return
+    review.require(name in {"stdout-response-valid", "stdout-deadline"} and outcome == "accepted-with-trust"
+                   and any(c["kind"] == "conclusion-recompute" and c["outcome"] == "passed" for c in checks),
+                   "stdout-control")
+    if name == "stdout-deadline":
+        target, = document["conclusion"]["refs"]
+        check_timeout(checks, observation, target)
+
+
+def check_timeout(checks, observation, target):
+    review.require(any(c["kind"] == "state-support" and c["outcome"] == "passed"
+                       and c["codes"] == ["state-support-checked"]
+                       and {x["ref"] for x in c["refs"]} == {observation, target} for c in checks),
+                   "stream-timeout-support")
+
+
 def check_case(args, name, pins, identity, omit=None):
     bundle = args.packets / name / "bundle"
     row = blob(bundle, pins["batch_raw"])["executions"][0]
     capture = blob(bundle, row["provenance"])
     observation = capture["observation"]
+    document = blob(bundle, pins["evidence_raw"])
+    completed = name.startswith("stdout-response-")
     missing = []
     accepted = name in VALID
     label = name
     if omit:
         obs = blob(bundle, observation)
-        stream = capture["stderr"].get("artifact")
+        stream = obs["stdin"] if args.stream == "stdin" else capture[args.stream]
+        pin = stream.get("artifact")
+        response = exporter["response_pin"](document, row) if completed else None
         missing = sorted({
-            "prefix": [obs["stdin"].get("artifact")],
+            "prefix": [pin],
             "query": [blob(bundle, row["request"])["query"]["raw_digest"]],
-            "stderr": [stream], "observation": [observation], "source": [obs["source"]],
-            "both": [stream, observation], "capture": [row["provenance"]],
+            "stderr": [pin], "stdout": [pin], "observation": [observation], "source": [obs["source"]],
+            "response": [response], "response-stdout": [pin, response],
+            "both": [pin, observation], "capture": [row["provenance"]],
         }[omit])
         label += "-missing-" + omit
         # Never modify the pinned input. The request and manifest stay identical.
@@ -80,17 +124,18 @@ def check_case(args, name, pins, identity, omit=None):
     result = review.strict(proc.stdout)
     review.require(all(result["checker"][key] == value for key, value in identity.items()), "checker-identity")
     review.require(result["evidence"]["content_digest"] == pins["evidence_raw"]
-                   and result["missing_artifacts"] == missing and len(result["remaining_trust"]) == 18,
-                   "stream-companion-binding")
+                   and result["missing_artifacts"] == missing
+                   and len(result["remaining_trust"]) == (19 if completed else 18), "stream-companion-binding")
     checks = [check["definition"] for check in result["checks"]]
-    if args.stderr:
-        target, = blob(bundle, pins["evidence_raw"])["conclusion"]["refs"]
+    if args.stream == "stdout":
+        check_stdout(name, omit, outcome, checks, document, observation)
+    elif args.stream == "stderr":
+        target, = document["conclusion"]["refs"]
         check_stderr(name, omit, outcome, checks, target, row["provenance"])
     elif accepted and not omit:
-        target, = blob(bundle, pins["evidence_raw"])["conclusion"]["refs"]
-        review.require(outcome == "accepted-with-trust" and any(
-            c["kind"] == "state-support" and c["outcome"] == "passed" and c["codes"] == ["state-support-checked"]
-            and {x["ref"] for x in c["refs"]} == {observation, target} for c in checks), "stdin-timeout-support")
+        target, = document["conclusion"]["refs"]
+        review.require(outcome == "accepted-with-trust", "stdin-control")
+        check_timeout(checks, observation, target)
     else:
         expected = [("identity", "incomplete", ["artifact-missing"])] if omit else []
         if not accepted:
@@ -108,19 +153,29 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("packets", "checker-root", "checker-test", "results"):
         parser.add_argument("--" + option, type=lambda path: Path(path).resolve(), required=True)
-    parser.add_argument("--stderr", action="store_true", help="run the stderr matrix instead of stdin")
+    group = parser.add_mutually_exclusive_group()
+    parser.set_defaults(stream="stdin")
+    for stream in ("stderr", "stdout"):
+        group.add_argument("--" + stream, action="store_const", const=stream, dest="stream",
+                           help=f"run the {stream} matrix instead of stdin")
     args = parser.parse_args()
     tmp = review.ROOT / ".tmp"
     for path in (args.packets, args.results):
         review.require(path != tmp and path.is_relative_to(tmp), "outside-task-temp")
-    pins = exporter["fingerprints"](args.stderr)
+    pins = exporter["fingerprints"](args.stream)
     identity = {"source": review.digest((args.checker_root / "source-identity/checker-source-v0.1.jcs").read_bytes()),
                 "artifact": review.digest(args.checker_test.read_bytes()), "version": "0.1-test"}
     args.results.mkdir()
     for name, binding in pins.items():
         check_case(args, name, binding, identity)
-        omissions = ("stderr", "observation", "query", "source", "both", "capture") if args.stderr else (
-            ("prefix", "query") if name in OMIT else ())
+        if args.stream == "stdout":
+            omissions = ("stdout", "observation", "capture", "both")
+            if name.startswith("stdout-response-"):
+                omissions += ("response", "response-stdout")
+        elif args.stream == "stderr":
+            omissions = ("stderr", "observation", "query", "source", "both", "capture")
+        else:
+            omissions = ("prefix", "query") if name in OMIT else ()
         for omitted in omissions:
             check_case(args, name, binding, identity, omit=omitted)
 

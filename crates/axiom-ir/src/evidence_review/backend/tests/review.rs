@@ -1,7 +1,54 @@
 use super::*;
 
+use std::io::Write;
+use std::process::{Command, Stdio};
+
 mod stderr;
 mod stdin;
+mod stdout;
+
+fn text_field<'a>(value: &'a Value, name: &str) -> &'a str {
+    string(get(value, name), name).unwrap()
+}
+
+fn first_capture(bundle: &Bundle) -> (String, Value) {
+    let Value::Array(rows) = get(&bundle.batch, "executions") else {
+        panic!()
+    };
+    let pin = text_field(&rows[0], "provenance");
+    (
+        pin.to_owned(),
+        strict(&bundle.blobs[pin], json_limits(), "capture").unwrap(),
+    )
+}
+
+// Keep this diagnostic outside the source-pinned v0.2 exchange generator.
+fn export(case: &str, bundle: &Bundle) {
+    let blobs = bundle
+        .blobs
+        .iter()
+        .map(|(pin, raw)| {
+            let hex: String = raw.iter().map(|byte| format!("{byte:02x}")).collect();
+            (pin.clone(), value_string(&hex), 0)
+        })
+        .collect();
+    let packet = value_object([
+        ("document", copied(&bundle.document)),
+        ("batch", copied(&bundle.batch)),
+        ("blobs", Value::Object(blobs)),
+    ]);
+    let mut child = Command::new("python3")
+        .args(["-I", "-B"])
+        .arg(root().join("scripts/check-evidence-stdin-exchange.py"))
+        .arg(case)
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let written = child.stdin.take().unwrap().write_all(&encode(&packet));
+    let status = child.wait().unwrap();
+    written.unwrap();
+    assert!(status.success(), "{case}: {status}");
+}
 
 // Re-key a completed synthetic bundle after a semantic mutation. Tests can then
 // distinguish a broken binding from rejection of a stale outer digest.

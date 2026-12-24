@@ -8,7 +8,7 @@ maintenance: living
 
 **[横向第三批](../development-plan.md#horizontal)本机验收完成。** [四题文件入口](../query/verification-coverage.md#files)可定位十二候选的 144 项义务并按题重放。仅订单支持离线批次。三种写法仍由人工核对。B04 八项索引试验继续暂停。
 
-AX-B01 已跨仓核对[发送中止 14 例](../records/2026-12-23-stdin-contract.md)和[stderr 缺件与矛盾 63 例](../records/2026-12-24-ax-b01-stderr.md)。第一出口仍缺实际后端结果、完整 Evidence 和同摘要独立复核。
+AX-B01 已跨仓核对 [stdin 14 例](../records/2026-12-23-stdin-contract.md)、[stderr 63 例](../records/2026-12-24-ax-b01-stderr.md)和 [stdout 65 例](../records/2026-12-24-ax-b01-stdout.md)。第一出口仍缺实际结果、完整 Evidence 和同摘要独立复核。
 
 [两个出口与里程碑](../development-plan.md#里程碑与完成标准) · [专题归属](../topics.md) · [架构与进度图](../architecture/architecture-map.html) · [四题覆盖](../query/verification-coverage.md) · [历史记录](../records/README.md)
 
@@ -35,11 +35,11 @@ AX-B01 已跨仓核对[发送中止 14 例](../records/2026-12-23-stdin-contract
 
 ## 接下来的事项
 
-**下一步先核对 stdout 的交付边界。** 沿用[输出中止候选要求](../evidence/ax-b01-delivery-plan.md#output-source)，区分限内可核的声明矛盾与超预算无法交换的原件。真实读取量和首因待取证，来源与改限另审。[单机失联审阅](../query/solver-execution-implementation-plan.md#link-review)后 G0 继续后置。
+**下一步先验证大原件能否绑定到本次 stdout。** 按[交付方案](../evidence/ax-b01-delivery-plan.md#stdout)离线核对跨尝试错绑、同摘要多用途和缺 capture，先不扩容。实际读取量与首因待取证。[单机失联审阅](../query/solver-execution-implementation-plan.md#link-review)后 G0 继续后置。
 
 [E0](../query/solver-tool-acceptance-plan.md) 先限本地诊断，尚无合格制品。真实 Evidence 另审 C1、E0 用途与来源版本。[交付计划](../evidence/ax-b01-delivery-plan.md)分列求解、原件和复核预算。未批准改限、安装、构建或执行。
 
-Checker 用干净树交接。现有 v0.2 后端读回仅限 `simulation`，单件 1 MiB、合计 8 MiB 保持不变。[九份查询加一次超限 stdout 的必留前缀](../records/2026-12-23-ax-b01-delivery.md#boundaries)已超总额 543,998 字节。
+Checker 用干净树交接。v0.2 后端仅限 `simulation`，单件 1 MiB、合计 8 MiB。[含一次完整 4 MiB 前缀的合成包](../records/2026-12-24-ax-b01-stdout.md#budget)超总额 1,542,863 字节。
 
 [独立库存](../records/2026-12-23-stock-files.md)已从干净副本复跑，修正、前提收窄与保证削弱可自动区分。[真人首次定位](../development-plan.md#agent-装置与人类反馈)另验。
 

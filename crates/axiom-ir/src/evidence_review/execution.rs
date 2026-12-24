@@ -246,17 +246,19 @@ pub(super) fn read_executions<'a>(
         {
             return Err(invalid("execution", "rule binding"));
         }
-        artifacts.get(
-            text(definition, "provenance")?,
-            Some((
-                match mode {
-                    Mode::Solve => "axiom-evidence-backend-capture",
-                    Mode::Replay => "axiom-evidence-backend-replay-source",
-                    _ => "execution-provenance",
-                },
-                "0.1",
-            )),
-        )?;
+        let provenance = text(definition, "provenance")?;
+        let format = match mode {
+            Mode::Solve => "axiom-evidence-backend-capture",
+            Mode::Replay => "axiom-evidence-backend-replay-source",
+            _ => "execution-provenance",
+        };
+        if mode == Mode::Solve {
+            // A completed solve also has a direct response reference. Let the
+            // backend inspect it even if the capture file is missing.
+            artifacts.checked_descriptor(provenance, Some((format, "0.1")))?;
+        } else {
+            artifacts.get(provenance, Some((format, "0.1")))?;
+        }
         let inputs = references(items(definition, "inputs")?, artifacts)?;
         let outputs = references(items(definition, "outputs")?, artifacts)?;
         let attempt = attempt(member(definition, "result"), mode)?;
@@ -272,7 +274,7 @@ pub(super) fn read_executions<'a>(
                 outputs,
                 attempt,
                 tool,
-                provenance: text(definition, "provenance")?,
+                provenance,
                 ordinal,
                 limits: if mode.is_backend() {
                     ExecutionLimits::Backend(items(definition, "limits")?)

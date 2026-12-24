@@ -1,6 +1,4 @@
 use super::*;
-use std::io::Write;
-use std::process::{Command, Stdio};
 
 // Change only the bytes reported as sent. The complete query remains an input
 // of the same solve, and the first recorded failure stays the deadline.
@@ -246,32 +244,4 @@ fn missing_bytes_cannot_hide_a_later_identity_mismatch() {
     bundle.blobs.remove(&first).unwrap();
     bundle.blobs.get_mut(&last).unwrap().push(0);
     assert!(matches!(bundle.verify(), Err(ReviewError::ArtifactIdentity(id)) if id == last));
-}
-
-// Keep this diagnostic outside the source-pinned v0.2 exchange generator.
-pub(super) fn export(case: &str, bundle: &Bundle) {
-    let blobs = bundle
-        .blobs
-        .iter()
-        .map(|(pin, raw)| {
-            let hex: String = raw.iter().map(|byte| format!("{byte:02x}")).collect();
-            (pin.clone(), value_string(&hex), 0)
-        })
-        .collect();
-    let packet = value_object([
-        ("document", copied(&bundle.document)),
-        ("batch", copied(&bundle.batch)),
-        ("blobs", Value::Object(blobs)),
-    ]);
-    let mut child = Command::new("python3")
-        .args(["-I", "-B"])
-        .arg(root().join("scripts/check-evidence-stdin-exchange.py"))
-        .arg(case)
-        .stdin(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let written = child.stdin.take().unwrap().write_all(&encode(&packet));
-    let status = child.wait().unwrap();
-    written.unwrap();
-    assert!(status.success(), "{case}: {status}");
 }
