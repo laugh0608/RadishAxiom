@@ -36,4 +36,6 @@ maintenance: living
 
 [结构化读回](../../../docs/evidence/ax-b01-delivery-plan.md#preflight)先检查 Evidence 内全部描述符，再按摘要顺序每件调用一次解析器。缺件仍占声明额度。若调用方已预读目录或正文，解析器调用次数无法反映这些开销。交换包另含 Evidence、批次和后端契约，须在包入口独立验限。
 
+消费分仓 `check-v0.2` 的输出前先检查退出码。Evidence 超出单件可测范围或硬解析限额阻止建立文档身份时，进程退出 1，stdout 为空。保留 stderr 诊断，不补造缺件回执。已有身份而来源解析超限时，回执保留不足，已知拒绝优先。收到回执后仍须独立核对整包。件数超限时不能改用直接输入绕过整包检查。见[调用边界与复跑命令](../../../docs/records/2026-12-24-ax-b01-receipt.md#验证与复跑)。
+
 两个后端入口都只接受 `simulation`。消费策略返回 `TrustAllowed` 或 `Incomplete`，与程序结论和独立 Checker 的四态分开。核对已有合成回执的原件、目标、支持与信任见[本仓离线命令](../../../docs/records/2026-11-07-ax-b01-evidence-m1-preflight.md#后端回执逐义务覆盖复核)。实际来源认证、完整 [M1 迁移](../../../docs/records/2026-11-07-ax-b01-evidence-m1-preflight.md#阻断与恢复顺序)和独立复核仍待验收。

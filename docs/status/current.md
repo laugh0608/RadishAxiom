@@ -8,7 +8,7 @@ maintenance: living
 
 **[横向第三批](../development-plan.md#horizontal)本机验收完成。** [四题文件入口](../query/verification-coverage.md#files)可定位十二候选的 144 项义务并按题重放。仅订单支持离线批次。三种写法仍由人工核对。B04 八项索引试验继续暂停。
 
-AX-B01 已跨仓核对 [stdin 14 例](../records/2026-12-23-stdin-contract.md)、[stderr 63 例](../records/2026-12-24-ax-b01-stderr.md)、[stdout 65 例](../records/2026-12-24-ax-b01-stdout.md)和[重试归属 49 例](../records/2026-12-24-ax-b01-stdout-ownership.md)。第一出口仍缺实际结果、完整 Evidence 和同摘要独立复核。
+AX-B01 已跨仓核对三流与重试归属 191 例，另验 13 组预算边界。见[12 月 24 日回顾](../records/2026-12-24-closeout.md)。第一出口仍缺实际结果、完整 Evidence 和同摘要独立复核。
 
 [两个出口与里程碑](../development-plan.md#里程碑与完成标准) · [专题归属](../topics.md) · [架构与进度图](../architecture/architecture-map.html) · [四题覆盖](../query/verification-coverage.md) · [历史记录](../records/README.md)
 
@@ -22,7 +22,7 @@ AX-B01 已跨仓核对 [stdin 14 例](../records/2026-12-23-stdin-contract.md)�
 | [验证管线](../topics.md#verification-pipeline) | B01 每候选 13 项义务、4 项结构材料、9 份请求，已做[离线批次交接](../records/2026-12-20-offline-verification-batch.md)和限定 P5 本机接受。四题 P4-B 具体重放、诊断与缩减有本机记录 | B01 的 27 份请求均缺真实结果 |
 | [查询与请求](../query/verification-coverage.md#四题矩阵) | B02 的 [J5](../query/verification-coverage.md#j5) 已做小域核对。B04 有 12 项可规划 | P4-A 拒绝 B02 的 join 版本，B04 的 3 项保证超限。B03 分组与 B04 双世界缺对应查询 |
 | [隔离索引试验](../query/high-capacity-index-review.md#完整查询试验) | B02 为 12 / 12，B04 为 7 / 15。19 份试验正文在原容量下均小于 1 MiB | 容量 100 仅验结构和定向样例。[函数模型配对](../query/uf-pairing-review.md)未开放 |
-| [Evidence 与 Checker](../topics.md#independent-checker) | v0.1 受限读取，v0.2 有[合成首题独立复核](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核)及五类归因。分仓 `7b335cc` 清单 747 项，干净副本门禁通过 | 独立证明数为 0，真实来源、M1 与公共迁移待验 |
+| [Evidence 与 Checker](../topics.md#independent-checker) | v0.1 受限读取，v0.2 有[合成首题独立复核](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核)及五类归因。分仓 `1c74bef` 清单 747 项，干净副本门禁通过 | 独立证明数为 0，真实来源、M1 与公共迁移待验 |
 | [运行交付](../runtime/README.md) | 无 Poly 的 C1 限定输入接受，旧 L3 构建与 L4 离线验收 | 真实执行资格未取得，runtime policy 0.3 为 `specified-not-implemented`，active 为 0 |
 | [实验评估](../experiments/README.md) | 2 × 3 × 4 × 3 共 72 个预注册 trial，48 组 P0/P1 离线装配核对 | 未形成 `execution-lock.json`，未启动真实 adapter 或正式模型调用 |
 
@@ -35,11 +35,11 @@ AX-B01 已跨仓核对 [stdin 14 例](../records/2026-12-23-stdin-contract.md)�
 
 ## 接下来的事项
 
-**[集合项与回执已离线核对](../records/2026-12-24-ax-b01-receipt.md)。** Evidence 硬解析超限无回执，已有身份时来源超限保留不足。两仓件数准入仍有差异。求解输出观察量与首因待取证。[单机失联审阅](../query/solver-execution-implementation-plan.md#link-review)后 G0 继续后置。
+**下一步先离线核对 [E0 三份原件](../query/solver-tool-acceptance-plan.md#identity)。** 对照 P4 请求、启动记录与[整批交付](../evidence/ax-b01-delivery-plan.md)，逐项列出完整工具归档、归档内 CLI、接受记录由谁固定、哪个字段绑定、谁独立读回、哪些字节尚无法计量。缺实物就记录缺口，不填占位摘要。
 
-下一步离线核对 [E0 三份原件](../query/solver-tool-acceptance-plan.md#identity)在请求与[交付](../evidence/ax-b01-delivery-plan.md)中的身份和缺口。先限本地诊断，尚无合格制品。真实 Evidence 另审 C1、E0 用途与来源版本。未批准改限、安装、构建或执行。
+E0 先限本地诊断，尚无合格制品。真实 Evidence 另审 C1、E0 用途与来源版本。求解输出观察量与首因待取证。[单机失联审阅](../query/solver-execution-implementation-plan.md#link-review)后 G0 继续后置。未批准改限、安装、构建或执行。
 
-Checker 用干净树交接。v0.2 后端仅限 `simulation`，单件 1 MiB、合计 8 MiB。[含一次完整 4 MiB 前缀的合成包](../records/2026-12-24-ax-b01-stdout.md#budget)超总额 1,542,863 字节。
+Checker 用干净树交接。v0.2 后端仅限 `simulation`，单件 1 MiB、合计 8 MiB。[完整 4 MiB 前缀样本](../records/2026-12-24-ax-b01-stdout.md#budget)超总额 1,542,863 字节。[两仓件数准入差异](../evidence/ax-b01-delivery-plan.md#receipt)留待真实入口版本审阅。
 
 [独立库存](../records/2026-12-23-stock-files.md)已从干净副本复跑，修正、前提收窄与保证削弱可自动区分。[真人首次定位](../development-plan.md#agent-装置与人类反馈)另验。
 
@@ -81,7 +81,7 @@ Checker 用干净树交接。v0.2 后端仅限 `simulation`，单件 1 MiB、合
 
 ## 验证入口
 
-仓库级契约、生成一致性和文本检查与文档回归分别运行。提交范围和资产检查见[仓库治理](../governance/repository-governance.md#提交检查范围)。
+仓库检查与文档回归分别运行。提交范围、资产和体量检查见[仓库治理](../governance/repository-governance.md#提交检查范围)。
 
 ```bash
 ./scripts/check-repo.sh

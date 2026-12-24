@@ -48,7 +48,7 @@ maintenance: living
 | --- | --- | --- |
 | [v0.1 读取](evidence/axiom-evidence-v0.md) | 按旧身份与策略验证原件，不混配新 IR、P2、查询或结果 | [验证说明](evidence/axiom-evidence-v0-validation.md) · [ADR 0009](adr/0009-axiom-evidence-v0-drift-and-migration.md) |
 | [v0.2 候选与迁移](evidence/README.md) | M1 核四项结构与九项实际结果，M2 分核 group 覆盖和守恒，M3 保留历史状态与角色。公共入口另验版本拒绝 | [迁移矩阵](evidence/evidence-v0.2-minimal-support-review.md#adr-0009-迁移演练) |
-| [独立交换](evidence/evidence-v0.2-independent-check-review.md) | 同摘要离线包 → 逐目标独立结论。错绑、伪归因或已知矛盾拒绝。已声明原件未交付且无已知矛盾时报告不足 | [合成范围](records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核) · [发送中止契约](evidence/ax-b01-stdin-v0.2.md) · [跨仓职责](development-plan.md#独立-checker-语义验收与跨仓交接) |
+| [独立交换](evidence/evidence-v0.2-independent-check-review.md) | 同摘要离线包 → 逐目标独立结论。能形成回执时保留缺件和预算不足，已知矛盾优先拒绝。Evidence 在场但不可测时调用失败 | [合成范围](records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核) · [发送中止契约](evidence/ax-b01-stdin-v0.2.md) · [回执资格](evidence/ax-b01-delivery-plan.md#receipt) · [跨仓职责](development-plan.md#独立-checker-语义验收与跨仓交接) |
 | [AX-B01 真实原件交付](evidence/ax-b01-delivery-plan.md) | 工具与宿主材料、执行历史 → 有界只读交付。分别核算求解、交付与独立复核预算 | [容量边界](records/2026-12-23-ax-b01-delivery.md#boundaries) · [中止与复核验收](evidence/ax-b01-delivery-plan.md#acceptance) |
 | [结果消费](checker-runtime-result-consumer-slice-review.md) | 分开展示程序结论、接受状态、逐项覆盖及外层运行保证。`accepted-with-trust` 不增加证明数 | [覆盖分母](development-plan.md#真实管线与证明覆盖) |
 
@@ -61,7 +61,7 @@ maintenance: living
 | 子专题 | 输入、输出与拒绝条件 | 核对依据 |
 | --- | --- | --- |
 | [E0–E6 执行层](query/solver-execution-implementation-plan.md) | [E0 制品与用途](query/solver-tool-acceptance-plan.md)，E1–E3 计划、控制与监督，E4 宿主，E5 至多八份校准，E6 单次 wrong-add。诊断与真实 Evidence 分别审定 | [单台 Mac 路线复审](query/solver-execution-implementation-plan.md#single-mac-review) · [ADR 0028](adr/0028-bounded-solver-calibration-entry.md) |
-| [F1 / F2 原生监督](query/solver-bootstrap-ffi-implementation-plan.md) | 规则、FD 与 syscall → 协议与监督。源码回归不能代替目标制品、真实终止和回收 | [FFI 审阅](query/solver-bootstrap-ffi-review.md) |
+| [F1 / F2 原生监督](query/solver-bootstrap-ffi-implementation-plan.md) | 规则、FD 与 syscall → 协议与监督。分开核对观察量、尾帧写入和已收正文。真实终止与回收另验 | [FFI 审阅](query/solver-bootstrap-ffi-review.md) · [输出跨限](query/solver-bootstrap-native-supervisor.md#output-limit) · [离线接收](query/solver-bootstrap-wire-v0.1.md#receive) |
 | [C0–C5 工具来源](query/solver-cvc5-no-poly-offline.md) | 无 Poly 固定输入 → 受控构建和稳定链接对账。C1 不授予 E0，按 ADR 0031 撤下完整逐次读取声明 | [C1 限定输入](records/2026-11-22-cvc5-no-poly-c1-acceptance.md) · [A1–A10](query/solver-local-cvc5-build-provenance-review.md#必需验收矩阵) |
 | [G0 控制面](query/solver-local-cvc5-control-plane-plan.md#g0-scope) | Linux 构建宿主准入。块与 inode 硬限、冻结、独立终止和只读回查分别取证 | [功能与计时](query/solver-local-cvc5-control-plane-plan.md#g0-budget) · [历史暂停决定](records/2026-12-13-ax-b01-g0-block-segmented-v2.md#实际准入评审与暂停决定) |
 | [L1–L5 管理通道](query/solver-linux-channel-build-and-delivery-plan.md) | 采集和传输 → 固定来源的目标制品 → 真实负载。修订版须重做 L3 / L4 和 Mac 绑定回归 | [L5 裁决](records/2026-12-08-linux-channel-l5-path-review.md) |
