@@ -7,7 +7,7 @@ pub(super) struct Error {
     pub message: &'static str,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(super) struct Name {
     pub text: String,
     pub span: Span,

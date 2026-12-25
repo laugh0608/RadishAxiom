@@ -1,0 +1,32 @@
+// type 给金额的整数闭区间命名，enum 列出待结算和已结算两种状态。
+type Money = Int<0..=100000>
+enum OrderState { pending, settled }
+// table 声明公开字段。key 指定唯一订单号，capacity 限制最多 100 行。
+table Orders key(order_id) capacity(100) {
+    discount_cents: public Money, order_id: public Text,
+    state: public OrderState, subtotal_cents: public Money
+}
+table NetOrders key(order_id) capacity(100) {
+    net_cents: public Money, order_id: public Text
+}
+
+// transform 定义结算转换。effects [] 表示没有副作用。
+transform settle(orders: Orders) -> net_orders: NetOrders effects []
+// requires 是输入前提。forall 逐行检查折扣不超过小计。
+requires { forall o in orders { o.discount_cents <= o.subtotal_cents } }
+// ensures 规定结果。if 选择已结算订单，must_find 要求同键行存在，即使净额为零。
+ensures {
+    forall o in orders {
+        if o.state == OrderState.settled {
+            net_orders.must_find(o.order_id).net_cents == o.subtotal_cents - o.discount_cents
+        } else {
+            // else 处理待结算订单。must_miss 要求输出中没有这个订单号。
+            net_orders.must_miss(o.order_id)
+        }
+    }
+}
+{
+    // let 命名 filter 筛选的结果，return 返回 map 逐行计算的净额。o.order_id 同名保留。
+    let kept = orders.filter(o => o.state == OrderState.settled)
+    return kept.map(o => { o.order_id, net_cents: o.subtotal_cents - o.discount_cents })
+}

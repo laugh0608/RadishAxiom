@@ -62,12 +62,17 @@ def expected_span(doc, definition):
 def inventory(run, source, candidate, bench="ax-b01", count=13):
     ir = (IR / f"{bench}-{candidate}.jcs").read_bytes()
     p2 = (SETS / f"{bench}-{candidate}.jcs").read_bytes()
+    return check_inventory(run, source, ir, p2, bench, count)
+
+
+def check_inventory(run, source, ir, p2, bench, count):
     doc, manifest = json.loads(ir), json.loads(p2)
     assert run("ir", source).stdout == ir
     assert run("obligations", source).stdout == p2
     assert manifest["ir_artifact"] == digest(ir)
     raw = source.read_bytes()
     original = raw.decode().splitlines(keepends=True)
+    shorthand = any(".must_find(" in line and not line.lstrip().startswith("//") for line in original)
     lines = run("check", source).stdout.decode().splitlines()
     assert lines[:3] == ["源码 " + digest(raw), "IR " + manifest["ir_document_digest"], "P2 " + digest(p2)]
     assert len(lines[4:]) == len(manifest["obligations"]) == count
@@ -80,20 +85,30 @@ def inventory(run, source, candidate, bench="ax-b01", count=13):
         assert focus[:5] == [*lines[:4], line] and len(focus) == 6
         fragment = json.loads(focus[5])
         definition = target["definition"]
-        prefix = expected_span(doc, definition) if bench == "ax-b01" else relational_span(doc, definition, bench)
+        if bench == "hello":
+            subject = definition["subject"]
+            prefix = {"program": "hello", "document": "hello", "contract": "forall s in seeds",
+                      "node": "seeds", "id": "s.id", "message": '"Hello World"'}[subject.get("name", subject["kind"])]
+        elif bench == "ax-b01":
+            prefix = expected_span(doc, definition)
+        else:
+            prefix = relational_span(doc, definition, bench)
         assert fragment.startswith(prefix), (line, fragment, prefix)
         assert "".join(original[row - 1:])[col - 1:].startswith(fragment), line
+        if kind == "contract-guarantee" and shorthand:
+            assert ".must_find(" in fragment
+        if kind == "field-origin" and shorthand:
+            # 保证和映射里会出现同一个键和字符串，来源必须指向后者。
+            assert ".map(" in "".join(original[:row])
         if bench == "ax-b01" and kind == "numeric-range":
             contract = target["definition"]["subject"]["kind"] == "contract-path"
-            assert ("n.net_cents ==" if contract else "net_cents:") in original[row-1]
+            left = "must_find(o.order_id).net_cents ==" if shorthand else "n.net_cents =="
+            assert (left if contract else "net_cents:") in original[row-1]
     guarantee, = (o for o in manifest["obligations"] if o["definition"]["kind"] == "contract-guarantee")
     return guarantee["id"]
 
 
-def orders(run, tmp):
-    good = EXAMPLES / "orders.rax"
-    add = EXAMPLES / "orders-wrong-add.rax"
-    drop = EXAMPLES / "orders-wrong-drop-zero.rax"
+def order_candidates(run, good, add, drop):
     programs = ((good, "correct"), (add, "wrong-add"), (drop, "wrong-drop-zero"))
     ids = {src: inventory(run, src, name) for src, name in programs}
     for src, target in ids.items():
@@ -112,6 +127,14 @@ def orders(run, tmp):
             assert f'相关实现 {position(src, expr)}  "{expr}"' in status
         if src == drop:
             assert '键 "a" 缺行' in status and "相关实现 " + position(src, "(o.state ==") in status
+    return ids
+
+
+def orders(run, tmp):
+    good = EXAMPLES / "orders.rax"
+    add = EXAMPLES / "orders-wrong-add.rax"
+    drop = EXAMPLES / "orders-wrong-drop-zero.rax"
+    ids = order_candidates(run, good, add, drop)
 
     # 文件名、注释和换行变化可移动区间，但不应改变规范 IR、P2 或沿用旧行号。
     path = tmp / "copy.rax"
@@ -172,6 +195,72 @@ def hello(run, tmp):
     row[0]["rows"][0]["fields"][0]["value"]["value"] = "第二行"
     other.write_bytes(json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode())
     assert run("run", changed, other).stdout == "第二行\n".encode()
+
+
+def short_forms(run, tmp):
+    # 问候没有独立冻结文件，取完整写法的 IR 与 P2，逐项在两种源码上重新定位。
+    full = EXAMPLES / "hello.rax"
+    short = EXAMPLES / "hello-short.rax"
+    world = EXAMPLES / "hello.world.jcs"
+    ir = run("ir", full).stdout
+    p2 = run("obligations", full).stdout
+    for src in [full, short]:
+        target = check_inventory(run, src, ir, p2, "hello", 8)
+        result = run("run", src, world)
+        assert result.stdout == b"Hello World\n"
+        assert f'保证 {position(src, "forall s in seeds")}  {target}' in result.stderr.decode()
+        assert run("run", src, "--rows", "-", data=b'{"seeds":[]}').stdout == b""
+
+    raw = short.read_bytes()
+    message = b'"Hello World"'
+    assert raw.count(message) == 2
+    changed = tmp / "short.rax"
+    original = json.loads(ir)
+    for part, other in [("contracts", "nodes"), ("nodes", "contracts")]:
+        before, _, after = (raw.partition(message) if part == "contracts" else raw.rpartition(message))
+        changed.write_bytes(before + b'"Hello"' + after)
+        updated = json.loads(run("ir", changed).stdout)
+        assert updated[part] != original[part] and updated[other] == original[other]
+        assert "本次输入违反保证" in run("run", changed, world, code=1).stderr.decode()
+
+    condition = b'.must_find(s.id).message == "Hello World"'
+    assert raw.count(condition) == 1
+    for bad in [b".must_find(s.id).message", condition + b" and true"]:
+        changed.write_bytes(raw.replace(condition, bad))
+        run("check", changed, code=2)
+
+    # 在简写中只改实现，三份候选仍须逐件匹配独立原件、13 项位置和原失败键。
+    good = EXAMPLES / "orders-short.rax"
+    raw = good.read_bytes()
+    add, drop = tmp / "add.rax", tmp / "drop.rax"
+    add.write_bytes(raw.replace(b"net_cents: o.subtotal_cents -", b"net_cents: o.subtotal_cents +"))
+    drop.write_bytes(raw.replace(
+        b"filter(o => o.state == OrderState.settled)",
+        b"filter(o => (o.state == OrderState.settled) and not (o.discount_cents == o.subtotal_cents))"))
+    order_candidates(run, good, add, drop)
+    # 故意让待结算的 c 出现在输出中，must_miss 必须实际拒绝。
+    assert b"net_orders.must_miss(o.order_id)" in raw
+    changed.write_bytes(raw.replace(b"filter(o => o.state == OrderState.settled)", b"filter(o => true)"))
+    extra = run("run", changed, WORLD, code=1).stderr.decode()
+    assert "本次输入违反保证" in extra and '"c"' in extra
+    changed.write_bytes(raw.replace(b" <= ", b" == "))
+    rejected = run("run", changed, WORLD, code=2).stderr.decode()
+    assert "前提 " + position(changed, "forall o in orders { o.") in rejected and "\n保证 " not in rejected
+
+
+def reject_unapproved_entries(run, tmp):
+    # 标量入口与宿主写出仍在设计审阅中，不能靠隐藏的种子表或效果通过检查。
+    short = (EXAMPLES / "hello-short.rax").read_bytes()
+    path = tmp / "entry.rax"
+    for source in [
+        b'fn main() -> Text effects [] ensures result == "Hello World" { return "Hello World" }',
+        b'fn main() effects [stdout] { println("Hello World") }',
+        short.replace(b"effects []", b"effects [stdout]"),
+        short.replace(b'message: "Hello World"', b'message: println("Hello World")'),
+    ]:
+        assert source != short
+        path.write_bytes(source)
+        run("check", path, code=2)
 
 
 def row_input(run, tmp):
@@ -343,11 +432,13 @@ def main():
 
         orders(run, tmp)
         hello(run, tmp)
+        short_forms(run, tmp)
+        reject_unapproved_entries(run, tmp)
         row_input(run, tmp)
         row_failures(run, tmp)
         relational(run, tmp)
         assert not list(work.iterdir())
-    print("rax OK · 9 份 IR 与完整 P2、111 项定位、跨候选拒绝、六种错误实现、问候与文本变体、行输入与错误标记")
+    print("rax OK · 9 份基准 IR 与完整 P2、111 项定位、问候与订单简写对照、跨候选拒绝、六种错误实现、文本变体、行输入与错误标记")
 
 
 if __name__ == "__main__":

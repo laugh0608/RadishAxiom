@@ -1,0 +1,12 @@
+// table 声明表。key 指定唯一键，capacity(1) 允许零行或一行，public Text 是公开文本。
+table Seeds key(id) capacity(1) { id: public Text }
+table Greetings key(id) capacity(1) { id: public Text, message: public Text }
+
+// transform 定义转换。effects [] 让计算保持纯粹，显示结果由驱动负责。
+transform hello(seeds: Seeds) -> greetings: Greetings effects []
+// ensures 写保证。forall 逐行检查，must_find 要求查到同键问候且消息相等。
+ensures {
+    forall s in seeds { greetings.must_find(s.id).message == "Hello World" }
+}
+// return 返回 map 生成的表。s.id 是 id: s.id 的简写，原键不变。
+{ return seeds.map(s => { s.id, message: "Hello World" }) }

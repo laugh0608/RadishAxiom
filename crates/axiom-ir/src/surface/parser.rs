@@ -7,6 +7,8 @@ mod body;
 mod lexer;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_short;
 
 pub(super) const SOURCE_LIMIT: usize = 64 * 1024;
 const DEPTH: usize = 20;
@@ -291,9 +293,84 @@ impl Parser<'_> {
 
     fn block(&mut self, budget: usize) -> Parsed<(Expr, usize)> {
         self.expect("{", "表达式块缺少左花括号")?;
-        let nested = self.expr(1, budget)?;
+        let nested = self.assertion(budget)?;
         self.expect("}", "表达式块缺少右花括号")?;
         Ok(nested)
+    }
+
+    // 在整条断言的边界展开，不允许从短写中单独取值。
+    // 不预留方法名，行字段和枚举成员仍可与方法同名。
+    fn assertion(&mut self, budget: usize) -> Parsed<(Expr, usize)> {
+        let [_, dot, method, open, ..] = self.tokens else {
+            return self.expr(1, budget);
+        };
+        if dot.raw != "." || open.raw != "(" || !matches!(method.raw, "must_find" | "must_miss") {
+            return self.expr(1, budget);
+        }
+        let miss = method.raw == "must_miss";
+        if budget < (if miss { 2 } else { 3 }) {
+            return Err(self.peek().error(TOO_DEEP));
+        }
+        let table = self.name()?;
+        self.expect(".", "查找需要表名和点号")?;
+        let method = self.name()?;
+        self.expect("(", "查找后需要左括号")?;
+        let (key, key_height) = self.expr(1, budget - 1)?;
+        self.expect(")", "查找只接受一个键")?;
+
+        // 源码中不能拼写这个名字。每处调用独立绑定，避免捕获右侧的用户行。
+        let row = Name {
+            text: format!("#found@{}", method.span.start),
+            span: method.span.clone(),
+        };
+        let (some, height) = if miss {
+            (
+                Expr {
+                    span: method.span.clone(),
+                    kind: Kind::Bool(false),
+                },
+                1,
+            )
+        } else {
+            self.found_equality(&row, budget - 1)?
+        };
+        if !matches!(self.peek().raw, "}" | ",") {
+            return Err(self
+                .peek()
+                .error("查找简写须独占一条断言，复合条件请写完整 match"));
+        }
+        let none = Expr {
+            span: method.span,
+            kind: Kind::Bool(miss),
+        };
+        let expr = Expr {
+            span: table.span.start..self.end,
+            kind: Kind::Match {
+                table,
+                key: Box::new(key),
+                none: Box::new(none),
+                row,
+                some: Box::new(some),
+            },
+        };
+        Ok((expr, key_height.max(height) + 1))
+    }
+
+    fn found_equality(&mut self, row: &Name, budget: usize) -> Parsed<(Expr, usize)> {
+        self.expect(".", "must_find 后须指定要比较的字段")?;
+        let field = self.name()?;
+        self.expect("==", "must_find 只支持完整的字段等式")?;
+        // match 和命中时的等式各占一层。右侧可使用加减法，不能吃掉下一个条件。
+        let (rhs, height) = self.expr(3, budget - 1)?;
+        let left = Expr {
+            span: row.span.start..field.span.end,
+            kind: Kind::Member(row.clone(), field),
+        };
+        let eq = Expr {
+            span: row.span.start..rhs.span.end,
+            kind: Kind::Binary(Op::Eq, Box::new(left), Box::new(rhs)),
+        };
+        Ok((eq, height + 1))
     }
 
     fn atom(&mut self, budget: usize) -> Parsed<(Expr, usize)> {
@@ -378,6 +455,18 @@ impl Parser<'_> {
         let is_sum = match method.text.as_str() {
             "count_where" => false,
             "sum_where" => true,
+            "must_miss" => {
+                return Err(Error {
+                    span: method.span,
+                    message: "must_miss 须独占一条断言",
+                });
+            }
+            "must_find" => {
+                return Err(Error {
+                    span: method.span,
+                    message: "must_find 须作为完整的字段等式，不能单独取值",
+                });
+            }
             _ => {
                 return Err(Error {
                     span: method.span,
@@ -428,7 +517,7 @@ impl Parser<'_> {
         let row = self.name()?;
         self.expect(")", "命中行名后需要右括号")?;
         self.expect("=>", "some 绑定后需要 =>")?;
-        let (some, s) = self.expr(1, budget)?;
+        let (some, s) = self.assertion(budget)?;
         self.eat(",");
         self.expect("}", "查找分支缺少右花括号")?;
         Ok((

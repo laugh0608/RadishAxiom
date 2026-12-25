@@ -28,10 +28,10 @@ RadishAxiom 是 Radish 家族中面向 AI Agent 的语言与可信语义项目�
 
 项目处于设计到受控实现阶段。首域为有键有限表的确定性纯转换。目前可用[内部组件](crates/axiom-ir/README.md)核对 IR v0.2、生成义务并在具体输入上重放目标。完整 `raxc` 编译运行入口、产品 checker runtime 和 Agent 收益尚未验收。
 
-**从源码运行 Hello World**。在 macOS arm64 的仓库根目录运行下面的命令，标准输出为 `Hello World`。这是公开合成输入上的离线重放。参见[源程序](crates/axiom-ir/examples/rax/hello.rax)与[带注释的小程序与排错指南](crates/axiom-ir/guides/rax.md)。
+**从源码运行 Hello World**。在 macOS arm64 的仓库根目录运行下面的命令，标准输出为 `Hello World`。这是公开合成输入上的离线重放。参见[短版问候](crates/axiom-ir/examples/rax/hello-short.rax)、[完整展开](crates/axiom-ir/examples/rax/hello.rax)与[带注释的小程序与排错指南](crates/axiom-ir/guides/rax.md)。
 
 ```sh
-./rax demo hello
+./rax demo hello-short
 ```
 
 再试 `./rax demo tiers` 和 `./rax demo usage`。从[订单与客户连接](crates/axiom-ir/examples/rax/tiers.rax)读懂每笔订单如何找到唯一客户，再用[账户用量汇总](crates/axiom-ir/examples/rax/usage.rax)练习分组、计数和求和。

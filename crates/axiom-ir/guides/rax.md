@@ -9,10 +9,20 @@ maintenance: living
 ## 先看见结果
 
 ```sh
-./rax demo hello
+./rax demo hello-short
 ```
 
-标准输出为一行 `Hello World`。标准错误另列本次保证的源码位置、完整义务 ID 和重放结果。打开[有注释的 hello.rax](../examples/rax/hello.rax)，按下面的顺序读。
+标准输出为一行 `Hello World`。标准错误另列本次保证的源码位置、完整义务 ID 和重放结果。先读[短版问候](../examples/rax/hello-short.rax)中的两句。
+
+```text
+// 保证。每个输入键都必须查到问候，消息必须与这里的约定相同。
+forall s in seeds { greetings.must_find(s.id).message == "Hello World" }
+
+// 实现。保留 id 列并写入消息。投影里的 s.id 等价于 id: s.id。
+return seeds.map(s => { s.id, message: "Hello World" })
+```
+
+上面是两个片段。完整程序仍需要表声明、转换签名、效果与契约。如果想知道没查到会怎样，运行 `./rax demo hello` 并打开[完整写法](../examples/rax/hello.rax)。两种写法的规范 IR 与义务相同。
 
 1. `table` 声明输入和输出的形状。`key(id)` 表示同一张表中每个 id 只能出现一次。`capacity(1)` 限制最多一行。[输入](../examples/rax/hello.json)里有一行，id 为 `one`。
 2. `transform` 接收 `seeds`，产生 `greetings`。`effects []` 表示转换没有副作用。终端显示由驱动负责。
@@ -23,7 +33,7 @@ maintenance: living
 
 ```sh
 src=crates/axiom-ir/examples/rax
-./rax run "$src/hello.rax" --rows "$src/hello.json"
+./rax run "$src/hello-short.rax" --rows "$src/hello.json"
 printf '%s\n' '{"seeds":[{"id":"你好，世界"}]}' | ./rax run "$src/echo.rax" --rows -
 ```
 
@@ -46,6 +56,15 @@ printf '%s\n' '{"seeds":[{"id":"你好，世界"}]}' | ./rax run "$src/echo.rax"
 | `./rax demo orders` | [结算](../examples/rax/orders.rax) · [订单](../examples/rax/orders.json) | `requires` 限制折扣。a 净额为 0 仍保留，b 为 15 分，c 未结算 |
 | `./rax demo tiers` | [客户等级](../examples/rax/tiers.rax) · [两张输入表](../examples/rax/tiers.json) | `lookup_join` 按客户号找到唯一客户。O1 是 gold，O2 是 silver |
 | `./rax demo usage` | [用量汇总](../examples/rax/usage.rax) · [事件](../examples/rax/usage.json) | `group` 按账户分组。A1 两笔合计 10，A2 一笔合计 3。保证从原事件独立计数和求和 |
+
+## 用订单理解必须存在和必须缺席
+
+执行 `./rax demo orders-short`。对照[简写](../examples/rax/orders-short.rax)和[完整订单](../examples/rax/orders.rax)，找出保证中的两条分支。
+
+- 已结算时，`net_orders.must_find(o.order_id).net_cents == o.subtotal_cents - o.discount_cents` 先要求同键行存在，再比较净额。a 的净额为 0，缺行仍会失败。
+- 待结算时，`net_orders.must_miss(o.order_id)` 要求同键行缺席。即使填入 0，保留 c 也会失败。
+
+查找简写须独占 `forall` 的主体、`if` 的结果分支或 `some` 分支。需要多个条件、反向比较或不同的缺行行为时，请用完整 `match`。同名投影可用于 `map` 和连接的输出字段，左、右行都要指明来源。改名或计算时写出目标字段。参见[简写展开和标量入口评审](../../../docs/research/concise-rax.md)。
 
 ## 看懂失败
 
@@ -82,7 +101,7 @@ python3 -B scripts/test-rax-example.py "${CARGO_TARGET_DIR:-target}/debug/exampl
 - 源码为 UTF-8，LF 或 CRLF，支持 `//` 注释与 ASCII 标识符。至多 64 KiB、8192 个标记、20 层表达式。文本采用 JSON 双引号转义。数界、整数字面量和容量使用至多 32 位规范非负整数，容量须为正。
 - 一个 `transform`，显式单键、`public` 字段和空效果。类型限 `Text`、`Bool`、具名整数闭区间及枚举。输出表容量等于第一张输入表容量。各输出字段必须且只能定义一次。
 - 单输入可选一次 `filter` 再 `map`，或可选一次同表类型的 `map` 再 `group`。分组键与输出主键同名同类型。`count()` 的范围为 0 到输入容量，`sum` 读取整数字段。双输入仅支持一次 `lookup_join`，条件限一对同类型的左、右字段相等。映射与连接直接投影第一张表的键，允许改名。
-- 可选一条 `requires`，必需一条 `ensures`。最外层 `forall` 遍历第一张输入表。契约可查找连接右表，保证还可查找输出。先写 `none` 再写 `some`，命中行只在对应分支可用。`if` 必须有 `else`。分组保证使用 `count_where` 和 `sum_where` 读取原输入，须与查到的输出整数字段直接比较。
+- 可选一条 `requires`，必需一条 `ensures`。最外层 `forall` 遍历第一张输入表。契约可查找连接右表，保证还可查找输出。完整 `match` 先写 `none` 再写 `some`，命中行只在对应分支可用。`if` 必须有 `else`。分组保证使用 `count_where` 和 `sum_where` 读取原输入，须与查到的输出整数字段直接比较。
 - 运算优先级从高到低为 `not`、`+ -`、`== != <=`、`and` 或 `&&`。拒绝链式比较和名字遮蔽。整数常量与加减法的范围须来自直接映射的目标字段或保证中直接比较的输出行字段。加减操作数范围须一致。
 - 行输入和规范世界各至多 1 MiB。具体重放沿用 P4-B 的 map/filter、连接及分组规则，观察和结果表展示共用 2 MiB 输出预算。结果仅一行且恰有一个非键列、值为普通文本时单独显示该文本。其他结果按行列出字段，控制字符转义。
 

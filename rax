@@ -9,8 +9,8 @@ if [ "${1-}" = demo ]; then
         exit 2
     fi
     case "$2" in
-        hello|echo) rows=hello ;;
-        orders|orders-wrong-add|orders-wrong-drop-zero|pending) rows=orders ;;
+        hello|hello-short|echo) rows=hello ;;
+        orders|orders-short|orders-wrong-add|orders-wrong-drop-zero|pending) rows=orders ;;
         tiers|tiers-wrong-region-join|tiers-wrong-constant-tier) rows=tiers ;;
         usage|usage-wrong-single-group|usage-wrong-unit-sum) rows=usage ;;
         *) echo '可用示例见 crates/axiom-ir/examples/rax' >&2; exit 2 ;;

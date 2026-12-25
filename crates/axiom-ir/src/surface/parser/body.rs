@@ -59,9 +59,31 @@ impl Parser<'_> {
         Ok(source)
     }
 
-    fn projection(&mut self) -> Parsed<Fields> {
+    fn projection(&mut self, rows: &[&Name]) -> Parsed<Fields> {
         self.list(|p| {
             let name = p.name()?;
+            if p.eat(".") {
+                if !rows.iter().any(|row| row.text == name.text) {
+                    return Err(Error {
+                        span: name.span,
+                        message: "同名投影须直接使用当前行变量",
+                    });
+                }
+                let field = p.name()?;
+                if !matches!(p.peek().raw, "," | "}") {
+                    return Err(p
+                        .peek()
+                        .error("同名投影只接受直接字段，计算或改名须写出目标字段"));
+                }
+                let span = name.span.start..field.span.end;
+                return Ok((
+                    field.clone(),
+                    Expr {
+                        span,
+                        kind: Kind::Member(name, field),
+                    },
+                ));
+            }
             p.expect(":", "输出字段名后需要冒号")?;
             Ok((name, p.expr(1, DEPTH)?.0))
         })
@@ -71,7 +93,7 @@ impl Parser<'_> {
         self.expect("(", "map 后需要左括号")?;
         let row = self.name()?;
         self.expect("=>", "映射行名后需要 =>")?;
-        let fields = self.projection()?;
+        let fields = self.projection(&[&row])?;
         self.expect(")", "map 需要右括号")?;
         Ok(Map {
             source,
@@ -98,7 +120,7 @@ impl Parser<'_> {
         let condition = self.expr(1, DEPTH)?.0;
         self.expect(",", "连接条件后需要逗号和投影")?;
         let projection_rows = self.pair()?;
-        let fields = self.projection()?;
+        let fields = self.projection(&[&projection_rows.0, &projection_rows.1])?;
         self.expect(")", "lookup_join 缺少右括号")?;
         Ok(Join {
             source,
