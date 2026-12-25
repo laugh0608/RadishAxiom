@@ -171,14 +171,34 @@ pub(super) fn capture<'a>(
     let launch = check_launch(envelope, |pin, fmt| {
         artifacts.get(pin, Some((fmt, "0.1"))).map(|_| ())
     })?;
-    if text(launch, "archive")? != request.tool().payload_digest()
-        || text(launch, "acceptance")? != request.tool().acceptance_record_digest()
-        || text(launch, "cli")? != tool.artifact
-        || text(launch, "cli")? == text(launch, "archive")?
+    check_launch_identity(
+        launch,
+        tool,
+        Some((
+            request.tool().payload_digest(),
+            request.tool().acceptance_record_digest(),
+        )),
+    )?;
+    inspect_streams(run, entry, envelope, materials, Some(request.stdin_bytes()))
+}
+
+// A launch names the executable selected by this execution even when the
+// request is missing. Only that request can supply the other two identities.
+fn check_launch_identity(
+    launch: &Members,
+    tool: &Tool<'_>,
+    requested: Option<(&str, &str)>,
+) -> Result<()> {
+    let cli = text(launch, "cli")?;
+    let archive = text(launch, "archive")?;
+    let acceptance = text(launch, "acceptance")?;
+    if cli != tool.artifact
+        || cli == archive
+        || requested.is_some_and(|pair| pair != (archive, acceptance))
     {
         return Err(invalid("backend source", "launch identity"));
     }
-    inspect_streams(run, entry, envelope, materials, Some(request.stdin_bytes()))
+    Ok(())
 }
 
 fn check_launch(
@@ -445,6 +465,7 @@ fn check_failures(
 // a missing query cannot make a different pin a valid complete stdin.
 pub(super) fn partial_capture(
     run: &Execution<'_>,
+    tool: &Tool<'_>,
     entry: &Entry,
     batch: &Batch,
     materials: Materials<'_, '_, '_>,
@@ -462,9 +483,13 @@ pub(super) fn partial_capture(
     {
         return Err(invalid("backend source", "query descriptor"));
     }
-    if let Some(request) = artifacts.descriptor(&entry.request)?.bytes {
-        let request = strict(request, limits, "backend request")?;
-        let binding = named(&request, "query")?;
+    let request = artifacts
+        .checked_descriptor(&entry.request, Some(("axiom-p4-solver-request", "0.2")))?
+        .bytes
+        .map(|raw| strict(raw, limits, "backend request"))
+        .transpose()?;
+    if let Some(request) = &request {
+        let binding = named(request, "query")?;
         if string(named(binding, "raw_digest")?, "query")? != query
             || string(named(binding, "byte_length")?, "query length")? != desc.length.to_string()
         {
@@ -490,11 +515,21 @@ pub(super) fn partial_capture(
         if !solve_records.insert(text(envelope, "observation")?.to_owned()) {
             return Err(invalid("backend source", "reused observation"));
         }
-        check_launch(envelope, |pin, fmt| {
+        let launch = check_launch(envelope, |pin, fmt| {
             artifacts
                 .checked_descriptor(pin, Some((fmt, "0.1")))
                 .map(|_| ())
         })?;
+        let requested = if let Some(request) = &request {
+            let declared = named(request, "tool")?;
+            Some((
+                string(named(declared, "payload_digest")?, "archive")?,
+                string(named(declared, "acceptance_record_digest")?, "acceptance")?,
+            ))
+        } else {
+            None
+        };
+        check_launch_identity(launch, tool, requested)?;
         inspect_streams(run, entry, envelope, materials, desc.bytes)?;
     }
     Ok(())

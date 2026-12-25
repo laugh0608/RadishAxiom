@@ -6,7 +6,7 @@ statusNote: 已划定本地诊断的接受范围，仍缺实际制品、独立�
 
 # E0 求解器制品接受计划
 
-2026-12-23。E0 确定**哪一份可执行文件可供哪种用途**。相同制品和构建信任条件下，保留一份可独立复核的来源材料。每次使用仍须核对实际字节、适用范围、当前资格与授权。本计划没有接受任何 cvc5 制品，也没有开放新的机器入口。下载、安装、构建及执行均须单独授权。
+2026-12-25。E0 确定**哪一份可执行文件可供哪种用途**。相同制品和构建信任条件下，保留一份可独立复核的来源材料。每次使用仍须核对实际字节、适用范围、当前资格与授权。本计划没有接受任何 cvc5 制品，也没有开放新的机器入口。下载、安装、构建及执行均须单独授权。
 
 ## 用途与复用
 
@@ -46,3 +46,25 @@ statusNote: 已划定本地诊断的接受范围，仍缺实际制品、独立�
 沿用 [P4 工具字段](p4-request-response-model-v0.1.md)与[后端身份关系](../../crates/axiom-ir/src/evidence_review/backend/source.rs)。[旧八份接受记录](../../contracts/toolchain-payload-acceptance-v0.1/README.md)、登记生成器、[模拟入口](solver-diagnostic-simulation-v0.1.md)及 v0.2 合成包保持原样。真实接受类型和读取规则另审，不能靠字段形状、生产者自报或模拟标签授予资格。
 
 **实施时的最小回归。** 同一受审归档按获准用途重复复核须一致。分别拒绝换成员、等长换件、重复路径、归档与 CLI 互换、遗漏链接成员、变更许可、重算摘要后擅改用途、诊断记录用于真实批次、换宿主沿用旧资格。另验缺件或预算不足时不启动，旧记录和模拟结果逐字节不变。
+
+<a id="readback"></a>
+
+## 从请求追到独立读回
+
+2026-12-25 核对主仓 `362052b` 与 RadishAxiomChecker `1c74bef`。下表的外部依据是实物到位后必须满足的条件。目前只能在合成材料上核对各处声明是否一致。
+
+| 原件及外部依据 | 请求与启动 | 按次核对的依据和缺口 |
+| --- | --- | --- |
+| 归档。封装方保留整包，C4 复核方独立复算长度和摘要，调用方按获准记录固定 | [P4](../../crates/axiom-ir/src/solver/request.rs) 的 `tool.payload_digest` 对应 [E1](../../crates/solver-diagnostic-host/src/plan.rs) 的 `archive_raw_digest`。F1 通过整个请求的摘要间接绑定 | `capture.launch.archive` 指向 `tool-archive`，与本次 P4 对照。无 Poly 成品尚未封装，路径、格式、整包字节数待核 |
+| CLI。C4 复核方重开归档，按唯一成员路径与冻结 ELF 逐字节核对，执行端另留装载事实 | P4 无单独 CLI 摘要。[模拟身份](../../crates/solver-diagnostic-host/src/identity.rs)分别读入归档和 CLI，记录 `cli_member` 及每件长度、摘要。计划另存 `cli_raw_digest` | 从 execution 的 tool ID 查 `tools[].definition.artifact`，与 `capture.launch.cli` 的 `tool-executable` 对照。监督器也用此格式。尚缺成员实际长度、归档内对应关系、装载字节和加载闭包 |
+| 接受记录。所有者裁定用途，调用方在生产者之外固定获准记录的原始摘要，复核方检查全文及引用 | `tool.acceptance_record_digest` 对应 E1 的 `acceptance_raw_digest` 和 [F1](../../crates/solver-diagnostic-host/src/bootstrap_start.rs) 的 `cli_acceptance`。后者指记录，不指 ELF | `capture.launch.acceptance` 指向 `tool-acceptance`，与本次 P4 对照。未取得新记录正文、长度、引用清单及用途决定。诊断许可不得转用到真实批次 |
+
+**独立性。** F1 只核启动声明与查询，E1 是单独的模拟路径。[主仓读回](../../crates/axiom-ir/src/evidence_review/backend/source.rs)按包外批次摘要核对有序调用、请求及 capture。分仓调用方另给交换请求、契约和适用的批次摘要。[独立读取器](https://github.com/laugh0608/RadishAxiomChecker/blob/1c74bef5365438a1206f1c9a6c5b8ea13d6feb6b/internal/bundle/v02.go)按清单预检、读在场原件、验长和验摘要。[完整语义路径](https://github.com/laugh0608/RadishAxiomChecker/blob/1c74bef5365438a1206f1c9a6c5b8ea13d6feb6b/internal/bundle/v02_replay.go)对适用的完成和截止中止核对三项关系。交换入口没有独立的真实 E0 决定输入。以上检查不能确认归档内容、实际执行或授权有效性。
+
+**计量。** 按[导出方法](../records/2026-12-23-ax-b01-delivery.md)复跑后端测试 46 项，60 份机器文件一致。按[固定指纹](../evidence/evidence-v0.2-machine-contract/independent-check-v0.2/handoff-fingerprints.json)读回 `attestation` 的 101 件、5,738,838 字节。逐件复算长度和 SHA-256，沿九条调用逐次核对上述三项，均共用下列合成内容。其余五种启动材料合计 95 字节。真实交付另计监督器、依赖、宿主、执行策略和资格材料，不能将合成长度套入[真实预算](../evidence/ax-b01-delivery-plan.md#budgets)。
+
+| 合成内容 | 字节 | 原始 SHA-256 |
+| --- | ---: | --- |
+| archive | 37 | `7c88f13de4f6c5b31a3fb8a1d639071a364e1ff1318017864b39015e2f83cd7b` |
+| cli | 27 | `b3550b8fa4b32577dea1ebd135b4eb11b321407ed6ef724a41fdcfa16492a9fc` |
+| acceptance | 35 | `0ec483d340c794adf081f4ec5097a88e38707f870a5a7783b165f1476b0f53ec` |

@@ -1,7 +1,7 @@
 ---
 maintenance: living
 status: blocked
-statusNote: C1 限定接受仅覆盖固定输入，原 Linux 路线缺合格构建宿主
+statusNote: C1 限定接受仅覆盖固定输入，Linux 自建路线缺合格构建宿主
 ---
 
 # AX-B01 cvc5 1.3.4 的 Poly 关闭候选
@@ -52,6 +52,6 @@ python3 -I -B scripts/review-cvc5-no-poly-editline-symbols.py \
 
 ## 停止线
 
-1. C1 仅在已登记范围内接受固定 SDK、来源和许可材料。旧 L3 构建与 L4 离线验收覆盖本地诊断启动器。原专用虚拟机已删除，[首启](../records/2026-11-29-ax-b01-g0-first-boot-result.md)和[第二批样盘读回](../records/2026-11-29-ax-b01-g0-storage-02-read.md)只记录原实例的结果。重选此路线须按 [G0 复审条件](solver-local-cvc5-control-plane-plan.md#g0-scope)核定宿主、工具、输入封闭、冻结、独立终止、块与 inode 硬限和留证回查。
+1. C1 仅在已登记范围内接受固定 SDK、来源和许可材料。旧 L3 构建与 L4 离线验收覆盖本地诊断启动器。原专用虚拟机已删除，[首启](../records/2026-11-29-ax-b01-g0-first-boot-result.md)和[第二批样盘读回](../records/2026-11-29-ax-b01-g0-storage-02-read.md)只记录原实例的结果。已确认[保留自建路线](solver-execution-implementation-plan.md#first-exit-review)。恢复构建前仍须按 [G0 复审条件](solver-local-cvc5-control-plane-plan.md#g0-scope)核定宿主、工具、输入封闭、冻结、独立终止、块与 inode 硬限和留证回查。
 2. 具备资格并获单独授权后，C3 才能生成依赖、核对 GCC/CRT/ABI 与实际 Editline 链接闭包、绑定 manifest，再留存主配置、编译及链接观察。有效配置、头文件、对象和 map 都须能追溯到固定候选。阶段计划中的 manifest 参数保持待填写，直到真实值有独立复核。
 3. 按 [E0 接受计划](solver-tool-acceptance-plan.md)核对最终 ELF、独立归档和本地诊断用途。取得 E0 和实际 E4 后再依次恢复 E5 和 E6。真实 Evidence 另审 C1 和 E0 用途。沿用原容量和 128 MiB / 6 s，P6 按真实义务结果与独立复核门禁恢复。 [原停止线与执行授权](solver-cvc5-build-candidate-plan.md#批次占用授权与停止线)

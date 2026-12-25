@@ -28,6 +28,8 @@ maintenance: living
 
 [跨仓回归](../../../docs/records/2026-12-23-stdin-contract.md)分别验证已知矛盾和原件缺失。分仓能从剩余材料判定矛盾时仍拒绝，并保留缺件事实。若只有已声明的原件缺失，主仓给出 `MissingArtifact`，分仓报告 `incomplete`。当前分仓可独立核实的求解外层中止首因仅有 `deadline`，对应目标保持 `unknown / timeout`。
 
+[启动身份回归](../../../docs/records/2026-12-25-ax-b01-launch.md)按本次 capture 核对三个引用。CLI 对照 execution 选定的工具，归档与接受记录对照 P4 请求。即使请求或可执行文件缺失，同格式的监督器错当 CLI 仍可由两处声明识别。缺 capture 时不推断启动身份。引用一致不授予真实制品资格。
+
 [输出缺件回归](../../../docs/records/2026-12-24-ax-b01-stderr.md)使用同一 v0.2 入口。先核对 capture 中的流声明和终态，再核对可取得的 observation。声明 stderr 超限时，必须留下恰好 65,536 字节的 `prefix`。缺少观察或流文件也能发现短一字节的声明。观察量、事件顺序和首因只有在观察记录可达时才能核对。完整合成材料通过本地读回，仍不能独立确认真实超限。
 
 [stdout 对照](../../../docs/records/2026-12-24-ax-b01-stdout.md)区分交换与求解限额。1 MiB 前缀可随 deadline 交付，但不足以支持 `stdout-limit`，后者须留满 4 MiB，当前交换入口无法接收。完成执行还直接引用 response。若登记 6 字节，响应声称 `5` 或 `06`，即使缺原件或 capture 也可判定矛盾。等长换流须取得 capture 才能比较两边摘要。缺 response 时保留缺件，不从其他尝试推定本次声明。

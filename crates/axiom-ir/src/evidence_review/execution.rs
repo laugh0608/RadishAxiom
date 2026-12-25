@@ -33,7 +33,14 @@ pub(super) fn read_tools<'a>(
             "/tool/definition",
             &["artifact", "name", "roles", "version"],
         )?;
-        artifacts.get(text(definition, "artifact")?, None)?;
+        // Structured exchanges can lack the executable bytes. Keep its
+        // declared identity available for comparison with the capture.
+        // Artifacts::read already checks all present bytes. The backend
+        // cannot return support with any missing artifact.
+        artifacts
+            .descriptor(text(definition, "artifact")?)?
+            .used
+            .set(true);
         nonempty(definition, "name")?;
         let version = nonempty(definition, "version")?;
         if matches!(version, "latest" | "main" | "master" | "dev") {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export pinned AX-B01 stream simulations without changing the v0.2 machine bytes."""
+"""Export pinned AX-B01 source simulations without changing the v0.2 machine bytes."""
 
 import argparse
 import json
@@ -21,13 +21,14 @@ STDOUT = ("stdout-primary", "stdout-complete", "stdout-secondary", "stdout-under
           "stdout-response-valid")
 OWNER = ("owner-shared", "owner-peer", "owner-dual", "owner-dual-over", "owner-observation",
          "owner-policy", "owner-response")
-CASES = ORIGINAL + BOUNDARY + STDERR + STDOUT + OWNER
+LAUNCH = ("launch-valid", "launch-archive", "launch-acceptance", "launch-cli", "launch-deadline-cli")
+CASES = ORIGINAL + BOUNDARY + STDERR + STDOUT + OWNER + LAUNCH
 FIXTURES = review.ROOT / "crates/axiom-ir/src/evidence_review/backend/tests/fixtures"
 
 
 def fingerprints(stream="stdin"):
     if stream != "stdin":
-        cases = {"stderr": STDERR, "stdout": STDOUT, "owner": OWNER}[stream]
+        cases = {"stderr": STDERR, "stdout": STDOUT, "owner": OWNER, "launch": LAUNCH}[stream]
         pins = json.loads((FIXTURES / f"{stream}-fingerprints.json").read_bytes())
         review.require(set(pins) == set(cases), f"{stream}-fingerprint-set")
         return pins
@@ -46,6 +47,9 @@ def check_observation(name, packet):
         check_retry(name, packet, rows, read)
         return
     review.require(len(rows) == 9, "stream-history-size")
+    if name in LAUNCH:
+        check_launch(name, packet, rows, read)
+        return
     row = rows[0]
     capture = read(row["provenance"])
     observation = read(capture["observation"])
@@ -77,6 +81,32 @@ def check_observation(name, packet):
         fmt = "captured-source" if name == "stdin-wrong-format" else "raw-stream"
         review.require({"format": fmt, "format_version": "0.1", "content_digest": review.digest(expected),
                         "byte_length": str(len(expected))} in packet["document"]["artifacts"], "stdin-format")
+
+
+def check_launch(name, packet, rows, read):
+    # Independent expectations for the eight original launches and one
+    # deliberately changed capture. Neither the tool nor P4 is rebased on it.
+    archive = b"synthetic source-bound solver archive"
+    acceptance = b"synthetic acceptance, not qualified"
+    cli = review.digest(b"synthetic solver executable")
+    document = packet["document"]
+    tools = {r["id"]: r["definition"]["artifact"] for r in document["tools"]}
+    for index, row in enumerate(rows):
+        run = solve(document, row)
+        request = read(row["request"])["tool"]
+        capture = read(row["provenance"])
+        launch = capture["launch"]
+        review.require(tools[run["tool"]] == cli and request["payload_digest"] == review.digest(archive)
+                       and request["acceptance_record_digest"] == review.digest(acceptance), "launch-reference")
+        deadline = index == 0 and name == "launch-deadline-cli"
+        terminal = {"kind": "interrupted", "code": "deadline"} if deadline else {"kind": "completed", "status": "unsat"}
+        review.require(capture["terminal"] == terminal and launch["supervisor"] == review.digest(b"synthetic supervisor")
+                       and launch["cli"] == (launch["supervisor"] if index == 0 and name.endswith("-cli") else cli),
+                       "launch-executable")
+        for key, raw in (("archive", archive), ("acceptance", acceptance)):
+            if index == 0 and name == "launch-" + key:
+                raw = b"r" + raw[1:]
+            review.require(bytes.fromhex(packet["blobs"][launch[key]]) == raw, "launch-material")
 
 
 def check_stderr(name, packet, rows, capture, observation):

@@ -1,6 +1,5 @@
 use super::*;
 
-const TRANSFER: usize = 1 << 20;
 const CASES: &[&str] = &[
     "owner-shared",
     "owner-peer",
@@ -157,34 +156,6 @@ fn missing_capture_cannot_belong_to_two_invocations() {
         ),
         "{result:?}"
     );
-}
-
-fn exchange_limits() -> ReviewLimits {
-    let mut limits = review_limits();
-    limits.max_artifact_bytes = TRANSFER;
-    limits.max_total_artifact_bytes = 8 * TRANSFER;
-    limits
-}
-
-fn review_with<'a>(
-    b: &'a Bundle,
-    batch_pin: &str,
-    limits: ReviewLimits,
-    resolve: impl FnMut(&str) -> Option<&'a [u8]>,
-) -> Result<Readback> {
-    readback_v02_with_backend_v02(
-        &encode(&b.document),
-        resolve,
-        limits,
-        BackendReviewContext {
-            batch: &encode(&b.batch),
-            expected_batch_digest: batch_pin,
-            consumer_policy: ProofPolicy::AttestationAllowed,
-            allowed_trust_categories: ALLOWED,
-            solver_limits: solver_limits(),
-            replay_limits: replay_limits(),
-        },
-    )
 }
 
 #[test]

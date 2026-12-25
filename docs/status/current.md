@@ -4,11 +4,11 @@ maintenance: living
 
 # RadishAxiom 当前状态
 
-更新日期：2026-12-24
+更新日期：2026-12-25
 
 **[横向第三批](../development-plan.md#horizontal)本机验收完成。** [四题文件入口](../query/verification-coverage.md#files)可定位十二候选的 144 项义务并按题重放。仅订单支持离线批次。三种写法仍由人工核对。B04 八项索引试验继续暂停。
 
-AX-B01 已跨仓核对三流与重试归属 191 例，另验 13 组预算边界。见[12 月 24 日回顾](../records/2026-12-24-closeout.md)。第一出口仍缺实际结果、完整 Evidence 和同摘要独立复核。
+AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readback)，[55 组跨仓对照](../records/2026-12-25-ax-b01-launch.md)通过。尚缺合格制品、运行宿主、实际结果与完整 Evidence 的同摘要复核。
 
 [两个出口与里程碑](../development-plan.md#里程碑与完成标准) · [专题归属](../topics.md) · [架构与进度图](../architecture/architecture-map.html) · [四题覆盖](../query/verification-coverage.md) · [历史记录](../records/README.md)
 
@@ -22,7 +22,7 @@ AX-B01 已跨仓核对三流与重试归属 191 例，另验 13 组预算边界�
 | [验证管线](../topics.md#verification-pipeline) | B01 每候选 13 项义务、4 项结构材料、9 份请求，已做[离线批次交接](../records/2026-12-20-offline-verification-batch.md)和限定 P5 本机接受。四题 P4-B 具体重放、诊断与缩减有本机记录 | B01 的 27 份请求均缺真实结果 |
 | [查询与请求](../query/verification-coverage.md#四题矩阵) | B02 的 [J5](../query/verification-coverage.md#j5) 已做小域核对。B04 有 12 项可规划 | P4-A 拒绝 B02 的 join 版本，B04 的 3 项保证超限。B03 分组与 B04 双世界缺对应查询 |
 | [隔离索引试验](../query/high-capacity-index-review.md#完整查询试验) | B02 为 12 / 12，B04 为 7 / 15。19 份试验正文在原容量下均小于 1 MiB | 容量 100 仅验结构和定向样例。[函数模型配对](../query/uf-pairing-review.md)未开放 |
-| [Evidence 与 Checker](../topics.md#independent-checker) | v0.1 受限读取，v0.2 有[合成首题独立复核](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核)及五类归因。分仓 `1c74bef` 清单 747 项，干净副本门禁通过 | 独立证明数为 0，真实来源、M1 与公共迁移待验 |
+| [Evidence 与 Checker](../topics.md#independent-checker) | v0.1 受限读取，v0.2 有[合成首题独立复核](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核)及五类归因。分仓候选清单 748 项，干净副本门禁通过 | 独立证明数为 0，真实来源、M1 与公共迁移待验 |
 | [运行交付](../runtime/README.md) | 无 Poly 的 C1 限定输入接受，旧 L3 构建与 L4 离线验收 | 真实执行资格未取得，runtime policy 0.3 为 `specified-not-implemented`，active 为 0 |
 | [实验评估](../experiments/README.md) | 2 × 3 × 4 × 3 共 72 个预注册 trial，48 组 P0/P1 离线装配核对 | 未形成 `execution-lock.json`，未启动真实 adapter 或正式模型调用 |
 
@@ -35,9 +35,9 @@ AX-B01 已跨仓核对三流与重试归属 191 例，另验 13 组预算边界�
 
 ## 接下来的事项
 
-**下一步先离线核对 [E0 三份原件](../query/solver-tool-acceptance-plan.md#identity)。** 对照 P4 请求、启动记录与[整批交付](../evidence/ax-b01-delivery-plan.md)，逐项列出完整工具归档、归档内 CLI、接受记录由谁固定、哪个字段绑定、谁独立读回、哪些字节尚无法计量。缺实物就记录缺口，不填占位摘要。
+**已确认保留[无 Poly 的 Linux 自建路线](../query/solver-execution-implementation-plan.md#first-exit-review)，G0 继续后置。** 复审 G0 前，须取得具体宿主的资料，明确维护人、时间与空间预算及单批投入上限。建议最多用 0.5 人日核定可行性。若无法确认输入受写保护，或无法确认失联后能独立回收进程树，C3 仍受阻。未批准探测、重建、构建、改限或执行。
 
-E0 先限本地诊断，尚无合格制品。真实 Evidence 另审 C1、E0 用途与来源版本。求解输出观察量与首因待取证。[单机失联审阅](../query/solver-execution-implementation-plan.md#link-review)后 G0 继续后置。未批准改限、安装、构建或执行。
+E0 先限本地诊断。实际归档、CLI 和接受记录尚无法计量。[真实批次](../evidence/ax-b01-delivery-plan.md#tool-budget)另审 C1、E0 用途与来源版本。输出观察量和首因待取证。
 
 Checker 用干净树交接。v0.2 后端仅限 `simulation`，单件 1 MiB、合计 8 MiB。[完整 4 MiB 前缀样本](../records/2026-12-24-ax-b01-stdout.md#budget)超总额 1,542,863 字节。[两仓件数准入差异](../evidence/ax-b01-delivery-plan.md#receipt)留待真实入口版本审阅。
 
@@ -61,7 +61,7 @@ Checker 用干净树交接。v0.2 后端仅限 `simulation`，单件 1 MiB、合
 
 | 轨道 | 当前事实 | 复审条件 |
 | --- | --- | --- |
-| [Linux 构建 G0](../query/solver-local-cvc5-control-plane-plan.md#g0-scope) | 原虚拟机已删除，G0 后置，C3 仍受阻。[旧存储试验和正式构建收尾](../query/solver-local-cvc5-control-plane-plan.md#g0-budget)各有独立的 60 秒预算 | 重选此路线后，先明确宿主、时间与空间预算、投入与维护责任，再审硬限、冻结、独立终止及只读回查 |
+| [Linux 构建 G0](../query/solver-local-cvc5-control-plane-plan.md#g0-scope) | 原虚拟机已删除，G0 后置，C3 仍受阻。[旧存储试验的 60 秒](../query/solver-local-cvc5-control-plane-plan.md#g0-budget)仅作历史基准，正式构建仍独立预留 60 秒收尾 | 复审时核定块与 inode 硬限、冻结、独立终止及只读回查 |
 | [L5](../records/2026-12-08-linux-channel-l5-path-review.md) | 真实镜像缺发布者签署，`not-accepted`。旧构建 [53 项来源中 13 项已变](../records/2026-12-24-ax-b01-output.md#sources) | 签署与宿主条件复核，修订版重审输入、重做 L3 / L4 和 Mac 绑定回归。旧制品不沿用 |
 | [P7](../records/2026-12-08-ax-b01-p7-preflight.md#p7-宿主选型结论) | 本机三种内存 `rlimit` 均返回 `EINVAL` | 宿主硬限条件变化再审，Node 摘要通过不能替代宿主资格 |
 

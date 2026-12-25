@@ -6,7 +6,7 @@ statusNote: 横向前三批的本机范围已验，真人独立试读与真实�
 
 # RadishAxiom 开发目标与验收计划
 
-更新日期：2026-12-24
+更新日期：2026-12-25
 
 本计划供项目所有者、实现者与复核者判断交付是否完成。产品工作流见[产品定义](product-definition.md)，归属见[能力专题地图](topics.md)，排期与暂停条件只查[当前状态](status/current.md)。本页不授予执行权限，不改变语义、信任、公共格式或[既有决策](adr/README.md)。
 
@@ -80,7 +80,7 @@ statusNote: 横向前三批的本机范围已验，真人独立试读与真实�
 
 输出中止按[来源候选要求](evidence/ax-b01-delivery-plan.md#output-source)分开核对监督端观察、接收端留存和独立归因。[stderr](records/2026-12-24-ax-b01-stderr.md) 与 [stdout](records/2026-12-24-ax-b01-stdout.md) 已跨仓核对限内可见矛盾及缺件。[同请求重试](records/2026-12-24-ax-b01-stdout-ownership.md)已验证原字节可以共享，每次调用仍须单独绑定捕获与观察记录，逐用途检查限额。完整前缀、实际观察量和失败时间区间按同次尝试封存，独立复核后才能支持相应中止原因。
 
-[整批预检](evidence/ax-b01-delivery-plan.md#preflight)及[回执资格](records/2026-12-24-ax-b01-receipt.md)已在合成包上核对。清单件数、单文档硬限与累计工作分别验收。两仓的件数准入差异留给真实入口的版本审阅。完整 4 MiB 前缀仍超交换限额。接下来对照 [E0 三份原件](query/solver-tool-acceptance-plan.md#identity)，核对请求和交付路径分别绑定什么、哪些字节还无法计量。取得候选制品与宿主依据后再校准容量和读取上限。
+[整批预检](evidence/ax-b01-delivery-plan.md#preflight)及[回执资格](records/2026-12-24-ax-b01-receipt.md)已在合成包上核对。清单件数、单文档硬限与累计工作分别验收。两仓的件数准入差异留给真实入口的版本审阅。完整 4 MiB 前缀仍超交换限额。[E0 三份原件](query/solver-tool-acceptance-plan.md#readback)已核对声明和读回位置。[启动身份回归](records/2026-12-25-ax-b01-launch.md)区分可见错绑与单纯缺件。已确认[保留无 Poly 的 Linux 自建路线](query/solver-execution-implementation-plan.md#first-exit-review)，G0 继续后置。制品和运行宿主分别验收，取得实物后再校准容量和读取上限。
 
 运行准备只服务具名 AX-B01 查询和实际执行范围。每批列明输入、负责角色、投入上限和复核点，再决定接受、改选或等待。沿用既有 8,000 行自有新增生产 TCB 预警、最多 10 人日合成装置及每周 4 小时维护预算，先核实实际投入与剩余估算。缺失工时记录不代表超支或尚有余额。没有新依据不重复下载或取证，也不自动递归重建工具链。
 

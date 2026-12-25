@@ -123,6 +123,27 @@ def invoke_checker(args, bundle, pins):
     )
 
 
+def launch_omissions(document, rows, capture):
+    row = rows[0]
+    run = exporter["solve"](document, row)
+    cli, = [tool["definition"]["artifact"] for tool in document["tools"] if tool["id"] == run["tool"]]
+    launch = capture["launch"]
+    return {
+        "capture": [row["provenance"]], "other": [rows[1]["provenance"]], "request": [row["request"]],
+        "observation": [capture["observation"]], "archive": [launch["archive"]], "acceptance": [launch["acceptance"]],
+        "cli": [cli], "supervisor": [launch["supervisor"]], "cli-request": [cli, row["request"]],
+        "capture-request": [row["provenance"], row["request"]],
+    }
+
+
+def check_launch(name, omit, outcome, checks):
+    capture = omit not in {"capture", "capture-request"}
+    request = omit not in {"request", "cli-request", "capture-request"}
+    mismatch = name.endswith("-cli") or (request and name in {"launch-archive", "launch-acceptance"})
+    rejection = ("identity", "rejected", ["source-binding-mismatch"]) if capture and mismatch else None
+    check_output_result(omit, rejection, outcome, checks)
+
+
 def check_case(args, name, pins, identity, omit=None):
     bundle = args.packets / name / "bundle"
     rows = blob(bundle, pins["batch_raw"])["executions"]
@@ -133,23 +154,28 @@ def check_case(args, name, pins, identity, omit=None):
     capture = blob(bundle, row["provenance"])
     observation = capture["observation"]
     document = blob(bundle, pins["evidence_raw"])
-    completed = name.startswith("stdout-response-")
+    launch = args.stream == "launch"
+    completed = name.startswith("stdout-response-") or (launch and name != "launch-deadline-cli")
     missing = []
     accepted = name in VALID
     label = name
     if omit:
-        obs = blob(bundle, observation)
-        stream = obs["stdin"] if args.stream == "stdin" else capture["stdout" if retry else args.stream]
-        pin = stream.get("artifact")
-        response = exporter["response_pin"](document, row) if completed else None
-        missing = sorted({
-            "prefix": [pin],
-            "query": [blob(bundle, row["request"])["query"]["raw_digest"]],
-            "stderr": [pin], "stdout": [pin], "observation": [observation], "source": [obs["source"]],
-            "response": [response], "response-stdout": [pin, response],
-            "both": [pin, observation], "capture": [row["provenance"]],
-            "prior": [prior], "prior-observation": [prior, observation],
-        }[omit])
+        if launch:
+            choices = launch_omissions(document, rows, capture)
+        else:
+            obs = blob(bundle, observation)
+            stream = obs["stdin"] if args.stream == "stdin" else capture["stdout" if retry else args.stream]
+            pin = stream.get("artifact")
+            response = exporter["response_pin"](document, row) if completed else None
+            choices = {
+                "prefix": [pin],
+                "query": [blob(bundle, row["request"])["query"]["raw_digest"]],
+                "stderr": [pin], "stdout": [pin], "observation": [observation], "source": [obs["source"]],
+                "response": [response], "response-stdout": [pin, response],
+                "both": [pin, observation], "capture": [row["provenance"]],
+                "prior": [prior], "prior-observation": [prior, observation],
+            }
+        missing = sorted(choices[omit])
         label += "-missing-" + omit
         # Never modify the pinned input. The request and manifest stay identical.
         ignore = shutil.ignore_patterns(*(pin[7:] for pin in missing))
@@ -164,7 +190,10 @@ def check_case(args, name, pins, identity, omit=None):
                    and result["missing_artifacts"] == missing
                    and len(result["remaining_trust"]) == (19 if completed or retry else 18), "stream-companion-binding")
     checks = [check["definition"] for check in result["checks"]]
-    if retry:
+    if launch:
+        review.require(result["remaining_trust"] == [row["id"] for row in document["trust"]], "launch-trust")
+        check_launch(name, omit, outcome, checks)
+    elif retry:
         check_retry(name, omit, outcome, checks, document, (prior_observation, observation))
     elif args.stream == "stdout":
         check_stdout(name, omit, outcome, checks, document, observation)
@@ -337,6 +366,8 @@ def main():
     parser.set_defaults(stream="stdin")
     group.add_argument("--ownership", action="store_const", const="owner", dest="stream",
                        help="check stdout ownership across two attempts of one request")
+    group.add_argument("--launch", action="store_const", const="launch", dest="stream",
+                       help="check launch identity with and without each binding endpoint")
     group.add_argument("--budget", action="store_const", const="budget", dest="stream",
                        help="compare Checker results and whole-bundle consumption at item limits")
     for stream in ("stderr", "stdout"):
@@ -355,7 +386,10 @@ def main():
     pins = exporter["fingerprints"](args.stream)
     for name, binding in pins.items():
         check_case(args, name, binding, identity)
-        if args.stream == "owner":
+        if args.stream == "launch":
+            omissions = ("capture", "other", "request", "observation", "archive", "acceptance",
+                         "cli", "supervisor", "cli-request", "capture-request")
+        elif args.stream == "owner":
             omissions = ("stdout", "observation", "capture", "prior", "both", "prior-observation")
         elif args.stream == "stdout":
             omissions = ("stdout", "observation", "capture", "both")

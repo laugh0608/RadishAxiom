@@ -1,12 +1,12 @@
 ---
 maintenance: living
 status: blocked
-statusNote: 原 Linux 构建路线缺合格宿主，专用虚拟机与存储验收工作后置
+statusNote: 无 Poly 的 Linux 自建路线缺合格宿主，专用虚拟机与存储验收工作后置
 ---
 
 # 本地 cvc5：控制面、冻结与真实资格接线方案
 
-初版 2026-11-01，2026-12-23 复审。本文供构建实施者与验收者核对[原 Linux 构建路线](solver-local-cvc5-phase-plan.md)的宿主、存储、冻结与终止条件。沿用 [ADR 0031](../adr/0031-local-cvc5-build-provenance-boundary.md) 的信任边界，不授予工具接受、组装、探测、构建或执行权限。排期见[当前状态](../status/current.md)。
+初版 2026-11-01，2026-12-25 更新恢复条件。本文供构建实施者与验收者核对[Linux 自建路线](solver-local-cvc5-phase-plan.md)的宿主、存储、冻结与终止条件。沿用 [ADR 0031](../adr/0031-local-cvc5-build-provenance-boundary.md) 的信任边界，不授予工具接受、组装、探测、构建或执行权限。排期见[当前状态](../status/current.md)。
 
 <a id="g0-scope"></a>
 
@@ -14,7 +14,7 @@ statusNote: 原 Linux 构建路线缺合格宿主，专用虚拟机与存储验�
 
 G0 只核定 AX-B01 在 Linux AArch64 上受控构建 cvc5 1.3.4 的环境。按项目所有者 2026-12-23 提供的现状，开发设备为一台 Mac，原专用虚拟机已删除。**保留方案、源码、失败回执和离线测试，后置虚拟机重建、样盘试验与外围工具开发。** 旧实例的首启和读盘结果只说明当时的观察。该路线的 C3 未获准，Mac 上的离线验证与[求解器路线复审](solver-execution-implementation-plan.md#single-mac-review)可独立推进。
 
-只有再次选定这条构建路线，具名宿主、可复核的时间和空间估算、单批投入上限及维护负责人明确后，才复审 G0。须说明预期解决哪项资格缺口、失败如何停止与留证。宿主变化须重新核定身份与资格。实际探测、重建及执行分别取得当次授权。缺少依据时保留缺口，不自动重跑。
+2026-12-25，项目所有者确认[保留无 Poly 的 Linux 自建路线](solver-execution-implementation-plan.md#first-exit-review)。G0 继续后置。复审前须明确具体宿主、可复核的时间和空间估算、单批投入上限及维护负责人。须说明预期解决哪项资格缺口、失败如何停止与留证。宿主变化须重新核定身份与资格。实际探测、重建及执行分别取得当次授权。缺少依据时保留缺口，不自动重跑。
 
 <a id="g0-budget"></a>
 
