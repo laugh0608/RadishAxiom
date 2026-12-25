@@ -1,0 +1,9 @@
+// fn 定义函数，main 是入口，() 表示无参数，-> Text 声明返回公开文本。
+// effects [] 表示函数没有副作用，终端显示由驱动负责。
+fn main() -> Text effects []
+// ensures 声明保证，result 是本次调用的实际返回值。
+ensures result == "Hello World"
+{
+    // return 给出实际值。试着只改这里，检查哪条保证会失败。
+    return "Hello World"
+}

@@ -232,7 +232,7 @@ ADR 0007 的完整管线入口与 ADR 0011–0014 的 launcher / isolation 边�
 
 ### `.rax` 表面语法与程序表达设计
 
-[候选比较与退出条件](research/research-plan.md#surface-syntax)先核对同一语义与翻译，再比较生成、修复和审阅成本。A 类子集已覆盖三题的仓内翻译与离线重放。[查找与同名投影](research/concise-rax.md)已核对。无参纯标量入口只完成设计评审，语义和 IO 另决策。含敏感字段的工单、语法定稿、公开工具与实验注册另审。
+[候选比较与退出条件](research/research-plan.md#surface-syntax)先核对同一语义与翻译，再比较生成、修复和审阅成本。A 类子集已覆盖三题的仓内翻译与离线重放。[查找与同名投影](research/concise-rax.md)已核对。[无参纯文本入口](semantics/pure-text-entry-design.md)能独立返回文本并核对保证，与表程序对照了 13 组要求。普通函数调用和核心 IO 另决策。含敏感字段的工单、语法定稿、公开工具与实验注册另审。
 
 ## 待决策事项的归位
 

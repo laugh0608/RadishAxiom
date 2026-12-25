@@ -1,6 +1,8 @@
 //! 本地合成源码原型。无生产命令、宿主代码生成、后端调用或 Evidence 输出。
 #![forbid(unsafe_code)]
 mod diagnostic;
+mod scalar;
+mod scalar_output;
 use diagnostic::excerpt;
 use radishaxiom_ir::{
     query::GeneratorIdentity,
@@ -17,12 +19,14 @@ use std::{
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const HELP: &str = "仓内 .rax 原型 · 仅使用公开合成输入
-  rax check SOURCE [--target ID]   查看完整义务或按完整 ID 定位源码
-  rax ir SOURCE                    输出规范 IR v0.2 原件
-  rax obligations SOURCE           输出完整 P2 原件
+  rax check SOURCE                 查看入口的检查目标和位置
+  rax check SOURCE --target ID     按完整表义务 ID 定位源码
+  rax ir SOURCE                    输出表转换的规范 IR v0.2 原件
+  rax obligations SOURCE           输出表转换的完整 P2 原件
+  rax run SOURCE                   无参运行纯文本 main，核对返回值保证
   rax run SOURCE WORLD             在规范世界文件上重放保证
   rax run SOURCE --rows FILE       从 JSON 行构造输入，传 - 从标准输入读取
-  仓库根目录执行 ./rax demo hello 可直接运行问候示例
+  仓库根目录执行 ./rax demo hello-main 运行纯文本问候，./rax demo hello 运行表问候
 不执行求解器，不生成 Evidence，不给出全域证明。";
 const FILE: usize = 1 << 20;
 const LIMITS: ReplayLimits = ReplayLimits {
@@ -228,13 +232,17 @@ fn dispatch(args: &[OsString]) -> Result<ExitCode> {
     };
     let raw = read(path, surface::SOURCE_LIMIT)?;
     let src = std::str::from_utf8(&raw)?;
-    let compiled = surface::compile(src).map_err(|err| -> Box<dyn std::error::Error> {
+    let entry = surface::compile_entry(src).map_err(|err| -> Box<dyn std::error::Error> {
         if let Some(d) = err.downcast_ref::<surface::Diagnostic>() {
             format!("{d}\n{}", excerpt(src, &d.bytes)).into()
         } else {
             err
         }
     })?;
+    let compiled = match entry {
+        surface::Entry::Transform(compiled) => compiled,
+        surface::Entry::Text(text) => return scalar::dispatch(&text, src, op, rest),
+    };
     let mut out = io::stdout();
     match (op.to_str(), rest) {
         (Some("ir"), []) => out.write_all(compiled.document().canonical_bytes())?,
@@ -274,7 +282,9 @@ fn main() -> ExitCode {
     match dispatch(&env::args_os().skip(1).collect::<Vec<_>>()) {
         Ok(code) => code,
         Err(err) => {
-            eprintln!("rax 原型 · {err}");
+            if writeln!(io::stderr().lock(), "rax 原型 · {err}").is_err() {
+                return ExitCode::from(2);
+            }
             ExitCode::from(2)
         }
     }

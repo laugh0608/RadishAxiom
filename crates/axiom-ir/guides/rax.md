@@ -4,9 +4,40 @@ maintenance: living
 
 # 用 .rax 写出第一个 Hello World
 
-在仓库根目录运行。已在 macOS arm64 使用 rustup 和仓内锁定的 Rust 1.97.1 验证。[快捷脚本](../../../rax)用已安装的工具链离线构建并启动 [Rust 示例](../examples/rax/main.rs)。没有求解器或虚拟机依赖。所有示例使用公开合成输入，只演示 [A 类草案](../../../docs/research/surface-syntax-examples.md)的一部分。
+在仓库根目录运行。已在 macOS arm64 使用 rustup 和仓内锁定的 Rust 1.97.1 验证。[快捷脚本](../../../rax)用已安装的工具链离线构建并启动 [Rust 示例](../examples/rax/main.rs)。没有求解器或虚拟机依赖。所有示例仅使用公开合成材料。
 
 ## 先看见结果
+
+```sh
+./rax demo hello-main
+```
+
+标准输出为一行 `Hello World`。打开[带注释的程序](../examples/rax/hello-main.rax)，它只做两件事，写明要求，给出实际值。
+
+```text
+// fn 声明函数。入口 main 无参数，返回公开文本，effects [] 表示没有副作用。
+fn main() -> Text effects []
+// ensures 要求本次返回值 result 符合约定。
+ensures result == "Hello World"
+// return 给出实际值，终端显示由驱动负责。
+{ return "Hello World" }
+```
+
+可以直接指定源文件，不需要 JSON、输入表或标准输入。
+
+```sh
+src=crates/axiom-ir/examples/rax/hello-main.rax
+./rax check "$src"
+./rax run "$src"
+```
+
+`check` 列出入口与绑定、效果为空、唯一返回与来源、后置条件四个目标和行列。它不执行等式比较。复制一份源码，只把 `return` 中的问候改成 `"Hello"`。静态检查仍通过，`run` 退出 1，标准输出为空，标准错误指出保证和实现两处位置。两处一起改会换掉原要求。
+
+只有实际返回值满足保证，驱动才写出一行并刷新，成功退出 0。返回空串会写一个换行。文本中的反斜杠和控制字符按[单行展示规则](../../../docs/semantics/pure-text-entry-design.md#驱动与失败)转义。输入、语法、用法或交付错误退出 2。写出失败时接收方可能已收到部分字节。
+
+这个原型只接受上面的单个入口和两个独立文本字面量。没有普通函数调用、`println` 或隐含种子表。它不接受 `--rows`、世界文件、表义务 ID、`ir` 或 `obligations`，不产生 Evidence。下文的表操作只适用于 `transform`。
+
+## 再看表转换的问候
 
 ```sh
 ./rax demo hello-short
@@ -81,7 +112,7 @@ printf '%s\n' '{"seeds":[{"id":"你好，世界"}]}' | ./rax run "$src/echo.rax"
 
 相关位置仅用于查阅。缺少可靠解释时不推断错误行。片段只展示一行，指针按字符对齐，字符串内容用星号遮盖，行尾注释隐藏。显式的 `check --target` 会显示对应源码原文。请只使用公开合成数据。
 
-## 查看义务和规范原件
+## 查看表义务和规范原件
 
 ```sh
 src=crates/axiom-ir/examples/rax
@@ -90,13 +121,14 @@ src=crates/axiom-ir/examples/rax
 ./rax ir "$src/orders.rax" | cmp - crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b01-correct.jcs
 ./rax obligations "$src/orders.rax" | cmp - contracts/ir-derived-obligations-v0.2/sets/ax-b01-correct.jcs
 python3 -B scripts/test-rax-example.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"
+python3 -B scripts/test-pure-text-design.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"
 ```
 
 `check` 展示源码摘要、IR 文档 ID、完整 P2 原件摘要和义务清单。行、列从 1 起计，列按 Unicode 标量计，字节区间从 0 起、右端不含。只认本候选完整义务 ID。源码位置随本次翻译保留在内存中，源码或 IR 身份不匹配时拒用。位置不写入 IR，仍可用 [offline_review](offline-review.md) 独立查阅原件。
 
 `ir`、`obligations` 各自只输出一份规范字节，不添加换行。`run` 重放一个保证，退出 0 仅表示该输入未违反该保证，1 表示违反，2 表示输入或前提拒绝、用法、读取、翻译或资源等错误。前提拒绝时未检查保证。空表上的全称命题可以成立。未逐项执行其余义务，未生成 Evidence，无全域结论。
 
-## 原型接受范围
+## 表转换接受范围
 
 - 源码为 UTF-8，LF 或 CRLF，支持 `//` 注释与 ASCII 标识符。至多 64 KiB、8192 个标记、20 层表达式。文本采用 JSON 双引号转义。数界、整数字面量和容量使用至多 32 位规范非负整数，容量须为正。
 - 一个 `transform`，显式单键、`public` 字段和空效果。类型限 `Text`、`Bool`、具名整数闭区间及枚举。输出表容量等于第一张输入表容量。各输出字段必须且只能定义一次。

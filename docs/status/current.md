@@ -6,7 +6,7 @@ maintenance: living
 
 更新日期：2026-12-25
 
-**[仓内 .rax 原型](../../crates/axiom-ir/guides/rax.md)可运行 `./rax demo hello-short`。** [订单、连接与分组](../records/2026-12-25-rax-examples.md)九份 IR 与完整 P2 一致，111 项可定位源码。四题 IR 可定位 144 项，仅订单支持离线批次。
+**[仓内 .rax 原型](../../crates/axiom-ir/guides/rax.md)可运行 `./rax demo hello-main`。** [订单、连接与分组](../records/2026-12-25-rax-examples.md)九份 IR 与完整 P2 一致，111 项可定位源码。四题 IR 可定位 144 项，仅订单支持离线批次。
 
 AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readback)，[55 组跨仓对照](../records/2026-12-25-ax-b01-launch.md)通过。尚缺合格制品、运行宿主、实际结果与完整 Evidence 的同摘要复核。
 
@@ -35,7 +35,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-[查找与投影简写](../research/concise-rax.md)已核对。建议另审无参纯文本入口，未批准扩域。下一步区分改实现、改保证与改输入，真人试读另验。
+[无参纯文本入口](../semantics/pure-text-entry-design.md)已验 13 组对照，不生成表 IR 或 P2。下一步比较改实现与改保证，真人试读另验。辅助函数和核心 IO 另审。
 
 **已确认保留[无 Poly 的 Linux 自建路线](../query/solver-execution-implementation-plan.md#first-exit-review)，G0 继续后置。** 复审 G0 前，须取得具体宿主的资料，明确维护人、时间与空间预算及单批投入上限。建议最多用 0.5 人日核定可行性。若无法确认输入受写保护，或无法确认失联后能独立回收进程树，C3 仍受阻。未批准探测、重建、构建、改限或执行。
 

@@ -1,9 +1,10 @@
-//! 仓内 A 类源码原型。只接收公开合成材料，沿用 IR v0.2，不属于生产候选入口。
+//! 仓内 A 类源码原型。只接收公开合成材料。仅表转换进入 IR v0.2。
 mod ast;
 mod check;
 mod locations;
 mod lower;
 mod parser;
+mod pure_text;
 mod rows;
 #[cfg(test)]
 mod tests;
@@ -23,6 +24,7 @@ use crate::{
 };
 use ast::Error;
 pub use locations::Location;
+pub use pure_text::{TextEntry, TextGoal, TextOutcome, TextTarget};
 use std::fmt;
 
 pub const SOURCE_LIMIT: usize = parser::SOURCE_LIMIT;
@@ -96,10 +98,33 @@ impl Compiled {
     }
 }
 
-/// 仓内原型只生成规范 IR 与完整派生集合，不接受外部填入的 ID 或状态。
+/// 驱动先选择入口。标量没有表文档、世界或 P2，不得隐式转换。
+#[derive(Debug)]
+pub enum Entry {
+    Transform(Box<Compiled>),
+    Text(TextEntry),
+}
+
+pub fn compile_entry(source: &str) -> Result<Entry, Box<dyn std::error::Error>> {
+    match parser::parse_entry(source).map_err(|e| Diagnostic::at(source, e))? {
+        parser::ParsedEntry::Transform(program) => compile_table(source, &program)
+            .map(Box::new)
+            .map(Entry::Transform),
+        parser::ParsedEntry::Text(entry) => Ok(Entry::Text(entry)),
+    }
+}
+
+/// 保留原表入口。只生成规范 IR 与完整派生集合，不接受外部填入的 ID 或状态。
 pub fn compile(source: &str) -> Result<Compiled, Box<dyn std::error::Error>> {
     let program = parser::parse(source).map_err(|e| Diagnostic::at(source, e))?;
-    let typed = check::check(&program).map_err(|e| Diagnostic::at(source, e))?;
+    compile_table(source, &program)
+}
+
+fn compile_table(
+    source: &str,
+    program: &ast::Program,
+) -> Result<Compiled, Box<dyn std::error::Error>> {
+    let typed = check::check(program).map_err(|e| Diagnostic::at(source, e))?;
     let (bytes, locations) = lower::lower(&typed);
     let document = check_canonical_document(&bytes, JSON)?;
     let obligations = generate_obligations(

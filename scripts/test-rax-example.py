@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""从空工作目录运行仓内 rax 原型，核对三题翻译、源码定位和实际文本输出。"""
+"""从空工作目录运行仓内 rax 原型，核对表翻译、源码定位和无参文本入口。"""
 import argparse
 from hashlib import sha256
 import json
@@ -248,17 +248,29 @@ def short_forms(run, tmp):
     assert "前提 " + position(changed, "forall o in orders { o.") in rejected and "\n保证 " not in rejected
 
 
-def reject_unapproved_entries(run, tmp):
-    # 标量入口与宿主写出仍在设计审阅中，不能靠隐藏的种子表或效果通过检查。
+def text_entry(run, tmp):
+    # main 无需行输入。原始单行写法和带注释的示例都要实际检查、运行。
     short = (EXAMPLES / "hello-short.rax").read_bytes()
     path = tmp / "entry.rax"
+    entry = b'fn main() -> Text effects [] ensures result == "Hello World" { return "Hello World" }'
+    path.write_bytes(entry)
+    for src in (path, EXAMPLES / "hello-main.rax"):
+        report = run("check", src).stdout.decode()
+        assert "源码 " + digest(src.read_bytes()) in report and "义务数量 4" in report
+        assert run("run", src).stdout == b"Hello World\n"
+        run("ir", src, code=2)
+        run("obligations", src, code=2)
+        run("run", src, EXAMPLES / "hello.world.jcs", code=2)
+
+    # 核心写出与非空效果仍然越界，分别在两种入口下拒绝。
     for source in [
-        b'fn main() -> Text effects [] ensures result == "Hello World" { return "Hello World" }',
+        entry.replace(b"effects []", b"effects [stdout]"),
+        entry.replace(b'return "Hello World"', b'return println("Hello World")'),
         b'fn main() effects [stdout] { println("Hello World") }',
         short.replace(b"effects []", b"effects [stdout]"),
         short.replace(b'message: "Hello World"', b'message: println("Hello World")'),
     ]:
-        assert source != short
+        assert source not in (short, entry)
         path.write_bytes(source)
         run("check", path, code=2)
 
@@ -433,12 +445,12 @@ def main():
         orders(run, tmp)
         hello(run, tmp)
         short_forms(run, tmp)
-        reject_unapproved_entries(run, tmp)
+        text_entry(run, tmp)
         row_input(run, tmp)
         row_failures(run, tmp)
         relational(run, tmp)
         assert not list(work.iterdir())
-    print("rax OK · 9 份基准 IR 与完整 P2、111 项定位、问候与订单简写对照、跨候选拒绝、六种错误实现、文本变体、行输入与错误标记")
+    print("rax OK · 9 份基准 IR 与完整 P2、111 项定位、问候与订单简写对照、无参文本入口、跨候选拒绝、六种错误实现、文本变体、行输入与错误标记")
 
 
 if __name__ == "__main__":
