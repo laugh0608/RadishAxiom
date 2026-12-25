@@ -77,7 +77,7 @@ fn collect(v: &Value, path: &str, marks: &[Span], paths: &mut BTreeMap<String, S
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Location {
     pub line: usize,
     pub column: usize,

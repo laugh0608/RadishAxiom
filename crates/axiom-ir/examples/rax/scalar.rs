@@ -7,6 +7,45 @@ use std::{
     process::ExitCode,
 };
 
+pub(super) fn compare(old_path: &OsString, new_path: &OsString) -> Result<ExitCode> {
+    use radishaxiom_ir::surface::Entry;
+    let (a, Entry::Text(old)) =
+        super::load_source(old_path).map_err(|e| format!("原源码 · {e}"))?
+    else {
+        return Err("比较需要两份纯文本 main，原源码为表程序".into());
+    };
+    let (b, Entry::Text(new)) =
+        super::load_source(new_path).map_err(|e| format!("新源码 · {e}"))?
+    else {
+        return Err("比较需要两份纯文本 main，新源码为表程序".into());
+    };
+    let diff = old.compare(&a, &new, &b)?;
+    let change = |changed| if changed { "变化" } else { "不变" };
+    let verdict = |holds| if holds { "满足" } else { "违反" };
+    let mut out = io::stdout().lock();
+    writeln!(
+        out,
+        "原源码 {}\n新源码 {}",
+        old.source_digest(),
+        new.source_digest()
+    )?;
+    writeln!(
+        out,
+        "保证 {}\n实现 {}",
+        change(diff.guarantee_changed),
+        change(diff.implementation_changed)
+    )?;
+    writeln!(out, "原实现对原保证 {}", verdict(diff.old_meets_old))?;
+    writeln!(out, "新实现对原保证 {}", verdict(diff.new_meets_old))?;
+    writeln!(out, "新实现对新保证 {}", verdict(diff.new_meets_new))?;
+    if diff.guarantee_changed {
+        writeln!(out, "要求已变，请单独审阅原保证。")?;
+    }
+    writeln!(out, "仅比较这两份程序和本次返回值，未求解")?;
+    out.flush()?;
+    Ok(ExitCode::SUCCESS)
+}
+
 pub(super) fn dispatch(
     entry: &TextEntry,
     source: &str,
@@ -14,8 +53,12 @@ pub(super) fn dispatch(
     rest: &[OsString],
 ) -> Result<ExitCode> {
     match (op.to_str(), rest) {
-        (Some("check"), []) => {
-            let report = inventory(entry, source)?;
+        (Some("check" | "view"), []) => {
+            let report = if op == "view" {
+                entry.view(source)?
+            } else {
+                inventory(entry)?
+            };
             let mut out = io::stdout().lock();
             out.write_all(report.as_bytes())?;
             out.flush()?;
@@ -28,11 +71,11 @@ pub(super) fn dispatch(
             &mut io::stderr().lock(),
         ),
         (Some("run"), _) => Err("main 不接受世界文件、行输入或参数".into()),
-        _ => Err("纯文本入口仅支持 check SOURCE 与 run SOURCE，没有表 IR、P2 或表目标 ID".into()),
+        _ => Err("纯文本请使用 check、view、compare 或 run，不接受表 IR、P2 或表目标 ID".into()),
     }
 }
 
-fn inventory(entry: &TextEntry, source: &str) -> Result<String> {
+fn inventory(entry: &TextEntry) -> Result<String> {
     use std::fmt::Write;
     let targets = entry.targets();
     let mut report = format!(
@@ -41,14 +84,24 @@ fn inventory(entry: &TextEntry, source: &str) -> Result<String> {
         targets.len()
     );
     for target in targets {
-        let loc = entry.locate(source, target)?;
+        let loc = target.location();
         let label = match target.goal() {
             TextGoal::Entry => "入口与绑定",
             TextGoal::EmptyEffects => "效果为空",
             TextGoal::UniqueReturn => "唯一返回与来源",
             TextGoal::Postcondition => "后置条件",
+            TextGoal::Helper => "辅助函数签名",
+            TextGoal::HelperReturn => "辅助函数返回与来源",
+            TextGoal::Binding => "局部绑定",
+            TextGoal::Concat => "文本拼接",
+            TextGoal::Call(_) => "参数与调用",
         };
-        writeln!(report, "{label} {}:{}", loc.line, loc.column)?;
+        write!(report, "{label} {}:{}", loc.line, loc.column)?;
+        if matches!(target.goal(), TextGoal::Call(_)) {
+            let def = target.definition().ok_or("调用缺少对应的定义位置")?;
+            write!(report, " → 定义 {}:{}", def.line, def.column)?;
+        }
+        report.push('\n');
     }
     Ok(report)
 }
@@ -61,7 +114,7 @@ fn run(
 ) -> Result<ExitCode> {
     let code = match entry.evaluate(source)? {
         TextOutcome::Satisfied(value) => {
-            scalar_output::deliver(out, value)?;
+            scalar_output::deliver(out, &value)?;
             writeln!(
                 diagnostics,
                 "纯文本 main · 本次返回值满足保证 · 已写出并刷新，未求解"

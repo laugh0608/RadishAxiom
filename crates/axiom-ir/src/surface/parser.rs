@@ -1,6 +1,6 @@
 //! A 类写法的有限子集。语法阶段保留声明次序和原始位置，不推断或修正作者意图。
 use super::ast::*;
-use super::pure_text::{TextEntry, TextSpans};
+use super::pure_text::TextEntry;
 use crate::json::{self, JsonLimits, Value};
 use lexer::Token;
 
@@ -10,6 +10,7 @@ mod lexer;
 mod tests;
 #[cfg(test)]
 mod tests_short;
+mod text;
 
 pub(super) const SOURCE_LIMIT: usize = 64 * 1024;
 const DEPTH: usize = 20;
@@ -119,47 +120,6 @@ impl<'a> Parser<'a> {
         let value = literal(token)?;
         self.eat(token.raw);
         Ok(value)
-    }
-
-    // 两处文本分别解码，不折叠相等的字面量，也不在这里判等。
-    fn text_entry(mut self, source: &str) -> Parsed<TextEntry> {
-        let start = self.peek().start;
-        self.expect("fn", "入口需要 fn")?;
-        self.expect("main", "仅支持 main 入口")?;
-        self.expect("(", "main 后需要 (")?;
-        self.expect(")", "main 不接受参数")?;
-        self.expect("->", "必须声明 -> Text")?;
-        self.expect("Text", "main 只能返回公开 Text")?;
-        let signature = start..self.end;
-        let start = self.peek().start;
-        self.empty_effects()?;
-        let effects = start..self.end;
-        let start = self.peek().start;
-        self.expect("ensures", "须显式声明一条返回值保证")?;
-        self.expect("result", "保证左侧须为 result")?;
-        self.expect("==", "保证须比较 result == 文本")?;
-        let expected = self.text_value("保证右侧须为文本字面量")?;
-        let guarantee = start..self.end;
-        self.expect("{", "保证后需要函数体左花括号")?;
-        let start = self.peek().start;
-        self.expect("return", "函数体只支持一次 return")?;
-        let returned = self.text_value("return 只接受文本字面量")?;
-        let body = start..self.end;
-        self.expect("}", "唯一返回值后需要右花括号")?;
-        if !self.tokens.is_empty() {
-            return Err(self.peek().error("main 之后不能有其他声明或标记"));
-        }
-        Ok(TextEntry::new(
-            source,
-            expected,
-            returned,
-            TextSpans {
-                signature,
-                effects,
-                guarantee,
-                body,
-            },
-        ))
     }
 
     fn empty_effects(&mut self) -> Parsed<()> {

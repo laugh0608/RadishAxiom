@@ -53,7 +53,7 @@ fn contract_and_body_have_distinct_identities_and_witnesses() {
         else {
             panic!("an unequal pair must be reported");
         };
-        assert_eq!((required, actual), (expected, returned));
+        assert_eq!((required, actual.as_str()), (expected, returned));
         assert_eq!(
             &src[guarantee.bytes],
             format!("ensures result == {expected:?}")
@@ -66,7 +66,7 @@ fn contract_and_body_have_distinct_identities_and_witnesses() {
     assert!(!revised.same_candidate(&text(&claim)));
     assert!(matches!(
         revised.evaluate(&both),
-        Ok(TextOutcome::Satisfied("Another"))
+        Ok(TextOutcome::Satisfied(value)) if value == "Another"
     ));
     assert!(original.evaluate(&both).is_err());
 }
@@ -93,6 +93,7 @@ fn equivalent_source_preserves_candidate_but_cannot_reuse_positions() {
             TextGoal::EmptyEffects => "effects []",
             TextGoal::UniqueReturn => "return ",
             TextGoal::Postcondition => "ensures result == ",
+            _ => panic!("literal main has no helper or binding targets"),
         };
         assert!(slice.starts_with(keyword));
         assert!(!roles.contains(&after.goal()));
@@ -122,4 +123,88 @@ fn rejection_blames_the_first_unacceptable_token() {
         let diagnostic = err.downcast_ref::<Diagnostic>().unwrap();
         assert_eq!(&src[diagnostic.bytes.clone()], bad, "{new}");
     }
+}
+
+#[test]
+fn nested_calls_link_to_definitions_and_evaluate_only_their_bound_slots() {
+    let src = r#"fn join(a: Text, b: Text) -> Text effects [] { return b + a }
+fn twice(x: Text) -> Text effects [] { let y = x + x return y }
+fn main() -> Text effects [] ensures result == "人人!"
+{ let x = "!" return join(x, twice("人")) }"#;
+    let entry = text(src);
+    let mut calls = Vec::new();
+    for target in entry.targets() {
+        let loc = entry.locate(src, target).unwrap();
+        assert_eq!(loc.bytes, target.location().bytes);
+        if let Some(definition) = target.definition() {
+            calls.push((&src[loc.bytes], &src[definition.bytes.clone()]));
+        }
+    }
+    assert_eq!(
+        calls,
+        [
+            (
+                r#"join(x, twice("人"))"#,
+                "fn join(a: Text, b: Text) -> Text"
+            ),
+            (r#"twice("人")"#, "fn twice(x: Text) -> Text"),
+        ]
+    );
+    assert!(matches!(entry.evaluate(src), Ok(TextOutcome::Satisfied(s)) if s == "人人!"));
+    let other = src.replace("b + a", "a + b");
+    let changed = text(&other);
+    let diff = entry.compare(src, &changed, &other).unwrap();
+    assert!(diff.implementation_changed && !diff.guarantee_changed);
+    assert!(diff.old_meets_old && !diff.new_meets_old && !diff.new_meets_new);
+    assert!(entry.compare(&other, &changed, &other).is_err());
+    assert!(entry.compare(src, &changed, src).is_err());
+    assert!(entry.locate(src, changed.targets()[0]).is_err());
+}
+
+#[test]
+fn cumulative_work_is_bounded_even_with_small_results() {
+    let program = |repeats| {
+        let mut src = format!(
+            "fn main() -> Text effects [] ensures result == \"\" {{ let value = \"{}\" ",
+            "x".repeat(32768)
+        );
+        for i in 0..repeats {
+            src.push_str(&format!("let v{i} = value "));
+        }
+        src.push_str("return \"\" }");
+        src
+    };
+    let exact = program(31);
+    assert!(matches!(text(&exact).evaluate(&exact), Ok(TextOutcome::Satisfied(s)) if s.is_empty()));
+    let over = program(32);
+    assert_eq!(
+        text(&over).evaluate(&over).unwrap_err(),
+        "累计文本超过 1 MiB"
+    );
+}
+
+#[test]
+fn expression_depth_and_dynamic_call_depth_are_distinct() {
+    let id = "fn id(x: Text) -> Text effects [] { return x }\n";
+    let nested = |n| format!("{}\"a\"{}", "id(".repeat(n), ")".repeat(n));
+    let main = |expr: &str| {
+        format!("fn main() -> Text effects [] ensures result == \"a\" {{ return {expr} }}")
+    };
+    let limit = format!("{id}{}", main(&nested(19)));
+    assert!(matches!(text(&limit).evaluate(&limit), Ok(TextOutcome::Satisfied(s)) if s == "a"));
+    assert!(compile_entry(&format!("{id}{}", main(&nested(20)))).is_err());
+
+    // 各个函数的语法深度合法，组合后仍可能超过调用求值预算。
+    let mut src = format!("{id}fn f0() -> Text effects [] {{ return \"a\" }}\n");
+    for i in 1..=4 {
+        let inner = format!("{}f{}(){}", "id(".repeat(17), i - 1, ")".repeat(17));
+        src.push_str(&format!(
+            "fn f{i}() -> Text effects [] {{ return {inner} }}\n"
+        ));
+    }
+    src.push_str(&main("f4()"));
+    assert_eq!(
+        text(&src).evaluate(&src).unwrap_err(),
+        "表达式求值深度超过 64 层"
+    );
 }

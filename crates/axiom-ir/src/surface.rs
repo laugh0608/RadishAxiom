@@ -24,7 +24,7 @@ use crate::{
 };
 use ast::Error;
 pub use locations::Location;
-pub use pure_text::{TextEntry, TextGoal, TextOutcome, TextTarget};
+pub use pure_text::{TextComparison, TextEntry, TextGoal, TextOutcome, TextTarget};
 use std::fmt;
 
 pub const SOURCE_LIMIT: usize = parser::SOURCE_LIMIT;

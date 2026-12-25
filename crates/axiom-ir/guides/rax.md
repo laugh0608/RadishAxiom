@@ -35,7 +35,23 @@ src=crates/axiom-ir/examples/rax/hello-main.rax
 
 只有实际返回值满足保证，驱动才写出一行并刷新，成功退出 0。返回空串会写一个换行。文本中的反斜杠和控制字符按[单行展示规则](../../../docs/semantics/pure-text-entry-design.md#驱动与失败)转义。输入、语法、用法或交付错误退出 2。写出失败时接收方可能已收到部分字节。
 
-这个原型只接受上面的单个入口和两个独立文本字面量。没有普通函数调用、`println` 或隐含种子表。它不接受 `--rows`、世界文件、表义务 ID、`ir` 或 `obligations`，不产生 Evidence。下文的表操作只适用于 `transform`。
+## 用纯函数生成问候
+
+打开[带注释的 greet.rax](../examples/rax/greet.rax)。`greet(name: Text)` 接收文本参数，`let prefix` 保存前缀，`+` 按顺序拼接。`main` 调用 `greet(who)`。保证仍是独立写出的 `"Hello World"`，驱动负责终端显示。
+
+```sh
+samples=crates/axiom-ir/examples/rax
+./rax demo greet
+./rax check "$samples/greet.rax"
+./rax compare "$samples/hello-main.rax" "$samples/greet.rax"
+./rax view "$samples/greet.rax"
+```
+
+- `check` 为这份程序列出 11 项目标。沿“参数与调用”找到实参和函数定义。所有参数、局部值与结果都是公开文本，函数只能调用先前定义的辅助函数。禁止递归、非空效果和核心打印。
+- `compare` 报告保证不变、实现变化，两种实现都满足原保证。把两份源码的顺序交换即可反向检查。若新要求也有变化，单独看“新实现对原保证”。退出 0 表示比较完成，违反保证的程序也能参与对照。
+- `view` 从内部绑定和名称生成可读的 `.rax`，重新解析并核对完整结构后才写到标准输出，原文件不变。它保留程序与保证，整理空白、转义控制字符、去掉注释。输出含字面量，只使用公开合成文本。查看失败的保证也不会触发求值。
+
+`compare` 和 `view` 仅限[纯文本程序](../../../docs/semantics/pure-functions.md)。纯文本程序不接受 `--rows`、世界文件、表义务 ID、`ir` 或 `obligations`，不产生 Evidence。下文的表操作只适用于 `transform`。
 
 ## 再看表转换的问候
 
@@ -122,6 +138,8 @@ src=crates/axiom-ir/examples/rax
 ./rax obligations "$src/orders.rax" | cmp - contracts/ir-derived-obligations-v0.2/sets/ax-b01-correct.jcs
 python3 -B scripts/test-rax-example.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"
 python3 -B scripts/test-pure-text-design.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"
+python3 -B scripts/test-rax-compare.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"
+python3 -B scripts/test-rax-functions.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"
 ```
 
 `check` 展示源码摘要、IR 文档 ID、完整 P2 原件摘要和义务清单。行、列从 1 起计，列按 Unicode 标量计，字节区间从 0 起、右端不含。只认本候选完整义务 ID。源码位置随本次翻译保留在内存中，源码或 IR 身份不匹配时拒用。位置不写入 IR，仍可用 [offline_review](offline-review.md) 独立查阅原件。

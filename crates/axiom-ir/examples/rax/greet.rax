@@ -1,0 +1,15 @@
+// fn 定义纯函数。name 是 Text 类型的参数，-> Text 声明返回类型。
+// effects [] 表示函数没有副作用。let 给局部值命名，+ 按顺序拼接文本。
+fn greet(name: Text) -> Text effects [] {
+    let prefix = "Hello "
+    return prefix + name
+}
+
+// main 是无参入口。ensures 独立规定本次返回值 result 应该是什么。
+fn main() -> Text effects []
+ensures result == "Hello World"
+{
+    // greet(who) 将 who 的值传给 name。return 把结果交给驱动检查和显示。
+    let who = "World"
+    return greet(who)
+}

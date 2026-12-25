@@ -21,6 +21,8 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const HELP: &str = "仓内 .rax 原型 · 仅使用公开合成输入
   rax check SOURCE                 查看入口的检查目标和位置
   rax check SOURCE --target ID     按完整表义务 ID 定位源码
+  rax compare OLD NEW              对照两个纯文本程序，重查原保证
+  rax view SOURCE                  从纯函数表示生成可读源码并回译核对
   rax ir SOURCE                    输出表转换的规范 IR v0.2 原件
   rax obligations SOURCE           输出表转换的完整 P2 原件
   rax run SOURCE                   无参运行纯文本 main，核对返回值保证
@@ -220,6 +222,18 @@ fn run(compiled: &Compiled, src: &str, world: &[u8]) -> Result<ExitCode> {
     Ok(ExitCode::from(code))
 }
 
+fn load_source(path: &OsString) -> Result<(String, surface::Entry)> {
+    let source = String::from_utf8(read(path, surface::SOURCE_LIMIT)?)?;
+    let entry = surface::compile_entry(&source).map_err(|err| -> Box<dyn std::error::Error> {
+        if let Some(d) = err.downcast_ref::<surface::Diagnostic>() {
+            format!("{d}\n{}", excerpt(&source, &d.bytes)).into()
+        } else {
+            err
+        }
+    })?;
+    Ok((source, entry))
+}
+
 fn dispatch(args: &[OsString]) -> Result<ExitCode> {
     if let [flag] = args
         && flag == "--help"
@@ -230,15 +244,14 @@ fn dispatch(args: &[OsString]) -> Result<ExitCode> {
     let [op, path, rest @ ..] = args else {
         return Err(HELP.into());
     };
-    let raw = read(path, surface::SOURCE_LIMIT)?;
-    let src = std::str::from_utf8(&raw)?;
-    let entry = surface::compile_entry(src).map_err(|err| -> Box<dyn std::error::Error> {
-        if let Some(d) = err.downcast_ref::<surface::Diagnostic>() {
-            format!("{d}\n{}", excerpt(src, &d.bytes)).into()
-        } else {
-            err
-        }
-    })?;
+    if op == "compare" {
+        let [new] = rest else {
+            return Err("用法 ./rax compare OLD NEW".into());
+        };
+        return scalar::compare(path, new);
+    }
+    let (source, entry) = load_source(path)?;
+    let src = source.as_str();
     let compiled = match entry {
         surface::Entry::Transform(compiled) => compiled,
         surface::Entry::Text(text) => return scalar::dispatch(&text, src, op, rest),

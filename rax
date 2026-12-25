@@ -9,7 +9,7 @@ if [ "${1-}" = demo ]; then
         exit 2
     fi
     case "$2" in
-        hello-main) rows= ;;
+        hello-main|greet) rows= ;;
         hello|hello-short|echo) rows=hello ;;
         orders|orders-short|orders-wrong-add|orders-wrong-drop-zero|pending) rows=orders ;;
         tiers|tiers-wrong-region-join|tiers-wrong-constant-tier) rows=tiers ;;

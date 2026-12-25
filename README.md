@@ -34,7 +34,9 @@ RadishAxiom 是 Radish 家族中面向 AI Agent 的语言与可信语义项目�
 ./rax demo hello-main
 ```
 
-[纯文本入口](docs/semantics/pure-text-entry-design.md)仅限仓内原型，使用独立的四项检查目标，不生成表 IR、P2 或 Evidence。按[小程序与排错指南](crates/axiom-ir/guides/rax.md)试试 `./rax demo hello-short`，对照表转换如何逐行生成问候，再用 `./rax demo tiers` 和 `./rax demo usage` 练习连接与分组。
+试试 `./rax demo greet`。[带注释的纯函数](crates/axiom-ir/examples/rax/greet.rax)用参数、局部值和文本拼接生成同一句话。`./rax view crates/axiom-ir/examples/rax/greet.rax` 从内部表示生成可读源码，回译并核对绑定后才显示。
+
+[纯函数与人机分层](docs/semantics/pure-functions.md)目前只覆盖仓内纯文本原型，未开放独立的 Agent 输入格式，不生成表 IR、P2 或 Evidence。按[小程序与排错指南](crates/axiom-ir/guides/rax.md)试试 `./rax demo hello-short`，对照表转换如何逐行生成问候，再用 `./rax demo tiers` 和 `./rax demo usage` 练习连接与分组。
 
 **从文件审阅候选**。运行[仓内示例 `offline_review`](crates/axiom-ir/guides/offline-review.md)，用 `inspect` 查看完整义务，用 `inspect --target` 查回原条件和上游节点。用 `replay` 重放[连接与汇总](crates/axiom-ir/guides/offline-review.md#replay)或[工单双世界](crates/axiom-ir/guides/offline-review.md#pair)、缩减反例。用 `compare` 对照订单修正或[库存案例](crates/axiom-ir/guides/offline-review.md#stock)中的前提收窄与保证削弱，用 `batch` 导出和复核[订单离线批次](crates/axiom-ir/guides/offline-review.md#batch)。参见[四题定位与三种写法](docs/research/obligation-location.md)和[横向开发路线](docs/development-plan.md#horizontal)。
 
