@@ -58,13 +58,13 @@ status: open
 
 [研究专题](surface-syntax.md)归属[语义、IR 与义务](../topics.md#semantics-ir)。参考 [Rattle 的契约写法与前端风险](surface-syntax.md#rattle)和 [Blood 的范围与效果表达](surface-syntax.md#blood)，比较 A 类 Rust 契约、B 声明式数据流和 C 结构化 Agent 表示。先核对表达是否准确，再评估生成、修复与审阅成本。研究不增加首题或既有 P0–P9 的前置条件。
 
-[横向第二批](../records/2026-12-22-language-location.md)已从 B01 保证回读量化绑定、查键分支和实际筛选节点，核对漏零时行覆盖与保证的差异。[四题定位](obligation-location.md)还用同区错连、分组前改值和仅改敏感字段的输入区分误读。工具从规范 IR 开始，三种源码写法仍作人工对照。
+[横向第二批](../records/2026-12-22-language-location.md)已从 B01 保证回读量化绑定、查键分支和实际筛选节点，核对漏零时行覆盖与保证的差异。[四题定位](obligation-location.md)还用同区错连、分组前改值和仅改敏感字段的输入区分误读。该批工具从规范 IR 开始。[后续原型](../records/2026-12-25-rax-prototype.md)另验 A 类订单，其他写法仍作人工对照。
 
-按[原型用例](obligation-location.md#prototype)评审声明与内容 ID、作用域与分支、源码与 IR 摘要绑定及不完整翻译的拒绝。`normalize_document` 不会补造缺失的 ID。原型若获准，先限订单子集，比较预期规范字节和完整 P2。前端误译、来源映射错绑或遗漏契约时，停在该写法的设计审阅，保留原 IR 入口。
+按[原型用例](obligation-location.md#prototype)评审声明与内容 ID、作用域与分支、源码与 IR 摘要绑定及不完整翻译的拒绝。`normalize_document` 不会补造缺失的 ID。获准的原型先对照订单规范字节与完整 P2，再用文本问候验证结果展示。前端误译、来源映射错绑或遗漏契约时，停在该写法的设计审阅，保留原 IR 入口。
 
 | 工作 | 交付与判断依据 | 暂停或退回条件 |
 | --- | --- | --- |
 | 比较写法 | 用[四题对照稿](surface-syntax-examples.md)固定类型、标签、键、容量、效果和契约。按[订单绑定与筛选变体](surface-syntax-examples.md#order-bindings)、[嵌套查找与连接投影](surface-syntax-examples.md#customer-bindings)、[分组与聚合绑定](surface-syntax-examples.md#usage-bindings)、[逐行保证与非干扰](surface-syntax-examples.md#ticket-bindings)核对原文、局部名字、表达式路径及受影响目标 | 一段写法存在多种绑定或暗含额外假设时，保留能区分读法的反例并修改草案 |
-| 核对翻译 | 按[源码与 IR 对照要求](surface-syntax.md#mapping)列出正例、错误实现与拒绝用例。后续若批准原型，核对相同程序的规范字节、完整义务、反向定位和错绑拒绝 | 误译、静默补值或丢失契约时停止该方案的收益评估，不能用样例输出相同抵消差异 |
+| 核对翻译 | 按[源码与 IR 对照要求](surface-syntax.md#mapping)列出正例、错误实现与拒绝用例。A 类订单已核对规范字节、完整义务、反向定位和错绑拒绝 | 误译、静默补值或丢失契约时停止该方案的收益评估，不能用样例输出相同抵消差异 |
 | 比较使用成本 | 另行登记[生成、修复和人工审阅对照](surface-syntax.md#evaluation)。分别报告首答、修复轮数、token、时间、误读与提示 | 样本污染、证据不完整或未达预先登记的判据时，保留未决或淘汰方案。不改原 H1 / H4 注册 |
 | 评审是否定稿 | 汇总映射一致性、失败样本、使用成本、剩余信任与版本迁移方案。若考虑 A 与 B 组合或 C 单独供 Agent 使用，须有对应对照 | 根据信息不足之处继续研究或放弃候选。正式语法、前端接入与公共兼容承诺另行决策 |

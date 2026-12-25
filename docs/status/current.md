@@ -6,7 +6,7 @@ maintenance: living
 
 更新日期：2026-12-25
 
-**[横向第三批](../development-plan.md#horizontal)本机验收完成。** [四题文件入口](../query/verification-coverage.md#files)可定位十二候选的 144 项义务并按题重放。仅订单支持离线批次。三种写法仍由人工核对。B04 八项索引试验继续暂停。
+**[仓内 .rax 原型](../../crates/axiom-ir/guides/rax.md)已跑通 Hello World。** [A 类订单](../records/2026-12-25-rax-prototype.md)三份 IR 与 39 项义务一致，可定位源码。四题 IR 仍可定位 144 项义务，仅订单支持离线批次。
 
 AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readback)，[55 组跨仓对照](../records/2026-12-25-ax-b01-launch.md)通过。尚缺合格制品、运行宿主、实际结果与完整 Evidence 的同摘要复核。
 
@@ -35,6 +35,8 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
+下一步建议按[原型指南](../../crates/axiom-ir/guides/rax.md)试读订单，记录首次定位错误与区分改实现、改保证的困难。
+
 **已确认保留[无 Poly 的 Linux 自建路线](../query/solver-execution-implementation-plan.md#first-exit-review)，G0 继续后置。** 复审 G0 前，须取得具体宿主的资料，明确维护人、时间与空间预算及单批投入上限。建议最多用 0.5 人日核定可行性。若无法确认输入受写保护，或无法确认失联后能独立回收进程树，C3 仍受阻。未批准探测、重建、构建、改限或执行。
 
 E0 先限本地诊断。实际归档、CLI 和接受记录尚无法计量。[真实批次](../evidence/ax-b01-delivery-plan.md#tool-budget)另审 C1、E0 用途与来源版本。输出观察量和首因待取证。
@@ -46,7 +48,7 @@ Checker 用干净树交接。v0.2 后端仅限 `simulation`，单件 1 MiB、合
 ### 近期边界与恢复条件
 
 - **维持[两级出口](../development-plan.md#里程碑与完成标准)**。先为 `correct` 闭合 9 项实际结果、4 项结构支持及同摘要独立复核，再完成 P0–P9。[E5 / E6](../query/solver-execution-implementation-plan.md#e6-scope)仅是校准与单次诊断。
-- **日常范围**。本机 macOS 推进语义、语言设计与工具链。前端原型另审。公开 `raxc`、语法定稿、SDK / IDE、通用 guest / runner、headers / GCC / Binutils 补证与正式实验后置。Linux / Windows 兼容留到发布准备期。[Rattle](../research/rattle-tracking.md) 与 [Blood](../research/blood-tracking.md) 每四周复核，不引入依赖。
+- **日常范围**。本机 macOS 推进语义、语言设计与工具链。原型限 A 类子集和公开合成输入。公开 `raxc`、语法定稿、SDK / IDE、通用 guest / runner、headers / GCC / Binutils 补证与正式实验后置。Linux / Windows 兼容留到发布准备期。[Rattle](../research/rattle-tracking.md) 与 [Blood](../research/blood-tracking.md) 每四周复核，不引入依赖。
 
 <a id="b04-index-pause"></a>
 
@@ -90,7 +92,7 @@ python3 -B scripts/test-doc-checks.py
 
 [离线审阅复跑](../../crates/axiom-ir/guides/offline-review.md#预算与复现) · [架构与能力缺口审阅](../records/2026-12-22-architecture-review.md) · [订单对照基线](../../crates/axiom-ir/guides/order-results.md#ax-b01-订单修正前后对照) · [既有索引复跑](../records/2026-12-22-b04-totality.md#复跑) · [原容量与请求](../query/verification-coverage.md#四题矩阵)
 
-[PR #10 首跑](../records/2026-12-22-pr10-ci.md)的 Linux amd64 测试任务用时 4 分 23 秒，`Candidate Quality` 通过。以下是标准 PR Rust 命令，macOS 本机将工具链替换为 `1.97.1-aarch64-apple-darwin`。
+[PR Rust 命令](../records/2026-12-22-pr10-ci.md)如下，macOS 本机将工具链替换为 `1.97.1-aarch64-apple-darwin`。
 
 ```bash
 cargo +1.97.1-x86_64-unknown-linux-gnu fmt --all --check

@@ -1,0 +1,1 @@
+[{"interface":"seeds","rows":[{"fields":[{"name":"id","value":{"kind":"text","value":"one"}}],"kind":"record","record_type":"sha256:49e60897bae810d286d68da247f2b52715925a04db2ac323b5fd53e33b91af07"}],"table_type":"sha256:8b7662f3029954d015b14f9c8855bddf7f7a40433e437df429b2d19df4e2afb4"}]

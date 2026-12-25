@@ -1,0 +1,98 @@
+//! 原型的本机展示。只从当前已求值的表读值，不改变规范观察或再次解释表达式。
+use super::{
+    Budget, DiagnosedReplay, ReplayError, ReplayInput, ReplayLimits, ReplayProfile, ReplayResource,
+    Result, Trace,
+    engine::{Engine, Val},
+};
+use crate::declarations::Label;
+use std::fmt::{self, Write};
+
+pub(crate) fn evaluate(
+    input: ReplayInput<'_>,
+    limits: ReplayLimits,
+) -> Result<(DiagnosedReplay, String)> {
+    let mut output = String::new();
+    let replay = super::run(
+        ReplayProfile::MapFilterV0_1,
+        input,
+        limits,
+        Trace::Preview(&mut output),
+    )?;
+    Ok((replay, output))
+}
+
+struct DisplayBudget<'a> {
+    text: &'a mut String,
+    budget: &'a mut Budget,
+}
+impl Write for DisplayBudget<'_> {
+    fn write_str(&mut self, s: &str) -> fmt::Result {
+        self.budget
+            .charge(ReplayResource::OutputBytes, s.len())
+            .map_err(|_| fmt::Error)?;
+        self.text.push_str(s);
+        Ok(())
+    }
+}
+
+pub(super) fn render(engine: &Engine<'_>, out: &mut String, b: &mut Budget) -> Result<()> {
+    if engine
+        .records
+        .values()
+        .flat_map(|r| &r.fields)
+        .any(|f| f.label != Label::Public)
+    {
+        return Err(ReplayError::Internal("preview requires public fields"));
+    }
+    let mut ports = engine
+        .interfaces
+        .iter()
+        .filter(|((kind, _), _)| *kind == "output");
+    let Some((_, &node)) = ports.next() else {
+        return Err(ReplayError::Internal("no output"));
+    };
+    let rows = &engine.computed[node];
+    if ports.next().is_some() || !rows.ok || !rows.ready {
+        return Err(ReplayError::Internal("expected one ready output"));
+    }
+    let table = engine.table_type(node);
+    let fields = &engine.records[table.record_type.as_str()].fields;
+    let cap = b.error(ReplayResource::OutputBytes);
+    let mut writer = DisplayBudget {
+        text: out,
+        budget: b,
+    };
+    for &row in rows.rows.iter() {
+        let Val::Record(_, values) = &engine.values[row] else {
+            return Err(ReplayError::Internal("output row"));
+        };
+        // The one-row text view depends on shape alone, never a name or known greeting.
+        if rows.rows.len() == 1
+            && fields.len() == 2
+            && table.primary_key.len() == 1
+            && let Some(i) = fields.iter().position(|f| f.name != table.primary_key[0])
+            && let Val::Text(s) = &engine.values[values[i]]
+            && s.chars().all(|ch| {
+                !ch.is_control() && !matches!(ch,'\u{2028}'..='\u{202e}'|'\u{2066}'..='\u{2069}')
+            })
+        {
+            writeln!(writer, "{s}").map_err(|_| cap)?;
+            return Ok(());
+        }
+        for (i, (f, &value)) in fields.iter().zip(values).enumerate() {
+            writer.budget.step()?;
+            write!(writer, "{}{}=", if i == 0 { "" } else { "  " }, f.name)
+                .map_err(|_| writer.budget.error(ReplayResource::OutputBytes))?;
+            match &engine.values[value] {
+                Val::Text(s) => write!(writer, "{s:?}"),
+                Val::Bool(v) => write!(writer, "{v}"),
+                Val::Int(v) => writer.write_str(v.as_str()),
+                Val::Enum(ty, n) => writer.write_str(&engine.enums[ty].members[*n]),
+                _ => return Err(ReplayError::Internal("unsupported display type")),
+            }
+            .map_err(|_| writer.budget.error(ReplayResource::OutputBytes))?;
+        }
+        writeln!(writer).map_err(|_| writer.budget.error(ReplayResource::OutputBytes))?;
+    }
+    Ok(())
+}

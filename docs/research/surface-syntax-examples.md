@@ -4,9 +4,9 @@ maintenance: living
 
 # 同一个程序的三种写法
 
-更新日期：2026-12-22
+更新日期：2026-12-25
 
-本页是[表面语法研究](surface-syntax.md)的纸面样例，供语言设计者、维护者和实验设计者核对。所有输入均为项目已有的合成题目。下列记法尚未定稿，不能作为 `.rax` 源码编译，也没有用前端重建 IR。这里包含参考答案，正式实验须隔离本页。
+本页是[表面语法研究](surface-syntax.md)的纸面样例，供语言设计者、维护者和实验设计者核对。所有输入均为项目已有的合成题目。下列记法尚未定稿。仅订单的 A 类子集已有[可运行源码](../../crates/axiom-ir/examples/rax/orders.rax)及[原件对照](../records/2026-12-25-rax-prototype.md)。这里包含参考答案，正式实验须隔离本页。
 
 [订单净额](#ax-b01) · [客户等级](#ax-b02) · [账户汇总](#ax-b03) · [工单导出](#ax-b04) · [错误对照](#negative-cases) · [从义务复跑定位](obligation-location.md)
 
@@ -146,7 +146,7 @@ net_orders = map kept as o
 
 ### 从订单草案定位到 IR
 
-先找**谁在遍历哪张表**，再找查键成功后能读哪些字段。下表对照现有 [v0.2 原件](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b01-correct.jcs)。A、B 用原文定位，C 的数组下标从 0 开始。IR 路径从相应契约或节点的 `definition` 起算。此处只核对预期对应关系，尚无前端生成或核验来源区间。
+先找**谁在遍历哪张表**，再找查键成功后能读哪些字段。下表对照现有 [v0.2 原件](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b01-correct.jcs)。A、B 用原文定位，C 的数组下标从 0 开始。IR 路径从相应契约或节点的 `definition` 起算。本表列预期对应关系。A 类订单已按完整义务 ID 核对源码区间。
 
 | A 的位置 | B 的位置 | C 的位置 | 预期绑定和 IR 位置 |
 | --- | --- | --- | --- |
@@ -607,7 +607,7 @@ export = map tickets as t
 
 ## 错误对照与核对顺序
 
-对每种写法，先保留上面的声明和契约，逐一替换实现。对照[四题语料](../benchmarks/keyed-finite-table-corpus-v0.md)、[迁移清单](../../crates/axiom-ir/tests/fixtures/v0.2/migrations.tsv)和[义务清单](../../contracts/ir-derived-obligations-v0.2/cases.tsv)。下表数字为已有 v0.2 原件的义务数，只用于快速排查。它们不表示证明通过数，也没有从这些草案重新生成。
+对每种写法，先保留上面的声明和契约，逐一替换实现。对照[四题语料](../benchmarks/keyed-finite-table-corpus-v0.md)、[迁移清单](../../crates/axiom-ir/tests/fixtures/v0.2/migrations.tsv)和[义务清单](../../contracts/ir-derived-obligations-v0.2/cases.tsv)。下表数字为已有 v0.2 原件的义务数，只用于快速排查。它们不表示证明通过数。仅 A 类订单已从源码重新生成并逐字节核对。
 
 | 题目 | 原实现 | 错误实现一 | 错误实现二 | 输入拒绝对照 |
 | --- | ---: | --- | --- | --- |

@@ -5,7 +5,7 @@ status: done
 
 # 从义务回到原条件 · 四题语言审阅
 
-**先沿完整义务 ID 找到规范 IR，再对照同一条件的三种写法。** [仓内工具](../../crates/axiom-ir/guides/offline-review.md#target)能回读规范位置、绑定和上游节点。A 类 Rust 契约、B 声明式数据流、C 结构化表达仍是[纸面草案](surface-syntax-examples.md)。本页完成的是第二批定位与原型用例设计，尚未选择语法或验证源码翻译。
+**先沿完整义务 ID 找到规范 IR，再对照同一条件的三种写法。** [仓内工具](../../crates/axiom-ir/guides/offline-review.md#target)能回读规范位置、绑定和上游节点。A 类 Rust 契约、B 声明式数据流、C 结构化表达仍是[纸面草案](surface-syntax-examples.md)。[后续原型](../records/2026-12-25-rax-prototype.md)验证了 A 类订单的有限翻译，尚未选定正式语法。
 
 ## 复跑定位
 
@@ -79,7 +79,7 @@ cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offli
 
 ## 前端原型的接受与拒绝用例
 
-以下为[翻译评审](surface-syntax.md#mapping)准备，尚未运行前端。首个原型若获准，只取订单子集。先构造类型和接口声明，按[身份域](../ir/axiom-ir-v0.2.md)重算类型、拓扑顺序下的节点、契约及文档身份。再独立核对规范字节和本候选的完整 P2。`normalize_document` 不补造 ID。
+以下为[翻译评审](surface-syntax.md#mapping)用例。2026-12-25 首个[仓内原型](../../crates/axiom-ir/guides/rax.md)已在 A 类订单上核对正确、错加与漏零三份源码。B、C 仍需人工对照。先构造类型和接口声明，按[身份域](../ir/axiom-ir-v0.2.md)重算类型、拓扑顺序下的节点、契约及文档身份。再独立核对规范字节和本候选的完整 P2。`normalize_document` 不补造 ID。
 
 | 输入或变化 | 预期处置 | 核对依据 |
 | --- | --- | --- |
@@ -88,6 +88,6 @@ cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offli
 | 将保证的量化表换成 `kept`，或在 `none` 使用 `n` | 名字解析或绑定阶段拒绝 | 前者是实现局部名，后者只在 `some` 可用 |
 | 缺失查找分支、把缺行默认为 0、连接同名字段未限定左右、算术范围无法确定 | 拒绝不完整或有歧义的展开 | 指出原词和缺失位置，不隐式补分支、补键或扩大范围 |
 | 删除保证、收紧前提或把 `must find` 改为只检查已命中行 | 若可表达，记录为不同规范，拒绝作为同一任务的实现修复 | 重查被排除的输入与失去约束的行为 |
-| 改注释后复用旧区间、换 IR 后沿用旧路径、换候选后沿用旧义务 | 源码或 IR 摘要不符时拒用来源映射，仍能查看当前 IR。旧义务不属于本集合时定位失败 | 对照[伴随来源映射](../ir/axiom-ir-v0.2.md#伴随来源映射)，简写展开保留一对多关系。只有最后一项已有工具回归 |
+| 改注释后复用旧区间、换 IR 后沿用旧路径、换候选后沿用旧义务 | 源码或 IR 摘要不符时拒用来源映射，仍能查看当前 IR。旧义务不属于本集合时定位失败 | 对照[伴随来源映射](../ir/axiom-ir-v0.2.md#伴随来源映射)，简写展开保留一对多关系。三项均有[原型回归](../../crates/axiom-ir/src/surface/tests.rs) |
 
 本页含参考答案，不送入正式实验。示例文本、手算差异和测试都不产生 Evidence 或语法选型结论。

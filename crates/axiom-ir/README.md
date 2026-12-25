@@ -4,6 +4,7 @@
 
 | 要做的事 | 从这里开始 |
 | --- | --- |
+| 从源码入手 | [运行 Hello World 与排查订单](guides/rax.md) · [仓内前端](src/surface.rs) · [示例驱动](examples/rax/main.rs) |
 | 直接审阅文件 | [查看完整义务与比较修正](guides/offline-review.md) · [按义务 ID 查回绑定与原条件](guides/offline-review.md#target) · [重放连接与分组、缩减反例](guides/offline-review.md#replay) · [工单双世界与同步缩减](guides/offline-review.md#pair) · [订单批次导出与复核](guides/offline-review.md#batch) · [示例源码](examples/offline_review/main.rs) |
 | 接入 IR | [规范化与迁移](guides/ir-inputs.md) · [资源与回归](guides/ir-validation.md) |
 | 复核验证管线 | [义务与查询](guides/obligations-and-queries.md) · [请求、计划与重放](guides/verification.md) · [回执与 Evidence](guides/receipts-and-evidence.md) |

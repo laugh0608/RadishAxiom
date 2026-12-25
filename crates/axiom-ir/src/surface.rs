@@ -1,0 +1,144 @@
+//! 仓内 A 类源码原型。只接收公开合成材料，沿用 IR v0.2，不属于生产候选入口。
+mod ast;
+mod check;
+mod locations;
+mod lower;
+mod parser;
+#[cfg(test)]
+mod tests;
+
+use crate::{
+    document::{CanonicalDocument, check_canonical_document},
+    json::JsonLimits,
+    obligations::{
+        Obligation, ObligationKind, ObligationLimits, ObligationProfile, ObligationSet,
+        generate_obligations, raw_digest,
+    },
+    query::GeneratorIdentity,
+    replay::{self, DiagnosedReplay, ReplayError, ReplayInput, ReplayLimits, ReplayWorldInput},
+};
+use ast::Error;
+pub use locations::Location;
+use std::fmt;
+
+pub const SOURCE_LIMIT: usize = parser::SOURCE_LIMIT;
+
+#[derive(Debug)]
+pub struct Diagnostic {
+    pub line: usize,
+    pub column: usize,
+    pub bytes: std::ops::Range<usize>,
+    pub message: &'static str,
+}
+
+fn position(source: &str, offset: usize) -> (usize, usize) {
+    let prefix = &source[..source.floor_char_boundary(offset)];
+    (
+        prefix.bytes().filter(|b| *b == b'\n').count() + 1,
+        prefix
+            .rsplit('\n')
+            .next()
+            .unwrap_or_default()
+            .chars()
+            .count()
+            + 1,
+    )
+}
+
+impl Diagnostic {
+    fn at(source: &str, error: Error) -> Self {
+        let (line, column) = position(source, error.span.start);
+        Self {
+            line,
+            column,
+            bytes: error.span,
+            message: error.message,
+        }
+    }
+}
+
+impl fmt::Display for Diagnostic {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}:{} {}", self.line, self.column, self.message)
+    }
+}
+
+impl std::error::Error for Diagnostic {}
+
+const JSON: JsonLimits = JsonLimits {
+    max_input_bytes: 1 << 20,
+    max_values: 100_000,
+    max_nesting: 128,
+};
+
+#[derive(Debug)]
+pub struct Compiled {
+    source_digest: String,
+    document: CanonicalDocument,
+    obligations: ObligationSet,
+    locations: locations::Locations,
+}
+
+impl Compiled {
+    pub fn source_digest(&self) -> &str {
+        &self.source_digest
+    }
+    pub fn document(&self) -> &CanonicalDocument {
+        &self.document
+    }
+    pub fn obligations(&self) -> &ObligationSet {
+        &self.obligations
+    }
+}
+
+/// 仓内原型只生成规范 IR 与完整派生集合，不接受外部填入的 ID 或状态。
+pub fn compile(source: &str) -> Result<Compiled, Box<dyn std::error::Error>> {
+    let program = parser::parse(source).map_err(|e| Diagnostic::at(source, e))?;
+    let typed = check::check(&program).map_err(|e| Diagnostic::at(source, e))?;
+    let (bytes, locations) = lower::lower(&typed);
+    let document = check_canonical_document(&bytes, JSON)?;
+    let obligations = generate_obligations(
+        &document,
+        ObligationProfile::VerificationV0_2,
+        ObligationLimits {
+            ir_json: JSON,
+            max_obligations: 256,
+            max_definition_bytes: 1 << 20,
+            max_path_bytes: 1 << 20,
+            max_output_bytes: 2 << 20,
+        },
+    )?;
+    Ok(Compiled {
+        source_digest: raw_digest(source.as_bytes()),
+        document,
+        obligations,
+        locations,
+    })
+}
+
+impl Compiled {
+    pub fn guarantee(&self) -> Result<&Obligation, ReplayError> {
+        self.obligations
+            .obligations()
+            .iter()
+            .find(|o| o.kind() == ObligationKind::ContractGuarantee)
+            .ok_or(ReplayError::Internal("missing guarantee"))
+    }
+
+    /// 只重放当前程序的一个保证。输入、前提或保证拒绝时不展示结果表。
+    pub fn preview(
+        &self,
+        world: &[u8],
+        generator: &GeneratorIdentity,
+        limits: ReplayLimits,
+    ) -> Result<(DiagnosedReplay, String), ReplayError> {
+        let input = ReplayInput {
+            document: &self.document,
+            obligations: &self.obligations,
+            obligation_id: self.guarantee()?.id(),
+            generator,
+            world: ReplayWorldInput::Provided(world),
+        };
+        replay::preview::evaluate(input, limits)
+    }
+}

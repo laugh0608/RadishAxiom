@@ -1,0 +1,432 @@
+//! A 类写法的有限子集。语法阶段保留声明次序和原始位置，不推断或修正作者意图。
+use super::ast::*;
+use crate::json::{self, JsonLimits, Value};
+use lexer::Token;
+
+mod lexer;
+#[cfg(test)]
+mod tests;
+
+pub(super) const SOURCE_LIMIT: usize = 64 * 1024;
+const DEPTH: usize = 20;
+
+type Parsed<T> = Result<T, Error>;
+
+pub(super) fn parse(source: &str) -> Result<Program, Error> {
+    let tokens = lexer::lex(source)?;
+    Parser {
+        tokens: &tokens,
+        eof: source.len(),
+        end: 0,
+    }
+    .program()
+}
+
+struct Parser<'a> {
+    tokens: &'a [Token<'a>],
+    eof: usize,
+    end: usize,
+}
+
+fn reserved(name: &str) -> bool {
+    matches!(
+        name,
+        "type"
+            | "Int"
+            | "enum"
+            | "table"
+            | "key"
+            | "capacity"
+            | "public"
+            | "sensitive"
+            | "transform"
+            | "effects"
+            | "requires"
+            | "ensures"
+            | "forall"
+            | "in"
+            | "if"
+            | "else"
+            | "match"
+            | "lookup"
+            | "none"
+            | "some"
+            | "true"
+            | "false"
+            | "let"
+            | "filter"
+            | "return"
+            | "map"
+            | "and"
+            | "not"
+    )
+}
+
+impl<'a> Parser<'a> {
+    fn peek(&self) -> Token<'a> {
+        self.tokens.first().copied().unwrap_or(Token {
+            raw: "",
+            start: self.eof,
+        })
+    }
+
+    fn eat(&mut self, token: &str) -> bool {
+        if let Some((first, rest)) = self.tokens.split_first()
+            && first.raw == token
+        {
+            self.end = first.span().end;
+            self.tokens = rest;
+            return true;
+        }
+        false
+    }
+
+    fn expect(&mut self, token: &str, message: &'static str) -> Parsed<()> {
+        if self.eat(token) {
+            Ok(())
+        } else {
+            Err(self.peek().error(message))
+        }
+    }
+
+    fn name(&mut self) -> Parsed<Name> {
+        let token = self.peek();
+        if !token
+            .raw
+            .as_bytes()
+            .first()
+            .is_some_and(|b| b.is_ascii_alphabetic() || *b == b'_')
+        {
+            return Err(token.error("此处需要标识符"));
+        }
+        if reserved(token.raw) {
+            return Err(token.error("关键字不能用作标识符"));
+        }
+        self.eat(token.raw);
+        Ok(Name {
+            span: token.span(),
+            text: token.raw.to_owned(),
+        })
+    }
+
+    fn number(&mut self) -> Parsed<Name> {
+        let token = self.peek();
+        if !token.raw.as_bytes().first().is_some_and(u8::is_ascii_digit)
+            || token.raw.len() > 1 && token.raw.starts_with('0')
+        {
+            return Err(token.error("需要不含前导零的非负整数"));
+        }
+        self.eat(token.raw);
+        Ok(Name {
+            span: token.span(),
+            text: token.raw.to_owned(),
+        })
+    }
+
+    fn list<T>(&mut self, item: impl Fn(&mut Self) -> Parsed<T>) -> Parsed<Vec<T>> {
+        self.expect("{", "列表缺少左花括号")?;
+        let mut items = Vec::new();
+        loop {
+            items.push(item(self)?);
+            if self.eat("}") {
+                return Ok(items);
+            }
+            self.expect(",", "成员之间需要逗号，列表末尾需要右花括号")?;
+            if self.eat("}") {
+                return Ok(items);
+            }
+        }
+    }
+
+    fn declaration(&mut self) -> Parsed<Declaration> {
+        if self.eat("type") {
+            let name = self.name()?;
+            self.expect("=", "别名后需要等号")?;
+            self.expect("Int", "别名只支持有界 Int")?;
+            self.expect("<", "Int 需要 <下界..=上界>")?;
+            let lower = self.number()?;
+            self.expect("..=", "整数范围需要闭区间 ..=")?;
+            let upper = self.number()?;
+            self.expect(">", "整数范围缺少右尖括号")?;
+            Ok(Declaration::Int { name, lower, upper })
+        } else if self.eat("enum") {
+            Ok(Declaration::Enum {
+                name: self.name()?,
+                members: self.list(Self::name)?,
+            })
+        } else {
+            self.expect("table", "需要类型、表或转换声明")?;
+            let name = self.name()?;
+            self.expect("key", "表须显式声明 key")?;
+            self.expect("(", "key 后需要左括号")?;
+            let key = self.name()?;
+            self.expect(")", "key 仅支持一个字段，末尾需要右括号")?;
+            self.expect("capacity", "表须显式声明 capacity")?;
+            self.expect("(", "capacity 后需要左括号")?;
+            let capacity = self.number()?;
+            self.expect(")", "容量后需要右括号")?;
+            let fields = self.list(|p| {
+                let name = p.name()?;
+                p.expect(":", "字段名后需要冒号")?;
+                p.expect("public", "原型仅支持显式 public 字段")?;
+                Ok((name, p.name()?))
+            })?;
+            Ok(Declaration::Table {
+                name,
+                key,
+                capacity,
+                fields,
+            })
+        }
+    }
+
+    fn port(&mut self) -> Parsed<Port> {
+        let name = self.name()?;
+        self.expect(":", "端口名后需要冒号")?;
+        Ok(Port {
+            name,
+            table: self.name()?,
+        })
+    }
+
+    fn filter(&mut self) -> Parsed<Filter> {
+        let name = self.name()?;
+        self.expect("=", "let 绑定缺少等号")?;
+        let source = self.name()?;
+        self.expect(".", "筛选需要来源表和点号")?;
+        self.expect("filter", "let 仅支持 filter")?;
+        self.expect("(", "filter 后需要左括号")?;
+        let row = self.name()?;
+        self.expect("=>", "筛选行名后需要 =>")?;
+        let predicate = self.expr(1, DEPTH)?.0;
+        self.expect(")", "筛选条件后需要右括号")?;
+        Ok(Filter {
+            name,
+            source,
+            row,
+            predicate,
+        })
+    }
+
+    fn program(mut self) -> Parsed<Program> {
+        let mut types = Vec::new();
+        while matches!(self.peek().raw, "type" | "enum" | "table") {
+            types.push(self.declaration()?);
+        }
+        self.expect("transform", "缺少 transform 声明")?;
+        let name = self.name()?;
+        self.expect("(", "转换名后需要左括号")?;
+        let input = self.port()?;
+        self.expect(")", "原型仅支持一个输入，末尾需要右括号")?;
+        self.expect("->", "需要 -> 和具名输出")?;
+        let output = self.port()?;
+        self.expect("effects", "须显式声明 effects []")?;
+        self.expect("[", "须显式声明 effects []")?;
+        self.expect("]", "原型仅支持空效果")?;
+        let requires = if self.eat("requires") {
+            Some(self.block(DEPTH)?.0)
+        } else {
+            None
+        };
+        self.expect("ensures", "须显式声明一个 ensures")?;
+        let ensures = self.block(DEPTH)?.0;
+        self.expect("{", "转换主体缺少左花括号")?;
+        let filter = self.eat("let").then(|| self.filter()).transpose()?;
+        self.expect("return", "需要 return 和映射表达式")?;
+        let map_source = self.name()?;
+        self.expect(".", "映射需要来源表和点号")?;
+        self.expect("map", "返回值仅支持 map")?;
+        self.expect("(", "map 后需要左括号")?;
+        let map_row = self.name()?;
+        self.expect("=>", "映射行名后需要 =>")?;
+        let fields = self.list(|p| {
+            let name = p.name()?;
+            p.expect(":", "输出字段名后需要冒号")?;
+            Ok((name, p.expr(1, DEPTH)?.0))
+        })?;
+        self.expect(")", "map 需要右括号")?;
+        self.expect("}", "转换主体缺少右花括号")?;
+        if !self.tokens.is_empty() {
+            return Err(self.peek().error("转换结束后有多余内容"));
+        }
+        Ok(Program {
+            types,
+            name,
+            input,
+            output,
+            requires,
+            ensures,
+            filter,
+            map_source,
+            map_row,
+            fields,
+        })
+    }
+}
+
+const TOO_DEEP: &str = "表达式嵌套或运算链超过 20 层";
+
+fn infix(raw: &str) -> Option<(u8, Op)> {
+    Some(match raw {
+        "and" | "&&" => (1, Op::And),
+        "==" => (2, Op::Eq),
+        "!=" => (2, Op::Ne),
+        "<=" => (2, Op::Le),
+        "+" => (3, Op::Add),
+        "-" => (3, Op::Sub),
+        _ => return None,
+    })
+}
+
+fn literal(token: Token<'_>) -> Parsed<String> {
+    let limits = JsonLimits {
+        max_input_bytes: SOURCE_LIMIT,
+        max_values: 1,
+        max_nesting: 1,
+    };
+    match json::parse(token.raw.as_bytes(), limits) {
+        Ok(Value::String(s)) => Ok(s),
+        _ => Err(token.error("文本中的控制字符或转义无效")),
+    }
+}
+
+impl Parser<'_> {
+    // remaining 限制递归调用。另跟踪已构造的高度，避免长左结合链绕开递归上限。
+    fn expr(&mut self, min: u8, remaining: usize) -> Parsed<(Expr, usize)> {
+        if remaining == 0 {
+            return Err(self.peek().error(TOO_DEEP));
+        }
+        let (mut left, mut height) = self.atom(remaining - 1)?;
+        let mut comparison = false;
+        while let Some((level, op)) = infix(self.peek().raw) {
+            if level < min {
+                break;
+            }
+            if level == 2 && comparison {
+                return Err(self.peek().error("链式比较需要显式括号或拆分为多个条件"));
+            }
+            comparison = level == 2;
+            let operator = self.peek();
+            self.eat(operator.raw);
+            let (right, rhs_height) = self.expr(level + 1, remaining - 1)?;
+            height = 1 + height.max(rhs_height);
+            if height > remaining {
+                return Err(operator.error(TOO_DEEP));
+            }
+            left = Expr {
+                span: left.span.start..right.span.end,
+                kind: Kind::Binary(op, Box::new(left), Box::new(right)),
+            };
+        }
+        Ok((left, height))
+    }
+
+    fn block(&mut self, budget: usize) -> Parsed<(Expr, usize)> {
+        self.expect("{", "表达式块缺少左花括号")?;
+        let nested = self.expr(1, budget)?;
+        self.expect("}", "表达式块缺少右花括号")?;
+        Ok(nested)
+    }
+
+    fn atom(&mut self, budget: usize) -> Parsed<(Expr, usize)> {
+        let token = self.peek();
+        let (kind, child_height) = match token.raw {
+            "(" => {
+                self.eat("(");
+                let (mut expr, height) = self.expr(1, budget)?;
+                self.expect(")", "子表达式缺少右括号")?;
+                expr.span = token.start..self.end;
+                return Ok((expr, height + 1));
+            }
+            "not" => {
+                self.eat("not");
+                let (value, h) = self.expr(4, budget)?;
+                (Kind::Not(Box::new(value)), h)
+            }
+            "true" | "false" => {
+                self.eat(token.raw);
+                (Kind::Bool(token.raw == "true"), 0)
+            }
+            word if word.starts_with('"') => {
+                self.eat(token.raw);
+                (Kind::Text(literal(token)?), 0)
+            }
+            "forall" => {
+                self.eat("forall");
+                let row = self.name()?;
+                self.expect("in", "forall 行名后需要 in")?;
+                let table = self.name()?;
+                let (body, h) = self.block(budget)?;
+                (
+                    Kind::Forall {
+                        row,
+                        table,
+                        body: Box::new(body),
+                    },
+                    h,
+                )
+            }
+            "if" => {
+                self.eat("if");
+                let (condition, c) = self.expr(1, budget)?;
+                let (yes, a) = self.block(budget)?;
+                self.expect("else", "if 须显式给出 else 分支")?;
+                let (no, b) = self.block(budget)?;
+                (
+                    Kind::If {
+                        condition: Box::new(condition),
+                        yes: Box::new(yes),
+                        no: Box::new(no),
+                    },
+                    c.max(a).max(b),
+                )
+            }
+            "match" => self.lookup(budget)?,
+            _ => {
+                let name = self.name()?;
+                self.expect(".", "此处需要行字段或枚举成员")?;
+                (Kind::Member(name, self.name()?), 0)
+            }
+        };
+        Ok((
+            Expr {
+                span: token.start..self.end,
+                kind,
+            },
+            child_height + 1,
+        ))
+    }
+
+    fn lookup(&mut self, budget: usize) -> Parsed<(Kind, usize)> {
+        self.eat("match");
+        let table = self.name()?;
+        self.expect(".", "match 只支持具名表的 lookup")?;
+        self.expect("lookup", "需要 lookup")?;
+        self.expect("(", "lookup 后需要左括号")?;
+        let (key, k) = self.expr(1, budget)?;
+        self.expect(")", "lookup 仅支持单键，末尾需要右括号")?;
+        self.expect("{", "查找分支缺少左花括号")?;
+        self.expect("none", "首个分支须为 none")?;
+        self.expect("=>", "none 后需要 =>")?;
+        let (none, n) = self.expr(1, budget)?;
+        self.expect(",", "none 与 some 分支之间需要逗号")?;
+        self.expect("some", "缺少 some 分支")?;
+        self.expect("(", "some 后需要左括号")?;
+        let row = self.name()?;
+        self.expect(")", "命中行名后需要右括号")?;
+        self.expect("=>", "some 绑定后需要 =>")?;
+        let (some, s) = self.expr(1, budget)?;
+        self.eat(",");
+        self.expect("}", "查找分支缺少右花括号")?;
+        Ok((
+            Kind::Match {
+                table,
+                key: Box::new(key),
+                none: Box::new(none),
+                row,
+                some: Box::new(some),
+            },
+            k.max(n).max(s),
+        ))
+    }
+}

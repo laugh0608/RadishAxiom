@@ -4,9 +4,9 @@ maintenance: living
 
 # RadishAxiom 表面语法与程序表达设计
 
-更新日期：2026-12-24
+更新日期：2026-12-25
 
-**研究草案**　项目已选用 `.rax` 作为源文件扩展名。这里比较人和 AI 怎样书写同一个程序。语法尚未选定，当前也没有可用的 `.rax` 编译入口。
+**研究草案**　项目已选用 `.rax` 作为源文件扩展名。这里比较人和 AI 怎样书写同一个程序。[仓内原型](../../crates/axiom-ir/guides/rax.md)已接通 A 类子集的问候与订单。完整语法、生产入口及兼容性仍未定稿。
 
 用途是让维护者、语言设计者和实验设计者能对照同一份规则，发现写法带来的误读、误译与修复风险。本文只规划研究，不定义新语义、制品格式、证明语言或执行授权。开发顺位见[当前状态](../status/current.md)，交付条件见[开发计划](../development-plan.md#surface-syntax)。
 
@@ -69,11 +69,11 @@ Blood 的 `needs`、`fails` 和 `provide` 还提示读者分别找出所需服�
 
 ## 从源码核对到规范 IR
 
-[ADR 0007](../adr/0007-first-verification-first-compilation-pipeline.md#决策)保留首版的 IR 候选入口。现在可用 `inspect --target` [从义务反查原条件](obligation-location.md)，定位止于规范 IR。以下源码关系仍靠人工对照，后续用[接受与拒绝用例](obligation-location.md#prototype)评审前端。
+[ADR 0007](../adr/0007-first-verification-first-compilation-pipeline.md#决策)保留首版的 IR 候选入口。现在可用 `inspect --target` [从义务反查原条件](obligation-location.md)，定位止于规范 IR。[原型回归](../records/2026-12-25-rax-prototype.md)另核对 A 类订单的源码位置。其余写法沿用[接受与拒绝用例](obligation-location.md#prototype)人工审阅。
 
 ```text
-候选写法 A、B 或 C
-    └─ 将来独立的前端 ── 规范 Axiom IR ── 既有 IR 读取与义务生成
+候选写法（A 类子集已试验，B 与 C 仍在研究）
+    └─ 仓内受限前端   ── 规范 Axiom IR ── 既有 IR 读取与义务生成
                      └─ 伴随来源映射 ── 供人沿诊断定位源码
 ```
 
@@ -105,4 +105,4 @@ Blood 的 `needs`、`fails` 和 `provide` 还提示读者分别找出所需服�
 
 **提交定稿评审的条件。** 给出可复核的映射与拒绝矩阵、来源错配和前端误译反例、独立记录的生成和审阅对照结果，以及仍无法覆盖的情况。若结果只支持反馈改进，保留反馈成果并重做表达设计。
 
-**版本与迁移。** 按[版本身份分层](../adr/0003-version-identities-and-compatibility-layers.md#版本身份分层)说明旧写法会继续接受、显式迁移还是拒绝。例如改变查键简写的缺行含义，可能改变业务保证，应逐项展示影响，不能静默按新规则解释旧源码。语义、信任或公共格式变化须单独决策。语法版本、解析器实现和产品接入仍待评审。
+**版本与迁移。** 按[版本身份分层](../adr/0003-version-identities-and-compatibility-layers.md#版本身份分层)说明旧写法会继续接受、显式迁移还是拒绝。例如改变查键简写的缺行含义，可能改变业务保证，应逐项展示影响，不能静默按新规则解释旧源码。语义、信任或公共格式变化须单独决策。语法版本、原型扩围和产品接入仍待评审。

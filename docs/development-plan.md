@@ -49,7 +49,7 @@ statusNote: 横向前三批的本机范围已验，真人独立试读与真实�
 
 ### 从可读命题到可复核工具
 
-- **语言。** [翻译审阅](research/research-plan.md#surface-syntax)把义务 ID 反查到节点、契约与表达式路径，用同一基线区分改程序和改约束。原型单独评审后才做源码到 IR 的最小翻译。来源映射与源码、IR 身份绑定，错配时拒用映射，仍可按 IR 定位。`.rax` 定稿与公开兼容另审。
+- **语言。** [翻译审阅](research/research-plan.md#surface-syntax)把义务 ID 反查到节点、契约与表达式路径，用同一基线区分改程序和改约束。[仓内 A 类原型](records/2026-12-25-rax-prototype.md)已核对三份订单的规范 IR 和完整 P2，可通过[问候与订单示例](../crates/axiom-ir/guides/rax.md)在给定输入上重放保证。来源映射与源码、IR 身份绑定，错配时拒用映射，仍可按 IR 定位。`.rax` 定稿与公开兼容另审。
 - **工具链。** 按[四题矩阵](query/verification-coverage.md#四题矩阵)显式选择直接重放版本，用错连、多匹配、错误汇总和敏感字段影响去留或值来验收。在支持范围内缩减后用原义务重放，保留未缩减输入。B04 核对成对输入的公开等价性。只对已有支持的 B01 另行准备计划，复核[离线批次](records/2026-12-20-offline-verification-batch.md)与错绑拒绝，不为其他题补占位请求。
 - **可用性。** 用[同一操作说明](../crates/axiom-ir/guides/offline-review.md#stock)从文件复跑[独立库存案例](semantics/stock-review-acceptance.md)，操作不依赖测试私有函数。自动检查区分修正实现、收窄前提和削弱保证，核对可重复输出和拒绝路径。真人首次定位另按[试读标准](#agent-装置与人类反馈)记录。不给正式实验单侧增加提示。
 
@@ -232,7 +232,7 @@ ADR 0007 的完整管线入口与 ADR 0011–0014 的 launcher / isolation 边�
 
 ### `.rax` 表面语法与程序表达设计
 
-[候选比较与退出条件](research/research-plan.md#surface-syntax)先核对同一语义与翻译，再比较生成、修复和审阅成本。前端实现、语法定稿与实验注册另审。
+[候选比较与退出条件](research/research-plan.md#surface-syntax)先核对同一语义与翻译，再比较生成、修复和审阅成本。A 类子集已完成仓内翻译与离线重放。语法扩围、定稿、公开工具与实验注册另审。
 
 ## 待决策事项的归位
 

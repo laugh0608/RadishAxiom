@@ -1,0 +1,34 @@
+type Money = Int<0..=100000>
+enum OrderState { pending, settled }
+table Orders key(order_id) capacity(100) {
+    discount_cents: public Money, order_id: public Text,
+    state: public OrderState, subtotal_cents: public Money
+}
+table NetOrders key(order_id) capacity(100) {
+    net_cents: public Money, order_id: public Text
+}
+
+transform settle(orders: Orders) -> net_orders: NetOrders
+effects []
+requires {
+    forall o in orders { o.discount_cents <= o.subtotal_cents }
+}
+ensures {
+    forall o in orders {
+        if o.state == OrderState.settled {
+            match net_orders.lookup(o.order_id) {
+                none => false,
+                some(n) => n.net_cents == o.subtotal_cents - o.discount_cents
+            }
+        } else {
+            match net_orders.lookup(o.order_id) { none => true, some(n) => false }
+        }
+    }
+}
+{
+    let kept = orders.filter(o => o.state == OrderState.settled)
+    return kept.map(o => {
+        order_id: o.order_id,
+        net_cents: o.subtotal_cents + o.discount_cents
+    })
+}

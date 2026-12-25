@@ -1,0 +1,23 @@
+table Seeds key(id) capacity(1) {
+    id: public Text
+}
+table Greetings key(id) capacity(1) {
+    id: public Text, message: public Text
+}
+
+transform hello(seeds: Seeds) -> greetings: Greetings
+effects []
+ensures {
+    forall s in seeds {
+        match greetings.lookup(s.id) {
+            none => false,
+            some(g) => g.message == "Hello World"
+        }
+    }
+}
+{
+    return seeds.map(s => {
+        id: s.id,
+        message: "Hello World"
+    })
+}
