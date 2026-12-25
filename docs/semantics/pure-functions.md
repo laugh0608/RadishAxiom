@@ -80,4 +80,4 @@ rustup run 1.97.1 cargo test --locked --offline -p radishaxiom-ir --lib surface:
 | 改名不改变位置绑定。两个实参值相同，调换引用仍被识别。回译核对后重复投影字节一致。控制字符和方向控制符转义，超限不写前缀 | [投影与错绑回归](../../crates/axiom-ir/src/surface/pure_text/view.rs)、[定位与预算回归](../../crates/axiom-ir/src/surface/pure_text/tests.rs) |
 | 旧入口 13 组对照、原表九份基准和 111 项定位继续通过 | [无参与表对照](../../scripts/test-pure-text-design.py)、[原表回归](../../scripts/test-rax-example.py) |
 
-内部回译仍使用同一个解析器。手写预期和错绑用例可以发现部分错误，不能独立证明翻译正确。未运行正式模型实验、真人试读、求解器或独立 Checker。下一步建议用同一组正例和错绑反例评审结构化输入，先核对它能否忠实构造当前绑定，再决定是否引入版本化格式。
+内部回译仍使用同一个解析器。手写预期和错绑用例可以发现部分错误，不能独立证明翻译正确。未运行正式模型实验、真人试读、求解器或独立 Checker。[Agent 专用表示设计](../research/agent-program-representation.md)已启动，先用同一组正例和错绑反例评审输入，核对能否忠实构造当前绑定。格式与实现另审。

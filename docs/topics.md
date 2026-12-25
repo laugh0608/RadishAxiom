@@ -18,7 +18,7 @@ maintenance: living
 | [P2 派生义务](evidence/ir-derived-obligations-v0.2.md) | IR 与 profile → 全集及稳定 ID。拒绝遗漏、额外、错绑及混用分组覆盖和守恒 | [独立材料](../contracts/ir-derived-obligations-v0.2/README.md) · [十二候选回归](records/2026-12-20-four-benchmark-obligation-family-regression.md) |
 | [规范质量](development-plan.md#规范质量与资源可行性) | 原要求、契约与区分输入 → 差异与见证。排除见证或削弱保证不能算修复 | [库存用例](semantics/stock-review-acceptance.md) · [本机指南](../crates/axiom-ir/guides/stock-review.md) |
 | [表面语法](research/surface-syntax.md) | [A 类原型](../crates/axiom-ir/guides/rax.md)从表源码生成 IR 与义务，订单、连接与汇总可反查源码。工单与其余写法人工核对。误译、静默补值、漏契约时停止比较 | [四题对照](research/surface-syntax-examples.md) · [定位与原型用例](research/obligation-location.md) · [简写评审](research/concise-rax.md) · [研究退出条件](research/research-plan.md#surface-syntax) |
-| [纯文本函数与投影](semantics/pure-functions.md) | [无参入口](semantics/pure-text-entry-design.md)可调用辅助函数。求值、对照和可读投影共用同一绑定。拒绝表输入与核心 IO，不进入表 IR 或 P2 | [注释示例](../crates/axiom-ir/examples/rax/greet.rax) · [程序对照](../scripts/test-rax-compare.py) · [投影回译](../scripts/test-rax-functions.py) |
+| [纯文本函数与投影](semantics/pure-functions.md) | [无参入口](semantics/pure-text-entry-design.md)可调用辅助函数。求值、对照和可读投影共用同一绑定。拒绝表输入与核心 IO，不进入表 IR 或 P2 | [Agent 表示设计](research/agent-program-representation.md) · [注释示例](../crates/axiom-ir/examples/rax/greet.rax) · [程序对照](../scripts/test-rax-compare.py) · [投影回译](../scripts/test-rax-functions.py) |
 
 <a id="verification-pipeline"></a>
 

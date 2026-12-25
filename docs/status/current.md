@@ -35,7 +35,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-[纯函数](../semantics/pure-functions.md)已验 `greet`、`compare` 和 `view` 回译。下一步评审 Agent 结构化输入与同一表示的绑定。公共格式、核心 IO 和真人试读另审。
+[Agent 结构化输入](../research/agent-program-representation.md)已批准启动设计。先用 `greet` 审阅绑定、错绑与回译。机器入口、公共格式和核心 IO 未开放。
 
 **已确认保留[无 Poly 的 Linux 自建路线](../query/solver-execution-implementation-plan.md#first-exit-review)，G0 继续后置。** 复审 G0 前，须取得具体宿主的资料，明确维护人、时间与空间预算及单批投入上限。建议最多用 0.5 人日核定可行性。若无法确认输入受写保护，或无法确认失联后能独立回收进程树，C3 仍受阻。未批准探测、重建、构建、改限或执行。
 
