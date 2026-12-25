@@ -4,6 +4,7 @@ mod check;
 mod locations;
 mod lower;
 mod parser;
+mod rows;
 #[cfg(test)]
 mod tests;
 
@@ -15,7 +16,10 @@ use crate::{
         generate_obligations, raw_digest,
     },
     query::GeneratorIdentity,
-    replay::{self, DiagnosedReplay, ReplayError, ReplayInput, ReplayLimits, ReplayWorldInput},
+    replay::{
+        self, DiagnosedReplay, ReplayError, ReplayInput, ReplayLimits, ReplayProfile,
+        ReplayWorldInput,
+    },
 };
 use ast::Error;
 pub use locations::Location;
@@ -77,6 +81,7 @@ pub struct Compiled {
     document: CanonicalDocument,
     obligations: ObligationSet,
     locations: locations::Locations,
+    profile: ReplayProfile,
 }
 
 impl Compiled {
@@ -108,7 +113,13 @@ pub fn compile(source: &str) -> Result<Compiled, Box<dyn std::error::Error>> {
             max_output_bytes: 2 << 20,
         },
     )?;
+    let profile = match program.body {
+        ast::Body::Map { .. } => ReplayProfile::MapFilterV0_1,
+        ast::Body::Join(_) => ReplayProfile::MapFilterJoinV0_2,
+        ast::Body::Group { .. } => ReplayProfile::MapFilterJoinGroupV0_3,
+    };
     Ok(Compiled {
+        profile,
         source_digest: raw_digest(source.as_bytes()),
         document,
         obligations,
@@ -139,6 +150,11 @@ impl Compiled {
             generator,
             world: ReplayWorldInput::Provided(world),
         };
-        replay::preview::evaluate(input, limits)
+        replay::preview::evaluate(self.profile, input, limits)
     }
+}
+
+/// 只展示重放实际记录的匹配数，不把其他求值故障归到连接条件。
+pub fn join_match_count(replay: &DiagnosedReplay) -> Option<usize> {
+    replay.join_matches
 }

@@ -8,16 +8,12 @@ use crate::declarations::Label;
 use std::fmt::{self, Write};
 
 pub(crate) fn evaluate(
+    profile: ReplayProfile,
     input: ReplayInput<'_>,
     limits: ReplayLimits,
 ) -> Result<(DiagnosedReplay, String)> {
     let mut output = String::new();
-    let replay = super::run(
-        ReplayProfile::MapFilterV0_1,
-        input,
-        limits,
-        Trace::Preview(&mut output),
-    )?;
+    let replay = super::run(profile, input, limits, Trace::Preview(&mut output))?;
     Ok((replay, output))
 }
 

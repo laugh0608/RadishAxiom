@@ -28,12 +28,13 @@ RadishAxiom 是 Radish 家族中面向 AI Agent 的语言与可信语义项目�
 
 项目处于设计到受控实现阶段。首域为有键有限表的确定性纯转换。目前可用[内部组件](crates/axiom-ir/README.md)核对 IR v0.2、生成义务并在具体输入上重放目标。完整 `raxc` 编译运行入口、产品 checker runtime 和 Agent 收益尚未验收。
 
-**从源码运行 Hello World**。在 macOS arm64 的仓库根目录运行下面的命令，标准输出为 `Hello World`。这是公开合成输入上的离线重放。参见[源程序](crates/axiom-ir/examples/rax/hello.rax)与[写法、修改和订单排错](crates/axiom-ir/guides/rax.md)。
+**从源码运行 Hello World**。在 macOS arm64 的仓库根目录运行下面的命令，标准输出为 `Hello World`。这是公开合成输入上的离线重放。参见[源程序](crates/axiom-ir/examples/rax/hello.rax)与[带注释的小程序与排错指南](crates/axiom-ir/guides/rax.md)。
 
 ```sh
-src=crates/axiom-ir/examples/rax
-cargo +1.97.1-aarch64-apple-darwin run -q -p radishaxiom-ir --example rax --locked --offline -- run "$src/hello.rax" "$src/hello.world.jcs"
+./rax demo hello
 ```
+
+再试 `./rax demo tiers` 和 `./rax demo usage`。从[订单与客户连接](crates/axiom-ir/examples/rax/tiers.rax)读懂每笔订单如何找到唯一客户，再用[账户用量汇总](crates/axiom-ir/examples/rax/usage.rax)练习分组、计数和求和。
 
 **从文件审阅候选**。运行[仓内示例 `offline_review`](crates/axiom-ir/guides/offline-review.md)，用 `inspect` 查看完整义务，用 `inspect --target` 查回原条件和上游节点。用 `replay` 重放[连接与汇总](crates/axiom-ir/guides/offline-review.md#replay)或[工单双世界](crates/axiom-ir/guides/offline-review.md#pair)、缩减反例。用 `compare` 对照订单修正或[库存案例](crates/axiom-ir/guides/offline-review.md#stock)中的前提收窄与保证削弱，用 `batch` 导出和复核[订单离线批次](crates/axiom-ir/guides/offline-review.md#batch)。参见[四题定位与三种写法](docs/research/obligation-location.md)和[横向开发路线](docs/development-plan.md#horizontal)。
 

@@ -6,7 +6,7 @@ maintenance: living
 
 更新日期：2026-12-25
 
-本页是[表面语法研究](surface-syntax.md)的纸面样例，供语言设计者、维护者和实验设计者核对。所有输入均为项目已有的合成题目。下列记法尚未定稿。仅订单的 A 类子集已有[可运行源码](../../crates/axiom-ir/examples/rax/orders.rax)及[原件对照](../records/2026-12-25-rax-prototype.md)。这里包含参考答案，正式实验须隔离本页。
+本页是[表面语法研究](surface-syntax.md)的纸面样例，供语言设计者、维护者和实验设计者核对。所有输入均为项目已有的合成题目。下列记法尚未定稿。A 类的[订单](../../crates/axiom-ir/examples/rax/orders.rax)、[连接](../../crates/axiom-ir/examples/rax/tiers.rax)与[分组](../../crates/axiom-ir/examples/rax/usage.rax)已有带注释源码及[原件对照](../records/2026-12-25-rax-examples.md)。这里包含参考答案，正式实验须隔离本页。
 
 [订单净额](#ax-b01) · [客户等级](#ax-b02) · [账户汇总](#ax-b03) · [工单导出](#ax-b04) · [错误对照](#negative-cases) · [从义务复跑定位](obligation-location.md)
 

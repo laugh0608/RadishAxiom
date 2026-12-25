@@ -2,6 +2,14 @@ use super::*;
 
 const ORDERS: &str = include_str!("../../examples/rax/orders.rax");
 
+fn code_line(source: &str, needle: &str) -> usize {
+    source
+        .lines()
+        .position(|l| !l.trim_start().starts_with("//") && l.contains(needle))
+        .unwrap()
+        + 1
+}
+
 #[test]
 fn names_types_and_branches() {
     let p = parser::parse(ORDERS).unwrap();
@@ -69,7 +77,7 @@ fn source_diagnostics_use_original_character_position() {
         )
     );
     let e = Diagnostic::at(&source, parser::parse(&source).unwrap_err());
-    assert_eq!((e.line, e.column), (19, 14));
+    assert_eq!((e.line, e.column), (code_line(&source, "o.缺失"), 14));
     assert_eq!(&source[e.bytes], "缺");
 }
 
@@ -108,8 +116,14 @@ fn orders_match_frozen_ir_and_complete_p2() {
         }
         numeric.sort();
         assert_eq!(numeric.len(), 2);
-        assert_eq!(numeric[0], (21, "o.subtotal_cents - o.discount_cents"));
-        assert!(numeric[1].0 > 29);
+        assert_eq!(
+            numeric[0],
+            (
+                code_line(source, "n.net_cents =="),
+                "o.subtotal_cents - o.discount_cents"
+            )
+        );
+        assert_eq!(numeric[1].0, code_line(source, "net_cents: o."));
         assert_eq!(
             numeric[1].1,
             if candidate == "wrong-add" {
@@ -147,8 +161,16 @@ fn positions_belong_to_the_exact_source_and_candidate() {
         .find(|o| o.kind() == crate::obligations::ObligationKind::ContractGuarantee)
         .unwrap()
         .id();
-    assert_eq!(base.locate(ORDERS, id, target).unwrap().line, 17);
-    assert_eq!(same.locate(&renamed, id, target).unwrap().line, 18);
+    let guarantee = ORDERS
+        .lines()
+        .position(|line| line.trim() == "forall o in orders {")
+        .unwrap()
+        + 1;
+    assert_eq!(base.locate(ORDERS, id, target).unwrap().line, guarantee);
+    assert_eq!(
+        same.locate(&renamed, id, target).unwrap().line,
+        guarantee + 1
+    );
     assert!(base.locate(&renamed, id, target).is_err());
     assert!(
         base.locate(ORDERS, changed.document.document_id(), target)
@@ -227,4 +249,130 @@ fn arithmetic_requires_an_explicit_destination_and_keys_require_projection() {
         compile(ORDERS).unwrap().obligations,
         compile(&reversed).unwrap().obligations
     );
+}
+
+const TIERS: &str = include_str!("../../examples/rax/tiers.rax");
+const USAGE: &str = include_str!("../../examples/rax/usage.rax");
+const UNIT: &str = include_str!("../../examples/rax/usage-wrong-unit-sum.rax");
+
+#[test]
+fn relational_sources_require_typed_explicit_inputs_and_fields() {
+    for (src, old, new, message) in [
+        (
+            TIERS,
+            "lookup_join(customers,",
+            "lookup_join(orders,",
+            "端口",
+        ),
+        (
+            TIERS,
+            "o.customer_id == c.customer_id",
+            "c.customer_id == o.customer_id",
+            "连接条件",
+        ),
+        (
+            TIERS,
+            "o.customer_id == c.customer_id",
+            "o.customer_id == c.tier",
+            "类型",
+        ),
+        (
+            TIERS,
+            "o.customer_id == c.customer_id",
+            "o.region == o.region",
+            "连接条件",
+        ),
+        (
+            TIERS,
+            "order_id: o.order_id",
+            "order_id: c.customer_id",
+            "主键",
+        ),
+        (
+            TIERS,
+            "match customers.lookup",
+            "match order_tiers.lookup",
+            "端口",
+        ),
+        (TIERS, "r.tier == c.tier", "r.tier == o.tier", "字段"),
+        (TIERS, "(o, c) => {", "(o, o) => {", "遮蔽"),
+        (USAGE, "by: account_id", "by: event_id", "分组字段"),
+        (USAGE, "sum(units)", "sum(event_id)", "整数"),
+        (
+            USAGE,
+            "total_units: sum(units)",
+            "event_count: sum(units)",
+            "重复",
+        ),
+        (USAGE, "event_count: count(), ", "", "缺少"),
+        (
+            USAGE,
+            "total_units: sum(units)",
+            "total_units: count()",
+            "范围",
+        ),
+        (USAGE, "u => u.units", "x => u.units", "行变量"),
+        (USAGE, "u => u.units", "x => x.event_id", "整数"),
+        (USAGE, "u => u.units", "g => g.units", "遮蔽"),
+        (
+            USAGE,
+            "usage_events.sum_where",
+            "account_usage.sum_where",
+            "原输入",
+        ),
+        (USAGE, "g.total_units ==", "e.units ==", "命中输出"),
+        (UNIT, "prepared.group", "usage_events.group", "前一步"),
+        (UNIT, "units: 1", "units: 1001", "范围"),
+        (
+            UNIT,
+            "units: 1",
+            "units: 999999999999999999999999999999999",
+            "32 位",
+        ),
+        (
+            UNIT,
+            "usage_events.count_where",
+            "prepared.count_where",
+            "原输入",
+        ),
+    ] {
+        let changed = src.replacen(old, new, 1);
+        assert_ne!(changed, src);
+        let error = compile(&changed).unwrap_err();
+        let diagnostic = error.downcast_ref::<Diagnostic>().unwrap();
+        assert!(!changed[diagnostic.bytes.clone()].is_empty());
+        assert!(diagnostic.message.contains(message), "{new} -> {error}");
+    }
+}
+
+#[test]
+fn independent_binders_and_aggregate_sorting_preserve_canonical_identity() {
+    let aliases = TIERS.replace(
+        "(o, c) => { order_id: o.order_id, tier: c.tier }",
+        "(x, y) => { tier: y.tier, order_id: x.order_id }",
+    );
+    let reordered = USAGE.replace("u => u.units", "x => x.units").replace(
+        "event_count: count(), total_units: sum(units)",
+        "total_units: sum(units), event_count: count()",
+    );
+    for (src, other) in [(TIERS, aliases), (USAGE, reordered)] {
+        let base = compile(src).unwrap();
+        let changed = compile(&other).unwrap();
+        assert_ne!(base.source_digest(), changed.source_digest());
+        assert_eq!(base.obligations(), changed.obligations());
+        for target in changed.obligations().obligations() {
+            let id = changed.document().document_id();
+            let loc = changed.locate(&other, id, target.id()).unwrap();
+            assert!(changed.locate(src, id, target.id()).is_err());
+            if let crate::obligations::ObligationSubject::Node { path, .. } =
+                target.subject(JSON).unwrap()
+                && path.first().is_some_and(|s| s == "aggregates")
+            {
+                assert_eq!(
+                    &other[loc.bytes],
+                    ["count()", "sum(units)"][path[1].parse::<usize>().unwrap()]
+                );
+            }
+        }
+    }
 }

@@ -8,10 +8,30 @@ pub(super) struct Locations {
     pub program: Span,
     pub precondition: Option<Span>,
     pub fields: BTreeMap<String, Span>,
+    pub prepared: BTreeMap<String, Span>,
+    pub group_key: Option<String>,
+    pub join_condition: Option<Span>,
     anchors: BTreeMap<String, BTreeMap<String, Span>>,
 }
 
 impl Locations {
+    // 缺行时得到的是契约查找所用的输入字段，不一定是输出主键或实际分组键。
+    fn related_field<'a>(&self, issue: &'a crate::replay::RowIssue) -> Option<&'a str> {
+        use crate::replay::RowIssue;
+        match issue {
+            RowIssue::MissingGroupRow { group_field, .. }
+                if self.group_key.as_ref() == Some(group_field) =>
+            {
+                Some(group_field)
+            }
+            RowIssue::ValueMismatch { field, .. } => Some(field),
+            RowIssue::FieldMismatch { output_field, .. }
+            | RowIssue::LookupEnumMismatch { output_field, .. }
+            | RowIssue::AggregateMismatch { output_field, .. } => Some(output_field),
+            _ => None,
+        }
+    }
+
     pub fn record(&mut self, id: &str, span: &Span, value: &Value, marks: &[Span]) {
         let paths = self.anchors.entry(id.to_owned()).or_default();
         paths.insert(String::new(), span.clone());
@@ -33,7 +53,7 @@ fn collect(v: &Value, path: &str, marks: &[Span], paths: &mut BTreeMap<String, S
     match v {
         Value::Object(members) => {
             for (key, child, offset) in members {
-                if key == "op" && *offset != 0 {
+                if matches!(key.as_str(), "op" | "kind") && *offset != 0 {
                     paths.insert(path.to_owned(), marks[*offset - 1].clone());
                 }
                 collect(
@@ -96,23 +116,60 @@ impl Compiled {
         })
     }
 
-    pub fn precondition_location(&self, source: &str) -> Result<Location, &'static str> {
+    fn local(&self, source: &str, span: &Span) -> Result<Location, &'static str> {
         if source.len() > super::SOURCE_LIMIT
             || self.source_digest != crate::obligations::raw_digest(source.as_bytes())
         {
             return Err("源码身份变化，请重新翻译");
         }
-        let bytes = self
-            .locations
-            .precondition
-            .clone()
-            .ok_or("本候选没有前提")?;
+        let bytes = span.clone();
         let (line, column) = position(source, bytes.start);
         Ok(Location {
             line,
             column,
             bytes,
         })
+    }
+
+    pub fn precondition_location(&self, source: &str) -> Result<Location, &'static str> {
+        self.local(
+            source,
+            self.locations
+                .precondition
+                .as_ref()
+                .ok_or("本候选没有前提")?,
+        )
+    }
+
+    pub fn join_condition(&self, source: &str) -> Result<Location, &'static str> {
+        self.local(
+            source,
+            self.locations
+                .join_condition
+                .as_ref()
+                .ok_or("本候选没有连接")?,
+        )
+    }
+
+    /// 只标出分组键或求和字段的直接上游，不推断错误归因。
+    pub fn prepared_location(
+        &self,
+        source: &str,
+        replay: &crate::replay::DiagnosedReplay,
+    ) -> Result<Option<Location>, &'static str> {
+        use crate::replay::RowDiagnosis;
+        let RowDiagnosis::Explained(row) = &replay.diagnosis else {
+            return Ok(None);
+        };
+        self.locate(source, self.document.document_id(), &row.obligation)?;
+        let Some(field) = self.locations.related_field(&row.issue) else {
+            return Ok(None);
+        };
+        self.locations
+            .prepared
+            .get(field)
+            .map(|s| self.local(source, s))
+            .transpose()
     }
 
     /// 仅对有行级解释的当前目标返回另一个相关位置。保留保证本身的位置。
@@ -136,8 +193,12 @@ impl Compiled {
                     .get(id)
                     .and_then(|paths| paths.get("predicate"))
             }
-            RowIssue::ValueMismatch { field, .. } => self.locations.fields.get(field),
-            _ => return Ok(None),
+            issue => {
+                let Some(field) = self.locations.related_field(issue) else {
+                    return Ok(None);
+                };
+                self.locations.fields.get(field)
+            }
         }
         .ok_or("原型诊断与当前实现位置不一致")?;
         let (line, column) = position(source, bytes.start);

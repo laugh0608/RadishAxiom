@@ -1,0 +1,45 @@
+// type 给整数类型命名。Int 的闭区间包含两端，每笔用量允许 0 到 1000。
+type Units = Int<0..=1000>
+// Count 记录事件数，Total 记录用量总和。100 笔事件最多用掉 100000 单位。
+type Count = Int<0..=100>
+type Total = Int<0..=100000>
+// table 声明表。key 指定唯一的事件号，capacity 限制事件数。
+table Events key(event_id) capacity(100) {
+    // public 表示字段可公开，Text 表示文本。同一账户可以有多笔事件。
+    account_id: public Text, event_id: public Text, units: public Units
+}
+// 汇总表以账户编号为键，每个有事件的账户占一行。
+table Usage key(account_id) capacity(100) {
+    account_id: public Text, event_count: public Count, total_units: public Total
+}
+
+// transform 定义转换，从事件表生成账户汇总表。effects [] 表示转换没有副作用。
+transform summarize(usage_events: Events) -> account_usage: Usage
+effects []
+// ensures 规定输出保证。forall 逐行检查原始事件，e 表示当前事件。
+ensures {
+    forall e in usage_events {
+        // lookup 按账户编号查找汇总行。match 在缺行时进入 none，返回 false 表示违反保证。
+        match account_usage.lookup(e.account_id) {
+            none => false,
+            // some 把找到的汇总行命名为 g。count_where 统计原表中与 e 同账户的事件数。
+            some(g) =>
+                g.event_count == usage_events.count_where(u => u.account_id == e.account_id)
+                // and 要求两个等式都成立。sum_where 先筛出同账户事件，再累加每笔 u 的用量。
+                and g.total_units == usage_events.sum_where(
+                    u => u.account_id == e.account_id, u => u.units)
+        }
+    }
+}
+{
+    // let 给中间表命名。map 把每笔原始事件 v 转成一行，保留事件号。
+    let prepared = usage_events.map(v => {
+        // 故意把账户编号全部改成 ALL。不同账户合为一组，按原编号查不到汇总行。
+        account_id: "ALL", event_id: v.event_id, units: v.units
+    })
+    // return 返回分组结果。group 按 by 指定的账户编号分组，aggregates 列出每组的计算。
+    return prepared.group(by: account_id, aggregates: {
+        // count 统计行数，sum 累加用量。用量为零的事件也要计入行数。
+        event_count: count(), total_units: sum(units)
+    })
+}

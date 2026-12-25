@@ -26,6 +26,7 @@
 
 ## 内部实现入口
 
+- [运行带注释的 .rax 示例与查看错误位置](../crates/axiom-ir/guides/rax.md)
 - 复现订单错误 · [定位与缩减](../crates/axiom-ir/guides/order-diagnosis.md) · [修正前后对照](../crates/axiom-ir/guides/order-results.md) · [更换输入](../crates/axiom-ir/guides/order-inputs.md)
 - 审阅规范质量 · [库存案例](semantics/stock-review-acceptance.md) · [材料导出与复核](../crates/axiom-ir/guides/stock-review.md#导出与复核)
 - [Axiom IR 组件与使用指南](../crates/axiom-ir/README.md) · [共享摘要](../crates/digest/README.md) · [监督规则](../crates/solver-supervision-core/README.md)

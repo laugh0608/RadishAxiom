@@ -3,6 +3,7 @@ use super::ast::*;
 use crate::json::{self, JsonLimits, Value};
 use lexer::Token;
 
+mod body;
 mod lexer;
 #[cfg(test)]
 mod tests;
@@ -189,25 +190,6 @@ impl<'a> Parser<'a> {
         })
     }
 
-    fn filter(&mut self) -> Parsed<Filter> {
-        let name = self.name()?;
-        self.expect("=", "let 绑定缺少等号")?;
-        let source = self.name()?;
-        self.expect(".", "筛选需要来源表和点号")?;
-        self.expect("filter", "let 仅支持 filter")?;
-        self.expect("(", "filter 后需要左括号")?;
-        let row = self.name()?;
-        self.expect("=>", "筛选行名后需要 =>")?;
-        let predicate = self.expr(1, DEPTH)?.0;
-        self.expect(")", "筛选条件后需要右括号")?;
-        Ok(Filter {
-            name,
-            source,
-            row,
-            predicate,
-        })
-    }
-
     fn program(mut self) -> Parsed<Program> {
         let mut types = Vec::new();
         while matches!(self.peek().raw, "type" | "enum" | "table") {
@@ -217,7 +199,8 @@ impl<'a> Parser<'a> {
         let name = self.name()?;
         self.expect("(", "转换名后需要左括号")?;
         let input = self.port()?;
-        self.expect(")", "原型仅支持一个输入，末尾需要右括号")?;
+        let right = self.eat(",").then(|| self.port()).transpose()?;
+        self.expect(")", "原型最多支持两个输入，末尾需要右括号")?;
         self.expect("->", "需要 -> 和具名输出")?;
         let output = self.port()?;
         self.expect("effects", "须显式声明 effects []")?;
@@ -231,20 +214,7 @@ impl<'a> Parser<'a> {
         self.expect("ensures", "须显式声明一个 ensures")?;
         let ensures = self.block(DEPTH)?.0;
         self.expect("{", "转换主体缺少左花括号")?;
-        let filter = self.eat("let").then(|| self.filter()).transpose()?;
-        self.expect("return", "需要 return 和映射表达式")?;
-        let map_source = self.name()?;
-        self.expect(".", "映射需要来源表和点号")?;
-        self.expect("map", "返回值仅支持 map")?;
-        self.expect("(", "map 后需要左括号")?;
-        let map_row = self.name()?;
-        self.expect("=>", "映射行名后需要 =>")?;
-        let fields = self.list(|p| {
-            let name = p.name()?;
-            p.expect(":", "输出字段名后需要冒号")?;
-            Ok((name, p.expr(1, DEPTH)?.0))
-        })?;
-        self.expect(")", "map 需要右括号")?;
+        let body = self.body()?;
         self.expect("}", "转换主体缺少右花括号")?;
         if !self.tokens.is_empty() {
             return Err(self.peek().error("转换结束后有多余内容"));
@@ -253,13 +223,11 @@ impl<'a> Parser<'a> {
             types,
             name,
             input,
+            right,
             output,
             requires,
             ensures,
-            filter,
-            map_source,
-            map_row,
-            fields,
+            body,
         })
     }
 }
@@ -351,6 +319,9 @@ impl Parser<'_> {
                 self.eat(token.raw);
                 (Kind::Text(literal(token)?), 0)
             }
+            word if word.as_bytes().first().is_some_and(u8::is_ascii_digit) => {
+                (Kind::Int(self.number()?), 0)
+            }
             "forall" => {
                 self.eat("forall");
                 let row = self.name()?;
@@ -385,7 +356,13 @@ impl Parser<'_> {
             _ => {
                 let name = self.name()?;
                 self.expect(".", "此处需要行字段或枚举成员")?;
-                (Kind::Member(name, self.name()?), 0)
+                let member = self.name()?;
+                // 有左括号才是调用。同名字段、枚举成员仍按普通成员解析。
+                if self.eat("(") {
+                    self.aggregate(name, member, budget)?
+                } else {
+                    (Kind::Member(name, member), 0)
+                }
             }
         };
         Ok((
@@ -394,6 +371,42 @@ impl Parser<'_> {
                 kind,
             },
             child_height + 1,
+        ))
+    }
+
+    fn aggregate(&mut self, table: Name, method: Name, budget: usize) -> Parsed<(Kind, usize)> {
+        let is_sum = match method.text.as_str() {
+            "count_where" => false,
+            "sum_where" => true,
+            _ => {
+                return Err(Error {
+                    span: method.span,
+                    message: "此处仅支持 count_where 或 sum_where 调用",
+                });
+            }
+        };
+        let row = self.name()?;
+        self.expect("=>", "聚合条件的行名后需要 =>")?;
+        let (predicate, mut height) = self.expr(1, budget)?;
+        let sum = if is_sum {
+            self.expect(",", "sum_where 需要逗号和取值表达式")?;
+            let value_row = self.name()?;
+            self.expect("=>", "求和取值的行名后需要 =>")?;
+            let (value, h) = self.expr(1, budget)?;
+            height = height.max(h);
+            Some((value_row, Box::new(value)))
+        } else {
+            None
+        };
+        self.expect(")", "聚合表达式缺少右括号")?;
+        Ok((
+            Kind::Aggregate {
+                table,
+                row,
+                predicate: Box::new(predicate),
+                sum,
+            },
+            height,
         ))
     }
 

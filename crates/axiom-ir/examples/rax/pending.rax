@@ -1,0 +1,37 @@
+// type 给整数区间命名。enum 列出状态，pending 表示待结算，settled 表示已结算。
+type Money = Int<0..=100000>
+enum OrderState { pending, settled }
+// table 声明表，key 指定唯一键，capacity 限制行数。public 表示字段可公开。
+table Orders key(order_id) capacity(100) {
+    discount_cents: public Money, order_id: public Text,
+    state: public OrderState, subtotal_cents: public Money
+}
+// Text 表示文本，Bool 表示真假。这里标记折扣是否恰好抵消小计。
+table Pending key(id) capacity(100) {
+    id: public Text, fully_discounted: public Bool
+}
+
+// transform 定义转换，箭头指向输出。effects [] 表示转换没有副作用。
+transform pending_orders(orders: Orders) -> pending: Pending
+effects []
+// ensures 约定输出，forall 逐行检查。lookup 用订单号查找输出，match 区分两种结果。
+ensures {
+    forall o in orders {
+        match pending.lookup(o.order_id) {
+            // none 没找到时，只有已结算订单才允许缺席。
+            none => o.state == OrderState.settled,
+            // some 找到行 p 时，and 要求状态和折扣标记都符合约定。
+            some(p) => o.state == OrderState.pending
+                and p.fully_discounted == (o.discount_cents == o.subtotal_cents)
+        }
+    }
+}
+{
+    // filter 只留下待结算的订单。let 给这张中间表命名。
+    let waiting = orders.filter(o => o.state == OrderState.pending)
+    // map 逐行改名并计算标记，return 返回整张结果表。
+    return waiting.map(o => {
+        id: o.order_id,
+        fully_discounted: o.discount_cents == o.subtotal_cents
+    })
+}

@@ -1,21 +1,30 @@
+// table 声明表。key 指定唯一键 id，capacity 限制输入表最多有一行。
 table Seeds key(id) capacity(1) {
     id: public Text
 }
+// 输出表为每个 id 保存一条问候。Text 表示文本，public 表示字段可以公开。
 table Greetings key(id) capacity(1) {
     id: public Text, message: public Text
 }
 
+// transform 定义转换 hello，接收种子表 seeds，生成问候表 greetings。
 transform hello(seeds: Seeds) -> greetings: Greetings
+// effects 为空，转换本身不打印。示例驱动负责把结果显示在终端。
 effects []
+// ensures 描述输出必须满足的条件。forall 逐行检查输入，s 表示当前行。
 ensures {
     forall s in seeds {
+        // lookup 按 id 查找输出行，match 根据查找结果选择分支。
         match greetings.lookup(s.id) {
+            // none 表示没找到，false 表示这条问候缺失，违反保证。
             none => false,
+            // some 把找到的行命名为 g，再检查消息是否与约定的文本相同。
             some(g) => g.message == "Hello World"
         }
     }
 }
 {
+    // map 把每行种子变成一行问候，return 返回整张表。没有种子时结果也是空表。
     return seeds.map(s => {
         id: s.id,
         message: "Hello World"

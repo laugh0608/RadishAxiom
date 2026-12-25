@@ -18,13 +18,57 @@ pub(super) struct Program {
     pub types: Vec<Declaration>,
     pub name: Name,
     pub input: Port,
+    pub right: Option<Port>,
     pub output: Port,
     pub requires: Option<Expr>,
     pub ensures: Expr,
-    pub filter: Option<Filter>,
-    pub map_source: Name,
-    pub map_row: Name,
-    pub fields: Vec<(Name, Expr)>,
+    pub body: Body,
+}
+
+pub(super) type Fields = Vec<(Name, Expr)>;
+
+#[derive(Debug)]
+pub(super) enum Body {
+    Map {
+        filter: Option<Filter>,
+        map: Map,
+    },
+    Join(Join),
+    Group {
+        prepare: Option<(Name, Map)>,
+        group: Group,
+    },
+}
+
+#[derive(Debug)]
+pub(super) struct Map {
+    pub source: Name,
+    pub row: Name,
+    pub fields: Fields,
+}
+
+#[derive(Debug)]
+pub(super) struct Join {
+    pub source: Name,
+    pub right: Name,
+    pub condition_rows: (Name, Name),
+    pub condition: Expr,
+    pub projection_rows: (Name, Name),
+    pub fields: Fields,
+}
+
+#[derive(Debug)]
+pub(super) struct Group {
+    pub source: Name,
+    pub key: Name,
+    pub aggregates: Vec<Aggregate>,
+}
+
+#[derive(Debug)]
+pub(super) struct Aggregate {
+    pub name: Name,
+    pub span: Span,
+    pub sum_field: Option<Name>,
 }
 
 #[derive(Debug)]
@@ -69,6 +113,13 @@ pub(super) struct Expr {
 #[derive(Debug)]
 pub(super) enum Kind {
     Bool(bool),
+    Int(Name),
+    Aggregate {
+        table: Name,
+        row: Name,
+        predicate: Box<Expr>,
+        sum: Option<(Name, Box<Expr>)>,
+    },
     Text(String),
     Not(Box<Expr>),
     Member(Name, Name),
@@ -100,4 +151,17 @@ pub(super) enum Op {
     Add,
     Sub,
     And,
+}
+
+impl Join {
+    pub fn pair(&self) -> Option<(&Name, &Name)> {
+        let Kind::Binary(Op::Eq, left, right) = &self.condition.kind else {
+            return None;
+        };
+        let (Kind::Member(l, a), Kind::Member(r, b)) = (&left.kind, &right.kind) else {
+            return None;
+        };
+        (l.text == self.condition_rows.0.text && r.text == self.condition_rows.1.text)
+            .then_some((a, b))
+    }
 }

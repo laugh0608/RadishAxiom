@@ -1,5 +1,7 @@
 //! 本地合成源码原型。无生产命令、宿主代码生成、后端调用或 Evidence 输出。
 #![forbid(unsafe_code)]
+mod diagnostic;
+use diagnostic::excerpt;
 use radishaxiom_ir::{
     query::GeneratorIdentity,
     replay::{ReplayLimits, ReplayOutcome, RowDiagnosis, RowIssue},
@@ -18,7 +20,9 @@ const HELP: &str = "仓内 .rax 原型 · 仅使用公开合成输入
   rax check SOURCE [--target ID]   查看完整义务或按完整 ID 定位源码
   rax ir SOURCE                    输出规范 IR v0.2 原件
   rax obligations SOURCE           输出完整 P2 原件
-  rax run SOURCE WORLD             在给定输入上重放保证
+  rax run SOURCE WORLD             在规范世界文件上重放保证
+  rax run SOURCE --rows FILE       从 JSON 行构造输入，传 - 从标准输入读取
+  仓库根目录执行 ./rax demo hello 可直接运行问候示例
 不执行求解器，不生成 Evidence，不给出全域证明。";
 const FILE: usize = 1 << 20;
 const LIMITS: ReplayLimits = ReplayLimits {
@@ -46,12 +50,14 @@ fn read(path: &OsString, limit: usize) -> Result<Vec<u8>> {
     if !std::fs::metadata(path)?.is_file() {
         return Err("需要普通文件".into());
     }
+    read_bounded(File::open(path)?, limit)
+}
+
+fn read_bounded(input: impl Read, limit: usize) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
-    File::open(path)?
-        .take(limit as u64 + 1)
-        .read_to_end(&mut bytes)?;
+    input.take(limit as u64 + 1).read_to_end(&mut bytes)?;
     if bytes.len() > limit {
-        return Err(format!("文件超过 {limit} 字节").into());
+        return Err(format!("输入超过 {limit} 字节").into());
     }
     Ok(bytes)
 }
@@ -89,6 +95,16 @@ fn inventory(compiled: &Compiled, src: &str, id: Option<&str>) -> Result<String>
     Ok(report)
 }
 
+fn related(label: &str, src: &str, loc: surface::Location) {
+    let expr = &src[loc.bytes.clone()];
+    if expr.len() <= 104 && !expr.contains("//") && !expr.contains(['"', '\n', '\r']) {
+        eprintln!("{label} {}:{}  {expr:?}", loc.line, loc.column);
+    } else {
+        eprintln!("{label} {}:{}", loc.line, loc.column);
+    }
+    eprintln!("{}", excerpt(src, &loc.bytes));
+}
+
 fn run(compiled: &Compiled, src: &str, world: &[u8]) -> Result<ExitCode> {
     let target = compiled.guarantee()?;
     let loc = compiled.locate(src, compiled.document().document_id(), target.id())?;
@@ -105,13 +121,37 @@ fn run(compiled: &Compiled, src: &str, world: &[u8]) -> Result<ExitCode> {
     match replay.observation.outcome() {
         ReplayOutcome::PreRejected => {
             let pre = compiled.precondition_location(src)?;
-            eprintln!("前提 {}:{}", pre.line, pre.column);
+            eprintln!(
+                "前提 {}:{}\n{}",
+                pre.line,
+                pre.column,
+                excerpt(src, &pre.bytes)
+            );
         }
         ReplayOutcome::InputRejected => {}
-        _ => eprintln!("保证 {}:{}  {}", loc.line, loc.column, target.id()),
+        _ => {
+            eprintln!("保证 {}:{}  {}", loc.line, loc.column, target.id());
+            if code == 1 {
+                eprintln!("{}", excerpt(src, &loc.bytes));
+            }
+        }
     }
     if let Some(reason) = replay.reason {
-        eprintln!("原因 {reason}");
+        let hint = match reason {
+            "duplicate-key" => " · 输入表的主键重复",
+            "enum-member" => " · 请核对枚举成员的拼写",
+            "range" => " · 整数超出声明范围",
+            "capacity" => " · 表的行数超过容量",
+            "false" if code == 1 => " · 保证表达式的值为假",
+            "false" => " · 前提表达式的值为假",
+            "program-fault" => " · 转换求值失败",
+            _ => "",
+        };
+        eprintln!("原因 {reason}{hint}");
+    }
+    if let Some(n) = surface::join_match_count(&replay) {
+        eprintln!("连接要求每行恰好匹配 1 行，本次匹配 {n} 行");
+        related("连接条件", src, compiled.join_condition(src)?);
     }
     if let RowDiagnosis::Explained(row) = &replay.diagnosis {
         match &row.issue {
@@ -128,14 +168,45 @@ fn run(compiled: &Compiled, src: &str, world: &[u8]) -> Result<ExitCode> {
                 expected.as_str(),
                 actual.as_str()
             ),
-            _ => eprintln!("键 {:?} 的行与保证不符", row.key),
+            RowIssue::LookupEnumMismatch {
+                output_field,
+                expected,
+                actual,
+                ..
+            } => {
+                eprintln!(
+                    "键 {:?} 的 {} 应为 {:?}，实际为 {:?}",
+                    row.key, output_field, expected, actual
+                );
+            }
+            RowIssue::MissingGroupRow {
+                group_field,
+                group_key,
+            } => {
+                eprintln!("按输入字段 {group_field}={group_key:?} 查找时，输出缺行");
+            }
+            RowIssue::AggregateMismatch {
+                group_field,
+                group_key,
+                output_field,
+                expected,
+                actual,
+                ..
+            } => {
+                eprintln!(
+                    "分组 {group_field}={group_key:?} 的 {output_field} 应为 {}，实际为 {}",
+                    expected.as_str(),
+                    actual.as_str()
+                );
+            }
+            _ => eprintln!("{row}"),
         }
     }
     if let Some(loc) = compiled.implementation_location(src, &replay)? {
-        eprintln!(
-            "相关实现 {}:{}  {:?}",
-            loc.line, loc.column, &src[loc.bytes]
-        );
+        related("相关实现", src, loc);
+    }
+    if let Some(loc) = compiled.prepared_location(src, &replay)? {
+        related("分组前映射", src, loc);
     }
     if code == 0 {
         let mut out = io::stdout().lock();
@@ -157,7 +228,13 @@ fn dispatch(args: &[OsString]) -> Result<ExitCode> {
     };
     let raw = read(path, surface::SOURCE_LIMIT)?;
     let src = std::str::from_utf8(&raw)?;
-    let compiled = surface::compile(src)?;
+    let compiled = surface::compile(src).map_err(|err| -> Box<dyn std::error::Error> {
+        if let Some(d) = err.downcast_ref::<surface::Diagnostic>() {
+            format!("{d}\n{}", excerpt(src, &d.bytes)).into()
+        } else {
+            err
+        }
+    })?;
     let mut out = io::stdout();
     match (op.to_str(), rest) {
         (Some("ir"), []) => out.write_all(compiled.document().canonical_bytes())?,
@@ -167,7 +244,26 @@ fn dispatch(args: &[OsString]) -> Result<ExitCode> {
             let target = id.to_str().ok_or("义务 ID 需要 UTF-8")?;
             out.write_all(inventory(&compiled, src, Some(target))?.as_bytes())?;
         }
-        (Some("run"), [world]) => return run(&compiled, src, &read(world, FILE)?),
+        (Some("run"), [flag, file]) if flag == "--rows" => {
+            let rows = if file == "-" {
+                read_bounded(io::stdin().lock(), FILE)?
+            } else {
+                read(file, FILE)?
+            };
+            return run(&compiled, src, &compiled.input_world(&rows)?).map_err(|err| {
+                if matches!(
+                    err.downcast_ref::<radishaxiom_ir::replay::ReplayError>(),
+                    Some(radishaxiom_ir::replay::ReplayError::NonCanonicalWorld { .. })
+                ) {
+                    format!("{err} · 请检查各输入表是否按主键升序排列").into()
+                } else {
+                    err
+                }
+            });
+        }
+        (Some("run"), [world]) if world != "--rows" => {
+            return run(&compiled, src, &read(world, FILE)?);
+        }
         _ => return Err(HELP.into()),
     }
     out.flush()?;
@@ -200,6 +296,84 @@ mod tests {
             radishaxiom_digest::digest_hex(include_bytes!("main.rs"))
         ))
         .unwrap()
+    }
+
+    #[test]
+    fn relational_examples_match_frozen_artifacts_and_direct_replay() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let examples = root.join("examples/rax");
+        for (bench, name, profile, variants) in [
+            (
+                "ax-b02",
+                "tiers",
+                ReplayProfile::MapFilterJoinV0_2,
+                ["correct", "wrong-region-join", "wrong-constant-tier"],
+            ),
+            (
+                "ax-b03",
+                "usage",
+                ReplayProfile::MapFilterJoinGroupV0_3,
+                ["correct", "wrong-single-group", "wrong-unit-sum"],
+            ),
+        ] {
+            let rows = std::fs::read(examples.join(format!("{name}.json"))).unwrap();
+            for variant in variants {
+                let correct = variant == "correct";
+                let file = if correct {
+                    format!("{name}.rax")
+                } else {
+                    format!("{name}-{variant}.rax")
+                };
+                let src = std::fs::read_to_string(examples.join(file)).unwrap();
+                let c = surface::compile(&src).unwrap();
+                let frozen = format!("{bench}-{variant}.jcs");
+                for (dir, bytes) in [
+                    (
+                        "tests/fixtures/v0.2/migrated",
+                        c.document().canonical_bytes(),
+                    ),
+                    (
+                        "../../contracts/ir-derived-obligations-v0.2/sets",
+                        c.obligations().canonical_bytes(),
+                    ),
+                ] {
+                    let path = root.join(dir).join(&frozen);
+                    assert!(std::fs::read(&path).unwrap() == bytes, "{}", path.display());
+                }
+                for target in c.obligations().obligations() {
+                    let pos = c
+                        .locate(&src, c.document().document_id(), target.id())
+                        .unwrap();
+                    assert!(!src[pos.bytes].is_empty());
+                }
+                let world = c.input_world(&rows).unwrap();
+                let g = generator();
+                let direct = replay_target(
+                    profile,
+                    ReplayInput {
+                        document: c.document(),
+                        obligations: c.obligations(),
+                        obligation_id: c.guarantee().unwrap().id(),
+                        generator: &g,
+                        world: ReplayWorldInput::Provided(&world),
+                    },
+                    LIMITS,
+                )
+                .unwrap();
+                let (preview, output) = c.preview(&world, &g, LIMITS).unwrap();
+                assert_eq!(
+                    direct.canonical_bytes(),
+                    preview.observation.canonical_bytes()
+                );
+                let expected = if correct {
+                    ReplayOutcome::TargetNotViolated
+                } else {
+                    ReplayOutcome::TargetViolated
+                };
+                assert_eq!(direct.outcome(), expected);
+                assert_eq!(output.is_empty(), !correct);
+            }
+        }
     }
 
     #[test]

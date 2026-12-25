@@ -47,6 +47,10 @@ fn number(n: &Name) -> Result<Integer, Error> {
         .ok_or_else(|| error(&n.span, "原型只接受至多 32 位的规范非负整数"))
 }
 
+fn ports(p: &Program) -> impl Iterator<Item = &Port> {
+    std::iter::once(&p.input).chain(&p.right).chain([&p.output])
+}
+
 fn schema(p: &Program) -> Result<Checked<'_>, Error> {
     let mut globals = BTreeSet::from(["Text", "Bool"]);
     let mut scalars = BTreeMap::from([("Text", Type::Text), ("Bool", Type::Bool)]);
@@ -84,7 +88,7 @@ fn schema(p: &Program) -> Result<Checked<'_>, Error> {
         else {
             continue;
         };
-        if name.text != p.input.table.text && name.text != p.output.table.text {
+        if !ports(p).any(|port| port.table.text == name.text) {
             return Err(error(&name.span, "表未被转换签名引用"));
         }
         if number(capacity)?.as_str() == "0" {
@@ -120,14 +124,21 @@ fn schema(p: &Program) -> Result<Checked<'_>, Error> {
         }
     }
     declare(&mut globals, &p.name)?;
-    for port in [&p.input, &p.output] {
+    for port in ports(p) {
         declare(&mut globals, &port.name)?;
         if !tables.contains_key(port.table.text.as_str()) {
             return Err(error(&port.table.span, "转换签名引用了未知表"));
         }
     }
-    if let Some(f) = &p.filter {
-        declare(&mut globals, &f.name)?;
+    match &p.body {
+        Body::Map {
+            filter: Some(f), ..
+        } => declare(&mut globals, &f.name)?,
+        Body::Group {
+            prepare: Some((name, _)),
+            ..
+        } => declare(&mut globals, name)?,
+        _ => {}
     }
     Ok(Checked {
         program: p,
@@ -145,14 +156,14 @@ enum Scope {
     Assume,
     Guarantee,
 }
-type Rows<'a> = Vec<(&'a str, &'a str)>;
+type Rows<'a> = Vec<(&'a str, &'a Port)>;
 
 impl<'a> Checked<'a> {
-    fn bind(&self, rows: &mut Rows<'a>, row: &'a Name, table: &'a Name) -> Result<(), Error> {
+    fn bind(&self, rows: &mut Rows<'a>, row: &'a Name, port: &'a Port) -> Result<(), Error> {
         if self.globals.contains(row.text.as_str()) || rows.iter().any(|(n, _)| *n == row.text) {
             return Err(error(&row.span, "行变量遮蔽已有名称"));
         }
-        rows.push((&row.text, &table.text));
+        rows.push((&row.text, port));
         Ok(())
     }
 
@@ -175,8 +186,11 @@ impl<'a> Checked<'a> {
         let Kind::Member(row, field) = &expr.kind else {
             return None;
         };
-        // forall 的第一个绑定是输入。后续每个 some 引入一行输出。
-        if !rows.iter().skip(1).any(|(n, _)| *n == row.text) {
+        // 输入查找与聚合也会引入行。按绑定的端口识别输出，不能按深度猜测。
+        if !rows
+            .iter()
+            .any(|(n, port)| *n == row.text && port.name.text == self.program.output.name.text)
+        {
             return None;
         }
         self.tables[self.program.output.table.text.as_str()]
@@ -199,6 +213,43 @@ impl<'a> Checked<'a> {
         let p = self.program;
         let ty = match &e.kind {
             Kind::Bool(_) => Type::Bool,
+            Kind::Int(n) => {
+                let Some(ty @ Type::Int(lo, hi)) = range else {
+                    return Err(error(&e.span, "整数常量需要明确的目标字段范围"));
+                };
+                let value = number(n)?;
+                if value < Integer::parse(lo).unwrap() || value > Integer::parse(hi).unwrap() {
+                    return Err(error(&e.span, "整数常量超出目标字段范围"));
+                }
+                ty
+            }
+            Kind::Aggregate {
+                table,
+                row,
+                predicate,
+                sum,
+            } => {
+                if scope != Scope::Guarantee
+                    || !matches!(p.body, Body::Group { .. })
+                    || table.text != p.input.name.text
+                {
+                    return Err(error(&table.span, "分组保证中的聚合须读取原输入端口"));
+                }
+                let Some(ty @ Type::Int(..)) = range else {
+                    return Err(error(&e.span, "聚合须与命中输出行的整数字段直接比较"));
+                };
+                self.bind(rows, row, &p.input)?;
+                self.require(predicate, rows, scope, Type::Bool)?;
+                rows.pop();
+                if let Some((row, value)) = sum {
+                    self.bind(rows, row, &p.input)?;
+                    if !matches!(self.infer(value, rows, scope)?, Type::Int(..)) {
+                        return Err(error(&value.span, "sum_where 需要整数表达式"));
+                    }
+                    rows.pop();
+                }
+                ty
+            }
             Kind::Text(_) => Type::Text,
             Kind::Member(owner, field) => {
                 if let Some(members) = self.enums.get(owner.text.as_str()) {
@@ -207,14 +258,14 @@ impl<'a> Checked<'a> {
                     }
                     Type::Enum(&owner.text)
                 } else {
-                    let (index, (_, table)) = rows
+                    let (index, (_, port)) = rows
                         .iter()
                         .rev()
                         .enumerate()
                         .find(|(_, (n, _))| *n == owner.text)
                         .ok_or_else(|| error(&owner.span, "当前分支中没有该行变量或枚举"))?;
                     self.indices.insert(owner.span.start, index);
-                    *self.tables[table]
+                    *self.tables[port.table.text.as_str()]
                         .fields
                         .get(field.text.as_str())
                         .ok_or_else(|| error(&field.span, "行中没有该字段"))?
@@ -258,7 +309,7 @@ impl<'a> Checked<'a> {
                 if scope == Scope::Row || !rows.is_empty() || table.text != p.input.name.text {
                     return Err(error(&table.span, "原型只允许契约最外层遍历输入端口"));
                 }
-                self.bind(rows, row, &p.input.table)?;
+                self.bind(rows, row, &p.input)?;
                 self.require(body, rows, scope, Type::Bool)?;
                 rows.pop();
                 Type::Bool
@@ -276,13 +327,23 @@ impl<'a> Checked<'a> {
                 row,
                 some,
             } => {
-                if scope != Scope::Guarantee || table.text != p.output.name.text {
-                    return Err(error(&table.span, "保证只可查找命名输出端口"));
-                }
-                let out = &self.tables[p.output.table.text.as_str()];
+                let port = if scope == Scope::Guarantee && table.text == p.output.name.text {
+                    &p.output
+                } else if let Some(right) = &p.right
+                    && scope != Scope::Row
+                    && table.text == right.name.text
+                {
+                    right
+                } else {
+                    return Err(error(
+                        &table.span,
+                        "契约可查找连接右表，保证还可查找输出端口",
+                    ));
+                };
+                let out = &self.tables[port.table.text.as_str()];
                 self.require(key, rows, scope, out.fields[out.key])?;
                 self.require(none, rows, scope, Type::Bool)?;
-                self.bind(rows, row, &p.output.table)?;
+                self.bind(rows, row, port)?;
                 self.require(some, rows, scope, Type::Bool)?;
                 rows.pop();
                 Type::Bool
@@ -307,47 +368,142 @@ pub(super) fn check(p: &Program) -> Result<Checked<'_>, Error> {
         }
         c.require(expr, &mut rows, scope, Type::Bool)?;
     }
-    let mut source = &p.input.name;
-    if let Some(f) = &p.filter {
-        if f.source.text != source.text {
-            return Err(error(&f.source.span, "filter 须读取输入端口"));
+    if let Some(right) = &p.right
+        && !matches!(p.body, Body::Join(_))
+    {
+        return Err(error(&right.name.span, "第二个输入端口只用于 lookup_join"));
+    }
+    if c.tables[p.input.table.text.as_str()].capacity
+        != c.tables[p.output.table.text.as_str()].capacity
+    {
+        return Err(error(&p.output.table.span, "结果表与来源表容量必须一致"));
+    }
+    match &p.body {
+        Body::Map { filter, map } => {
+            let mut source = &p.input.name;
+            if let Some(f) = filter {
+                from(&f.source, source)?;
+                c.bind(&mut rows, &f.row, &p.input)?;
+                c.require(&f.predicate, &mut rows, Scope::Row, Type::Bool)?;
+                rows.pop();
+                source = &f.name;
+            }
+            from(&map.source, source)?;
+            c.map(map, &p.output)?;
         }
-        c.bind(&mut rows, &f.row, &p.input.table)?;
-        c.require(&f.predicate, &mut rows, Scope::Row, Type::Bool)?;
-        rows.pop();
-        source = &f.name;
-    }
-    if source.text != p.map_source.text {
-        return Err(error(&p.map_source.span, "map 须使用声明的输入或筛选结果"));
-    }
-    c.bind(&mut rows, &p.map_row, &p.input.table)?;
-    let mut seen = BTreeSet::new();
-    let output = p.output.table.text.as_str();
-    if c.tables[p.input.table.text.as_str()].capacity != c.tables[output].capacity {
-        return Err(error(
-            &p.output.table.span,
-            "原型的 map 与输入表容量必须一致",
-        ));
-    }
-    for (name, expr) in &p.fields {
-        declare(&mut seen, name)?;
-        let expected = *c.tables[output]
-            .fields
-            .get(name.text.as_str())
-            .ok_or_else(|| error(&name.span, "映射字段未在输出表声明"))?;
-        if c.with_range(expr, &mut rows, Scope::Row, Some(expected))? != expected {
-            return Err(error(&expr.span, "映射与输出字段的类型或范围不一致"));
+        Body::Join(join) => c.join(join)?,
+        Body::Group { prepare, group } => {
+            let mut source = &p.input.name;
+            if let Some((name, map)) = prepare {
+                from(&map.source, source)?;
+                c.map(map, &p.input)?;
+                source = name;
+            }
+            from(&group.source, source)?;
+            c.group(group)?;
         }
-        let input = &c.tables[p.input.table.text.as_str()];
-        if name.text == c.tables[output].key
-            && !matches!(&expr.kind,
-            Kind::Member(owner,field) if owner.text==p.map_row.text && field.text==input.key)
-        {
-            return Err(error(&expr.span, "输出主键须直接投影输入主键"));
-        }
-    }
-    if c.tables[output].fields.len() != seen.len() {
-        return Err(error(&p.map_source.span, "映射缺少输出字段"));
     }
     Ok(c)
+}
+
+fn from(actual: &Name, expected: &Name) -> Result<(), Error> {
+    if actual.text != expected.text {
+        return Err(error(&actual.span, "此处须读取指定输入端口或前一步结果"));
+    }
+    Ok(())
+}
+
+impl<'a> Checked<'a> {
+    fn map(&mut self, map: &'a Map, port: &'a Port) -> Result<(), Error> {
+        let mut rows = vec![];
+        self.bind(&mut rows, &map.row, &self.program.input)?;
+        self.project(&map.fields, &mut rows, port, &map.source.span)
+    }
+
+    fn project(
+        &mut self,
+        fields: &'a Fields,
+        rows: &mut Rows<'a>,
+        port: &'a Port,
+        span: &Span,
+    ) -> Result<(), Error> {
+        let mut seen = BTreeSet::new();
+        let output = port.table.text.as_str();
+        for (name, expr) in fields {
+            declare(&mut seen, name)?;
+            let expected = *self.tables[output]
+                .fields
+                .get(name.text.as_str())
+                .ok_or_else(|| error(&name.span, "映射字段未在目标表声明"))?;
+            if self.with_range(expr, rows, Scope::Row, Some(expected))? != expected {
+                return Err(error(&expr.span, "映射与目标字段的类型或范围不一致"));
+            }
+            let input = &self.tables[self.program.input.table.text.as_str()];
+            if name.text == self.tables[output].key
+                && !matches!(&expr.kind, Kind::Member(owner,field)
+                    if self.indices.get(&owner.span.start)==Some(&0) && field.text==input.key)
+            {
+                return Err(error(&expr.span, "输出主键须直接投影左侧输入主键"));
+            }
+        }
+        if self.tables[output].fields.len() != seen.len() {
+            return Err(error(span, "映射缺少目标字段"));
+        }
+        Ok(())
+    }
+
+    fn join(&mut self, join: &'a Join) -> Result<(), Error> {
+        let p = self.program;
+        let right = p
+            .right
+            .as_ref()
+            .ok_or_else(|| error(&join.right.span, "lookup_join 需要第二个输入端口"))?;
+        from(&join.source, &p.input.name)?;
+        from(&join.right, &right.name)?;
+        let mut rows = vec![];
+        let (l, r) = &join.condition_rows;
+        self.bind(&mut rows, l, &p.input)?;
+        self.bind(&mut rows, r, right)?;
+        if join.pair().is_none() {
+            return Err(error(
+                &join.condition.span,
+                "连接条件须为左行字段 == 右行字段",
+            ));
+        }
+        self.require(&join.condition, &mut rows, Scope::Row, Type::Bool)?;
+        rows.clear();
+        // 连接投影的 IR 环境为 [left, right]，最后绑定的行索引为 0。
+        let (l, r) = &join.projection_rows;
+        self.bind(&mut rows, r, right)?;
+        self.bind(&mut rows, l, &p.input)?;
+        self.project(&join.fields, &mut rows, &p.output, &join.source.span)
+    }
+
+    fn group(&self, group: &Group) -> Result<(), Error> {
+        let input = &self.tables[self.program.input.table.text.as_str()];
+        let output = &self.tables[self.program.output.table.text.as_str()];
+        if group.key.text != output.key
+            || input.fields.get(output.key) != Some(&output.fields[output.key])
+        {
+            return Err(error(&group.key.span, "分组字段须与输出主键同名同类型"));
+        }
+        let mut seen = BTreeSet::from([output.key]);
+        for agg in &group.aggregates {
+            declare(&mut seen, &agg.name)?;
+            let Some(&ty @ Type::Int(..)) = output.fields.get(agg.name.text.as_str()) else {
+                return Err(error(&agg.name.span, "聚合目标必须是声明过的整数字段"));
+            };
+            if let Some(field) = &agg.sum_field {
+                if !matches!(input.fields.get(field.text.as_str()), Some(Type::Int(..))) {
+                    return Err(error(&field.span, "sum 需要来源表中的整数字段"));
+                }
+            } else if ty != Type::Int("0", input.capacity) {
+                return Err(error(&agg.span, "count 的目标范围须从 0 到输入容量"));
+            }
+        }
+        if seen.len() != output.fields.len() {
+            return Err(error(&group.source.span, "分组缺少输出字段"));
+        }
+        Ok(())
+    }
 }

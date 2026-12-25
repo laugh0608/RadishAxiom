@@ -6,7 +6,7 @@ maintenance: living
 
 更新日期：2026-12-25
 
-**研究草案**　项目已选用 `.rax` 作为源文件扩展名。这里比较人和 AI 怎样书写同一个程序。[仓内原型](../../crates/axiom-ir/guides/rax.md)已接通 A 类子集的问候与订单。完整语法、生产入口及兼容性仍未定稿。
+**研究草案**　项目已选用 `.rax` 作为源文件扩展名。这里比较人和 AI 怎样书写同一个程序。[仓内原型](../../crates/axiom-ir/guides/rax.md)已接通 A 类子集的问候、订单、连接与汇总。完整语法、生产入口及兼容性仍未定稿。
 
 用途是让维护者、语言设计者和实验设计者能对照同一份规则，发现写法带来的误读、误译与修复风险。本文只规划研究，不定义新语义、制品格式、证明语言或执行授权。开发顺位见[当前状态](../status/current.md)，交付条件见[开发计划](../development-plan.md#surface-syntax)。
 
@@ -69,7 +69,7 @@ Blood 的 `needs`、`fails` 和 `provide` 还提示读者分别找出所需服�
 
 ## 从源码核对到规范 IR
 
-[ADR 0007](../adr/0007-first-verification-first-compilation-pipeline.md#决策)保留首版的 IR 候选入口。现在可用 `inspect --target` [从义务反查原条件](obligation-location.md)，定位止于规范 IR。[原型回归](../records/2026-12-25-rax-prototype.md)另核对 A 类订单的源码位置。其余写法沿用[接受与拒绝用例](obligation-location.md#prototype)人工审阅。
+[ADR 0007](../adr/0007-first-verification-first-compilation-pipeline.md#决策)保留首版的 IR 候选入口。现在可用 `inspect --target` [从义务反查原条件](obligation-location.md)，定位止于规范 IR。[原型回归](../records/2026-12-25-rax-examples.md)另核对 A 类订单、连接与汇总的源码位置。其余写法沿用[接受与拒绝用例](obligation-location.md#prototype)人工审阅。
 
 ```text
 候选写法（A 类子集已试验，B 与 C 仍在研究）

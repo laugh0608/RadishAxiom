@@ -26,6 +26,9 @@ impl Token<'_> {
 fn quoted(rest: &str) -> Option<usize> {
     let mut escaped = false;
     for (i, ch) in rest.char_indices().skip(1) {
+        if matches!(ch, '\r' | '\n') {
+            return None;
+        }
         if !escaped && ch == '"' {
             return Some(i + 1);
         }
