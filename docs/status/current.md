@@ -35,7 +35,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-[非主键查找](../records/2026-12-26-output-reference.md)已区分引用行不存在与被筛掉。建议审阅命中后多等式的定位与缩减。暂停新增机器语法、机器 CLI，公共格式和核心 IO 未开放。
+**建议接入[非主键查找命中后的减法合取](../records/2026-12-26-closeout.md#multi)**。每次试删保留规范首错及完整比较现场，末轮用原源码复核。歧义时只标保证，多式未命中维持现状。
 
 **已确认保留[无 Poly 的 Linux 自建路线](../query/solver-execution-implementation-plan.md#first-exit-review)，G0 继续后置。** 复审 G0 前，须取得具体宿主的资料，明确维护人、时间与空间预算及单批投入上限。建议最多用 0.5 人日核定可行性。若无法确认输入受写保护，或无法确认失联后能独立回收进程树，C3 仍受阻。未批准探测、重建、构建、改限或执行。
 
@@ -48,7 +48,7 @@ Checker 用干净树交接。v0.2 后端仅限 `simulation`，单件 1 MiB、合
 ### 近期边界与恢复条件
 
 - **维持[两级出口](../development-plan.md#里程碑与完成标准)**。先为 `correct` 闭合 9 项实际结果、4 项结构支持及同摘要独立复核，再完成 P0–P9。[E5 / E6](../query/solver-execution-implementation-plan.md#e6-scope)仅是校准与单次诊断。
-- **日常范围**。本机 macOS 推进语义、语言设计与工具链。原型限 A 类源码与测试内机器输入，仅用公开合成材料。公开 `raxc`、语法定稿、SDK / IDE、通用 guest / runner、headers / GCC / Binutils 补证与正式实验后置。Linux / Windows 兼容留到发布准备期。[Rattle](../research/rattle-tracking.md) 与 [Blood](../research/blood-tracking.md) 每四周复核，不引入依赖。
+- **日常范围**。在 macOS 推进语义、语言设计与工具链。原型限 A 类源码与测试内机器输入，仅用公开合成材料。暂停新增机器语法与机器 CLI，不开放公共格式与核心 IO。公开 `raxc`、语法定稿、SDK / IDE、通用 guest / runner、headers / GCC / Binutils 补证与正式实验后置。Linux / Windows 兼容留到发布准备期。[Rattle](../research/rattle-tracking.md) 与 [Blood](../research/blood-tracking.md) 每四周复核，不引入依赖。
 
 <a id="b04-index-pause"></a>
 
@@ -83,7 +83,7 @@ Checker 用干净树交接。v0.2 后端仅限 `simulation`，单件 1 MiB、合
 
 ## 验证入口
 
-仓库检查与文档回归分别运行。提交范围、资产和体量检查见[仓库治理](../governance/repository-governance.md#提交检查范围)。
+提交范围、资产和体量检查见[仓库治理](../governance/repository-governance.md#提交检查范围)。
 
 ```bash
 ./scripts/check-repo.sh
@@ -92,7 +92,7 @@ python3 -B scripts/test-doc-checks.py
 
 [离线审阅复跑](../../crates/axiom-ir/guides/offline-review.md#预算与复现) · [架构与能力缺口审阅](../records/2026-12-22-architecture-review.md) · [订单对照基线](../../crates/axiom-ir/guides/order-results.md#ax-b01-订单修正前后对照) · [既有索引复跑](../records/2026-12-22-b04-totality.md#复跑) · [原容量与请求](../query/verification-coverage.md#四题矩阵)
 
-[PR Rust 命令](../records/2026-12-22-pr10-ci.md)如下，macOS 本机将工具链替换为 `1.97.1-aarch64-apple-darwin`。
+[PR Rust 命令](../records/2026-12-22-pr10-ci.md)在 macOS 换用 `1.97.1-aarch64-apple-darwin`。
 
 ```bash
 cargo +1.97.1-x86_64-unknown-linux-gnu fmt --all --check

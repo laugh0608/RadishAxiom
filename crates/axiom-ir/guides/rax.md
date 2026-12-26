@@ -135,7 +135,7 @@ lit=crates/axiom-ir/tests/fixtures/lighting
 ./rax run "$lit/original.rax" --rows "$lit/mixed.json"
 ```
 
-命令退出 1，标准错误显示键 `L2` 的 `fall` 应为 3，实际为 4。先看 `失败等式 16:21` 的 `f.fall == c.last - c.peak`，再看 `相关实现 24:15` 的 `c.last - c.first`。保证要求减去峰值时刻，实现却减去了起始时刻。这里的行详情限公开输入、按同名主键查输出、直接比较输出字段与两个输入整数字段之差的合取。
+命令退出 1，标准错误显示键 `L2` 的 `fall` 应为 3，实际为 4。先看 `失败等式 16:21` 的 `f.fall == c.last - c.peak`，再看 `相关实现 24:15` 的 `c.last - c.first`。保证要求减去峰值时刻，实现却减去了起始时刻。这类合取命中后的行详情限公开输入输出、同名单文本主键、按本行主键查直接保键 `map` 的输出。每项须比较输出整数字段与当前行两个整数字段之差。报告列出期望和实际值，不单列操作数和原文左右值。
 
 `失败等式` 指向当前源码中的完整比较。换边、重排后按原文标注。若该等式或外层查找合并了多个来源，位置只标 `保证`，同时隐藏 `相关实现` 和 `分组前映射`。对于上面的多条减法合取，已核实的键、期望和实际值仍会显示。只重复其他子句不影响这条等式。见[失败等式定位对照](../../../docs/records/2026-12-26-source-equality.md)。
 
@@ -143,13 +143,15 @@ lit=crates/axiom-ir/tests/fixtures/lighting
 
 把[排练单](../tests/fixtures/lighting/original.rax)中整个 `match` 换成 `fades.must_find(c.cue_id).fall == c.last - c.peak`，再用 `mixed.json` 运行副本。`保证查找` 标出 `fades.must_find(c.cue_id)`。键 `L2` 实际输出 4，输入的 `last=5` 减 `peak=2` 得到 3。`失败等式` 标出整条比较，左值 4，右值 3。显式 `match` 中写成 `c.last - c.peak == f.fall` 时，左值 3，右值 4。
 
-这类定位限公开输入输出、同名单文本主键，且输出由同一输入保键 `map` 或 `filter → map` 生成。查询可用[当前行主键](../../../docs/records/2026-12-26-output-lookup.md)或[当前行的其他直接文本字段](../../../docs/records/2026-12-26-output-reference.md)。
+下列说明适用于缺行、意外命中和单条减法等式失败。限公开输入输出、同名单文本主键，且输出由同一输入保键 `map` 或 `filter → map` 生成。查询可用[当前行主键](../../../docs/records/2026-12-26-output-lookup.md)或[当前行的其他直接文本字段](../../../docs/records/2026-12-26-output-reference.md)。
 
 例如 `bills.must_find(o.ref).amount == o.price - o.discount`。当订单 A 的 `ref` 是 B，报告会同时列出行键 A、查询字段 `ref` 和查找键 B。按以下顺序读结果。
 
 - 输入里没有 B 时，只标查找调用和行详情。若 B 存在且被筛掉，另标排除 B 的筛选条件。A 自己是否被筛掉不决定 B 的去留。
 - 命中 B 后，`must_miss` 会报告意外命中。只有实际比较失败才标出等式、A 的两个操作数、两侧值和 B 的字段实现。
 - 若查找、所选分支、失败等式或用于解释缺行的筛选条件无法唯一定位，只标保证，隐藏行详情和相关实现。
+
+若用 `o.ref` 查找且命中分支规范化后仍有多条减法等式，当前无论命中还是缺行都只标保证，离线重放也不试删。若重复等式去重后只剩一条，则按单式处理，回指原式仍需唯一来源。
 
 相关位置仅用于查阅。缺少可靠解释时不推断错误行。片段只展示一行，指针按字符对齐，字符串内容用星号遮盖，行尾注释隐藏。显式的 `check --target` 会显示对应源码原文。请只使用公开合成数据。
 
@@ -167,7 +169,7 @@ printf '%s\n' '{"cues":[{"cue_id":"A","first":"1","peak":"4","last":"3"}]}' |
 
 公开输入表的单层 `forall` 支持[直接比较](../../../docs/records/2026-12-26-precondition-location.md)（`<=`、`==` 或其正向合取）和[单次查找](../../../docs/records/2026-12-26-short-precondition.md)。多处失败时按规范行序、规范子句顺序取首个，等式换边后按原文排列左右值。
 
-以 [tiers.rax](../examples/rax/tiers.rax) 为例。按订单的直接字段查找客户时，`前提查找` 指向源码里的调用，报告同时给出订单行键和实际查找键。前提和实现连接可以使用不同的字段。
+[tiers.rax](../examples/rax/tiers.rax) 的原前提只要求客户存在。要试下面两种规则，请分别在副本中替换 `requires` 内的整条 `match`。`前提查找` 指向原始调用，同时给出订单行键和实际查找键。前提和实现连接可以使用不同的字段。
 
 - `customers.must_find(o.customer_id).tier == CustomerTier.gold` 缺客户时报 `关联记录缺失`。查到银级客户时报 `命中后条件不成立`，并标出整条 `失败条件`、左值 `silver` 和右值 `gold`。显式 `match` 要求 `none => false`，命中分支限 `true` 或比较命中行字段的直接等式及其正向合取。
 - `customers.must_miss(o.customer_id)` 和分支为 `none => true, some(c) => false` 的显式 `match` 在找到客户时报告 `不应命中却命中`。这时与缺行一样，都没有执行等式比较。
