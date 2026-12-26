@@ -110,6 +110,20 @@ pub(super) struct Expr {
     pub kind: Kind,
 }
 
+/// 写法随源码位置保留，不进入展开后的 IR。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum LookupForm {
+    Explicit,
+    MustFind,
+    MustMiss,
+}
+
+#[derive(Debug)]
+pub(super) struct LookupCall {
+    pub form: LookupForm,
+    pub span: Span,
+}
+
 #[derive(Debug)]
 pub(super) enum Kind {
     Bool(bool),
@@ -136,8 +150,7 @@ pub(super) enum Kind {
     },
     Match {
         table: Name,
-        // 只有显式 match 有原始 lookup 调用。简写不合成源码区间。
-        lookup: Option<Span>,
+        lookup: LookupCall,
         key: Box<Expr>,
         none: Box<Expr>,
         row: Name,

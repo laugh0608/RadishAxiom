@@ -80,16 +80,23 @@ impl<'a> Builder<'a> {
     }
 
     fn mark(&mut self, value: Value, span: &Span) -> Value {
-        self.mark_key(value, span, "op")
+        self.mark_key(value, span, "op", None)
     }
 
-    fn mark_key(&mut self, mut value: Value, span: &Span, key: &str) -> Value {
+    fn mark_key(
+        &mut self,
+        mut value: Value,
+        span: &Span,
+        key: &str,
+        lookup: Option<LookupForm>,
+    ) -> Value {
         // The third member slot is source metadata only. Keep it with the op
         // through operand reordering; json::encode never emits this slot.
         if let Value::Object(fields) = &mut value {
             self.marks.push(Mark {
                 span: span.clone(),
                 repeated: false,
+                lookup,
             });
             fields
                 .iter_mut()
@@ -232,7 +239,7 @@ impl<'a> Builder<'a> {
                     ("op", text("match_option")),
                     (
                         "subject",
-                        self.mark(lookup, call.as_ref().unwrap_or(&table.span)),
+                        self.mark_key(lookup, &call.span, "op", Some(call.form)),
                     ),
                     ("none", self.expr(c, none)),
                     ("some", self.expr(c, some)),
@@ -312,7 +319,7 @@ impl<'a> Builder<'a> {
                         ("field", text(&field.text)),
                     ]),
                 };
-                self.mark_key(item, &agg.span, "kind")
+                self.mark_key(item, &agg.span, "kind", None)
             })
             .collect();
         object([

@@ -124,6 +124,10 @@ fn rejected(src: &str, detail: PreconditionDiagnostic<'_>) {
             related("前提查找", src, lookup);
             eprintln!("关联记录缺失 · 行键 {key} · 查找键 {query}");
         }
+        PreconditionDiagnostic::Unexpected { lookup, key, query } => {
+            related("前提查找", src, lookup);
+            eprintln!("不应命中却命中 · 行键 {key} · 查找键 {query}");
+        }
         PreconditionDiagnostic::Mismatch {
             lookup,
             query,

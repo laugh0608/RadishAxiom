@@ -4,25 +4,27 @@ pub use precondition::{PreconditionDiagnostic, PreconditionFailure};
 
 use super::{
     Compiled, JSON,
-    ast::{Op, Span},
+    ast::{LookupForm, Op, Span},
     position,
 };
 use crate::{
     json::Value,
     obligations::ObligationSubject,
-    replay::{DiagnosedReplay, RowDiagnosis, RowIssue, RowViolation},
+    replay::{DiagnosedReplay, RowDiagnosis, RowIssue, RowViolation, preview::PreconditionKind},
 };
 use std::collections::BTreeMap;
 
 pub(super) struct Mark {
     pub span: Span,
     pub repeated: bool,
+    pub lookup: Option<LookupForm>,
 }
 
 #[derive(Debug)]
 struct Origin {
     span: Span,
     unique: bool,
+    lookup: Option<LookupForm>,
     comparison: Option<Op>,
 }
 
@@ -30,7 +32,7 @@ struct Origin {
 pub(super) struct Locations {
     pub program: Span,
     pub precondition: Option<Span>,
-    pub traced_assumption: Option<String>,
+    pub traced_assumption: Option<(String, PreconditionKind)>,
     pub fields: BTreeMap<String, Span>,
     pub prepared: BTreeMap<String, Span>,
     pub group_key: Option<String>,
@@ -62,6 +64,7 @@ impl Locations {
             Origin {
                 span: span.clone(),
                 unique: true,
+                lookup: None,
                 comparison: None,
             },
         );
@@ -115,6 +118,7 @@ fn collect(
                     Origin {
                         span: mark.span.clone(),
                         unique,
+                        lookup: mark.lookup,
                         comparison: match op {
                             Value::String(s) if s == "eq" => Some(Op::Eq),
                             Value::String(s) if s == "le" => Some(Op::Le),

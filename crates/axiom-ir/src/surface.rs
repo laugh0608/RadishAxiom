@@ -184,13 +184,16 @@ impl Compiled {
             world: ReplayWorldInput::Provided(world),
         };
         let unique = |id: &str, issue: &_| self.locations.unique_rejection(id, issue);
-        let pre = self.locations.traced_assumption.as_deref().map(|contract| {
-            replay::preview::Precondition {
+        let pre = self
+            .locations
+            .traced_assumption
+            .as_ref()
+            .map(|(contract, kind)| replay::preview::Precondition {
                 contract,
+                kind: *kind,
                 source_digest: self.source_digest(),
                 unique: &unique,
-            }
-        });
+            });
         replay::preview::evaluate(self.profile, input, limits, pre)
     }
 }

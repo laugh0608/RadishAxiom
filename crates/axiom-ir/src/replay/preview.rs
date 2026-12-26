@@ -7,7 +7,7 @@ use super::{
 };
 use crate::declarations::Label;
 pub(super) use precondition::PreTrace;
-pub(crate) use precondition::{PreIssue, PreRejection, Precondition};
+pub(crate) use precondition::{PreIssue, PreRejection, Precondition, PreconditionKind};
 use std::fmt::{self, Write};
 
 pub(crate) fn evaluate(

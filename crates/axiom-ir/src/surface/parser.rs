@@ -356,6 +356,15 @@ impl Parser<'_> {
         self.expect("(", "查找后需要左括号")?;
         let (key, key_height) = self.expr(1, budget - 1)?;
         self.expect(")", "查找只接受一个键")?;
+        // 在继续读取字段和等式之前截取调用，保留键与右括号之间的空白和注释。
+        let lookup = LookupCall {
+            form: if miss {
+                LookupForm::MustMiss
+            } else {
+                LookupForm::MustFind
+            },
+            span: table.span.start..self.end,
+        };
 
         // 源码中不能拼写这个名字。每处调用独立绑定，避免捕获右侧的用户行。
         let row = Name {
@@ -386,7 +395,7 @@ impl Parser<'_> {
             span: table.span.start..self.end,
             kind: Kind::Match {
                 table,
-                lookup: None,
+                lookup,
                 key: Box::new(key),
                 none: Box::new(none),
                 row,
@@ -403,11 +412,11 @@ impl Parser<'_> {
         // match 和命中时的等式各占一层。右侧可使用加减法，不能吃掉下一个条件。
         let (rhs, height) = self.expr(3, budget - 1)?;
         let left = Expr {
-            span: row.span.start..field.span.end,
+            span: start..field.span.end,
             kind: Kind::Member(row.clone(), field),
         };
         let eq = Expr {
-            // 完整简写从输出表名开始。内部绑定仍由 must_find 的原位置标识。
+            // 完整简写从表名开始。内部绑定仍由 must_find 的原位置标识。
             span: start..rhs.span.end,
             kind: Kind::Binary(Op::Eq, Box::new(left), Box::new(rhs)),
         };
@@ -548,7 +557,10 @@ impl Parser<'_> {
         self.expect("(", "lookup 后需要左括号")?;
         let (key, k) = self.expr(1, budget)?;
         self.expect(")", "lookup 仅支持单键，末尾需要右括号")?;
-        let lookup = table.span.start..self.end;
+        let lookup = LookupCall {
+            form: LookupForm::Explicit,
+            span: table.span.start..self.end,
+        };
         self.expect("{", "查找分支缺少左花括号")?;
         self.expect("none", "首个分支须为 none")?;
         self.expect("=>", "none 后需要 =>")?;
@@ -565,7 +577,7 @@ impl Parser<'_> {
         Ok((
             Kind::Match {
                 table,
-                lookup: Some(lookup),
+                lookup,
                 key: Box::new(key),
                 none: Box::new(none),
                 row,

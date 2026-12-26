@@ -6,15 +6,27 @@ use crate::replay::{
     engine::{Context, Engine, Observation},
 };
 
+/// 只传入已核对的前提形状。求值器不依赖具体源码写法。
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum PreconditionKind {
+    Direct,
+    RequireHit,
+    RequireMiss,
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct Precondition<'a> {
     pub contract: &'a str,
+    pub kind: PreconditionKind,
     pub source_digest: &'a str,
     pub unique: &'a dyn Fn(&str, &PreIssue<usize>) -> bool,
 }
 
 pub(crate) enum PreIssue<T> {
     Missing {
+        query: T,
+    },
+    Unexpected {
         query: T,
     },
     Comparison {
@@ -65,11 +77,16 @@ impl<'a> PreTrace<'a> {
             return;
         }
         let [query] = keys else { return };
-        if found {
-            self.hit = Some(*query);
-        } else {
-            // 仅显式 none => false 在允许范围内。仍须等这一行和整个前提求值完成。
-            self.pending = Some(PreIssue::Missing { query: *query });
+        // 只记录实际选择的分支。行结束时确认它确实拒绝输入，之后仍须严格求值。
+        match (self.pre.kind, found) {
+            (PreconditionKind::RequireHit, true) => self.hit = Some(*query),
+            (PreconditionKind::RequireHit, false) => {
+                self.pending = Some(PreIssue::Missing { query: *query });
+            }
+            (PreconditionKind::RequireMiss, true) => {
+                self.pending = Some(PreIssue::Unexpected { query: *query });
+            }
+            (PreconditionKind::RequireMiss, false) | (PreconditionKind::Direct, _) => {}
         }
     }
 
@@ -89,9 +106,9 @@ impl<'a> PreTrace<'a> {
         if root != "expression" || body != "body" {
             return;
         }
-        let rest = match (self.hit, rest) {
-            (Some(_), [arm, rest @ ..]) if arm == "some" => rest,
-            (None, rest) => rest,
+        let rest = match (self.pre.kind, self.hit, rest) {
+            (PreconditionKind::RequireHit, Some(_), [arm, rest @ ..]) if arm == "some" => rest,
+            (PreconditionKind::Direct, None, rest) => rest,
             _ => return,
         };
         let conjunct = match rest {
@@ -164,6 +181,9 @@ impl Engine<'_> {
         let key = display(*key)?;
         let issue = match *issue {
             PreIssue::Missing { query } => PreIssue::Missing {
+                query: display(query)?,
+            },
+            PreIssue::Unexpected { query } => PreIssue::Unexpected {
                 query: display(query)?,
             },
             PreIssue::Comparison {

@@ -421,7 +421,14 @@ def lookup_preconditions(run, tmp):
         data = json.dumps(dict(customers=customers, orders=orders)).encode()
         return run("run", path, "--rows", "-", data=data, code=code).stderr.decode()
 
-    def rejected(predicate, customers, query=None, failure=None, *, orders=(first,), key="O1", call=lookup):
+    def equivalent(predicate, *others):
+        for op in ("ir", "obligations"):
+            original = run(op, program(predicate)).stdout
+            for other in others:
+                assert run(op, program(other)).stdout == original
+
+    def rejected(predicate, customers, query=None, failure=None, *, orders=(first,), key="O1",
+                 call=lookup, forbidden=False):
         path = program(predicate)
         err = execute(path, customers, orders, 2)
         assert "前提拒绝，未检查保证" in err and "未执行转换" in err and "原因 false" in err, err
@@ -442,11 +449,16 @@ def lookup_preconditions(run, tmp):
                 assert caret == "  | " + " " * code.removeprefix("  | ").index(expression) + "^" * len(expression)
 
         mark("前提", "forall o in orders")
+        reasons = ("关联记录缺失", "命中后条件不成立", "不应命中却命中")
         if query is None:
-            assert not any(s in err for s in ("前提查找", "关联记录缺失", "命中后条件不成立", "键 ")), err
+            assert not any(s in err for s in ("前提查找", "键 ", *reasons)), err
         else:
             mark("前提查找", call)
             reason = "关联记录缺失" if failure is None else "命中后条件不成立"
+            if forbidden:
+                assert failure is None
+                reason = "不应命中却命中"
+            assert [s for s in reasons if s in err] == [reason], err
             assert [line for line in err.splitlines() if "键 " in line] == [
                 f'{reason} · 行键 "{key}" · 查找键 "{query}"']
         if failure is None:
@@ -469,10 +481,7 @@ def lookup_preconditions(run, tmp):
     swapped = fk.replace("=> true", f"=> {flipped} and o.region == c.region")
     repeated = pair.replace(tier, f"{tier} and {flipped}")
     outer = pair + "\n        and " + swapped.replace("some(c)", "some(z)").replace("c.", "z.")
-    for op in ("ir", "obligations"):
-        original = run(op, program(pair)).stdout
-        for other in (swapped, repeated, outer):
-            assert run(op, program(other)).stdout == original
+    equivalent(pair, swapped, repeated, outer)
 
     # 两行都失败。首行命中且两个条件均假，规范顺序先看等级，次行缺失不能抢先。
     wrong = dict(good, region="south", tier="silver")
@@ -493,16 +502,49 @@ def lookup_preconditions(run, tmp):
     joined = execute(program(by_region), [hit], [first], 1)
     assert "program-fault" in joined and "本次匹配 0 行" in joined and "前提" not in joined
 
+    # 简写缺行时即使源码含有 ==，也没有执行比较。命中后才标完整原式。
+    find = "customers.must_find(o.customer_id)"
+    equal_region = f"{find}.region == o.region"
+    equivalent(equal_region, fk.replace("=> true", "=> " + region))
+    rejected(equal_region, [dict(silver, region="south")], "C1", orders=[first, second], call=find)
+    rejected(equal_region, [wrong], "C1", (equal_region, '"south"', '"north"'),
+             orders=[first, second], call=find)
+    find_region = "customers.must_find(o.region)"
+    equal_tier = f"{find_region}.tier == CustomerTier.gold"
+    equivalent(equal_tier, by_region, by_region.replace(tier, flipped))
+    rejected(equal_tier, [good], "north", call=find_region)
+    rejected(equal_tier, [good, dict(hit, tier="silver")], "north",
+             (equal_tier, "silver", "gold"), call=find_region)
+
+    # 要求缺席时，未命中应放行。只有实际命中的行可拒绝前提，且没有失败等式。
+    miss = "customers.must_miss(o.region)"
+    explicit_miss = f"match {other} {{ none => true, some(c) => false }}"
+    duplicate = f"{explicit_miss} and {explicit_miss.replace('some(c)', 'some(z)')}"
+    equivalent(miss, explicit_miss, duplicate)
+    both = [first, dict(second, region="south")]
+    for predicate, call in ((miss, miss), (explicit_miss, other)):
+        rejected(predicate, [hit], "north", orders=both, call=call, forbidden=True)
+        rejected(predicate, [good, dict(hit, customer_id="south")], "south", orders=both,
+                 key="O2", call=call, forbidden=True)
+        passed = execute(program(predicate), [good], [first], 0)
+        assert "本次输入未违反保证" in passed and "前提" not in passed
+        joined = execute(program(predicate), [], [first], 1)
+        assert "program-fault" in joined and "本次匹配 0 行" in joined and "前提" not in joined
+    rejected(duplicate, [hit])
+
     # 局部假值、命中或缺行均不足以说明拒绝原因。
     allow_missing = by_region.replace("none => false", "none => true")
     passed = execute(program(allow_missing), [good], [first], 0)
     assert "本次输入未违反保证" in passed and "前提" not in passed
     rejected(allow_missing, [good, dict(hit, tier="silver")])
     rejected(fk.replace("=> true", "=> false"), [good])
+    rejected(fk.replace("=> true", "=> false"), [])
     rejected(f"not ({pair})", [good])
     rejected(f'if o.region == "south" {{ true }} else {{ {pair} }}', [wrong])
     rejected(f"{pair} and {by_region}", [good])
-    rejected("customers.must_find(o.customer_id).region == o.region", [wrong])
+    rejected(f'if o.region == "north" {{ {miss} }} else {{ true }}', [hit])
+    rejected('customers.must_miss("C1")', [good])
+    rejected(f'{find}.region == "masked"', [good])
     rejected(fk.replace("o.customer_id", '"not-a-customer"'), [good])
     rejected(fk.replace("=> true", '=> c.region == "masked"'), [good])
     rejected(fk.replace("=> true", "=> o.region == o.customer_id"), [good])
@@ -519,18 +561,27 @@ def lookup_preconditions(run, tmp):
     typed = tmp / "typed-lookup.rax"
     for outer, key, _ in keys:
         for inner, _, query in keys:
-            src = source.replace(fk, fk.replace("=> true", "=> o.region == c.region"))
-            src = src.replace("order_id: public Text", f"order_id: public {outer}")
+            src = source.replace("order_id: public Text", f"order_id: public {outer}")
             src = src.replace("customer_id: public Text", f"customer_id: public {inner}")
             if "Number" in (outer, inner):
                 src = "type Number = Int<0..=5>\n" + src
-            typed.write_text(src, encoding="utf-8")
             order = dict(first, order_id=key, customer_id=query)
-            for customers in ([], [dict(good, customer_id=query, region="south")]):
+            found = [dict(good, customer_id=query, region="south")]
+            reverse = fk.replace("=> true", "=> o.region == c.region")
+            for predicate, customers, reason, values in [
+                (reverse, [], "关联记录缺失", None),
+                (reverse, found, "命中后条件不成立", '左值 "north" · 右值 "south"'),
+                (equal_region, [], "关联记录缺失", None),
+                (equal_region, found, "命中后条件不成立", '左值 "south" · 右值 "north"'),
+                ("customers.must_miss(o.customer_id)", found, "不应命中却命中", None),
+                (explicit_miss.replace(other, lookup), found, "不应命中却命中", None),
+            ]:
+                typed.write_text(src.replace(fk, predicate), encoding="utf-8")
                 err = execute(typed, customers, [order], 2)
-                reason = "命中后条件不成立" if customers else "关联记录缺失"
                 assert f"{reason} · 行键 {shown(outer, key)} · 查找键 {shown(inner, query)}" in err, err
-                assert ('左值 "north" · 右值 "south"' in err) == bool(customers)
+                assert ("失败条件" in err) == bool(values)
+                assert [line for line in err.splitlines() if "左值" in line or "右值" in line] == (
+                    [values] if values else [])
                 assert "未执行转换" in err and "连接条件" not in err
 
 
