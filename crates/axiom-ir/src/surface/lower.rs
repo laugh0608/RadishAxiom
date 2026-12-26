@@ -207,6 +207,7 @@ impl<'a> Builder<'a> {
             ]),
             Kind::Match {
                 table,
+                lookup: call,
                 key,
                 none,
                 some,
@@ -229,7 +230,10 @@ impl<'a> Builder<'a> {
                 ]);
                 object([
                     ("op", text("match_option")),
-                    ("subject", self.mark(lookup, &table.span)),
+                    (
+                        "subject",
+                        self.mark(lookup, call.as_ref().unwrap_or(&table.span)),
+                    ),
                     ("none", self.expr(c, none)),
                     ("some", self.expr(c, some)),
                     ("result_type", self.scalar(Type::Bool)),

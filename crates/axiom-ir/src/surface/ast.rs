@@ -136,6 +136,8 @@ pub(super) enum Kind {
     },
     Match {
         table: Name,
+        // 只有显式 match 有原始 lookup 调用。简写不合成源码区间。
+        lookup: Option<Span>,
         key: Box<Expr>,
         none: Box<Expr>,
         row: Name,

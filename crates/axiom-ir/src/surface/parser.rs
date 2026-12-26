@@ -386,6 +386,7 @@ impl Parser<'_> {
             span: table.span.start..self.end,
             kind: Kind::Match {
                 table,
+                lookup: None,
                 key: Box::new(key),
                 none: Box::new(none),
                 row,
@@ -547,6 +548,7 @@ impl Parser<'_> {
         self.expect("(", "lookup 后需要左括号")?;
         let (key, k) = self.expr(1, budget)?;
         self.expect(")", "lookup 仅支持单键，末尾需要右括号")?;
+        let lookup = table.span.start..self.end;
         self.expect("{", "查找分支缺少左花括号")?;
         self.expect("none", "首个分支须为 none")?;
         self.expect("=>", "none 后需要 =>")?;
@@ -563,6 +565,7 @@ impl Parser<'_> {
         Ok((
             Kind::Match {
                 table,
+                lookup: Some(lookup),
                 key: Box::new(key),
                 none: Box::new(none),
                 row,

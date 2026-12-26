@@ -23,7 +23,7 @@ use crate::{
     },
 };
 use ast::Error;
-pub use locations::{FailureLocations, Location, PreconditionFailure};
+pub use locations::{FailureLocations, Location, PreconditionDiagnostic, PreconditionFailure};
 pub use pure_text::{TextComparison, TextEntry, TextGoal, TextOutcome, TextTarget};
 use std::fmt;
 
@@ -183,7 +183,7 @@ impl Compiled {
             generator,
             world: ReplayWorldInput::Provided(world),
         };
-        let unique = |id: &str, i| self.locations.condition(id, i).is_some();
+        let unique = |id: &str, issue: &_| self.locations.unique_rejection(id, issue);
         let pre = self.locations.traced_assumption.as_deref().map(|contract| {
             replay::preview::Precondition {
                 contract,

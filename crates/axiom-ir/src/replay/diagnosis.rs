@@ -22,7 +22,7 @@ pub struct DiagnosedReplay {
     pub observation: TargetReplayObservation,
     pub diagnosis: RowDiagnosis,
     /// 仅供带源码的本机预览。与保证违例及其缩减身份分开。
-    pub(crate) precondition: Option<Box<super::preview::RejectedComparison>>,
+    pub(crate) precondition: Option<Box<super::preview::PreRejection>>,
     /// 至少一张输入表有行。是否合法、是否通过前提仍由本次观察决定。
     pub(crate) has_input_rows: bool,
     /// 首个拒绝前提在规范 IR 的 contracts 数组中的下标。仅供同一候选的本机诊断。

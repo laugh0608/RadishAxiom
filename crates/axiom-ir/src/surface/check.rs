@@ -326,6 +326,7 @@ impl<'a> Checked<'a> {
                 none,
                 row,
                 some,
+                ..
             } => {
                 let port = if scope == Scope::Guarantee && table.text == p.output.name.text {
                     &p.output

@@ -4,6 +4,7 @@ import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import subprocess
 from tempfile import TemporaryDirectory
 
@@ -388,18 +389,6 @@ def relational(run, tmp):
                 assert 'account_id="A1" 的 total_units 应为 10，实际为 2' in status
                 assert "分组前映射 " + position(src, "units: 1", offset=len("units: ")) in status
 
-    # 给定不同的合成行，缺少外键先拒绝前提，缺少表则直接拒绝输入。
-    tiers = EXAMPLES / "tiers.rax"
-    rows = json.loads((EXAMPLES / "tiers.json").read_bytes())
-    rows["customers"].pop()
-    pre = run("run", tiers, "--rows", "-", data=json.dumps(rows).encode(), code=2)
-    assert "前提拒绝" in pre.stderr.decode() and "\n保证 " not in pre.stderr.decode()
-    assert "未执行转换" in pre.stderr.decode()
-    assert not any(x in pre.stderr.decode() for x in ("失败条件", "键 ", "左值", "连接条件", "相关实现"))
-    del rows["customers"]
-    bad = run("run", tiers, "--rows", "-", data=json.dumps(rows).encode(), code=2)
-    assert "缺少输入端口 customers" in bad.stderr.decode()
-
     usage = EXAMPLES / "usage.rax"
     raw = b'{"usage_events":[{"event_id":"E4","account_id":"B","units":"0"}]}'
     assert run("run", usage, "--rows", "-", data=raw).stdout == b'account_id="B"  event_count=1  total_units=0\n'
@@ -409,6 +398,140 @@ def relational(run, tmp):
     changed.write_bytes(usage.read_bytes().replace(b"lookup(e.account_id)", b"lookup(e.event_id)"))
     status = run("run", changed, "--rows", EXAMPLES / "usage.json", code=1).stderr.decode()
     assert 'event_id="E1"' in status and "相关实现" not in status and "分组前映射" not in status
+
+
+def lookup_preconditions(run, tmp):
+    tiers = EXAMPLES / "tiers.rax"
+    source = tiers.read_text(encoding="utf-8")
+    rows = json.loads((EXAMPLES / "tiers.json").read_bytes())
+    first, second = rows["orders"]
+    good, silver = rows["customers"]
+    lookup = "customers.lookup(o.customer_id)"
+    fk = f"match {lookup} {{ none => false, some(c) => true }}"
+    assert source.count(fk) == 1
+
+    def program(predicate):
+        if predicate == fk:
+            return tiers
+        path = tmp / "precondition.rax"
+        path.write_text(source.replace(fk, predicate), encoding="utf-8")
+        return path
+
+    def execute(path, customers, orders, code):
+        data = json.dumps(dict(customers=customers, orders=orders)).encode()
+        return run("run", path, "--rows", "-", data=data, code=code).stderr.decode()
+
+    def rejected(predicate, customers, query=None, failure=None, *, orders=(first,), key="O1", call=lookup):
+        path = program(predicate)
+        err = execute(path, customers, orders, 2)
+        assert "前提拒绝，未检查保证" in err and "未执行转换" in err and "原因 false" in err, err
+        assert not any(s in err for s in ("\n保证 ", "违反保证", "失败等式", "相关实现", "分组前映射",
+                                          "连接条件", "本次匹配", "program-fault", "缩减", "删行", "\n键 ")), err
+        # 保证中可能有同样的查找，只接受原前提里的区间。
+        pre = path.read_text(encoding="utf-8").partition("// ensures")[0]
+        labels = []
+
+        def mark(label, expression):
+            assert pre.count(expression) == 1
+            before = pre.partition(expression)[0].split("\n")
+            pos = f"{len(before)}:{len(before[-1]) + 1}"
+            labels.append((label, pos))
+            if label != "前提":
+                assert f'{label} {pos}  "{expression}"\n' in err, err
+                code, caret = err.partition("\n" + label + " ")[2].splitlines()[1:3]
+                assert caret == "  | " + " " * code.removeprefix("  | ").index(expression) + "^" * len(expression)
+
+        mark("前提", "forall o in orders")
+        if query is None:
+            assert not any(s in err for s in ("前提查找", "关联记录缺失", "命中后条件不成立", "键 ")), err
+        else:
+            mark("前提查找", call)
+            reason = "关联记录缺失" if failure is None else "命中后条件不成立"
+            assert [line for line in err.splitlines() if "键 " in line] == [
+                f'{reason} · 行键 "{key}" · 查找键 "{query}"']
+        if failure is None:
+            assert not any(s in err for s in ("失败条件", "左值", "右值", "命中后条件不成立")), err
+        else:
+            expr, left, right = failure
+            mark("失败条件", expr)
+            assert "关联记录缺失" not in err and f"左值 {left} · 右值 {right}\n" in err, err
+        assert re.findall(r"^(\S+) (\d+:\d+)", err, re.M) == labels, err
+        assert err.count("\n  | ") == len(labels) * 2, err
+
+    # 缺少外键先拒绝前提，缺少整张表则直接拒绝输入。
+    rejected(fk, [good], "C2", orders=[first, second], key="O2")
+    bad = run("run", tiers, "--rows", "-", data=json.dumps(dict(orders=rows["orders"])).encode(), code=2)
+    assert "缺少输入端口 customers" in bad.stderr.decode() and "前提查找" not in bad.stderr.decode()
+
+    region, tier = "c.region == o.region", "c.tier == CustomerTier.gold"
+    flipped = "CustomerTier.gold == c.tier"
+    pair = fk.replace("=> true", f"=> {region} and {tier}")
+    swapped = fk.replace("=> true", f"=> {flipped} and o.region == c.region")
+    repeated = pair.replace(tier, f"{tier} and {flipped}")
+    outer = pair + "\n        and " + swapped.replace("some(c)", "some(z)").replace("c.", "z.")
+    for op in ("ir", "obligations"):
+        original = run(op, program(pair)).stdout
+        for other in (swapped, repeated, outer):
+            assert run(op, program(other)).stdout == original
+
+    # 两行都失败。首行命中且两个条件均假，规范顺序先看等级，次行缺失不能抢先。
+    wrong = dict(good, region="south", tier="silver")
+    rejected(pair, [wrong], "C1", (tier, "silver", "gold"), orders=[first, second])
+    rejected(swapped, [wrong], "C1", (flipped, "gold", "silver"))
+    rejected(pair, [silver], "C1", orders=[first, second])
+    rejected(repeated, [wrong])  # 首错重复，不移到唯一的地区等式。
+    rejected(repeated, [dict(good, region="south")], "C1", (region, '"south"', '"north"'))
+    rejected(outer, [wrong])
+    rejected(outer, [])
+
+    # 行键 O1、查找键 north 与实际连接值 C1 各不相同。
+    other = "customers.lookup(o.region)"
+    by_region = fk.replace(lookup, other).replace("=> true", "=> " + tier)
+    hit = dict(good, customer_id="north")
+    rejected(by_region, [good], "north", call=other)
+    rejected(by_region, [good, dict(hit, tier="silver")], "north", (tier, "silver", "gold"), call=other)
+    joined = execute(program(by_region), [hit], [first], 1)
+    assert "program-fault" in joined and "本次匹配 0 行" in joined and "前提" not in joined
+
+    # 局部假值、命中或缺行均不足以说明拒绝原因。
+    allow_missing = by_region.replace("none => false", "none => true")
+    passed = execute(program(allow_missing), [good], [first], 0)
+    assert "本次输入未违反保证" in passed and "前提" not in passed
+    rejected(allow_missing, [good, dict(hit, tier="silver")])
+    rejected(fk.replace("=> true", "=> false"), [good])
+    rejected(f"not ({pair})", [good])
+    rejected(f'if o.region == "south" {{ true }} else {{ {pair} }}', [wrong])
+    rejected(f"{pair} and {by_region}", [good])
+    rejected("customers.must_find(o.customer_id).region == o.region", [wrong])
+    rejected(fk.replace("o.customer_id", '"not-a-customer"'), [good])
+    rejected(fk.replace("=> true", '=> c.region == "masked"'), [good])
+    rejected(fk.replace("=> true", "=> o.region == o.customer_id"), [good])
+    escaped = execute(tiers, [], [dict(first, order_id="A\n", customer_id="B\x1b")], 2)
+    assert r'关联记录缺失 · 行键 "A\n" · 查找键 "B\u{1b}"' in escaped and "\x1b" not in escaped
+
+    # 行键与实际查询值可独立取四种标量类型。整数行输入用字符串，显示时不带引号。
+    keys = [("Text", "O1", "C1"), ("CustomerTier", "gold", "silver"),
+            ("Bool", True, False), ("Number", "1", "3")]
+
+    def shown(ty, value):
+        return json.dumps(value) if ty in ("Text", "Bool") else value
+
+    typed = tmp / "typed-lookup.rax"
+    for outer, key, _ in keys:
+        for inner, _, query in keys:
+            src = source.replace(fk, fk.replace("=> true", "=> o.region == c.region"))
+            src = src.replace("order_id: public Text", f"order_id: public {outer}")
+            src = src.replace("customer_id: public Text", f"customer_id: public {inner}")
+            if "Number" in (outer, inner):
+                src = "type Number = Int<0..=5>\n" + src
+            typed.write_text(src, encoding="utf-8")
+            order = dict(first, order_id=key, customer_id=query)
+            for customers in ([], [dict(good, customer_id=query, region="south")]):
+                err = execute(typed, customers, [order], 2)
+                reason = "命中后条件不成立" if customers else "关联记录缺失"
+                assert f"{reason} · 行键 {shown(outer, key)} · 查找键 {shown(inner, query)}" in err, err
+                assert ('左值 "north" · 右值 "south"' in err) == bool(customers)
+                assert "未执行转换" in err and "连接条件" not in err
 
 
 def row_failures(run, tmp):
@@ -459,8 +582,9 @@ def main():
         row_input(run, tmp)
         row_failures(run, tmp)
         relational(run, tmp)
+        lookup_preconditions(run, tmp)
         assert not list(work.iterdir())
-    print("rax OK · 9 份基准 IR 与完整 P2、111 项定位、问候与订单简写对照、无参文本入口、跨候选拒绝、六种错误实现、文本变体、行输入与错误标记")
+    print("rax OK · 9 份基准 IR 与完整 P2、111 项定位、问候与订单简写对照、无参文本入口、跨候选拒绝、六种错误实现、文本变体、查找前提、行输入与错误标记")
 
 
 if __name__ == "__main__":

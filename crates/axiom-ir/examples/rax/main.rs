@@ -7,7 +7,7 @@ use diagnostic::excerpt;
 use radishaxiom_ir::{
     query::GeneratorIdentity,
     replay::{ReplayLimits, ReplayOutcome, RowDiagnosis, RowIssue},
-    surface::{self, Compiled},
+    surface::{self, Compiled, PreconditionDiagnostic},
 };
 use std::{
     env,
@@ -111,6 +111,32 @@ fn related(label: &str, src: &str, loc: surface::Location) {
     eprintln!("{}", excerpt(src, &loc.bytes));
 }
 
+fn rejected(src: &str, detail: PreconditionDiagnostic<'_>) {
+    match detail {
+        PreconditionDiagnostic::Direct(failure) => {
+            related("失败条件", src, failure.condition);
+            eprintln!(
+                "键 {} · 左值 {} · 右值 {}",
+                failure.key, failure.left, failure.right
+            );
+        }
+        PreconditionDiagnostic::Missing { lookup, key, query } => {
+            related("前提查找", src, lookup);
+            eprintln!("关联记录缺失 · 行键 {key} · 查找键 {query}");
+        }
+        PreconditionDiagnostic::Mismatch {
+            lookup,
+            query,
+            failure,
+        } => {
+            related("前提查找", src, lookup);
+            eprintln!("命中后条件不成立 · 行键 {} · 查找键 {query}", failure.key);
+            related("失败条件", src, failure.condition);
+            eprintln!("左值 {} · 右值 {}", failure.left, failure.right);
+        }
+    }
+}
+
 fn run(compiled: &Compiled, src: &str, world: &[u8]) -> Result<ExitCode> {
     let digest = radishaxiom_digest::digest_hex(include_bytes!("main.rs"));
     let generator = GeneratorIdentity::new(&format!("sha256:{digest}"))?;
@@ -131,12 +157,8 @@ fn run(compiled: &Compiled, src: &str, world: &[u8]) -> Result<ExitCode> {
                 pre.column,
                 excerpt(src, &pre.bytes)
             );
-            if let Some(failure) = compiled.precondition_failure(src, &replay)? {
-                related("失败条件", src, failure.condition);
-                eprintln!(
-                    "键 {} · 左值 {} · 右值 {}",
-                    failure.key, failure.left, failure.right
-                );
+            if let Some(detail) = compiled.precondition_diagnostic(src, &replay)? {
+                rejected(src, detail);
             }
         }
         ReplayOutcome::InputRejected => {}

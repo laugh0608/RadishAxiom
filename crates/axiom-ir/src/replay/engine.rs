@@ -677,7 +677,7 @@ impl<'a> Engine<'a> {
                     && b.stage == ReplayStage::Pre
                     && let Some(trace) = &mut self.precondition
                 {
-                    trace.reject(anchor, path, &self.context, a, c);
+                    trace.reject(anchor, path, a, c);
                 }
                 Val::Bool(v)
             }
@@ -752,10 +752,15 @@ impl<'a> Engine<'a> {
                         env.push(row);
                         let v = self.eval(get(e, "body"), env, anchor, path, b)?;
                         env.pop();
-                        self.context.pop();
+                        let context = self.context.pop().expect("forall row");
                         match v {
                             Ok(id) => {
                                 let holds = self.bool(id);
+                                if b.stage == ReplayStage::Pre
+                                    && let Some(trace) = &mut self.precondition
+                                {
+                                    trace.finish_row(anchor, &context, holds);
+                                }
                                 if let Some(trace) = self.active_trace(anchor)
                                     && matches!(path.as_slice(), [root, body]
                                         if root == "expression" && body == "body")
@@ -805,6 +810,11 @@ impl<'a> Engine<'a> {
                                 "successful table has duplicate key",
                             ));
                         }
+                    }
+                    if b.stage == ReplayStage::Pre
+                        && let Some(trace) = &mut self.precondition
+                    {
+                        trace.lookup(anchor, path, &keys, found.is_some());
                     }
                     match found {
                         Some(row) => Val::Some(row),
