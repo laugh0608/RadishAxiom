@@ -32,7 +32,7 @@ Rust 从实际 P1 / P2 生成查询和符号映射；只在测试构建中导出
 python3 scripts/generate-p3-coverage-vectors.py
 python3 scripts/generate-p3-coverage-vectors.py --check
 cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir query::tests::row_coverage --locked --offline
-cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --test query --locked --offline
+cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --test integration --locked --offline -- query::
 ```
 
 仓库检查核对材料生成一致性；真实 Rust 路径以精准及 workspace 测试为准。成功清理测试专用导出目录，失败保留定位。实际本机结果与失败修复见[验收记录](../../docs/records/2026-10-08-p3d-validation.md)。其余义务、结构证书、独立 checker、solver、完整 Evidence 和其他平台未验收。

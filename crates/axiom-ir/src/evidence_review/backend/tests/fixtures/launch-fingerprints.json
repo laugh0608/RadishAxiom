@@ -1,0 +1,52 @@
+{
+  "launch-acceptance": {
+    "artifact_count": "102",
+    "batch_raw": "sha256:3e6efb110d67dee389a8fd4c753d911f2d1982c0918e3a3e8924536023cfa42c",
+    "bundle_bytes": "5739035",
+    "evidence_raw": "sha256:9a70ebee29c2759caeea5836f462e82e4e2053ee843775b6113014562ad820cd",
+    "manifest_document": "sha256:bb7d593b53f751fc1ba527789debd98897935c80dc5c50e6e366c9e5a2a78389",
+    "manifest_raw": "sha256:1d99979c26520feb2c887f6e2c994902ffb87ea1a4135fc6300ea6b3366496f6",
+    "request_document": "sha256:4e57733fccf810aea9187c30bc147db6b335e867af6b616530a951ad7a86c8d9",
+    "request_raw": "sha256:e0f9c8718c3447e983716c9332e003a0e0e13b929f38a850e813dff766a7359b"
+  },
+  "launch-archive": {
+    "artifact_count": "102",
+    "batch_raw": "sha256:e012612fcb1e2c95ef29bc625fefd775dd3335320786f9ffa54e1c93b8e7c74b",
+    "bundle_bytes": "5739034",
+    "evidence_raw": "sha256:68c97b66fe57bac85d0f50b2d5b04e5bb44d19757cb695c7a4258f75b9e244b7",
+    "manifest_document": "sha256:b6eb3edaba6688021ca46a5a873da442e599b78b8bb34491e27e5cec5d5b6ec6",
+    "manifest_raw": "sha256:5ac4640b3a5049c87583383332616f73d3f8c3a08be0e75e814cf9d762054d09",
+    "request_document": "sha256:134ce1ee6721d31ecbcae384e58d7f9ebfdadca2a81f3251b5dcd9fa2f2a51c6",
+    "request_raw": "sha256:da03f3d2b17818c861c0ffb7b9cba8c9e911d6f808f41fdafd76e6326f9855b4"
+  },
+  "launch-cli": {
+    "artifact_count": "101",
+    "batch_raw": "sha256:d2df6cf63ad461cf4cd982cb00b92df0f5f4996f898107534ffcde900823fa65",
+    "bundle_bytes": "5738838",
+    "evidence_raw": "sha256:5b01c494d6394c20be8cd951ecc49aebcc286587efddf0dce272cf922edf4ab8",
+    "manifest_document": "sha256:0995d531a8cbcf60d1706548b4ab4d52c2fefc0b4414436e42562c92d107a91b",
+    "manifest_raw": "sha256:6cf49098ed68a9ccfd205fdaa09288df8720300385cb0bafcce7993d611b2699",
+    "request_document": "sha256:7eea9052d74231205df2494f6d96395690dc1f2974fd1cbb83f67c88b3f12b5a",
+    "request_raw": "sha256:b3a467a06ef105d1ea8df05d9ff8e450a123554ad9e3d3e572471d465454fe44"
+  },
+  "launch-deadline-cli": {
+    "artifact_count": "101",
+    "batch_raw": "sha256:69005df877694385dc866018af80cd2c43ee87e72798cbf40e090c1d41c9f2dd",
+    "bundle_bytes": "5737140",
+    "evidence_raw": "sha256:021a113068d5f20e9b0086bcffef90c144bf9218dd7cc0a5080e9ed4e363520e",
+    "manifest_document": "sha256:9e0c985f82e14eea5dbc6c9876ce8e13483086a8de19c78660bda5d01bec4677",
+    "manifest_raw": "sha256:7c538ca629cd1ebd317a792d9e3b99ae60418f8cf6c749210ffcc765f59d47dd",
+    "request_document": "sha256:83cdbdd53aa0c40ee9bca35e0a702a06b333e3cbf73de165393b3ad4493a1e53",
+    "request_raw": "sha256:379b0832b35a5d1c2ca2cc21b835329957859d2ae6509803b5bbd038302c4819"
+  },
+  "launch-valid": {
+    "artifact_count": "101",
+    "batch_raw": "sha256:e9ce4791a81c5a79e0e3df27bb787a21789e1ea74eb8031dd7e2fb0e9879b4f2",
+    "bundle_bytes": "5738838",
+    "evidence_raw": "sha256:393700e22a948a512db9d7ed1750c3528a0c26e1c0bccc7678becb653cc0e8e7",
+    "manifest_document": "sha256:7dbf2e3f7ab463be61d24ae58ca6f5683b42b9c2c7e2bd2d3165ee0b9866b44b",
+    "manifest_raw": "sha256:72c824a91ea2890e829dcb5d4e45b7cc843851afbd1352c913196fe3c038dd44",
+    "request_document": "sha256:d6faf2a9abee1c1bdc732f9d59de66a97c656be0715331d11abdf05a06cfda64",
+    "request_raw": "sha256:0ed8b12904e5f00c21f8efc4ff2567cb1a5326ded4742b2ef77233cc9e46e6f2"
+  }
+}

@@ -1,0 +1,52 @@
+// type 定义金额类型 Money。Int 表示整数，这里允许 0 到 100000 分，含两端。
+type Money = Int<0..=100000>
+// enum 列出订单状态，pending 表示待结算，settled 表示已结算。
+enum OrderState { pending, settled }
+// table 声明表，key 指定唯一的订单号，capacity 限制表中最多有 100 行。
+table Orders key(order_id) capacity(100) {
+    // Text 是文本类型。public 标记可以公开的字段。
+    discount_cents: public Money, order_id: public Text,
+    state: public OrderState, subtotal_cents: public Money
+}
+// 结果表只保存订单号和扣除折扣后的净额。
+table NetOrders key(order_id) capacity(100) {
+    net_cents: public Money, order_id: public Text
+}
+
+// transform 定义转换 settle，从输入表 orders 生成结果表 net_orders。
+transform settle(orders: Orders) -> net_orders: NetOrders
+// effects 为空，转换没有打印等副作用。
+effects []
+// requires 规定输入前提。forall 逐行检查，每笔订单 o 的折扣都不能超过小计。
+requires {
+    forall o in orders { o.discount_cents <= o.subtotal_cents }
+}
+ensures {
+    // ensures 规定输出保证。对每笔输入订单，if 先判断它是否已结算。
+    forall o in orders {
+        if o.state == OrderState.settled {
+            // lookup 按订单号查找结果，match 区分没找到的 none 和找到的 some。
+            match net_orders.lookup(o.order_id) {
+                // 已结算的订单必须存在，即使净额为零。缺行时 false 表示违反保证。
+                none => false,
+                // n 是找到的行。净额应等于小计减去折扣。
+                some(n) => n.net_cents == o.subtotal_cents - o.discount_cents
+            }
+        } else {
+            // else 处理待结算订单。只有找不到对应行时，保证才成立。
+            match net_orders.lookup(o.order_id) { none => true, some(n) => false }
+        }
+    }
+}
+{
+    // filter 筛选订单，let 把筛选结果命名为 kept。
+    let kept = orders.filter(o =>
+        // 这里故意多加一个条件，排除全额折扣，导致已结算的零净额订单被漏掉。
+        (o.state == OrderState.settled) and not (o.discount_cents == o.subtotal_cents)
+    )
+    // map 逐行生成结果，保留原订单号。return 返回整张结果表。
+    return kept.map(o => {
+        order_id: o.order_id,
+        net_cents: o.subtotal_cents - o.discount_cents
+    })
+}

@@ -4,12 +4,26 @@
 
 2026 年各批记录只反映当时的计划与验收范围，后续执行须另核权限。
 
+架构与工程 · [12-22 整体架构、能力缺口与暂停范围](2026-12-22-architecture-review.md) · [12-22 PR #10 的 Linux 测试耗时与合并核对](2026-12-22-pr10-ci.md)
+
 <a id="validation"></a>
 
 ## 四题义务、查询与重放
 
 | 日期 | 范围 | 本机记录 |
 | --- | --- | --- |
+| 12-25 | 仓内语言示例 | [中文注释、行输入、连接与分组源码对照](2026-12-25-rax-examples.md) |
+| 12-25 | 仓内语言原型 | [订单源码翻译、义务定位与 Hello World](2026-12-25-rax-prototype.md) |
+| 12-23 | 横向第三批 · 库存 | [干净副本复跑、契约变化与工具拒绝](2026-12-23-stock-files.md) |
+| 12-23 | 横向第三批 · 订单 | [离线批次文件导出与错绑复核](2026-12-23-order-batch.md) |
+| 12-23 | 横向第三批 · 双世界 | [工单非干扰重放、左右观察与同步缩减](2026-12-23-pair-replay.md) |
+| 12-23 | 横向第三批 · 单世界 | [连接与汇总的目标重放、诊断和缩减](2026-12-23-direct-replay.md) |
+| 12-22 | 横向第二批 | [从义务定位原条件、三种写法与反例](2026-12-22-language-location.md) |
+| 12-22 | 横向第一批 | [离线审阅示例、四题义务清单与订单修正](2026-12-22-offline-review.md) |
+| 12-22 | AX-B04 | [四个单世界总性目标与筛选故障传播](2026-12-22-b04-totality.md) · [十二组数据](2026-12-22-b04-totality.tsv) |
+| 12-22 | AX-B02 | [三个双向行覆盖目标与 12 项原容量对照](2026-12-22-b02-coverage.md) · [九项数据](2026-12-22-b02-coverage.tsv) |
+| 12-22 | AX-B02 | [三个键与容量目标的完整索引查询试验](2026-12-22-b02-cardinality.md) · [九项数据](2026-12-22-b02-cardinality.tsv) |
+| 12-22 | AX-B02 | [三个连接节点总性的完整索引查询试验](2026-12-22-b02-totality.md) · [九项数据](2026-12-22-b02-totality.tsv) |
 | 12-21 | AX-B04 | [三个单世界保证的完整索引查询试验](2026-12-21-b04-index.md) · [九项数据](2026-12-21-b04-index.tsv) |
 | 12-21 | AX-B02 | [三个保证的完整索引查询试验](2026-12-21-b02-index.md) · [九项数据](2026-12-21-b02-index.tsv) |
 | 12-21 | P4-A 配对 | [原容量标量与输入世界](2026-12-21-p4-scalar-worlds.md) · [函数模型试验](2026-12-21-p4-uf-pairing.md) · [分项计数](2026-12-21-p4-uf-pairing.tsv) |
@@ -40,6 +54,17 @@
 | 11-14 | 两仓适配 | [Rust batch 与结构化中止](2026-11-14-evidence-structured-backend.md) · [分仓 Go checker 首批交换](2026-11-14-evidence-checker-v0.2-exchange.md) |
 | 11-22 | 复核交接 | [独立复核与真实 solver 路径裁决](2026-11-22-ax-b01-checker-and-solver-path-review.md) |
 | 12-13 | 早期运行 | [候选交接与准备](2026-12-13-ax-b01-handoff-history.md) |
+| 12-23 | 第一出口 | [Checker 源码清单核正与真实来源接入审阅](2026-12-23-checker-source.md) · [原件交付与复核预算](2026-12-23-ax-b01-delivery.md) |
+| 12-23 | 中止归因 | [AX-B01 查询发送中止的跨仓对照](2026-12-23-ax-b01-stdin.md) |
+| 12-23 | 中止契约 | [AX-B01 输入前缀与缺件的跨仓回归](2026-12-23-stdin-contract.md) |
+| 12-24 | 输出中止 | [AX-B01 两流跨限、来源差异与跨仓容量预检](2026-12-24-ax-b01-output.md) |
+| 12-24 | 接收保全 | [AX-B01 残帧留存、请求错绑与两端离线对照](2026-12-24-ax-b01-receiver.md) |
+| 12-24 | 输出来源 | [AX-B01 stderr 缺件、可见矛盾与截止对照](2026-12-24-ax-b01-stderr.md) |
+| 12-24 | 输出交付 | [AX-B01 stdout 声明、缺件与 4 MiB 前缀交付审阅](2026-12-24-ax-b01-stdout.md) |
+| 12-24 | 尝试归属 | [AX-B01 重试的 stdout 归属与同摘要多用途](2026-12-24-ax-b01-stdout-ownership.md) |
+| 12-24 | 交付预算 | [AX-B01 末项超限、目录枚举、重读与计费](2026-12-24-ax-b01-preflight.md) |
+| 12-24 | 回执资格 | [AX-B01 集合项不足、实读上限与失败诊断](2026-12-24-ax-b01-receipt.md) |
+| 12-25 | 工具身份 | [AX-B01 三份原件、启动错绑与缺件对照](2026-12-25-ax-b01-launch.md) |
 
 ## 库存案例与 Agent 实验
 
@@ -57,4 +82,4 @@
 | 9 月 | [03 日状态归档](status-through-2026-09-03.md) · [29 日顺位整理](2026-09-29-core-realignment.md) | [06](2026-09-06-closeout.md) · [10](2026-09-10-closeout.md) · [12](2026-09-12-closeout.md) · [16](2026-09-16-closeout.md) · [25](2026-09-25-closeout.md) · [29](2026-09-29-closeout.md) |
 | 10 月 | — | [05](2026-10-05-closeout.md) · [08](2026-10-08-closeout.md) · [17](2026-10-17-closeout.md) · [23](2026-10-23-closeout.md) · [27](2026-10-27-closeout.md) |
 | 11 月 | [01 日整理前快照](status-before-planning-alignment-2026-11-01.md) · [01 日规划与来源](2026-11-01-planning-alignment.md) · [10 日首题收口](2026-11-10-planning-closeout.md) | [01](2026-11-01-closeout.md) · [07](2026-11-07-closeout.md) · [14](2026-11-14-closeout.md) · [22](2026-11-22-closeout.md) · [29](2026-11-29-closeout.md) |
-| 12 月 | [20 日暂停轨道与顺位归档](2026-12-20-paused-tracks-archive.md) | [05](2026-12-05-closeout.md) · [08](2026-12-08-closeout.md) · [13](2026-12-13-closeout.md) · [19](2026-12-19-closeout.md) · [21](2026-12-21-closeout.md) |
+| 12 月 | [20 日暂停轨道与顺位归档](2026-12-20-paused-tracks-archive.md) | [05](2026-12-05-closeout.md) · [08](2026-12-08-closeout.md) · [13](2026-12-13-closeout.md) · [19](2026-12-19-closeout.md) · [21](2026-12-21-closeout.md) · [22–23](2026-12-23-closeout.md) · [24](2026-12-24-closeout.md) |

@@ -25,9 +25,40 @@ pub(crate) enum SupervisorError {
     ListenerLost,
     Child,
     Notification,
-    OutputLimit,
+    OutputLimit(OutputLimit),
     ZeroWrite,
     Observation(crate::observation::ObservationError),
+}
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum OutputStream {
+    Stdout,
+    Stderr,
+}
+impl OutputStream {
+    fn chunk(self, bytes: &[u8]) -> BootstrapMessage {
+        match self {
+            Self::Stdout => BootstrapMessage::StdoutChunk(bytes.to_vec()),
+            Self::Stderr => BootstrapMessage::StderrChunk(bytes.to_vec()),
+        }
+    }
+}
+pub(crate) struct OutputLimit {
+    pub stream: OutputStream,
+    /// Payload of complete frames written before this read, not a peer receipt.
+    pub forwarded: usize,
+    pub observed_bytes: u64,
+    /// Only the in-budget part of the crossing read. Never log solver bytes.
+    pub tail: Box<[u8]>,
+}
+impl std::fmt::Debug for OutputLimit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("OutputLimit")
+            .field("stream", &self.stream)
+            .field("forwarded", &self.forwarded)
+            .field("observed_bytes", &self.observed_bytes)
+            .field("tail_bytes", &self.tail.len())
+            .finish()
+    }
 }
 impl From<SetupError> for SupervisorError {
     fn from(e: SetupError) -> Self {
@@ -104,11 +135,16 @@ pub(crate) struct NativeOutcome {
     pub stderr_bytes: usize,
     pub observations: crate::observation::ObservationLog,
 }
+pub(crate) struct PrefixWrite {
+    pub frame_bytes: usize,
+    pub written: usize,
+}
 #[derive(Default)]
 pub(crate) struct CleanupFacts {
     pub kill: Option<Result<(), Error>>,
     pub wait: Option<Result<Option<abi::ChildExit>, Error>>,
     pub close_errors: Vec<Error>,
+    pub prefix_write: Option<Result<PrefixWrite, SupervisorError>>,
     pub emergency_write: Option<Result<usize, Error>>,
 }
 pub(crate) struct NativeFailure {
@@ -126,12 +162,14 @@ pub(crate) fn run<K: Kernel>(
     let mut child = ChildFact::Absent;
     let mut pidfd = None;
     let mut cleanup = CleanupFacts::default();
+    let mut output = PendingFrameBuffer::new(Direction::SupervisorToMac, p.configuration.wire);
     let result = run_inner(
         linux,
         &mut p,
         &mut child,
         &mut pidfd,
         &mut cleanup.close_errors,
+        &mut output,
     );
     if result.is_err()
         && matches!(child, ChildFact::Running(_))
@@ -151,6 +189,11 @@ pub(crate) fn run<K: Kernel>(
         cleanup.wait = Some(waited);
     }
     if let Err(error) = &result {
+        if let SupervisorError::OutputLimit(limit) = error
+            && !limit.tail.is_empty()
+        {
+            cleanup.prefix_write = Some(write_prefix_once(linux, &mut p, &mut output, limit));
+        }
         cleanup.emergency_write = Some(emergency_diagnostic(linux, error));
     }
     if let Some(mut frozen) = p.frozen.take() {
@@ -178,15 +221,36 @@ pub(crate) fn run<K: Kernel>(
         })),
     }
 }
+// Stop the child first. Reuse the original sequence and control budget. Never
+// wait for writability, retry, send EOF/Final, or replace the first failure.
+fn write_prefix_once<K: Kernel>(
+    linux: &mut Linux<K>,
+    p: &mut Prepared,
+    output: &mut PendingFrameBuffer,
+    limit: &OutputLimit,
+) -> Result<PrefixWrite, SupervisorError> {
+    output.push(&frame(p, limit.stream.chunk(&limit.tail)))?;
+    p.deadline.check(linux)?;
+    let frame_bytes = output.remaining().len();
+    let written = linux.write(1, output.remaining())?;
+    if written == 0 {
+        return Err(SupervisorError::ZeroWrite);
+    }
+    output.consume(written)?;
+    Ok(PrefixWrite {
+        frame_bytes,
+        written,
+    })
+}
 fn run_inner<K: Kernel>(
     linux: &mut Linux<K>,
     p: &mut Prepared,
     child: &mut ChildFact,
     pidfd_out: &mut Option<i32>,
     close_errors: &mut Vec<Error>,
+    output: &mut PendingFrameBuffer,
 ) -> Result<(usize, usize), SupervisorError> {
     let mut input = ControlInput::new(p);
-    let mut output = PendingFrameBuffer::new(Direction::SupervisorToMac, p.configuration.wire);
     let mut chunk = vec![0u8; BOOTSTRAP_CHUNK_LIMIT];
     let now = p.deadline.check(linux)?;
     let ready = p
@@ -194,7 +258,7 @@ fn run_inner<K: Kernel>(
         .ready(LinuxInstant::declared_ns(now))
         .map_err(SupervisorError::Handshake)?;
     output.push(&ready)?;
-    flush(linux, p, &mut output)?;
+    flush(linux, p, output)?;
     // No child exists while ARM/query are received and checked in S memory.
     let arm = next_control(linux, p, &mut input)?;
     let now = p.deadline.check(linux)?;
@@ -301,7 +365,7 @@ fn run_inner<K: Kernel>(
         listener,
         StreamBuffers {
             input: &mut input,
-            output: &mut output,
+            output,
             chunk: &mut chunk,
         },
     )
@@ -493,18 +557,23 @@ fn stream_and_reap<K: Kernel>(
                                 .close(linux, if i == 0 { p.stdout } else { p.stderr })?;
                         }
                         Ok(n) => {
+                            let stream = if i == 0 {
+                                OutputStream::Stdout
+                            } else {
+                                OutputStream::Stderr
+                            };
                             if n > max - counts[i] {
-                                return Err(SupervisorError::OutputLimit);
+                                // No pending frame when reading. The probe byte
+                                // is observed but never part of the prefix.
+                                return Err(SupervisorError::OutputLimit(OutputLimit {
+                                    stream,
+                                    forwarded: counts[i],
+                                    observed_bytes: counts[i] as u64 + n as u64,
+                                    tail: chunk[..max - counts[i]].into(),
+                                }));
                             }
                             counts[i] += n;
-                            output.push(&frame(
-                                p,
-                                if i == 0 {
-                                    BootstrapMessage::StdoutChunk(chunk[..n].to_vec())
-                                } else {
-                                    BootstrapMessage::StderrChunk(chunk[..n].to_vec())
-                                },
-                            ))?;
+                            output.push(&frame(p, stream.chunk(&chunk[..n])))?;
                         }
                         Err(e) if retry(e) => {}
                         Err(e) => return Err(e.into()),
@@ -848,7 +917,7 @@ fn failure_context(error: &SupervisorError) -> (&'static str, Option<u16>) {
         SupervisorError::ListenerLost => ("listener-lost", None),
         SupervisorError::Child => ("child", None),
         SupervisorError::Notification => ("notification", None),
-        SupervisorError::OutputLimit => ("output-limit", None),
+        SupervisorError::OutputLimit(_) => ("output-limit", None),
         SupervisorError::ZeroWrite => ("zero-write", None),
         SupervisorError::Observation(_) => ("cgroup-observation", None),
     }

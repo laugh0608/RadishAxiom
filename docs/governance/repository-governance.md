@@ -32,7 +32,7 @@ maintenance: normative
 | `SECURITY.md` | 私下漏洞报告与安全问题范围 |
 | `.editorconfig` / `.gitattributes` / `.gitignore` | 编码、换行、生成物和本地状态边界 |
 | `scripts/check-repo.*` | 无第三方依赖的本地与 CI 仓库基线 |
-| [本地钩子](../../.githooks/)和[资产检查](../../.radish-assets/check.sh) | 启用钩子后按事件检查提交消息和二进制资产。PR 另核对资产变更范围 |
+| [本地钩子](../../.githooks/)、[资产检查](../../.radish-assets/check.sh)与[体量检查](../../.radish-size/check.sh) | 按事件检查提交消息、二进制资产和源文件与文档体量。PR 另按提交范围检查 |
 | `.github/PULL_REQUEST_TEMPLATE.md` | PR 影响面、证据、风险和回流记录 |
 | `.github/ISSUE_TEMPLATE/` | 缺陷复现、语义提案与安全报告分流 |
 | `.github/workflows/pr-check.yml` | PR 自动检查和稳定聚合 context |
@@ -52,9 +52,11 @@ maintenance: normative
 
 | 入口 | 实际检查 |
 | --- | --- |
-| `core.hooksPath` 指向 `.githooks` 时 | [pre-commit](../../.githooks/pre-commit) 按 `--staged` 检查资产，[commit-msg](../../.githooks/commit-msg) 检查标题及署名模式，[pre-push](../../.githooks/pre-push) 另按拟推送引用检查资产 |
+| `core.hooksPath` 指向 `.githooks` 时 | [pre-commit](../../.githooks/pre-commit) 按 `--staged` 检查资产和体量，[commit-msg](../../.githooks/commit-msg) 检查标题及署名模式，[pre-push](../../.githooks/pre-push) 按拟推送引用检查资产和体量 |
 | [仓库检查](../../scripts/check-repo.py) | 指定 `--base-ref` 时检查提交范围内的标题和 PR 差异。不带该参数时检查工作树及暂存区差异，不检查提交历史 |
-| [PR 工作流](../../.github/workflows/pr-check.yml) | `Repo Hygiene` 先按 PR 的 base 与 head 提交运行 `bash .radish-assets/check.sh --range <base> <head>`，再执行带基线的仓库检查。独立文档回归需另行运行 |
+| [PR 工作流](../../.github/workflows/pr-check.yml) | `Repo Hygiene` 先用 PR 的 base 和 head 依次运行资产和体量脚本的 `--range <base> <head>`，再执行带基线的仓库检查。手工调度跳过这两项范围检查，仓库检查不传基线。独立文档回归另跑 |
+
+[体量策略](../../.radish-size/policy.tsv)固定采用基线。范围检查排除该基线及其祖先，逐次核对其余提交。脚本按文件类别限制行数、总字节数和最长行字节数，非空行达到 20 行时另核对非空行平均字节数。已有超限维度不得增长。仅运行 `./scripts/check-repo.sh` 不能覆盖这项检查。
 
 本地钩子与提交范围检查的标题规则存在差异。`research` 符合贡献指南和范围检查，本地钩子仍会拒绝。`style` 和带大写 scope 的标题可通过本地钩子，但会被范围检查拒绝。范围检查只读标题，不扫描正文署名。现行提交约定不变，钩子实现待单独对齐。
 

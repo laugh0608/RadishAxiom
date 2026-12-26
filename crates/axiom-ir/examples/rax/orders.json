@@ -1,0 +1,7 @@
+{
+  "orders": [
+    {"order_id": "a", "state": "settled", "subtotal_cents": "10", "discount_cents": "10"},
+    {"order_id": "b", "state": "settled", "subtotal_cents": "20", "discount_cents": "5"},
+    {"order_id": "c", "state": "pending", "subtotal_cents": "8", "discount_cents": "0"}
+  ]
+}

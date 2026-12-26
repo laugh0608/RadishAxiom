@@ -33,7 +33,14 @@ pub(super) fn read_tools<'a>(
             "/tool/definition",
             &["artifact", "name", "roles", "version"],
         )?;
-        artifacts.get(text(definition, "artifact")?, None)?;
+        // Structured exchanges can lack the executable bytes. Keep its
+        // declared identity available for comparison with the capture.
+        // Artifacts::read already checks all present bytes. The backend
+        // cannot return support with any missing artifact.
+        artifacts
+            .descriptor(text(definition, "artifact")?)?
+            .used
+            .set(true);
         nonempty(definition, "name")?;
         let version = nonempty(definition, "version")?;
         if matches!(version, "latest" | "main" | "master" | "dev") {
@@ -246,17 +253,19 @@ pub(super) fn read_executions<'a>(
         {
             return Err(invalid("execution", "rule binding"));
         }
-        artifacts.get(
-            text(definition, "provenance")?,
-            Some((
-                match mode {
-                    Mode::Solve => "axiom-evidence-backend-capture",
-                    Mode::Replay => "axiom-evidence-backend-replay-source",
-                    _ => "execution-provenance",
-                },
-                "0.1",
-            )),
-        )?;
+        let provenance = text(definition, "provenance")?;
+        let format = match mode {
+            Mode::Solve => "axiom-evidence-backend-capture",
+            Mode::Replay => "axiom-evidence-backend-replay-source",
+            _ => "execution-provenance",
+        };
+        if mode == Mode::Solve {
+            // A completed solve also has a direct response reference. Let the
+            // backend inspect it even if the capture file is missing.
+            artifacts.checked_descriptor(provenance, Some((format, "0.1")))?;
+        } else {
+            artifacts.get(provenance, Some((format, "0.1")))?;
+        }
         let inputs = references(items(definition, "inputs")?, artifacts)?;
         let outputs = references(items(definition, "outputs")?, artifacts)?;
         let attempt = attempt(member(definition, "result"), mode)?;
@@ -272,7 +281,7 @@ pub(super) fn read_executions<'a>(
                 outputs,
                 attempt,
                 tool,
-                provenance: text(definition, "provenance")?,
+                provenance,
                 ordinal,
                 limits: if mode.is_backend() {
                     ExecutionLimits::Backend(items(definition, "limits")?)
@@ -300,7 +309,9 @@ fn references<'a>(
         let role = text(row, "role")?;
         let artifact = text(row, "artifact")?;
         ordered(&mut previous, (role, artifact), "execution references")?;
-        artifacts.get(artifact, None)?;
+        // Validate references even when a structured exchange lacks a blob.
+        // The backend requires all bytes before it can return support.
+        artifacts.descriptor(artifact)?.used.set(true);
         if refs.insert(role, artifact).is_some() {
             return Err(invalid("execution", "repeated reference role"));
         }

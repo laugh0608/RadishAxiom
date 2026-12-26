@@ -226,7 +226,7 @@ pub fn preview_dual_world_verification<'a>(
             continue;
         }
 
-        let left_replay = diagnose_target(
+        let (left_replay, right_replay) = replay_sides(
             replay_profile,
             ReplayInput {
                 document: &document,
@@ -235,39 +235,9 @@ pub fn preview_dual_world_verification<'a>(
                 generator,
                 world: ReplayWorldInput::Provided(world_left),
             },
+            world_right,
             limits.replay,
-        )
-        .map_err(|source| DualWorldPreviewError::Replay {
-            obligation: id.to_owned(),
-            side: "left",
-            source,
-        })?;
-        charge(
             &mut remaining,
-            left_replay.observation.canonical_bytes(),
-            Some(id),
-        )?;
-
-        let right_replay = diagnose_target(
-            replay_profile,
-            ReplayInput {
-                document: &document,
-                obligations: &obligations,
-                obligation_id: id,
-                generator,
-                world: ReplayWorldInput::Provided(world_right),
-            },
-            limits.replay,
-        )
-        .map_err(|source| DualWorldPreviewError::Replay {
-            obligation: id.to_owned(),
-            side: "right",
-            source,
-        })?;
-        charge(
-            &mut remaining,
-            right_replay.observation.canonical_bytes(),
-            Some(id),
         )?;
 
         let request = if let Some(tool) = tool {
@@ -335,6 +305,33 @@ pub fn preview_dual_world_verification<'a>(
         steps,
         total_artifact_bytes: limits.max_total_artifact_bytes - remaining,
     })
+}
+
+// 整份预览和指定非干扰目标的本机说明使用相同的左右顺序、单侧预算与累计计费。
+pub(super) fn replay_sides(
+    profile: ReplayProfile,
+    left: ReplayInput<'_>,
+    world_right: &[u8],
+    limits: ReplayLimits,
+    remaining: &mut usize,
+) -> Result<(DiagnosedReplay, DiagnosedReplay), DualWorldPreviewError> {
+    let id = left.obligation_id;
+    let mut run = |side, input| {
+        let replay = diagnose_target(profile, input, limits).map_err(|source| {
+            DualWorldPreviewError::Replay {
+                obligation: id.to_owned(),
+                side,
+                source,
+            }
+        })?;
+        charge(remaining, replay.observation.canonical_bytes(), Some(id))?;
+        Ok::<_, DualWorldPreviewError>(replay)
+    };
+    let right = ReplayInput {
+        world: ReplayWorldInput::Provided(world_right),
+        ..left
+    };
+    Ok((run("left", left)?, run("right", right)?))
 }
 
 impl fmt::Display for DualWorldVerificationPreview<'_> {

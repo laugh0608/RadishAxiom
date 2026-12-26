@@ -6,7 +6,7 @@ maintenance: living
 
 [组件导航](../README.md) · [当前状态](../../../docs/status/current.md)
 
-固定一份输入，对照[本地预览](order-diagnosis.md#ax-b01-本地验证预览)和修正候选。以下订单均为合成示例，命令在仓库根目录运行。涉及多行混合错误时，另看[按键核对](order-rows.md)。
+直接换文件请用[离线审阅示例](offline-review.md)。以下组件回归固定一份输入，对照[本地预览](order-diagnosis.md#ax-b01-本地验证预览)和修正候选。订单均为合成示例，命令在仓库根目录运行。涉及多行混合错误时，另看[按键核对](order-rows.md)。
 
 ## AX-B01 验证结果解释
 

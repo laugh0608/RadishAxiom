@@ -249,7 +249,7 @@ impl Guarantee<'_> {
         collect_rows: bool,
         out: &mut Report,
     ) -> Result<ComparedTable, ExplanationError> {
-        let review = if collect_rows && self.difference_failure() {
+        let review = if collect_rows {
             TableReview::InputRows
         } else {
             TableReview::Keys
@@ -410,11 +410,12 @@ fn write_partial_difference(
 fn write_difference_finding(
     rows: &[ComparedRow],
     rule: claims::Difference<'_>,
-    repaired: bool,
+    repaired_rows: Option<&[ComparedRow]>,
     out: &mut Report,
 ) -> Result<(), ExplanationError> {
     let (key_field, field) = (rule.key, rule.result);
-    for row in rows {
+    let repaired = repaired_rows.is_some();
+    for (index, row) in rows.iter().enumerate() {
         let key = &row.key;
         match &row.check {
             RowCheck::Forbidden { present: false } => {}
@@ -432,10 +433,21 @@ fn write_difference_finding(
                 }
             }
             RowCheck::Required(None) => {
-                if repaired {
+                if let Some(candidate) = repaired_rows {
+                    // 原始缺行没有金额。只读同一输入顺序、同键且实际命中等式的候选行。
+                    let Some(restored) = candidate.get(index).filter(|r| r.key == *key) else {
+                        return Err(ExplanationError::Binding("restored row key"));
+                    };
+                    let RowCheck::Required(Some(value)) = &restored.check else {
+                        return Err(ExplanationError::Binding("restored row"));
+                    };
+                    if value.actual != value.expected {
+                        return Err(ExplanationError::Binding("restored row value"));
+                    }
                     writeln!(
                         out,
-                        "  {key_field:?} = {key:?} 的行已恢复，且输出值符合原减法等式。"
+                        "  {key_field:?} = {key:?} 的行已恢复，且输出值符合原减法等式，{field:?} 为 {}。",
+                        value.actual.as_str()
                     )?;
                 } else {
                     writeln!(out, "  新增缺行 · {key_field:?} = {key:?} 候选未列出该行。")?;
@@ -552,8 +564,14 @@ fn write_finding(
             return output_keys::write_change(before, after, lookup, out);
         }
         if let Some(rule) = claims::difference(before.definition) {
-            let old = before.review_table(&rule, "原始", true, out)?;
-            let new = after.review_table(&rule, "候选", true, out)?;
+            let old = before.review_table(&rule, "原始", before.difference_failure(), out)?;
+            let restoring = outcomes == (TargetViolated, TargetNotViolated)
+                && old
+                    .rows
+                    .iter()
+                    .any(|r| matches!(r.check, RowCheck::Required(None)));
+            let new =
+                after.review_table(&rule, "候选", restoring || after.difference_failure(), out)?;
             match outcomes {
                 (TargetNotViolated, TargetNotViolated) => {
                     let covered = [&old, &new].iter().all(|t| {
@@ -580,10 +598,10 @@ fn write_finding(
                     } else {
                         writeln!(out, "实现修正 · 按同一输入和保证，候选未违反该保证。")?;
                     }
-                    return write_difference_finding(&old.rows, rule, true, out);
+                    return write_difference_finding(&old.rows, rule, Some(&new.rows), out);
                 }
                 (TargetNotViolated, TargetViolated) if after.difference_failure() => {
-                    return write_difference_finding(&new.rows, rule, false, out);
+                    return write_difference_finding(&new.rows, rule, None, out);
                 }
                 (TargetViolated, TargetViolated)
                     if before.difference_failure() && after.difference_failure() =>

@@ -1,6 +1,10 @@
+---
+maintenance: living
+---
+
 # Bootstrap 内部传输 v0.1
 
-日期：2026-10-17。用途：闭合 [ADR 0029](../adr/0029-solver-linux-supervision-and-capabilities.md)接受的内部 `bootstrap-control-v0.1` 帧格式与纯组件边界。读者：未来 bootstrap 实现者、模拟组件维护者与静态审阅者。本文不定义公共观察 / Evidence schema，不提供真实传输适配器、可执行程序或运行资格。
+始于 2026-10-17，2026-12-24 补充接收端离线复核。本文说明 [ADR 0029](../adr/0029-solver-linux-supervision-and-capabilities.md)接受的内部 `bootstrap-control-v0.1` 帧格式与纯组件边界，供 bootstrap 实现者、模拟组件维护者与审阅者使用。本文不定义公共观察 / Evidence schema，不提供真实传输适配器、可执行程序或运行资格。
 
 纯实现为 `crates/solver-supervision-core/src/wire.rs`；`crates/solver-diagnostic-host/src/e3_wire.rs` 保留原构造器与资源常量包装，旧测试为 host 的 `tests/e3_wire.rs`。它仅解释字节；解码成功不认证消息来源、挑战随机性、内核事实、时间可信性或容器身份，不产生 Qualified / Accepted 能力。离线调用必须保留独立的 simulation 包装，不能把此模块的普通帧类型转换成真实 capture 身份。[监督设计](solver-linux-supervision-design.md)与[syscall 策略](solver-linux-syscall-policy.md)的 E0 / E4 / E5 门禁继续生效。
 
@@ -115,6 +119,19 @@ FAILURE 原因值：`1=Protocol`、`2=Deadline`、`3=ControlLost`、`4=OutputLim
 decoder 遇到任何协议错误后毒化；其后的 poll / EOF 只返回 Stopped，不尝试重同步、头部扫描或恢复。encoder 的编码错误同样停止后续编码；写缓冲只有 Backpressure 是可恢复的正常流控，且不会改变 encoder 状态。写缓冲的尺寸溢出、超限、编码错误或 consume 越界均永久毒化，丢弃尚未发送的数据，此后的 push / consume 只返回 Stopped，禁止在失去写入记账后继续尝试。
 
 `QUERY_END` 仅表示 query 数据结束，未来适配器只关闭 W stdin；它不关闭控制连接。物理控制 EOF 在显式 FINAL / FAILURE 之前一律为 ControlEof，部分帧 EOF 为 Truncated，两者均毒化。显式终态后 `end_of_input()` 只允许字节层干净结束，不把终态声明或连接关闭转换成真实成功；外层监督仍检查 deadline 与回收事实。Mac→S 方向不存在终态帧，因此 QUERY_END 后的物理 EOF 仍是失联。
+
+<a id="receive"></a>
+
+## 接收端怎样保留失败原件
+
+[诊断宿主接收器](../../crates/solver-diagnostic-host/src/transport/bootstrap.rs)只对一次预选的合成尝试重放 FD1 字节。调用方另给出五项预期绑定与 READY 全部字段。此处可以预先指定合成 nonce 和时刻，实际 [Mac 握手](solver-bootstrap-start-v0.1.md)仍从首个 READY 取得声明的 nonce。重放不能认证时钟、来源或挑战。
+
+1. `push` 用 `new_bound(SupervisorToMac, …)` 增量解码。READY 匹配后才接受输出。只有完整帧的正文可进入对应流，各自的 EOF 单独记录。接收量只统计这些正文。
+2. 每次只暂留一个未确认帧，含头至多 65,560 字节。物理 EOF 时保留已收残帧。遇到错绑、错序或无效正文，只保留至首次判错处，终态之后只取首个多余字节。`accepted_wire_bytes` 给出此前完整帧的封套总长，加 `fragment.len()` 可定位已检查范围。其余输入归调用方，不扫描、不拼接、不换尝试重放。
+3. `finish` 消费接收器。整帧边界缺终态为 `ControlEof`，半帧为 `Truncated`。此前已有接收错误时保留首错。FD2 诊断由调用方另给，缺席与已给空串分开，最多保留 65,536 字节并标记超出。诊断无帧绑定，不解析为退出、通道或首因。
+4. FAILURE 可以提前报告，单独保留声明类别。FINAL 至少要看到 READY、双 EOF 与 CHILD_EXIT。声明后出现坏字节时，同时保留声明与接收错误。接收器不复核子进程回收、实际时限、最终 cgroup 或 runtime 清理，也不提供正常 P4 转换。
+
+见[两流短写与错绑回归](../records/2026-12-24-ax-b01-receiver.md)和[交付条件](../evidence/ax-b01-delivery-plan.md#acceptance)。本节未改变帧、序号、控制额度或终态编码。
 
 ## 验证边界
 

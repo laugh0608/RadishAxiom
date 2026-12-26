@@ -1,10 +1,16 @@
+---
+maintenance: living
+status: partial
+statusNote: F1 与 F2 已有本机脚本回归，真实制品、宿主资格和端到端送达待验
+---
+
 # 真实 bootstrap / FFI 实施方案
 
-日期：2026-10-17。状态：[ADR 0030](../adr/0030-solver-bootstrap-ffi-and-build-provenance.md) D1–D3 已 Accepted；F1 已完成[纯组件本机验收](../records/2026-10-17-solver-f1-validation.md)，D3 构建候选方案已形成；二者已提交为 `1a7ff38`；F2 原生源码与本机验收已提交为 `bf197ad`，C0 元数据批已提交为 `c2ea5d0`，后续授权接续固定五项源码归档及 Production / patch 静态审阅。用途：把已接受的 E3 能力边界落实为可审阅的模块、设置顺序、资源所有权、构建输入和验收批次。读者：项目所有者、原生实现者与验收者。本文不是运行资格、工具接受记录、可执行容器配方或对外分发许可。
+始于 2026-10-17，2026-12-24 复核。本文按 [ADR 0030](../adr/0030-solver-bootstrap-ffi-and-build-provenance.md) D1–D3 说明原生实现的模块边界、设置顺序、资源归属与验收批次。F1 已完成[纯组件本机验收](../records/2026-10-17-solver-f1-validation.md)。F2 已在脚本后端核对[输出超限](solver-bootstrap-native-supervisor.md#output-limit)，接收器另验[已收正文与残帧](solver-bootstrap-wire-v0.1.md#receive)。真实运行仍缺 [E0 制品](solver-tool-acceptance-plan.md)与 E4 宿主资格。当前顺位见[接下来的事项](../status/current.md#下一步)。
 
 ## 不变项与本批范围
 
-沿用 ADR 0028 / 0029：原容量、旧 query / P4 字节和配对、十二项 solver 参数、stdin 1 MiB、stdout 4 MiB、stderr 64 KiB、同一 cgroup 128 MiB / swap 0 / pids 2、Mac 全局 6 s 与 solver 内部 5 s / 1,000,000 steps 不变。没有因 S、sealed ELF、标准库、队列或工具接受缺口而另加额度。初始方案批交付方案、源码接口核对及 E0 补证；F2 原生源码已提交，当前接续 D3 C0 完整源码与静态配置 / patch 审阅。原生代码只通过本机脚本后端实施检查；本批源码取得不授权 SDK 二进制包下载、安装、构建、探针或 solver。
+沿用 ADR 0028 / 0029 的原容量、旧 query / P4 字节和配对、十二项 solver 参数、stdin 1 MiB、stdout 4 MiB、stderr 64 KiB、同一 cgroup 128 MiB / swap 0 / pids 2、Mac 全局 6 s 与 solver 内部 5 s / 1,000,000 steps。S、sealed ELF、标准库和队列共用原额度。本文不授权下载、安装、构建、探针、求解或分发。
 
 E3 纯组件已提交为 `c489ec2`。它们是模拟与离线检查，不是可直接改名使用的真实执行器：`SimulationSupervisor` 同时持有 Mac 和 Linux 合成时钟，`arm()` 要求先由同一对象 `make_arm()` 产生提议；真实 S 无法取得 Mac 接收时刻。Synthetic child / pointer / cgroup 事实也不能成为真实凭据。真实路径必须在各自进程取得事实，并保留来源边界。
 
@@ -78,7 +84,7 @@ Mac 在生成描述前 strict 重建 SolverRequest，查验精确 E0 接受与 E
 
 ## 具体设置与收紧顺序
 
-下列顺序为待实现的唯一候选，不是可直接执行的命令列表。每个本地循环前后核对原期限，每次读写有固定上界，系统调用耗时仍依赖实际内核资格；非阻塞 flag 不构成物理实时保证。
+下表列出候选执行顺序。已实现的部分及其脚本覆盖见[原生监督器](solver-bootstrap-native-supervisor.md)。每个本地循环前后核对原期限，每次读写有固定上界，实际内核耗时仍须在合格宿主上验证。
 
 | 步骤 | 动作 / 取得事实 | 出口条件 |
 | --- | --- | --- |
@@ -90,9 +96,11 @@ Mac 在生成描述前 strict 重建 SolverRequest，查验精确 E0 接受与 E
 | B2 | 核对 no-new-privileges；安装 W/B 最终 filter，listener 必须是 FD 5；一次 sendmsg 交付，成功后关闭 5/4；固定 execveat | 失败 raw exit；不重发 ancillary、不重新安装 filter 或改用路径执行 |
 | S4 | 设置循环先接收并核对 listener / 绑定 / 截断 / 恰一个 FD；固定其角色；关闭 socket 与其余设置 FD，核对父侧已无 child pipe 端和 ELF FD；核对运行角色 | 此时不能已装 S 最终 filter：它禁止 recvmsg / dup / fcntl / seccomp |
 | S5 | 核对实际 FD 角色与预先冻结的固定映射相同，核对离线 S filter bytes / 摘要，完成最终收紧；轮询 listener / pidfd / timer / control；验证唯一首次调用 | 先不可逆消费 CONTINUE，再发一次；任何失败不重试 |
-| S6 | 循环写 query、读两流、处理 deadline / 控制丢失 / pidfd / cgroup；query 全部写入后关闭 W stdin | 控制连接继续保留；超限 N+1 原样判失败，不截断为完整 |
+| S6 | 循环写 query、读两流、处理 deadline / 控制丢失 / pidfd / cgroup。query 全部写入后关闭 W stdin | 观察到第 N+1 字节即停止正常处理，保留超限首因和限内尾部，转失败收尾 |
 | S7 | waitid 精确回收、双 EOF、最终 S-only cgroup；发送终态并 raw exit | 最终帧不能抢在退出和流完整之前；背压不延长 DL |
 | M7 | Mac 验证绑定终态、同一 runtime 的 init 退出 / 无重启与整树依据，按精确 ID 删除并读回 | 全部在原 DM 内完成才接 P4；不得把 remove / 查无容器单独当回收证据 |
+
+S6 跨限后，若子进程仍在运行，先尝试终止并回收。仅当尾部非空且额度和期限允许时，尝试一次非阻塞尾帧写入。短写不重试，不补 EOF 或 Final。监督端记录的实际观察量、写入量与接收端确认的正文量分别取证。[十二组离线对照](../records/2026-12-24-ax-b01-receiver.md#paired)覆盖零写至写完，未验证真实送达。
 
 ### FD 与信号的具体约束
 
@@ -145,10 +153,10 @@ cgroup 文件与 waitid 不是原子快照，`cgroup.procs` 还不列 zombie。[
 | 顺位 | 可交付物 | 完成证据 / 下一门禁 |
 | --- | --- | --- |
 | F1：决定与纯共享边界（已完成纯组件验收） | 最小 core、闭合启动描述、Mac/S 分离接口、增量摘要及离线资源 / 策略输入；保留旧字节与重导出 | [本机验收](../records/2026-10-17-solver-f1-validation.md)覆盖旧 golden、原容量流程、损坏描述、截止与来源混用负例；无 OS 能力 |
-| F2：原生源与静态构建审阅 | [原生边界](solver-bootstrap-native-boundary.md)与[监督实现](solver-bootstrap-native-supervisor.md)已形成私有源码与本机脚本后端检查；目标工具 / 实例来源及构建输入尚未接受 | [验收记录](../records/2026-10-17-solver-f2-validation.md)分别报告实际有限检查与未运行项；目标编译 / 汇编 / 链接审阅仍待工具接受与授权，编译不能计运行资格 |
+| F2 原生源与静态构建审阅 | [原生边界](solver-bootstrap-native-boundary.md)与[监督实现](solver-bootstrap-native-supervisor.md)已有私有源码和本机脚本检查，见[初验](../records/2026-10-17-solver-f2-validation.md)与[输出回归](../records/2026-12-24-ax-b01-output.md#streams) | [旧 L3 / L4](../records/2026-11-22-closeout.md#l3--l4-留存回执)只覆盖当时的管理通道。[修订版来源已变](../records/2026-12-24-ax-b01-output.md#sources)，仍须重审输入、重做构建与验收。运行资格另验 |
 | F3：E0与制品配置 | 本批补证形成可重跑材料；原CLI缺口不闭合则保持not-accepted；按已接受D3先交受控构建候选方案 | 新payload另登记并验收，不覆盖旧identity；不自动下载/安装工具或构建CLI |
 | F4：资格方案与授权材料 | 固定探针源码/预期/制品/配置/范围/清理；时间/失联/通知/退出竞态/资源/流矩阵 | 镜像构建和E4探针分别授权，随后才可能E5校准和E6单次wrong-add |
 
-F1/F2 的具体实现由 gpt-6.1-sol / high 承担，主代理主持设计与最终验收。项目所有者已要求先提交 F1 实现、验收与 D3 方案，再推进 F2 原生实现和 C0 精确输入选择；提交 `1a7ff38` 已完成；F2 后续提交为 `bf197ad`。C0 元数据批已提交为 `c2ea5d0`，当前源码取得及静态审阅的范围见[专题](solver-cvc5-c0-input-selection.md)与[本批验收](../records/2026-10-17-cvc5-c0-source-review.md)。F2 保持私有源代码与脚本后端验收范围，不生成可执行入口或带占位资格的构建脚本。E0接受与运行资格必须在任何solver路径打开之前闭合，未取得资格时即使源可编译也只能保持不可运行状态。
+历史基线为 F1 与 D3 方案 `1a7ff38`、F2 `bf197ad`、C0 元数据 `c2ea5d0`。早期[输入选择](solver-cvc5-c0-input-selection.md)与[源码审阅](../records/2026-10-17-cvc5-c0-source-review.md)保留当时范围。后续[无 Poly 候选](solver-cvc5-no-poly-offline.md)已取得 C1 限定输入接受并完成 C2 离线核对。G0 后置，C3 受阻。未取得资格前不开放真实求解路径。
 
 D3 已形成[同版本 cvc5 可追溯构建候选方案](solver-cvc5-build-candidate-plan.md)，保持原 CLI 未接受状态，列明精确输入缺项、构建选项比较、隔离查找 / 缓存、对象与 link map 留证和 C0–C5 顺序。它不授权下载、安装、编译或执行。

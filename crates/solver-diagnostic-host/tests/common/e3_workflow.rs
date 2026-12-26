@@ -6,6 +6,10 @@ use radishaxiom_ir::{
     solver::{ProcessExit, decode_model_world, parse_solver_response},
 };
 use radishaxiom_solver_diagnostic_host::SimulationPlan;
+use radishaxiom_solver_diagnostic_host::transport::{
+    StreamKind,
+    bootstrap::{DeclaredTerminal, SimulatedBootstrapReceiver},
+};
 use radishaxiom_solver_diagnostic_host::{e3_cgroup::*, e3_supervisor::*, e3_wire::*};
 
 pub struct ExportedWorkflow {
@@ -134,6 +138,7 @@ pub fn full_workflow() -> ExportedWorkflow {
     let mut mac_wire = Vec::new();
     let mut supervisor_wire = Vec::new();
     let ready = supervisor.ready(200, cgroup(&id, 150, false)).unwrap();
+    let mut receiver = SimulatedBootstrapReceiver::new(binding.clone(), ready.clone());
     let ready = transfer(
         &mut linux_send,
         &mut mac_decode,
@@ -290,6 +295,23 @@ pub fn full_workflow() -> ExportedWorkflow {
     );
     supervisor.supervisor_final(3_000_300, &binding).unwrap();
     mac_decode.end_of_input().unwrap();
+    // Independently replay the actual synthetic transcript, without using
+    // receipt declarations as authority for the outer state or for P4.
+    for part in supervisor_wire.chunks(97) {
+        receiver.push(part).unwrap();
+    }
+    let receipt = receiver.finish(None);
+    assert_eq!(receipt.error, None);
+    assert_eq!(receipt.expected_binding, binding);
+    assert_eq!(receipt.terminal, Some(DeclaredTerminal::Final));
+    assert_eq!(receipt.child_exit, Some(exit));
+    assert_eq!(receipt.accepted_wire_bytes, supervisor_wire.len());
+    assert!(receipt.fragment.is_empty());
+    for (kind, expected) in [(StreamKind::Stdout, &stdout), (StreamKind::Stderr, &stderr)] {
+        let captured = receipt.streams.stream(kind);
+        assert_eq!(captured.bytes(), expected);
+        assert!(captured.complete());
+    }
     supervisor
         .outer_state(
             4_000_000,

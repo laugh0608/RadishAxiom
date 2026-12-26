@@ -1,0 +1,48 @@
+// enum 列出客户等级，gold 为金级，silver 为银级。
+enum CustomerTier { gold, silver }
+// table 声明表。key 指定唯一键，capacity 限制表中最多有 100 行。
+table Orders key(order_id) capacity(100) {
+    // public 表示字段可公开，Text 表示文本。多笔订单可以属于同一客户。
+    customer_id: public Text, order_id: public Text, region: public Text
+}
+// 客户编号唯一，地区可以相同。
+table Customers key(customer_id) capacity(100) {
+    customer_id: public Text, region: public Text, tier: public CustomerTier
+}
+// 输出表保留订单号，附上该客户的等级。
+table OrderTiers key(order_id) capacity(100) {
+    order_id: public Text, tier: public CustomerTier
+}
+
+// transform 定义转换。箭头左边是两张输入表，右边是结果表。
+transform enrich(orders: Orders, customers: Customers) -> order_tiers: OrderTiers
+// effects 为空，转换没有打印等副作用。
+effects []
+// requires 规定输入前提。forall 逐行检查订单，o 表示当前订单。
+requires {
+    forall o in orders {
+        // lookup 按客户编号查找。match 分两种情况，none 缺行时为假，some 找到客户 c 时为真。
+        match customers.lookup(o.customer_id) { none => false, some(c) => true }
+    }
+}
+// ensures 规定输出保证。先找客户，再按原订单号找结果，任一处缺行都不满足保证。
+ensures {
+    forall o in orders {
+        match customers.lookup(o.customer_id) {
+            none => false,
+            some(c) => match order_tiers.lookup(o.order_id) {
+                none => false,
+                // r 指代找到的结果行。== 检查其等级是否与客户 c 的等级相同。
+                some(r) => r.tier == c.tier
+            }
+        }
+    }
+}
+{
+    // return 返回结果表。lookup_join 要求每笔订单 o 恰好匹配一位客户 c。
+    return orders.lookup_join(customers,
+        // 第一条 => 给出匹配条件。两张表的客户编号必须相同。
+        (o, c) => o.customer_id == c.customer_id,
+        // 第二条 => 构造结果行时故意把等级固定为银级。示例中 O1 的客户 C1 应为金级。
+        (o, c) => { order_id: o.order_id, tier: CustomerTier.silver })
+}

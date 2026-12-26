@@ -40,6 +40,8 @@ cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --release --lock
 
 ### 离线批次交接
 
+从文件操作见[订单批次指南](offline-review.md#batch)。[仓内示例](../examples/offline_review/batch.rs)只接受 AX-B01 三份原候选，按每份 IR 独立规划，给同一候选的预览附上该计划。`--check` 复核外来的清单和汇总。请求与查询由本机重新生成，若要核对外部请求和查询原件，使用下文的 `check_offline_batch_handoff`。
+
 单候选调用 [`verification::build_offline_batch`](../src/verification.rs)，从同一候选的 `VerificationPlan` 和 [`VerificationPreview`](order-diagnosis.md#ax-b01-本地验证预览) 生成规范离线清单。实现位于私有模块 [`verification::batch::build_offline_batch`](../src/verification/batch.rs)。`check_offline_batch` 从相同输入逐字节重建并拒绝清单变异。
 
 - `build_offline_batch_summary` 按候选输入顺序生成 `axiom-offline-verification-batch-summary` v0.1，记录各清单摘要、结构材料数、待求解请求数、四类本机重放观察计数（`input-rejected` / `pre-rejected` / `target-not-violated` / `target-violated`）及缺失后端结果计数。
@@ -77,6 +79,8 @@ cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --release --lock
 运行 `cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib replay::tests::group --locked --offline` 可复跑上述 7 项回归，详见[v0.3 验收记录](../../../docs/records/2026-12-20-p4b-group-validation.md)。
 
 ### 双世界非干扰与预览
+
+从文件验证一对输入见[工单双世界操作](offline-review.md#pair)。[指定目标说明](../src/verification/explanation/pair.rs)先重放所选非干扰义务，合格输入另用整份预览共用的左右重放路径分列单世界目标。下文的整份预览还会推导结构材料，并处理完整 P2 中的所有非干扰义务。
 
 独立双世界入口 `replay::replay_noninterference` 与 `replay::check_noninterference_replay`（`NoninterferenceReplayProfile::PairV0_1`，`axiom-p4-noninterference-replay-v0.1`）按 [ADR 0037](../../../docs/adr/0037-p4-noninterference-concrete-replay.md) 与 [P4-B 双世界 `noninterference` v0.1](../../../docs/query/p4-noninterference-replay-v0.1.md) 消费一对规范输入世界，导出 `format: "axiom-p4-noninterference-replay-observation"`（`version: "0.1"`）。按固定次序核验整图支持集（复用 v0.3 节点/表达式集合，继续拒绝 `exists_rows`）、双侧 `WF`（带 `side`）、双侧 `Pre`（带 `side`）与公开等价 `I1 ~=public I2`（不满足时返回独立 `pair-not-public-equivalent`），再对两侧 DAG 求值并比较终止对称性（`termination-mismatch`；双侧均故障返回 `target-not-violated` + `program_ok: false`）、输出行存在性（`row-presence-mismatch`）与全字段值（`field-value-mismatch`）；敏感输入位置仅记录 `{interface, key, path}`，输出敏感字段或含敏感子字段的 `Option<Record>` 固定 `values_redacted: true` 绝不回显原文。
 

@@ -1,7 +1,10 @@
-//! 本机审阅文本。输入标签直接对照规范 IR，其余报告使用不可变预览和本次读回的材料。
+//! 本机审阅文本。标签与义务定位直接对照规范 IR，观察与修正报告使用不可变预览。
 mod change;
 mod claims;
+mod direct;
 mod labels;
+mod location;
+mod pair;
 mod preconditions;
 mod simulation;
 use super::*;
@@ -12,7 +15,12 @@ use crate::{
     replay::{REPLAY_PROFILE, RowDiagnosis, RowIssue, array, get, string, text},
 };
 pub use change::{FieldPreservationRequirement, OutputKeyRequirement};
-pub use labels::{InputLabelRequirement, review_input_labels};
+pub use direct::explain_direct_replay;
+pub use labels::{
+    InputLabelRequirement, InputLabelReview, inspect_input_labels, review_input_labels,
+};
+pub use location::explain_obligation_context;
+pub use pair::explain_pair_replay;
 use std::fmt::Write;
 
 #[derive(Debug)]
@@ -23,6 +31,11 @@ pub enum ExplanationError {
         obligation: String,
         source: crate::replay::ReplayError,
     },
+    Reduction {
+        obligation: String,
+        source: crate::replay::ReductionError,
+    },
+    DualWorld(DualWorldPreviewError),
     Review(ReviewError),
     Binding(&'static str),
     InputLabelRequirement {
@@ -41,6 +54,8 @@ impl std::error::Error for ExplanationError {
         match self {
             Self::Json(e) => Some(e),
             Self::Replay { source, .. } => Some(source),
+            Self::Reduction { source, .. } => Some(source),
+            Self::DualWorld(e) => Some(e),
             Self::Review(e) => Some(e),
             _ => None,
         }
@@ -82,7 +97,10 @@ fn requirement(kind: ObligationKind) -> &'static str {
             "来源及局部求值成功时，按实际筛选或映射得到的键与容量检查前的候选行须双向恰好匹配一次。"
         }
         ObligationKind::ContractGuarantee => "全图成功，且指定业务保证求值成功并为真。",
-        ObligationKind::Noninterference | ObligationKind::GroupConservation => "当前未展开该目标。",
+        ObligationKind::GroupConservation => "按分组节点的直接来源核对各组聚合与全局守恒。",
+        ObligationKind::Noninterference => {
+            "比较公开等价输入下的行存在性、公开值与故障，需要两个世界。"
+        }
     }
 }
 
@@ -95,6 +113,22 @@ pub(super) fn describe_reason(reason: &str) -> &str {
         "duplicate-key" => "主键重复（duplicate-key）",
         other => other,
     }
+}
+
+fn public_fields(document: &CanonicalDocument) -> bool {
+    document
+        .components()
+        .analysis()
+        .graph()
+        .types()
+        .record_types()
+        .iter()
+        .all(|r| {
+            r.definition()
+                .fields
+                .iter()
+                .all(|f| f.label == Label::Public)
+        })
 }
 
 impl VerificationPreview<'_> {
@@ -125,19 +159,7 @@ impl VerificationPreview<'_> {
     }
 
     pub(super) fn public_fields(&self) -> bool {
-        self.document()
-            .components()
-            .analysis()
-            .graph()
-            .types()
-            .record_types()
-            .iter()
-            .all(|r| {
-                r.definition()
-                    .fields
-                    .iter()
-                    .all(|f| f.label == Label::Public)
-            })
+        public_fields(self.document())
     }
 
     fn local_report(&self, limit: usize) -> Result<Report, ExplanationError> {

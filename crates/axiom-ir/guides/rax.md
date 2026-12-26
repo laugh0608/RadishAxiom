@@ -1,0 +1,160 @@
+---
+maintenance: living
+---
+
+# 用 .rax 写出第一个 Hello World
+
+在仓库根目录运行。已在 macOS arm64 使用 rustup 和仓内锁定的 Rust 1.97.1 验证。[快捷脚本](../../../rax)用已安装的工具链离线构建并启动 [Rust 示例](../examples/rax/main.rs)。没有求解器或虚拟机依赖。所有示例仅使用公开合成材料。
+
+## 先看见结果
+
+```sh
+./rax demo hello-main
+```
+
+标准输出为一行 `Hello World`。打开[带注释的程序](../examples/rax/hello-main.rax)，它只做两件事，写明要求，给出实际值。
+
+```text
+// fn 声明函数。入口 main 无参数，返回公开文本，effects [] 表示没有副作用。
+fn main() -> Text effects []
+// ensures 要求本次返回值 result 符合约定。
+ensures result == "Hello World"
+// return 给出实际值，终端显示由驱动负责。
+{ return "Hello World" }
+```
+
+可以直接指定源文件，不需要 JSON、输入表或标准输入。
+
+```sh
+src=crates/axiom-ir/examples/rax/hello-main.rax
+./rax check "$src"
+./rax run "$src"
+```
+
+`check` 列出入口与绑定、效果为空、唯一返回与来源、后置条件四个目标和行列。它不执行等式比较。复制一份源码，只把 `return` 中的问候改成 `"Hello"`。静态检查仍通过，`run` 退出 1，标准输出为空，标准错误指出保证和实现两处位置。两处一起改会换掉原要求。
+
+只有实际返回值满足保证，驱动才写出一行并刷新，成功退出 0。返回空串会写一个换行。文本中的反斜杠和控制字符按[单行展示规则](../../../docs/semantics/pure-text-entry-design.md#驱动与失败)转义。输入、语法、用法或交付错误退出 2。写出失败时接收方可能已收到部分字节。
+
+## 用纯函数生成问候
+
+这里的 `.rax` 是人可以直接读写的源码。教学示例带有手写的中文注释，`view` 从内部结构重新生成同一种语法并去掉注释。Agent 也可以写这种源码。[Agent 专用结构化输入](../../../docs/research/agent-program-representation.md)尚在设计中。
+
+打开[带注释的 greet.rax](../examples/rax/greet.rax)。`greet(name: Text)` 接收文本参数，`let prefix` 保存前缀，`+` 按顺序拼接。`main` 调用 `greet(who)`。保证仍是独立写出的 `"Hello World"`，驱动负责终端显示。
+
+```sh
+samples=crates/axiom-ir/examples/rax
+./rax demo greet
+./rax check "$samples/greet.rax"
+./rax compare "$samples/hello-main.rax" "$samples/greet.rax"
+./rax view "$samples/greet.rax"
+```
+
+- `check` 为这份程序列出 11 项目标。沿“参数与调用”找到实参和函数定义。所有参数、局部值与结果都是公开文本，函数只能调用先前定义的辅助函数。禁止递归、非空效果和核心打印。
+- `compare` 报告保证不变、实现变化，两种实现都满足原保证。把两份源码的顺序交换即可反向检查。若新要求也有变化，单独看“新实现对原保证”。退出 0 表示比较完成，违反保证的程序也能参与对照。
+- `view` 从内部绑定和名称生成可读的 `.rax`，重新解析并核对完整结构后才写到标准输出，原文件不变。它保留程序与保证，整理空白、转义控制字符、去掉注释。输出含字面量，只使用公开合成文本。查看失败的保证也不会触发求值。
+
+`compare` 和 `view` 仅限[纯文本程序](../../../docs/semantics/pure-functions.md)。纯文本程序不接受 `--rows`、世界文件、表义务 ID、`ir` 或 `obligations`，不产生 Evidence。下文的表操作只适用于 `transform`。
+
+## 再看表转换的问候
+
+```sh
+./rax demo hello-short
+```
+
+标准输出为一行 `Hello World`。标准错误另列本次保证的源码位置、完整义务 ID 和重放结果。先读[短版问候](../examples/rax/hello-short.rax)中的两句。
+
+```text
+// 保证。每个输入键都必须查到问候，消息必须与这里的约定相同。
+forall s in seeds { greetings.must_find(s.id).message == "Hello World" }
+
+// 实现。保留 id 列并写入消息。投影里的 s.id 等价于 id: s.id。
+return seeds.map(s => { s.id, message: "Hello World" })
+```
+
+上面是两个片段。完整程序仍需要表声明、转换签名、效果与契约。如果想知道没查到会怎样，运行 `./rax demo hello` 并打开[完整写法](../examples/rax/hello.rax)。两种写法的规范 IR 与义务相同。
+
+1. `table` 声明输入和输出的形状。`key(id)` 表示同一张表中每个 id 只能出现一次。`capacity(1)` 限制最多一行。[输入](../examples/rax/hello.json)里有一行，id 为 `one`。
+2. `transform` 接收 `seeds`，产生 `greetings`。`effects []` 表示转换没有副作用。终端显示由驱动负责。
+3. `ensures` 写下怎样才算正确。`forall` 逐行检查输入，`lookup` 按键查输出。`match` 区分找不到的 `none` 和找到一行的 `some(g)`。找不到或消息不对都会违反保证。
+4. `return` 返回 `map` 逐行生成的表。第一处 `"Hello World"` 是保证要求的值，第二处是程序实际写入的值。输入为空时没有问候。
+
+## 自己动手改一次
+
+```sh
+src=crates/axiom-ir/examples/rax
+./rax run "$src/hello-short.rax" --rows "$src/hello.json"
+printf '%s\n' '{"seeds":[{"id":"你好，世界"}]}' | ./rax run "$src/echo.rax" --rows -
+```
+
+先试[回显](../examples/rax/echo.rax)。把输入中的文字换成自己的合成文本，输出随输入变化。再复制一份问候源码，将 `run` 的第一个路径换成副本。
+
+- 只把 `map` 中的问候改成 `你好，世界`。保证仍要求英文，退出码为 1，标准输出为空。
+- 把保证也改成相同的中文。现在输出 `你好，世界`。这一步改变了规范，无法据此宣布原英文任务已修好。
+- 把 `s.id` 写成 `s.missing`。翻译失败，退出码为 2。终端用 `^` 标出不存在的字段。
+
+`--rows` 接受以输入端口名为键的 JSON 对象，每个值是一组行。每个端口和字段都必须恰好出现一次。文本、枚举成员名、规范十进制整数用双引号，布尔值写 `true` 或 `false`。按主键升序提供各表行，不能重复。工具根据本次翻译的表和记录类型生成世界，不补字段，不重新排列行。保留原有的规范世界入口，例如 `./rax run "$src/hello.rax" "$src/hello.world.jcs"`。
+
+## 再读五个有注释的小程序
+
+`demo` 只选择仓内的源码和 JSON 输入。翻译和运行不依赖文件名。下面每一行都可以单独运行。
+
+| 命令 | 源码与输入 | 观察重点 |
+| --- | --- | --- |
+| `./rax demo echo` | [回显](../examples/rax/echo.rax) · [种子](../examples/rax/hello.json) | `s.id` 的值是 `one` |
+| `./rax demo pending` | [待结算](../examples/rax/pending.rax) · [订单](../examples/rax/orders.json) | `filter` 留下订单 c，`map` 改名并算出 `fully_discounted=false` |
+| `./rax demo orders` | [结算](../examples/rax/orders.rax) · [订单](../examples/rax/orders.json) | `requires` 限制折扣。a 净额为 0 仍保留，b 为 15 分，c 未结算 |
+| `./rax demo tiers` | [客户等级](../examples/rax/tiers.rax) · [两张输入表](../examples/rax/tiers.json) | `lookup_join` 按客户号找到唯一客户。O1 是 gold，O2 是 silver |
+| `./rax demo usage` | [用量汇总](../examples/rax/usage.rax) · [事件](../examples/rax/usage.json) | `group` 按账户分组。A1 两笔合计 10，A2 一笔合计 3。保证从原事件独立计数和求和 |
+
+## 用订单理解必须存在和必须缺席
+
+执行 `./rax demo orders-short`。对照[简写](../examples/rax/orders-short.rax)和[完整订单](../examples/rax/orders.rax)，找出保证中的两条分支。
+
+- 已结算时，`net_orders.must_find(o.order_id).net_cents == o.subtotal_cents - o.discount_cents` 先要求同键行存在，再比较净额。a 的净额为 0，缺行仍会失败。
+- 待结算时，`net_orders.must_miss(o.order_id)` 要求同键行缺席。即使填入 0，保留 c 也会失败。
+
+查找简写须独占 `forall` 的主体、`if` 的结果分支或 `some` 分支。需要多个条件、反向比较或不同的缺行行为时，请用完整 `match`。同名投影可用于 `map` 和连接的输出字段，左、右行都要指明来源。改名或计算时写出目标字段。参见[简写展开和标量入口评审](../../../docs/research/concise-rax.md)。
+
+## 看懂失败
+
+执行 `./rax demo orders-wrong-add`。先看失败键和实际差值，再看标出的实现。保证要求减法，实际映射用了加法。下表六个示例在自带输入上均退出 1，无标准输出。
+
+| 在 `./rax demo` 后填写 | 终端线索 |
+| --- | --- |
+| [orders-wrong-add](../examples/rax/orders-wrong-add.rax) | a 应为 0，实际为 20。检查 `net_cents` 赋值 |
+| [orders-wrong-drop-zero](../examples/rax/orders-wrong-drop-zero.rax) | a 缺行。筛选条件排除了零净额订单 |
+| [tiers-wrong-region-join](../examples/rax/tiers-wrong-region-join.rax) | 同地区有两位客户，连接要求恰好匹配一次，转换求值失败 |
+| [tiers-wrong-constant-tier](../examples/rax/tiers-wrong-constant-tier.rax) | O1 应为 gold，实际为 silver。检查等级投影 |
+| [usage-wrong-single-group](../examples/rax/usage-wrong-single-group.rax) | 按 A1 查找时缺行。核对分组前的账户赋值 |
+| [usage-wrong-unit-sum](../examples/rax/usage-wrong-unit-sum.rax) | A1 应为 10，实际为 2。核对 `sum(units)` 和前一步写入的 1 |
+
+相关位置仅用于查阅。缺少可靠解释时不推断错误行。片段只展示一行，指针按字符对齐，字符串内容用星号遮盖，行尾注释隐藏。显式的 `check --target` 会显示对应源码原文。请只使用公开合成数据。
+
+## 查看表义务和规范原件
+
+```sh
+src=crates/axiom-ir/examples/rax
+./rax check "$src/orders.rax"
+./rax check "$src/orders.rax" --target sha256:b4ad73cf180f6a36803686d8b04f1449131f8650314d0d8fb23f0362cb94c759
+./rax ir "$src/orders.rax" | cmp - crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b01-correct.jcs
+./rax obligations "$src/orders.rax" | cmp - contracts/ir-derived-obligations-v0.2/sets/ax-b01-correct.jcs
+python3 -B scripts/test-rax-example.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"
+python3 -B scripts/test-pure-text-design.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"
+python3 -B scripts/test-rax-compare.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"
+python3 -B scripts/test-rax-functions.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"
+```
+
+`check` 展示源码摘要、IR 文档 ID、完整 P2 原件摘要和义务清单。行、列从 1 起计，列按 Unicode 标量计，字节区间从 0 起、右端不含。只认本候选完整义务 ID。源码位置随本次翻译保留在内存中，源码或 IR 身份不匹配时拒用。位置不写入 IR，仍可用 [offline_review](offline-review.md) 独立查阅原件。
+
+`ir`、`obligations` 各自只输出一份规范字节，不添加换行。`run` 重放一个保证，退出 0 仅表示该输入未违反该保证，1 表示违反，2 表示输入或前提拒绝、用法、读取、翻译或资源等错误。前提拒绝时未检查保证。空表上的全称命题可以成立。未逐项执行其余义务，未生成 Evidence，无全域结论。
+
+## 表转换接受范围
+
+- 源码为 UTF-8，LF 或 CRLF，支持 `//` 注释与 ASCII 标识符。至多 64 KiB、8192 个标记、20 层表达式。文本采用 JSON 双引号转义。数界、整数字面量和容量使用至多 32 位规范非负整数，容量须为正。
+- 一个 `transform`，显式单键、`public` 字段和空效果。类型限 `Text`、`Bool`、具名整数闭区间及枚举。输出表容量等于第一张输入表容量。各输出字段必须且只能定义一次。
+- 单输入可选一次 `filter` 再 `map`，或可选一次同表类型的 `map` 再 `group`。分组键与输出主键同名同类型。`count()` 的范围为 0 到输入容量，`sum` 读取整数字段。双输入仅支持一次 `lookup_join`，条件限一对同类型的左、右字段相等。映射与连接直接投影第一张表的键，允许改名。
+- 可选一条 `requires`，必需一条 `ensures`。最外层 `forall` 遍历第一张输入表。契约可查找连接右表，保证还可查找输出。完整 `match` 先写 `none` 再写 `some`，命中行只在对应分支可用。`if` 必须有 `else`。分组保证使用 `count_where` 和 `sum_where` 读取原输入，须与查到的输出整数字段直接比较。
+- 运算优先级从高到低为 `not`、`+ -`、`== != <=`、`and` 或 `&&`。拒绝链式比较和名字遮蔽。整数常量与加减法的范围须来自直接映射的目标字段或保证中直接比较的输出行字段。加减操作数范围须一致。
+- 行输入和规范世界各至多 1 MiB。具体重放沿用 P4-B 的 map/filter、连接及分组规则，观察和结果表展示共用 2 MiB 输出预算。结果仅一行且恰有一个非键列、值为普通文本时单独显示该文本。其他结果按行列出字段，控制字符转义。
+
+[首批翻译记录](../../../docs/records/2026-12-25-rax-prototype.md) · [三题回归记录](../../../docs/records/2026-12-25-rax-examples.md) · [前端](../src/surface.rs) · [跨进程回归](../../../scripts/test-rax-example.py)

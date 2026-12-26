@@ -213,7 +213,8 @@ fn review_document<'a>(
     {
         return Err(ReviewError::Version);
     }
-    let artifacts = Artifacts::read(items(root, "artifacts")?, &mut resolve, limits)?;
+    let structured = matches!(context, Some((_, backend::BackendContract::StructuredV02)));
+    let artifacts = Artifacts::read(items(root, "artifacts")?, &mut resolve, limits, structured)?;
     let subject = Subject::read(member(root, "subject"), &artifacts, limits.p2)?;
     let tools = read_tools(items(root, "tools")?, text(root, "producer")?, &artifacts)?;
     let executions = read_executions(items(root, "executions")?, &tools, &artifacts, limits)?;
@@ -551,7 +552,8 @@ impl<'a> Subject<'a> {
 struct Artifact<'a, 'b> {
     format: &'a str,
     version: &'a str,
-    bytes: &'b [u8],
+    length: usize,
+    bytes: Option<&'b [u8]>,
     used: Cell<bool>,
 }
 
@@ -562,7 +564,19 @@ impl<'a, 'b> Artifacts<'a, 'b> {
         values: &'a [Value],
         resolve: &mut impl FnMut(&str) -> Option<&'b [u8]>,
         limits: ReviewLimits,
+        structured: bool,
     ) -> Result<Self> {
+        let mut load = |id: &str, length: usize| {
+            let bytes = resolve(id);
+            if let Some(raw) = bytes {
+                if raw.len() != length || raw_digest(raw) != id {
+                    return Err(ReviewError::ArtifactIdentity(id.to_owned()));
+                }
+            } else if !structured {
+                return Err(ReviewError::MissingArtifact(id.to_owned()));
+            }
+            Ok(bytes)
+        };
         let mut map = BTreeMap::new();
         let mut previous = None;
         let mut total = 0usize;
@@ -584,33 +598,54 @@ impl<'a, 'b> Artifacts<'a, 'b> {
             if length > limits.max_artifact_bytes || total > limits.max_total_artifact_bytes {
                 return Err(ReviewError::Limit("artifact bytes"));
             }
-            let bytes = resolve(id).ok_or_else(|| ReviewError::MissingArtifact(id.to_owned()))?;
-            if bytes.len() != length || raw_digest(bytes) != id {
-                return Err(ReviewError::ArtifactIdentity(id.to_owned()));
-            }
+            // Preserve the earlier readers' first-error order.
+            let bytes = if structured { None } else { load(id, length)? };
             map.insert(
                 id,
                 Artifact {
                     format: nonempty(row, "format")?,
                     version: nonempty(row, "format_version")?,
+                    length,
                     bytes,
                     used: Cell::new(false),
                 },
             );
         }
+        // The structured reader must admit the whole inventory before any
+        // resolution. A missing blob must not hide later corrupt bytes.
+        if structured {
+            for (&id, artifact) in &mut map {
+                artifact.bytes = load(id, artifact.length)?;
+            }
+        }
         Ok(Self(map))
     }
 
-    fn get(&self, id: &str, format: Option<(&str, &str)>) -> Result<&'b [u8]> {
-        let artifact = self
-            .0
+    fn descriptor(&self, id: &str) -> Result<&Artifact<'a, 'b>> {
+        self.0
             .get(id)
-            .ok_or(invalid("artifact", "undeclared reference"))?;
+            .ok_or(invalid("artifact", "undeclared reference"))
+    }
+
+    fn checked_descriptor(
+        &self,
+        id: &str,
+        format: Option<(&str, &str)>,
+    ) -> Result<&Artifact<'a, 'b>> {
+        let artifact = self.descriptor(id)?;
         if format.is_some_and(|pair| pair != (artifact.format, artifact.version)) {
             return Err(invalid("artifact", "format or version"));
         }
+        Ok(artifact)
+    }
+
+    fn get(&self, id: &str, format: Option<(&str, &str)>) -> Result<&'b [u8]> {
+        let artifact = self.checked_descriptor(id, format)?;
+        let bytes = artifact
+            .bytes
+            .ok_or_else(|| ReviewError::MissingArtifact(id.to_owned()))?;
         artifact.used.set(true);
-        Ok(artifact.bytes)
+        Ok(bytes)
     }
 }
 

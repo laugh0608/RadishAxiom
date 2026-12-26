@@ -1,16 +1,57 @@
 ---
 maintenance: living
 status: partial
-statusNote: 受控组件已有验收材料，首题两个出口与四题闭环仍待完成
+statusNote: 横向前三批的本机范围已验，真人独立试读与真实验证交付待验
 ---
 
 # RadishAxiom 开发目标与验收计划
 
-更新日期：2026-12-21
+更新日期：2026-12-25
 
 本计划供项目所有者、实现者与复核者判断交付是否完成。产品工作流见[产品定义](product-definition.md)，归属见[能力专题地图](topics.md)，排期与暂停条件只查[当前状态](status/current.md)。本页不授予执行权限，不改变语义、信任、公共格式或[既有决策](adr/README.md)。
 
-**先验收首题的两个出口，再以同一生产路径覆盖四题。** 运行交付和实验分别验收，不能用制品数量、诊断次数或离线核对替代用户可见的结果。
+**沿用同一份义务串起定位、重放与缩减。** [横向开发路线](#horizontal)贯通架构、语言和工具链。生产验收先完成首题的两个出口，再以同一生产路径覆盖四题。运行交付与实验分别验收。
+
+<a id="horizontal"></a>
+
+## 横向开发路线
+
+[架构与缺口审阅](records/2026-12-22-architecture-review.md)发现，维护者换文件检查候选时依赖测试助手。横向交付以维护者能从自己的合成文件回答[三个问题](product-definition.md#维护者如何审阅一次修正)为标准。每批都要留下可运行的用例、可定位的失败和仍未验证的范围。阶段名称只用于安排工作，沿用 P0–P9 原义。
+
+| 交付次序 | 用户可做的事 | 可验收结果与下一步 |
+| --- | --- | --- |
+| 一 · 仓内离线审阅 | 从文件查看候选的检查范围，用相同输入比较一次修正 | 四题十二候选可列出完整义务，订单能区分修复、未触发与契约变化。见[首批验收](#offline-review) |
+| 二 · 语言与定位 | 用 `inspect --target` 回读规范 IR，人工核对三种写法 | [本机验收](records/2026-12-22-language-location.md)覆盖 144 项定位。见[四题误读与原型用例](research/obligation-location.md) |
+| 三 · 开发工具链 | 在同一工具中按支持范围选取具体目标，重放、缩减、复核，查看尚缺什么 | [连接与汇总](records/2026-12-23-direct-replay.md)、[工单双世界](records/2026-12-23-pair-replay.md)已验文件重放。[订单批次](records/2026-12-23-order-batch.md)已验清单、汇总和错绑拒绝。[独立库存案例](records/2026-12-23-stock-files.md)已从干净副本复现，第三批本机范围完成 |
+| 四 · 真实验证与交付 | 追溯真实结果、独立复核与受控执行 | 按[两个出口](#里程碑与完成标准)验收，再补齐四题生产路径。工具、运行时和实验仍各自验收 |
+
+前两批共用输入和命题。第三批复用仓内示例，不依赖前端获批。真实执行条件有新证据就复审。每批交接核对是否解决实际使用问题、是否有新证据解除首题阻塞。仅在影响正确性、已遇到的资源边界或后续接入决策时追加局部优化。
+
+<a id="offline-review"></a>
+
+### 首批验收 · 一个仓内入口，两种操作
+
+[`offline_review`](../crates/axiom-ir/examples/offline_review/main.rs) 已在本机用合成文件完成[首批验收](records/2026-12-22-offline-review.md)。[操作指南](../crates/axiom-ir/guides/offline-review.md)列出仓根命令、版本、生成器声明和资源预算。沿用 [ADR 0016](adr/0016-core-semantic-slice-entry.md#决策及适用范围) 的内部组件范围。此示例不注册公共 `raxc` 命令、第三种生产 mode、报告协议或额外依赖。
+
+1. **查看一个候选。** 从规范 IR v0.2 原件经 [`check_canonical_document`](../crates/axiom-ir/src/document.rs) 和 [`generate_obligations`](../crates/axiom-ir/src/obligations.rs) 生成完整集合。列出 IR 与集合身份、义务类型、ID、对应节点或契约等适用位置。按各自的 P2 顺序与[冻结集合](../contracts/ir-derived-obligations-v0.2/sets/)对照。四题分别为 13/13/13、8/8/8、14/17/17、10/13/10 项。不得按文件名选择答案，改名不影响同一份字节的结果。清单不赋予五态。
+2. **比较一次修正。** 从两份规范 IR 和一份直接输入世界分别调用 [`preview_verification`](../crates/axiom-ir/src/verification/preview.rs)，首批使用 `None` 不附请求计划。复用 [`explain_change`](../crates/axiom-ir/src/verification/explanation/change.rs) 展示原条件、实现差异、失败键、修正范围和缺失材料。两个候选独立重建 IR 与义务，输入原字节和生成器声明必须相同。先验收 B01 的 map/filter，其他场景保留准确的能力拒绝。
+
+| 验收用例 | 应能观察到的事实 |
+| --- | --- |
+| [三行订单与仅保留 b](../crates/axiom-ir/guides/order-results.md#ax-b01-订单修正前后对照) | 错加修正时三行输入首处 `a` 从 20 分恢复为 0 分，单行 `b` 从 25 分恢复为 15 分。漏零修正时 `a` 从缺行恢复为 0 分，仅有 `b` 时原错未触发，归因未确定 |
+| 只改契约、输入或生成器 | 收紧前提、削弱保证不能算实现修复。底层对照拒绝不同输入或生成器。展示两侧实际缺项，B01 每侧仍缺九个真实后端结果 |
+| 非规范字节、非法结构、重复主键、前提拒绝、超预算或不支持 | 区分文件读取、IR 结构、义务生成、具体输入、前提与程序违反。保留已有阶段、目标和位置，失败不输出半份成功报告，不自动改写输入或降限重试 |
+| 非公开字段与漏标 | 任一侧非公开时，修正对照只列结构差异。按[外部字段要求](../crates/axiom-ir/guides/stock-review.md#输入字段标签审查)审查漏标，报告生成成功不授予披露权限。检查正常输出及错误输出均无敏感原值 |
+
+合成输入从[手算向量生成入口](../scripts/generate-p4b-hand-vectors.py)取得，附可复用的世界文件及生成说明。工具运行时只读显式输入，`expected` 只用于验收。文件读取、解析和报告构造均须有界。用手算结果和冻结向量对照示例进程的输出、错误和退出行为，保留组件回归，不复制测试解释器。
+
+参数和文件读写留在示例，判断依据和诊断由内部组件生成。缺接口时记录具体阻塞，不绕过绑定。以后接入生产管线时复用组件与验收用例，按 ADR 0007 重新核验 P0、模式和制品交接，示例文本不作为 Evidence。
+
+### 从可读命题到可复核工具
+
+- **语言。** [翻译审阅](research/research-plan.md#surface-syntax)把义务 ID 反查到节点、契约与表达式路径，用同一基线区分改程序和改约束。[仓内 A 类原型](records/2026-12-25-rax-examples.md)已核对订单、连接、汇总九份规范 IR 和完整 P2，可通过[带注释的示例](../crates/axiom-ir/guides/rax.md)在给定输入上重放保证。来源映射与源码、IR 身份绑定，错配时拒用映射，仍可按 IR 定位。`.rax` 定稿与公开兼容另审。
+- **工具链。** 按[四题矩阵](query/verification-coverage.md#四题矩阵)显式选择直接重放版本，用错连、多匹配、错误汇总和敏感字段影响去留或值来验收。在支持范围内缩减后用原义务重放，保留未缩减输入。B04 核对成对输入的公开等价性。只对已有支持的 B01 另行准备计划，复核[离线批次](records/2026-12-20-offline-verification-batch.md)与错绑拒绝，不为其他题补占位请求。
+- **可用性。** 用[同一操作说明](../crates/axiom-ir/guides/offline-review.md#stock)从文件复跑[独立库存案例](semantics/stock-review-acceptance.md)，操作不依赖测试私有函数。自动检查区分修正实现、收窄前提和削弱保证，核对可重复输出和拒绝路径。真人首次定位另按[试读标准](#agent-装置与人类反馈)记录。不给正式实验单侧增加提示。
 
 ## 里程碑与完成标准
 
@@ -33,7 +74,15 @@ statusNote: 受控组件已有验收材料，首题两个出口与四题闭环�
 
 首题的[本地验证准备](../crates/axiom-ir/guides/verification.md#本地验证计划)可与运行条件验收分开推进。正确候选和两个错误候选共用同一入口，从规范 IR 推导全部义务，逐项准备结构材料或后端请求。用冻结向量核对目标和字节，用手算输入核对错误归因。[诊断宿主](query/solver-execution-implementation-plan.md#验证计划与单目标启动声明)先核同一候选的计划、预览和离线清单，再核整批义务 ID、请求正文与查询原字节，再按独立指定的身份和预算重建单目标请求。缺项、错绑、不支持或预算不足均停止交接。实际求解仍须通过原有执行门槛。
 
-运行准备只服务具名 AX-B01 查询和实际执行范围；每批有输入、负责角色、投入上限、复核点与接受/改选/等待决定。沿用既有 8,000 行自有新增生产 TCB 预警、最多 10 人日合成装置及每周 4 小时维护预算，先核实实际投入与剩余估算，不从缺失工时记录推定超支或余额。没有新依据不重复下载/取证，也不自动递归重建工具链。
+**按单人、单台 Mac 的维护能力评估运行路线。** [G0](query/solver-local-cvc5-control-plane-plan.md#g0-scope) 是原 Linux 构建方案的宿主资格检查。首题的交付标准按上表验收，离线工作不依赖专用虚拟机。按[单机选型原则](query/solver-execution-implementation-plan.md#single-mac-review)比较候选，分别列明工具来源、运行资格、一次性投入和长期维护成本。任何改选须先审清对既有决策、信任与兼容性的影响，不能移用旧宿主资格。
+
+**第一出口先交付一个完整批次。** 按[真实原件交付计划](evidence/ax-b01-delivery-plan.md)分别核算单次求解、整批交付和独立复核。[E0](query/solver-tool-acceptance-plan.md) 先限定本地诊断。取得工具与宿主资格、完成校准和诊断后，同一制品可沿用来源材料，须为真实 Evidence 增量复审 C1 和 E0。另获授权后，串行处理 `correct` 九个目标，按需重放，默认不自动重试。原件按摘要去重，实际尝试逐次保留。并行调度、远程制品服务和通用分块协议均后置。
+
+输出中止按[来源候选要求](evidence/ax-b01-delivery-plan.md#output-source)分开核对监督端观察、接收端留存和独立归因。[stderr](records/2026-12-24-ax-b01-stderr.md) 与 [stdout](records/2026-12-24-ax-b01-stdout.md) 已跨仓核对限内可见矛盾及缺件。[同请求重试](records/2026-12-24-ax-b01-stdout-ownership.md)已验证原字节可以共享，每次调用仍须单独绑定捕获与观察记录，逐用途检查限额。完整前缀、实际观察量和失败时间区间按同次尝试封存，独立复核后才能支持相应中止原因。
+
+[整批预检](evidence/ax-b01-delivery-plan.md#preflight)及[回执资格](records/2026-12-24-ax-b01-receipt.md)已在合成包上核对。清单件数、单文档硬限与累计工作分别验收。两仓的件数准入差异留给真实入口的版本审阅。完整 4 MiB 前缀仍超交换限额。[E0 三份原件](query/solver-tool-acceptance-plan.md#readback)已核对声明和读回位置。[启动身份回归](records/2026-12-25-ax-b01-launch.md)区分可见错绑与单纯缺件。已确认[保留无 Poly 的 Linux 自建路线](query/solver-execution-implementation-plan.md#first-exit-review)，G0 继续后置。制品和运行宿主分别验收，取得实物后再校准容量和读取上限。
+
+运行准备只服务具名 AX-B01 查询和实际执行范围。每批列明输入、负责角色、投入上限和复核点，再决定接受、改选或等待。沿用既有 8,000 行自有新增生产 TCB 预警、最多 10 人日合成装置及每周 4 小时维护预算，先核实实际投入与剩余估算。缺失工时记录不代表超支或尚有余额。没有新依据不重复下载或取证，也不自动递归重建工具链。
 
 首题闭合前不增加新领域、IR 能力或额外平台；通用安装/更新、guest/runner 产品化、SDK/IDE 和正式 Agent 实验按各自恢复条件后置。必须支撑本次真实执行的隔离、身份与来源条件仍需满足；不能把“产品包装后置”解释为免除受控 launcher、工具接受或 OS 硬限制。实际校准不可行时保留失败，重新裁决资源/表示/候选范围，不自行加限或缩小声明容量。
 
@@ -169,13 +218,21 @@ ADR 0007 的完整管线入口与 ADR 0011–0014 的 launcher / isolation 边�
 
 ### Rattle 长期技术对标
 
-按[研究计划](research/research-plan.md#rattle-plan)复核参考项目的信任分层、故障材料与实现边界。技术跟踪不增加首题依赖或改变既有验收口径。
+按[研究计划](research/research-plan.md#rattle-plan)复核 Rattle 与 AnTT 的信任分层、契约表达和证明边界。用[首题结果解释](#claim-review)核对源码意图、实际命题和独立复核范围。
+
+<a id="blood-plan"></a>
+
+### Blood 长期技术对标
+
+以[可重放的失败与开发反馈](research/research-plan.md#blood-plan)为重点。语言设计审阅用[相差一分的订单](research/surface-syntax.md#blood)区分输入前提、运算范围和结果保证。诊断研究用双输入订单检验缩减后是否仍是同一失败、其他目标是否失去检查机会。复用材料时先与全量重算逐项对照，再讨论提速。指南的帮助程度留给[维护者试读](#agent-装置与人类反馈)检验。
+
+[Rattle](research/rattle-tracking.md) 与 [Blood](research/blood-tracking.md) 按[相同周期](research/research-plan.md#tracking)分别记录，每四周复核，重大变化提前检查，每季度汇总。两项研究均不增加首题依赖、不改变验收条件。引入工具、修改语义或调整正式实验均须另审。
 
 <a id="surface-syntax"></a>
 
 ### `.rax` 表面语法与程序表达设计
 
-[候选比较与退出条件](research/research-plan.md#surface-syntax)先核对同一语义与翻译，再比较生成、修复和审阅成本。前端实现、语法定稿与实验注册另审。
+[候选比较与退出条件](research/research-plan.md#surface-syntax)先核对同一语义与翻译，再比较生成、修复和审阅成本。A 类子集已覆盖三题的仓内翻译与离线重放。[查找与同名投影](research/concise-rax.md)已核对。[无参纯文本入口](semantics/pure-text-entry-design.md)能独立返回文本并核对保证，与表程序对照了 13 组要求。[纯函数原型](semantics/pure-functions.md)复用内部结构检查参数绑定、运行调用、对照修正并生成可回译的源码。[Agent 结构化表示](research/agent-program-representation.md)已启动设计，先核对两种输入能否构造同一份候选。机器入口、模型收益与核心 IO 另审。含敏感字段的工单、语法定稿、公开工具与实验注册另审。
 
 ## 待决策事项的归位
 

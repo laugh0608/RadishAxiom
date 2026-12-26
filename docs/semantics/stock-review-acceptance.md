@@ -4,7 +4,7 @@ maintenance: living
 
 # 库存案例的规范质量验收
 
-供规范审阅者和测试维护者按[规范质量目标](../development-plan.md#规范质量与资源可行性)核对变更影响。仅使用合成输入，案例不增加正式义务。使用方式见[库存指南](../../crates/axiom-ir/guides/stock-review.md)。
+供规范审阅者和测试维护者按[规范质量目标](../development-plan.md#规范质量与资源可行性)核对变更影响。仅使用合成输入，案例不增加正式义务。从文件执行见[仓内示例](../../crates/axiom-ir/guides/offline-review.md#stock)和[干净副本验收](../records/2026-12-23-stock-files.md)，组件审查范围见[库存指南](../../crates/axiom-ir/guides/stock-review.md)。
 
 首组用合成库存表，要求每个在售商品都出现在结果中，允许库存为零。以一条零库存的在售商品为见证，基线实现错误地丢弃该行。逐次只改变一项，比较修正前后发生了什么。
 

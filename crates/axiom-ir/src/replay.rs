@@ -9,6 +9,7 @@ mod input;
 mod join;
 mod noninterference;
 mod observe;
+pub(crate) mod preview;
 mod reduction;
 mod target;
 #[cfg(test)]
@@ -25,6 +26,7 @@ use crate::{
 use budget::Budget;
 pub use diagnosis::{DiagnosedReplay, RowDiagnosis, RowIssue, RowViolation};
 use flat::Json;
+pub(crate) use noninterference::PairSummary;
 pub use noninterference::{
     NONINTERFERENCE_REPLAY_ARTIFACT, NONINTERFERENCE_REPLAY_PROFILE, NoninterferenceReplayInput,
     NoninterferenceReplayObservation, NoninterferenceReplayOutcome, NoninterferenceReplayProfile,
@@ -251,6 +253,7 @@ pub fn diagnose_target(
 enum Trace<'a> {
     Off,
     First,
+    Preview(&'a mut String),
     Comparison {
         lookup: diagnosis::KeyLookup<'a>,
         table: &'a mut diagnosis::ComparedTable,
@@ -262,7 +265,7 @@ fn run(
     profile: ReplayProfile,
     input: ReplayInput<'_>,
     limits: ReplayLimits,
-    trace: Trace<'_>,
+    mut trace: Trace<'_>,
 ) -> Result<DiagnosedReplay> {
     match profile {
         ReplayProfile::MapFilterV0_1
@@ -398,6 +401,12 @@ fn run(
         RowDiagnosis::NotApplicable
     };
     let excluded_by_filter = engine.excluded_by_filter(&diagnosis, &mut b)?;
+    if let Trace::Preview(ref mut output) = trace
+        && outcome == ReplayOutcome::TargetNotViolated
+    {
+        b.stage = ReplayStage::Diagnosis;
+        preview::render(&engine, output, &mut b)?;
+    }
     if let Trace::Comparison {
         lookup,
         table,
@@ -423,6 +432,7 @@ fn run(
             _ => None,
         },
         reason: result.reason(),
+        join_matches: result.join_matches(&engine.causes),
         excluded_by_filter,
         diagnosis,
         usage: b.usage,

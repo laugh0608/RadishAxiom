@@ -26,7 +26,7 @@ Rust 测试从实际 CanonicalDocument / 完整 ObligationSet 生成查询，导
 python3 scripts/generate-p3-totality-vectors.py
 python3 scripts/generate-p3-totality-vectors.py --check
 cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir query::tests --locked --offline
-cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --test query --locked --offline
+cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --test integration --locked --offline -- query::
 ```
 
 仓库检查只读核对新旧材料一致性。在本机测试预算下，既有 482 项 P2 清单于 v0.2 实际生成 127 条查询、1 项容量资源拒绝、255 项未支持义务、73 项文档功能拒绝及 26 项 check；原 v0.1 计数不变。

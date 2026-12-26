@@ -102,6 +102,17 @@ fn restoring_a_nonzero_row_uses_the_candidates_actual_equality() {
     let w = changed.as_bytes();
     let old = pending_only(w);
     assert!(orders::summary(&old).contains("| `x` | 已结算 | 20 | 6 | 14 | **未列出** |"));
+    let fixed = orders::preview(AX_B01[0], w);
+    let restored = old.explain_change(&fixed, 64_000).unwrap();
+    assert!(
+        restored.contains(
+            r#""order_id" = "x" 的行已恢复，且输出值符合原减法等式，"net_cents" 为 14。"#
+        )
+    );
+    assert!(
+        restored
+            .contains(r#""order_id" = "a" 的行已恢复，且输出值符合原减法等式，"net_cents" 为 0。"#)
+    );
     for (candidate, shown, finding, repaired) in [
         (
             orders::preview(AX_B01[2], w),

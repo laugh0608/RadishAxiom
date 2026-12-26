@@ -1,4 +1,4 @@
-"""AX-B04 单世界保证试验。按原槽位构造具体函数，逐条求值实际 SMT 字节。"""
+"""AX-B04 单世界试验。按原槽位构造具体函数，逐条求值实际 SMT 字节。"""
 from ax_b02_witness import ScalarQuery, parse_sexp, projections
 
 if not __debug__:
@@ -11,13 +11,13 @@ FIELDS = ("category", "contact_email", "internal_note", "priority", "ticket_id")
 
 
 class TicketQuery:
-    """本案独立核对声明与七个签名，仅复用标量项的类型检查、指令生成与求值。"""
+    """按目标核对声明与签名，仅复用标量项的类型检查、指令生成与求值。"""
 
     emit = ScalarQuery.emit
     compile = ScalarQuery.compile
     evaluate = ScalarQuery.evaluate
 
-    def __init__(self, symbols, n, v, raw):
+    def __init__(self, symbols, n, v, raw, *, totality=False):
         assert n in (2, 3, 100) and v in ("correct", FILTER, PRIORITY)
         assert raw.isascii() and b"\r" not in raw and b";" not in raw and raw.endswith(b"\n")
         lines = raw.decode("ascii").splitlines()
@@ -31,8 +31,11 @@ class TicketQuery:
         assert [f.origin for f in functions] == ["tickets.ticket_id.inverse"] + [
             "post.export.ticket_id." + field for field in ("lo", "hi", "active", "key", "category", "priority")
         ]
+        if totality:
+            functions = functions[:1]
+        assertions = n + 1 if totality else 6 * n + 1
         self.functions = {f.name: (f.argument, f.result) for f in functions}
-        assert len(lines) >= 2 + len(symbols) + len(functions) + (6 * n + 1) + 1
+        assert len(lines) >= 2 + len(symbols) + len(functions) + assertions + 1
         commands = iter(lines[2:-1])
         for name, sort in self.free.items():
             assert parse_sexp(next(commands)) == ["declare-const", name, sort]
@@ -54,7 +57,7 @@ class TicketQuery:
                 assert term[0] == sort
                 self.names[name] = term
                 serial += 1
-        assert len(self.assertions) == 6 * n + 1
+        assert len(self.assertions) == assertions
 
 
 def _interpretation(symbols, n, v, assignment, outside):

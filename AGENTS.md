@@ -36,6 +36,7 @@
 - **生命周期冻结降级**：若 `docs/status/current.md` 标注 `PAUSED`、`FROZEN` 或 `MAINTENANCE`，默认锁定只读，直至用户明确解除。
 - **两级方案确认**：审阅或诊断保持只读；需求明确且不触及语义、信任、公共格式、兼容性、依赖、许可证或外部状态时直接实施。
 - **高风险先查证再确认**：存在实质歧义或触及上述高风险边界时，先完成独立只读查证，再一次性集中列出方案与待确认项。
+- **带建议提问**：遇到无法确定、需要项目所有者决策的事项时，提出问题的同时须附带推荐方案或建议及简短理由。
 - **原子工作流包与防 AI 噪音**：未要求提交时只交付本地差异与验证结果；用户可一次授权整条“精确提交 → 推 dev → PR → 合入 master → 快进回流 dev”原子流；默认不将 push、PR 或部署作为下一步建议或反复追问。
 
 ## 子代理调度
@@ -88,6 +89,7 @@
 - **常态开发与分支**：常态串行任务直接在 `dev` 开发（`dev` 不启用 branch protection，普通 push 不触发 CI），不自动创建临时分支或 worktree；隔离、并行写入、高风险改动或外部贡献使用 `agent/<topic>` 或对应主题分支。
 - **主线 PR 与回灌**：`master` 为稳定主线，只通过 PR 合并（允许 merge / rebase，禁 squash），合并后须立即将最新主线快进回流至 `dev`；详见[仓库治理](docs/governance/repository-governance.md)与 [ADR 0001](docs/adr/0001-branch-and-pr-governance.md)。
 - **机械兜底与交接**。启用 `.githooks` 后，`commit-msg` 检查 Conventional Commits 标题与 AI 署名，范围与 [PR 检查](docs/governance/repository-governance.md#提交检查范围)有差异。运行 `./scripts/check-repo.sh` 检查文本、路径、体量、链接与架构图，交接前复核 `git diff`、`git status` 和未跟踪文件。
+- **单文件体量门禁**：单文件源码与文档体量由 `.radish-size/check.sh`（`.radish-size/policy.tsv`）在 Git 钩子与 CI 强制约束（行数、UTF-8 字节数、最长单行与非空行平均字节数四维硬上限；存量超标文件只许缩小或持平，禁止压成长行规避）。
 
 ```sh
 ./scripts/check-repo.sh

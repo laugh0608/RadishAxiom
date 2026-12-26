@@ -4,7 +4,8 @@
 
 | 要回答的问题 | 从这里开始 |
 | --- | --- |
-| 现在做什么，何时停下 | [当前状态](status/current.md) · [恢复依据](status/current.md#实际验证恢复条件) · [验证命令](status/current.md#验证入口) |
+| 现在做什么，何时停下 | [当前状态](status/current.md) · [恢复依据](status/current.md#实际验证恢复条件) · [验证命令](status/current.md#验证入口) · [日终交接](records/README.md#closeouts) |
+| 如何贯通语言和开发工具 | [架构与能力缺口审阅](records/2026-12-22-architecture-review.md) · [横向开发路线](development-plan.md#horizontal) · [四题文件操作](query/verification-coverage.md#files) · [对照库存修正与契约变化](../crates/axiom-ir/guides/offline-review.md#stock) · [从义务回到原条件](research/obligation-location.md) |
 | 为谁解决什么问题，怎样验收 | [产品定义](product-definition.md) · [开发目标与两个出口](development-plan.md#里程碑与完成标准) |
 | 哪个专题负责，依赖什么 | [能力专题地图](topics.md) · [架构与进度图（离线 HTML）](architecture/architecture-map.html) |
 | 查决策与替代关系 | [ADR 索引](adr/README.md) |
@@ -15,7 +16,7 @@
 - 历史读取 · [旧语义](semantics/keyed-finite-table-semantics.md) · [IR v0.1](ir/axiom-ir-v0.md)
 - [P2 义务、Evidence v0.1、v0.2 候选与独立复核](evidence/README.md)
 - [四题语料](benchmarks/keyed-finite-table-corpus-v0.md) · [实验注册、材料与维护者试读](experiments/README.md)
-- [表面语法、四题写法和外部对标](research/README.md)
+- [表面语法、四题写法与 Rattle、Blood 对标](research/README.md)
 
 ## 实现架构导航
 
@@ -25,6 +26,7 @@
 
 ## 内部实现入口
 
+- [运行带注释的 .rax 示例与查看错误位置](../crates/axiom-ir/guides/rax.md)
 - 复现订单错误 · [定位与缩减](../crates/axiom-ir/guides/order-diagnosis.md) · [修正前后对照](../crates/axiom-ir/guides/order-results.md) · [更换输入](../crates/axiom-ir/guides/order-inputs.md)
 - 审阅规范质量 · [库存案例](semantics/stock-review-acceptance.md) · [材料导出与复核](../crates/axiom-ir/guides/stock-review.md#导出与复核)
 - [Axiom IR 组件与使用指南](../crates/axiom-ir/README.md) · [共享摘要](../crates/digest/README.md) · [监督规则](../crates/solver-supervision-core/README.md)

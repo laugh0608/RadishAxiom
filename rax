@@ -1,0 +1,26 @@
+#!/bin/sh
+# 仓内示例快捷入口。rustup run 只选择已安装的工具链，保留调用者的工作目录。
+set -eu
+root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+samples="$root/crates/axiom-ir/examples/rax"
+if [ "${1-}" = demo ]; then
+    if [ "$#" -ne 2 ]; then
+        echo '用法：./rax demo 示例名' >&2
+        exit 2
+    fi
+    case "$2" in
+        hello-main|greet) rows= ;;
+        hello|hello-short|echo) rows=hello ;;
+        orders|orders-short|orders-wrong-add|orders-wrong-drop-zero|pending) rows=orders ;;
+        tiers|tiers-wrong-region-join|tiers-wrong-constant-tier) rows=tiers ;;
+        usage|usage-wrong-single-group|usage-wrong-unit-sum) rows=usage ;;
+        *) echo '可用示例见 crates/axiom-ir/examples/rax' >&2; exit 2 ;;
+    esac
+    set -- run "$samples/$2.rax"
+    if [ -n "$rows" ]; then
+        set -- "$@" --rows "$samples/$rows.json"
+    fi
+fi
+version=$(sed -n 's/^channel = "\([^"]*\)"$/\1/p' "$root/rust-toolchain.toml")
+exec rustup run "$version" cargo run --manifest-path "$root/Cargo.toml" \
+    --quiet --locked --offline -p radishaxiom-ir --example rax -- "$@"

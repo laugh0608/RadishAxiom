@@ -1,6 +1,12 @@
+---
+maintenance: living
+status: partial
+statusNote: 已在 Darwin 用脚本后端验证监督组件，跨进程失败捕获与目标机运行资格待验
+---
+
 # Solver 原生设置与监督源码边界
 
-日期：2026-10-17。用途：说明 [ADR 0030](../adr/0030-solver-bootstrap-ffi-and-build-provenance.md) F2 的设置、监督、输入和观察实现及有限验证。读者：原生实现者、主审者与后续 E4 资格实施者。本文不接受工具或构建输入，不提供可运行 CLI、镜像配方、系统设置或真实执行记录。
+始于 2026-10-17，2026-12-24 复核输出超限。本文说明 [ADR 0030](../adr/0030-solver-bootstrap-ffi-and-build-provenance.md) F2 的设置、监督、输入和观察实现及有限验证，供原生实现者、主审者与后续 E4 资格实施者使用。本文不接受工具或构建输入，不提供可运行 CLI、镜像配方、系统设置或真实执行记录。
 
 私有实现位于 [solver-bootstrap-linux](../../crates/solver-bootstrap-linux/src/lib.rs)。原生调用与 B 尾段的 ABI、局部 unsafe 和未闭合的目标验证见[原生边界](solver-bootstrap-native-boundary.md)；实施顺序仍以[FFI 方案](solver-bootstrap-ffi-implementation-plan.md)为准。Darwin 编译真实类型化前端；只有精确 Linux AArch64 LE 配置具有 native backend。测试的 scripted backend 只操作本次测试拥有的内存，不调用宿主内核，也没有其他平台执行 fallback。
 
@@ -34,6 +40,14 @@ ELF 检查限定 ELF64 / little-endian / AArch64、受界 program header、文�
 S 最终过滤器安装后，只在 listener 一次 readiness 后执行一次 RECV；先检查期限、控制丢失和 child 退出。核对 notification 的 child、flags、AArch64、execveat 及全部六个原始参数，其中空路径 / argv / envp 指针来自 clone 前已冻结的对象。ID_VALID 后再次检查控制输入与原 DL，再把 `ExecGrant` 从 Awaiting 不可逆变为 Consumed，最多一次 SEND CONTINUE。SEND 失败不能恢复状态，后续 POLLIN 直接失败，不再 RECV 第二条通知。
 
 S6 对 stdin 短写按成功字节前进，完整写入后唯一关闭 stdin；stdout / stderr 各自计数、保留原 bytes，使用 N+1 读取识别超限，零写、EINTR、EAGAIN、EOF、错误和背压分别处理。封套复用 core 的单 pending frame，不在背压期间继续入队；pending 时不轮询可能已 HUP 的输出 pipe，避免无进展轮询。每轮轮询和处理后核对同一 DL，期限与控制失联优先于正常数据。
+
+<a id="output-limit"></a>
+
+**输出超限。** [监督器](../../crates/solver-bootstrap-linux/src/supervisor.rs)只在前一帧已写完时读取下一块。设当前流上限为 N，已写完的帧正文共 F 字节。读到第 N+1 字节时立即停止正常处理，`OutputLimit` 保存通道、F、实际观察量和本块前 N−F 字节。尾部至多一块，调试输出仅记长度。已写足 N 时尾部为空，不发送空帧。多读的一字节只计观察量。
+
+若 child 仍在运行，先按绑定的 pidfd 尝试 kill 与非阻塞 wait。仅当尾部非空，才沿用原序号、绑定和[方向限额](solver-bootstrap-wire-v0.1.md)，在原期限内向 FD1 尝试一次非阻塞写入。短写按封套实写量记录，零写、系统错误、额度不足或到期另记于 `CleanupFacts.prefix_write`。不等可写、不重试、不补 EOF 或 Final。轮询已报告到期时不读取同时就绪的流。若先观察到超限，之后的传输或清理失败不改首因。
+
+本地报告保存尾部与此前已写量，完整前缀还依赖接收端保存前面的帧。即使末帧写完，也未确认对端取得全部原件。参见[两流边界与短写回归](../records/2026-12-24-ax-b01-output.md#streams)。
 
 `waitid(P_PIDFD,WEXITED|WNOHANG)` 的无状态与真实退出分开。只有匹配的真实退出才记录 Reaped；完成 reap 后不再把 pidfd 加入轮询。运行中的 listener HUP 失败；W 真实退出 / reap 与 listener HUP 同轮出现时保留退出事实并继续排空两流，后续移除 listener 轮询。最终必须具有完整 query 写入、真实 reap、两流 EOF 和最终 S-only cgroup，才排队 ChildExit / Final；Final 的部分写入仍受原 DL 约束。
 

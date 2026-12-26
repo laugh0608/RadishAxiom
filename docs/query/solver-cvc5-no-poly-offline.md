@@ -1,3 +1,9 @@
+---
+maintenance: living
+status: blocked
+statusNote: C1 限定接受仅覆盖固定输入，Linux 自建路线缺合格构建宿主
+---
+
 # AX-B01 cvc5 1.3.4 的 Poly 关闭候选
 
 日期：2026-11-22。私有候选标识为 `ax-b01-cvc5-1.3.4-linux-aarch64-no-poly`。固定 cvc5 提交 `f3b21c4483d3b88dc63cb7cd3e5eb092eee5e341`、Linux AArch64 little-endian、glibc/GCC、Production、静态、non-GPL、Editline 及原 AX-B01 请求。C1 固定输入已限定接受用于本地诊断。制品仍待 E0，`build_ready=false`、`execution_ready=false`。 [选型及原包核对](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md) · [C1 接受记录](../records/2026-11-22-cvc5-no-poly-c1-acceptance.md)
@@ -46,6 +52,6 @@ python3 -I -B scripts/review-cvc5-no-poly-editline-symbols.py \
 
 ## 停止线
 
-1. 按已登记的 C1 范围复用固定 SDK、来源和许可材料。L3 构建与 L4 离线验收覆盖本地诊断启动器。solver 构建仍须核对实际宿主、工具及输入封闭，并取得 G0 所要求的冻结、独立终止、块和 inode 硬限等资格。专用身份已通过宿主路径预检和一次无盘首启。第二批 256 MiB 样盘已成功封盘，新的读回实例只读挂载了两个 ext4 分区。读回前后封盘身份与整盘摘要一致，工作区耗尽后的外围留证待验。 [单次首启结果](../records/2026-11-29-ax-b01-g0-first-boot-result.md) · [第二批样盘读回](../records/2026-11-29-ax-b01-g0-storage-02-read.md) · [接下来的事项](../status/current.md#接下来的事项)
+1. C1 仅在已登记范围内接受固定 SDK、来源和许可材料。旧 L3 构建与 L4 离线验收覆盖本地诊断启动器。原专用虚拟机已删除，[首启](../records/2026-11-29-ax-b01-g0-first-boot-result.md)和[第二批样盘读回](../records/2026-11-29-ax-b01-g0-storage-02-read.md)只记录原实例的结果。已确认[保留自建路线](solver-execution-implementation-plan.md#first-exit-review)。恢复构建前仍须按 [G0 复审条件](solver-local-cvc5-control-plane-plan.md#g0-scope)核定宿主、工具、输入封闭、冻结、独立终止、块与 inode 硬限和留证回查。
 2. 具备资格并获单独授权后，C3 才能生成依赖、核对 GCC/CRT/ABI 与实际 Editline 链接闭包、绑定 manifest，再留存主配置、编译及链接观察。有效配置、头文件、对象和 map 都须能追溯到固定候选。阶段计划中的 manifest 参数保持待填写，直到真实值有独立复核。
-3. 新 ELF 通过 E0 与实际 E4 后再依次恢复 E5 和 E6。沿用原容量和 128 MiB / 6 s，P6 按真实义务结果与独立复核门禁恢复。 [原停止线与执行授权](solver-cvc5-build-candidate-plan.md#批次占用授权与停止线)
+3. 按 [E0 接受计划](solver-tool-acceptance-plan.md)核对最终 ELF、独立归档和本地诊断用途。取得 E0 和实际 E4 后再依次恢复 E5 和 E6。真实 Evidence 另审 C1 和 E0 用途。沿用原容量和 128 MiB / 6 s，P6 按真实义务结果与独立复核门禁恢复。 [原停止线与执行授权](solver-cvc5-build-candidate-plan.md#批次占用授权与停止线)

@@ -1,6 +1,12 @@
+---
+maintenance: living
+status: blocked
+statusNote: L5 缺镜像接受与环境资格，原 G0 专用虚拟机已删除
+---
+
 # 本地 cvc5：新 Linux 管理通道的最小方案
 
-始于 2026-11-01，更新至 2026-12-05。**L3 / L4 已交付诊断启动器，OrbStack 诊断镜像仍待接受，L5 环境执行待单独评审。** 本文记录 OrbStack 一次性诊断候选的权限、资源、清理和停止条件。G0 优先沿 AX-B01 专用 Linux AArch64 虚拟机与单向 virtio 串行通道评审。该专用宿主已完成路径预检、无盘首启、第二批封盘样盘的只读启动及两批逐块写入。计时批次在耗尽前达到 60 秒期限，逐块路径暂停。 [原方案记录](../records/2026-11-01-linux-channel-minimum-review.md) · [G0 计时结果](../records/2026-12-03-ax-b01-g0-block-timing-review.md#停止决定与留存) · [当前状态](../status/current.md)
+始于 2026-11-01，更新至 2026-12-23。本文记录 OrbStack 一次性诊断候选的权限、资源、清理和停止条件。旧 L3 / L4 已交付诊断启动器，镜像接受与 L5 环境执行仍待单独评审。原 G0 专用 Linux AArch64 虚拟机已删除，单向 virtio 通道与[两批写入](../records/2026-12-03-ax-b01-g0-block-timing-review.md#停止决定与留存)只保留历史记录。G0 后置不触发 L5，也不自动改用 OrbStack。见[原方案](../records/2026-11-01-linux-channel-minimum-review.md)、[G0 适用范围](solver-local-cvc5-control-plane-plan.md#g0-scope)和[当前状态](../status/current.md)。
 
 后续[离线核对](../records/2026-11-01-linux-channel-offline-review.md)已完成所选平台字节链、原 minirootfs 514 项相对树、16 包 / 10 配方的版本 / 许可声明及参考内核读取路径核对；APK shadow 校验差异和 SBOM 来源记录区分均保留。**仍未接受镜像或实际权限，且发现直接作为 PID 1 的 BusyBox timeout 不能提供原设想的内部强杀保证**；下文启动拓扑与根 cgroup 文件范围据此修正。没有创建或启动环境。
 

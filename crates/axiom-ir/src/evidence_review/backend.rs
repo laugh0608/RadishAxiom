@@ -151,6 +151,30 @@ pub(super) fn rebuild(
         limits: review_limits,
         contract,
     };
+    if let Some((&pin, _)) = artifacts.0.iter().find(|(_, item)| item.bytes.is_none()) {
+        // Only v0.2 defers missing blobs. Check the pinned batch and every
+        // reachable launch and stream claim before returning a missing pin.
+        // Each capture and observation names exactly one invocation. Requests
+        // and raw stream bytes can be shared and must be checked at every use.
+        let mut solve_records = BTreeSet::new();
+        for entry in &batch.entries {
+            let run = &executions[entry.execution.as_str()];
+            if run.mode == Mode::Solve {
+                match source::partial_capture(
+                    run,
+                    &tools[run.tool],
+                    entry,
+                    &batch,
+                    materials,
+                    &mut solve_records,
+                ) {
+                    Ok(()) | Err(ReviewError::MissingArtifact(_)) => continue,
+                    Err(error) => return Err(error),
+                }
+            }
+        }
+        return Err(ReviewError::MissingArtifact(pin.to_owned()));
+    }
     let mut previous = None;
     for &category in context.allowed_trust_categories {
         ordered(&mut previous, category, "allowed trust")?;

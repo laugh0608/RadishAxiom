@@ -50,14 +50,14 @@ P3-D 使用 `WF ∧ Pre ∧ Ready ∧ ¬Coverage`，对所选直接来源与实�
 
 [生产验收](../../../docs/records/2026-10-17-compact-query-production-validation.md)实际核对 27 条 AX-B01 原容量查询为 265,107–962,850 字节，均保留 100 槽位与 501 个自由符号；最大值距 1 MiB 上限有 85,726 字节余量。790 条 corpus 记录按原查询绑定进行 12,553 次有限比较，另有 324 次原容量观察。有限检查不证明完整域等价，也不说明任意输入或真实 solver 资源可行。
 
-AX-B04 的 [15 个单世界 v0.5 目标](../../../docs/records/2026-12-21-p3-capacity.tsv)中，三个保证的完整查询超过 1 MiB。[隔离索引试验](../../../docs/records/2026-12-21-b04-index.md)保留原活动输入，分别核对错误筛选和优先级改写。该试验未改变 crate 的查询规则或 P4-A 请求资格，双世界非干扰仍是另一项义务。
+AX-B04 的 [15 个单世界 v0.5 目标](../../../docs/records/2026-12-21-p3-capacity.tsv)中，三个保证的完整查询超过 1 MiB。[隔离索引试验](../../../docs/records/2026-12-21-b04-index.md)保留原活动输入，分别核对错误筛选和优先级改写。[四个节点总性目标](../../../docs/records/2026-12-22-b04-totality.md)另验筛选故障传播。筛选和下游映射即使原正文相同，也须分别核对目标绑定。这些试验未改变 crate 的查询规则或 P4-A 请求资格，双世界非干扰仍是另一项义务。
 
 ## P3 的 lookup_join 查询
 
 [ADR 0038](../../../docs/adr/0038-p3-lookup-join-query-encoding.md) 与[冻结规则](../../../docs/query/map-filter-join-query-v0.1.md)定义单独的 `QueryProfile::MapFilterJoinV0_1`。它在 v0.5 五类目标上增加 `lookup_join` 节点，保留 `CompactQueryLimits`，继续拒绝 `group`、`exists_rows`、聚合和双世界目标。[隔离测试](../src/query/tests/join.rs)覆盖 v0.1–v0.5 拒绝 join 以及 P4-A 对新 profile 返回 `ProfileMismatch`。
 
 - **J5 按域核对。** [原预选 161 次](../../../docs/records/2026-12-21-query-validation-errata.md#join)和[容量 2 规范化世界](../../../docs/records/2026-12-21-p3-join-cap2.md)分开保留。[容量 2 六组 30 目标](../../../docs/records/2026-12-21-p3-join-assignments.md)及[B02 容量 3 的 12 目标](../../../docs/records/2026-12-21-p3-join-cap3.md)在各自的二值符号域逐赋值一致。三行合法满表和[下游容量故障](../../../docs/records/2026-12-21-p3-join-boundaries.md)另按定向样例核对。见[分组结果与复跑入口](../../../docs/query/verification-coverage.md#j5)。
-- **查询仅到 P3。** AX-B02 三候选的 [12 份原容量查询](../../../docs/records/2026-12-21-query-validation-errata.md#capacity)均超过 1 MiB。[索引设计](../../../docs/query/high-capacity-index-review.md)的[三份保证试验](../../../docs/records/2026-12-21-b02-index.md)只在隔离脚本中生成完整查询，没有扩展 crate 支持范围。现有 [P4-A](../../../docs/query/high-capacity-model-review.md)仍拒绝此 profile 和带参函数模型。[本地验证计划](verification.md#本地验证计划)保持原支持范围。P4-B 可通过单独的重放 profile [直接重放 join](verification.md#单世界连接与分组)。
+- **查询仅到 P3。** AX-B02 三候选的 [12 份原容量查询](../../../docs/records/2026-12-21-query-validation-errata.md#capacity)均超过 1 MiB。[索引设计](../../../docs/query/high-capacity-index-review.md)的[三份保证](../../../docs/records/2026-12-21-b02-index.md)、[三份总性](../../../docs/records/2026-12-22-b02-totality.md)、[三份键与容量](../../../docs/records/2026-12-22-b02-cardinality.md)和[三份双向行覆盖查询](../../../docs/records/2026-12-22-b02-coverage.md)只在隔离脚本中生成，没有扩展 crate 支持范围。现有 [P4-A](../../../docs/query/high-capacity-model-review.md)仍拒绝此 profile 和带参函数模型。[本地验证计划](verification.md#本地验证计划)保持原支持范围。P4-B 可通过单独的重放 profile [直接重放 join](verification.md#单世界连接与分组)。
 
 `query` 模块只负责编码，模型解码与具体重放见 [P4 组件](verification.md)。本 crate 不提供真实 solver 执行入口，编码不产生 Evidence 或执行许可。完整 P3 / P4 / P7 / P9 与公共集成仍待验收。
 

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Check the offline companion read-back command with existing simulation inputs."""
 
+from contextlib import nullcontext
 import copy
 import json
+import os
 from pathlib import Path
 import runpy
 import shutil
@@ -10,6 +12,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence_exchange_review as review
@@ -276,6 +279,8 @@ def check_backend_packet(packet):
 class EvidenceExchangeResult(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        consumer = runpy.run_path(str(Path(__file__).with_name("check-evidence-exchange-result.py")))
+        cls.consume = staticmethod(consumer["check_bundle_result"])
         cls.bundle = review.DEST / "fixtures/input-only"
         bundle = cls.bundle
         cls.request = (bundle / "request.jcs").read_bytes()
@@ -405,6 +410,99 @@ class EvidenceExchangeResult(unittest.TestCase):
             data = blob.read_bytes()
             blob.write_bytes(bytes([data[0] ^ 1]) + data[1:])
             assert_binding(*pinned, error="digest-mismatch")
+
+    def test_last_declaration_over_limit_stops_before_enumeration(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            (root / "blobs/sha256").mkdir(parents=True)
+            for case in ("artifact", "total", "receiver", "receiver-total", "count"):
+                with self.subTest(case=case):
+                    request = review.strict(self.request)
+                    manifest = review.strict((self.bundle / "manifest.jcs").read_bytes())
+                    rows = manifest["artifacts"]
+                    limits = {item["name"]: item for item in request["limits"]}
+                    maximum = 1024**2
+                    if case == "count":
+                        limits["collection-items"]["value"] = str(len(rows) - 1)
+                    elif case == "total":
+                        self.assertGreater(int(rows[-1]["byte_length"]), 0)
+                        limits["bundle-bytes"]["value"] = str(sum(int(r["byte_length"]) for r in rows) - 1)
+                    elif case == "receiver-total":
+                        limits["artifact-bytes"]["value"] = str(maximum)
+                        limits["bundle-bytes"]["value"] = str(8 * maximum + 1)
+                        for index, row in enumerate(rows):
+                            row["byte_length"] = str(maximum if index < 8 else 0)
+                        rows[-1]["byte_length"] = "1"
+                    else:
+                        limits["artifact-bytes"]["value"] = str(maximum + (case == "receiver"))
+                        limits["bundle-bytes"]["value"] = str(8 * maximum)
+                        rows[-1]["byte_length"] = str(maximum + 1)
+                    request["bundle_manifest"] = review.identity("manifest", manifest)
+                    (root / "manifest.jcs").write_bytes(review.encode(manifest))
+                    raw = review.encode(request)
+                    (root / "request.jcs").write_bytes(raw)
+                    with patch.object(os, "scandir", side_effect=AssertionError("premature scan")):
+                        with self.assertRaisesRegex(review.Error, "^review-input-limit$"):
+                            self.consume(b"", root, review.digest(raw), None)
+
+    def test_enumerate_before_opening_and_read_once_in_manifest_order(self):
+        blob_root = self.bundle / "blobs/sha256"
+        scan = os.scandir
+        with scan(blob_root) as directory:
+            entries = sorted(directory, key=lambda e: e.name)
+        with scan(self.bundle) as directory:
+            extra = next(e for e in directory if e.name == "request.jcs")
+        receipt = self.fixture("accepted")
+        pin = review.digest(self.request)
+        read = self.consume.__globals__["read_bundle_file"]
+        opened = []
+
+        def excess(directory, unexpected):
+            with scan(directory) as items:
+                yield from sorted(items, key=lambda e: e.name)
+            yield unexpected
+            self.fail("read beyond the first extra directory entry")
+
+        def record(path, *args):
+            opened.append(Path(path).name)
+            return read(path, *args)
+
+        headers = ["request.jcs", "manifest.jcs"]
+        with patch.dict(self.consume.__globals__, read_bundle_file=record):
+            for target, unexpected in [(self.bundle, entries[0]), (self.bundle / "blobs", extra),
+                                       (blob_root, extra), (blob_root, entries[-1])]:
+                opened.clear()
+
+                def late_error(path):
+                    return nullcontext(excess(path, unexpected)) if path == target else scan(path)
+
+                with patch.object(os, "scandir", late_error):
+                    with self.assertRaisesRegex(review.Error, "^unlisted-artifact$"):
+                        self.consume(receipt, self.bundle, pin, None)
+                self.assertEqual(opened, headers)
+
+            def reverse_blobs(path):
+                return nullcontext(reversed(entries)) if path == blob_root else scan(path)
+
+            for _ in range(2):
+                opened.clear()
+                with patch.object(os, "scandir", reverse_blobs):
+                    self.assertEqual(self.consume(receipt, self.bundle, pin, None), "accepted")
+                self.assertEqual(opened, headers + [entry.name for entry in entries])
+
+    def test_declared_name_cannot_be_a_directory_or_symlink(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory).resolve() / "bundle"
+            shutil.copytree(self.bundle, root)
+            last = max((root / "blobs/sha256").iterdir())
+            last.unlink()
+            last.mkdir()
+            with self.assertRaisesRegex(review.Error, "^not-regular-file$"):
+                self.consume(b"", root, review.digest(self.request), None)
+            last.rmdir()
+            last.symlink_to("missing")
+            with self.assertRaisesRegex(review.Error, "^not-regular-file$"):
+                self.consume(b"", root, review.digest(self.request), None)
 
 
 if __name__ == "__main__":

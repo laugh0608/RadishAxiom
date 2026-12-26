@@ -1,10 +1,14 @@
+---
+maintenance: living
+---
+
 # 同一个程序的三种写法
 
-更新日期：2026-12-20
+更新日期：2026-12-25
 
-本页是[表面语法研究](surface-syntax.md)的纸面样例，供语言设计者、维护者和实验设计者核对。所有输入均为项目已有的合成题目。下列记法尚未定稿，不能作为 `.rax` 源码编译，也没有用前端重建 IR。这里包含参考答案，正式实验须隔离本页。
+本页是[表面语法研究](surface-syntax.md)的纸面样例，供语言设计者、维护者和实验设计者核对。所有输入均为项目已有的合成题目。下列记法尚未定稿。A 类的[订单](../../crates/axiom-ir/examples/rax/orders.rax)、[连接](../../crates/axiom-ir/examples/rax/tiers.rax)与[分组](../../crates/axiom-ir/examples/rax/usage.rax)已有带注释源码及[原件对照](../records/2026-12-25-rax-examples.md)。这里包含参考答案，正式实验须隔离本页。
 
-[订单净额](#ax-b01) · [客户等级](#ax-b02) · [账户汇总](#ax-b03) · [工单导出](#ax-b04) · [错误对照](#negative-cases)
+[订单净额](#ax-b01) · [客户等级](#ax-b02) · [账户汇总](#ax-b03) · [工单导出](#ax-b04) · [错误对照](#negative-cases) · [从义务复跑定位](obligation-location.md)
 
 ## 读法
 
@@ -142,7 +146,7 @@ net_orders = map kept as o
 
 ### 从订单草案定位到 IR
 
-先找**谁在遍历哪张表**，再找查键成功后能读哪些字段。下表对照现有 [v0.2 原件](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b01-correct.jcs)。A、B 用原文定位，C 的数组下标从 0 开始。IR 路径从相应契约或节点的 `definition` 起算。此处只核对预期对应关系，尚无前端生成或核验来源区间。
+先找**谁在遍历哪张表**，再找查键成功后能读哪些字段。下表对照现有 [v0.2 原件](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b01-correct.jcs)。A、B 用原文定位，C 的数组下标从 0 开始。IR 路径从相应契约或节点的 `definition` 起算。本表列预期对应关系。A 类订单已按完整义务 ID 核对源码区间。
 
 | A 的位置 | B 的位置 | C 的位置 | 预期绑定和 IR 位置 |
 | --- | --- | --- | --- |
@@ -338,7 +342,7 @@ order_tiers = lookup_join orders as o with customers as c
 | `r.tier == c.tier` | 输出与自身比较，或把等式移到第二次查找之外 | 固定等级时 `O1` 的 `silver` 与自身相等，与 `C1` 的 `gold` 不等。离开内层 `some` 后 `r` 无绑定，应拒绝 |
 | `on o.customer_id == c.customer_id` | 省略两端限定名，写成 `customer_id == customer_id` | 两表都有该字段。不得默认为左右各取一列或两次读同一行，应要求显式限定。投影主键改用 `c.customer_id` 也违反左键直接投影要求 |
 
-以上只核对草案、IR 原件、义务身份和合成输入下的预期读法。[P4-B 当前范围](../query/p4-concrete-target-replay-v0.1.md)不支持 `lookup_join`，这里没有连接重放结果或源码翻译结论。
+以上是纸面推演。仓内 `compare` 使用的[单世界 v0.1](../query/p4-concrete-target-replay-v0.1.md)拒绝 `lookup_join`。[连接 v0.2 组件](../../crates/axiom-ir/src/replay/tests_join.rs)已能区分多匹配、零匹配、唯一错连和前提拒绝。用[定位命令](obligation-location.md#复跑定位)读回左右绑定与连接字段，源码与 IR 的对应仍靠人工核对。
 
 <a id="ax-b03"></a>
 
@@ -473,7 +477,7 @@ A 的 `sum_where` 有两个局部参数，都代表同一轮遍历的当前事�
 | 合并全部账户 | `ALL(3,13)` | 按 `A1` 或 `A2` 均查不到组，`none` 为假。各组事件数之和仍为 3，用量之和仍为 13，不能只核对全局总量 |
 | 用量改为 1 | `A1(2,2)`、`A2(1,1)` | 按账户都能命中，计数相符。两组用量分别应为 10、3，求和等式均不符 |
 
-按各自直接来源，两个错误变体的分组都可能覆盖全部键并正确守恒。[旧合并场景](../../benchmarks/keyed-finite-table-v0.1/ax-b03/expected/wrong-single-group.json)指定 `group-conservation` 失败，[旧求和场景](../../benchmarks/keyed-finite-table-v0.1/ax-b03/expected/wrong-unit-sum.json)指定 `contract-guarantee` 失败。这些旧预期不能移给 v0.2 的新目标。上表仅列手算差异，[P4-B](../query/p4-concrete-target-replay-v0.1.md)尚不支持 `group`、`count_where` 或 `sum_where`。
+按各自直接来源，两个错误变体的分组都可能覆盖全部键并正确守恒。[旧合并场景](../../benchmarks/keyed-finite-table-v0.1/ax-b03/expected/wrong-single-group.json)指定 `group-conservation` 失败，[旧求和场景](../../benchmarks/keyed-finite-table-v0.1/ax-b03/expected/wrong-unit-sum.json)指定 `contract-guarantee` 失败。这些旧预期不能移给 v0.2 的新目标。上表列手算差异。[分组 v0.3 组件](../../crates/axiom-ir/src/replay/tests_group.rs)在 `base` 上观察到两个变体各自守恒且均违反保证。仓内 `compare` 仍限单世界 v0.1。
 
 | 原文或改动 | 另一种读法 | 区分用例与预期处理 |
 | --- | --- | --- |
@@ -569,35 +573,41 @@ export = map tickets as t
 
 **回读重点。** [目标 IR](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b04-correct.jcs) 中，逐行相等与非干扰是两条独立契约。即使邮箱没有出现在输出字段中，用邮箱决定是否导出某行，仍可能泄露信息。只检查一次输出无法确定[非干扰](../semantics/keyed-finite-table-semantics-v0.2.md#非干扰语义)。
 
+<a id="ticket-bindings"></a>
+
 ### AX-B04 离线审阅记录
 
-本轮只读现有候选、迁移后的 IR、冻结义务集合和已有 expected 文件，没有重写语料，也没有把纸面观察升级成后端结果。两条任务契约的完整 ID 与语义如下。
+先按[迁移表](../../crates/axiom-ir/tests/fixtures/v0.2/mappings.tsv)区分[旧任务契约](../../benchmarks/keyed-finite-table-v0.1/ax-b04/task.json)的 `3a0ecbc8`、`72644002` 与以下 v0.2 契约。三份规范 IR 共享下列两条契约，但每条 P2 义务还绑定整份候选。
 
 | 契约 | 完整 ID | 语义 |
 | --- | --- | --- |
-| `noninterference` | `sha256:3a0ecbc8d68da8e76d5625cfaedf1ccc7b8e6dece096cdf91d055251439b5c12` | `tickets` 的敏感字段变化不能改变 `export` |
-| `contract-guarantee` | `sha256:7264400267fd5a2b270022a28361d6c60f393ef6b8d1fba3da15f88520b26f35` | 每个输入工单都能按 `ticket_id` 找到公开字段相等的输出行 |
+| `noninterference` | `sha256:47b4dbffed1e557ece4fdfff7a8e260e74fb1a084e31ed095c5ff04364697d37` | `tickets` 的敏感字段变化不能改变 `export` 的公开观察 |
+| `formula` 的 `guarantee` | `sha256:c06ff66a9f001bc1e176b1b63b5b207e93a3e2fd5bd51495e249903f7fc4c388` | 每个输入工单都能按 `ticket_id` 找到公开字段相等的输出行 |
 
-三份 IR 的最早可见差异和义务数量如下。义务数量来自现有 v0.2 原件，只用于定位和核对，不能当作通过数。
+| A 的位置 | B 的位置 | C 的位置 | 规范 IR 中的绑定 |
+| --- | --- | --- | --- |
+| `forall t` 中的 `match` | `must find … as r` | `ensures/0/3/1` | `/contracts/1/definition/expression/body/subject/keys/0` 取 0 的工单号。查找失败时 `none` 为假 |
+| `some(r)` 的三项相等 | `must find` 下的三项相等 | `ensures/0/3/3/2` | `some` 中为 `[r,t]`。`and` 的 `values` 按规范字节排序，0、1、2 依次比较分类、优先级、工单号。三种草案中列在首位的工单号在规范数组中排第三 |
+| `noninterference(…)` | `noninterference …` | `noninterference/0` | `/contracts/0/definition` 单独列输入与输出，不在逐行量词中 |
+| `tickets.map` | `map tickets as t` | `steps/0/1/3` | 正确实现从绑定 0 读取三个公开字段。错误筛选改变直接来源，错误优先级改变 `fields/1/expression` |
 
-| 候选 | 关键数据流 | 义务数 | 现有 expected 重点 |
+下表按[完整 P2 集合](../../contracts/ir-derived-obligations-v0.2/sets/)中的前八位定位。草案到表达式的路径由人工核对。含非公开声明时，定位工具不展开字段或字面量。
+
+| 候选 | 关键数据流 | 义务数 | 非干扰 / 逐行保证 |
 | --- | --- | ---: | --- |
-| [`correct`](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b04-correct.jcs) | `tickets -> map(category, priority, ticket_id)` | 10 | `noninterference` 与逐行保证均列为 `proved` |
-| [`wrong-sensitive-filter`](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b04-wrong-sensitive-filter.jcs) | `tickets -> filter(contact_email == "a@example.test") ->` 同一 `map` | 13 | 配对输入要求 `noninterference` `failed`，字段为 `contact_email`，键为 `tickets:T1` |
-| [`wrong-sensitive-priority`](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b04-wrong-sensitive-priority.jcs) | `map` 中按 `contact_email == "a@example.test"` 选择 `priority` | 10 | 配对输入要求 `noninterference` `failed`，字段为 `contact_email`、`priority`，键为 `tickets:T1` |
+| [`correct`](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b04-correct.jcs) | `tickets -> map(category, priority, ticket_id)` | 10 | `4b6427ff` / `6375731d` |
+| [`wrong-sensitive-filter`](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b04-wrong-sensitive-filter.jcs) | `/nodes/2/definition/predicate` 按邮箱决定去留 | 13 | `5962ab75` / `94ddccc9` |
+| [`wrong-sensitive-priority`](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b04-wrong-sensitive-priority.jcs) | `/nodes/0/definition/fields/1/expression/condition` 按邮箱选择优先级 | 10 | `c394cfd1` / `c4e46829` |
 
-用例核对采用两层对照。
+[双世界重放回归](../../crates/axiom-ir/src/replay/tests_noninterference.rs)在 `base-boundary` 仅改变 T1 的邮箱和内部备注。正确候选的公开观察相同。筛选变体使 T1 在一侧消失，优先级变体保持行数却使 T1 从 `high` 变为 `low`。仅改备注的 `base-note-only` 三者均未违反。若改变公开优先级，则先拒绝公开不等价的输入对。
 
-1. `base` 与 `boundary` 只改变 `T1` 的邮箱和内部备注，公开的 `category`、`priority`、`ticket_id` 保持不变。正确实现的两个公开输出相同。边界输入把邮箱改成 `z@example.test`，因此敏感过滤会继续改变行是否出现，敏感优先级候选会把 `T1.priority` 改为 `low`，而原公开优先级仍是 `high`。
-2. 另保留一组只改 `internal_note` 的纸面对照。它检查当前错误候选没有误把内部备注当作依赖，不能替代对 `contact_email` 的配对输入。若将来候选读取 `internal_note`，应新增对应的失败记录，而不是沿用本表结论。
-
-这组对照把两个错误读法分开了。按邮箱筛选先改变行覆盖，再可能触发逐行保证失败。按邮箱重写优先级保持行数，却改变公开值。现有 expected 文件明确要求记录 `noninterference` 失败，本段对行覆盖的描述来自 IR 与夹具的直接纸面推演，不宣称已经取得 solver、Evidence 或独立 Checker 结果。
+跨世界的行存在性差异不能直接记作单世界 `row-coverage` 违反。后者按各自谓词选中的源键核对。旧任务的 expected 文件也不能给当前 P2 目标赋予五态。
 
 <a id="negative-cases"></a>
 
 ## 错误对照与核对顺序
 
-对每种写法，先保留上面的声明和契约，逐一替换实现。对照[四题语料](../benchmarks/keyed-finite-table-corpus-v0.md)、[迁移清单](../../crates/axiom-ir/tests/fixtures/v0.2/migrations.tsv)和[义务清单](../../contracts/ir-derived-obligations-v0.2/cases.tsv)。下表数字为已有 v0.2 原件的义务数，只用于快速排查。它们不表示证明通过数，也没有从这些草案重新生成。
+对每种写法，先保留上面的声明和契约，逐一替换实现。对照[四题语料](../benchmarks/keyed-finite-table-corpus-v0.md)、[迁移清单](../../crates/axiom-ir/tests/fixtures/v0.2/migrations.tsv)和[义务清单](../../contracts/ir-derived-obligations-v0.2/cases.tsv)。下表数字为已有 v0.2 原件的义务数，只用于快速排查。它们不表示证明通过数。仅 A 类订单已从源码重新生成并逐字节核对。
 
 | 题目 | 原实现 | 错误实现一 | 错误实现二 | 输入拒绝对照 |
 | --- | ---: | --- | --- | --- |

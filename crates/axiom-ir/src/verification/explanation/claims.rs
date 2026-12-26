@@ -240,7 +240,7 @@ pub(super) fn difference(d: &Value) -> Option<Difference<'_>> {
     })
 }
 
-fn formula(d: &Value, out: &mut Report) -> Option<fmt::Result> {
+pub(super) fn formula(d: &Value, out: &mut Report) -> Option<fmt::Result> {
     if let Some(KeyLookup { input, output, key }) = output_lookup(d) {
         return Some(writeln!(
             out,
@@ -289,7 +289,7 @@ fn formula(d: &Value, out: &mut Report) -> Option<fmt::Result> {
     }
 }
 
-fn predicate(v: &Value, out: &mut Report) -> Option<fmt::Result> {
+pub(super) fn predicate(v: &Value, out: &mut Report) -> Option<fmt::Result> {
     if boolean(v, true) {
         return Some(writeln!(out, "条件恒为真，保留全部输入行。"));
     }

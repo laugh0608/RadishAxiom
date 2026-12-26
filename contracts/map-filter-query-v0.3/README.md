@@ -30,7 +30,7 @@ Rust 从真实 P1 / P2 生成 SMT，导出完整字节及符号映射；`check-p
 python3 scripts/generate-p3-cardinality-vectors.py
 python3 scripts/generate-p3-cardinality-vectors.py --check
 cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir query::tests::cardinality --locked --offline
-cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --test query --locked --offline
+cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --test integration --locked --offline -- query::
 ```
 
 既有 26 份 IR / 482 项义务在测试预算下实际得到 139 查询、1 项资源拒绝、226 项 UnsupportedKind、90 项 UnsupportedFeature 和 26 项 check。新增 key-cardinality 的 29 项中 12 项生成、17 项整图功能拒绝，旧 profile 计数不变。

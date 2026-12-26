@@ -1,0 +1,27 @@
+// table 声明一张表，key 选出唯一键，capacity 给出行数上限。
+table Seeds key(id) capacity(1) {
+    // public 表示可公开，Text 表示文本。
+    id: public Text
+}
+table Echoes key(id) capacity(1) {
+    id: public Text, message: public Text
+}
+
+// transform 定义转换，箭头右边是输出表。effects [] 表示转换没有副作用。
+transform echo(seeds: Seeds) -> echoes: Echoes
+effects []
+// ensures 约定输出。forall 逐行检查输入，s 指代当前行。
+ensures {
+    forall s in seeds {
+        // lookup 按键查找，match 按是否找到选择分支。
+        match echoes.lookup(s.id) {
+            // none 表示缺行，false 使保证失败。some 把命中的行绑定为 r。
+            none => false,
+            some(r) => r.message == s.id
+        }
+    }
+}
+{
+    // map 将每条输入变成一条输出。return 返回整张表，消息直接取自输入。
+    return seeds.map(s => { id: s.id, message: s.id })
+}

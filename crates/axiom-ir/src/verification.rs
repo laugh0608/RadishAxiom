@@ -14,8 +14,9 @@ pub use dual_world::{
     NoninterferenceCheck, SingleWorldDualCheck, preview_dual_world_verification,
 };
 pub use explanation::{
-    ExplanationError, FieldPreservationRequirement, InputLabelRequirement, OutputKeyRequirement,
-    review_input_labels,
+    ExplanationError, FieldPreservationRequirement, InputLabelRequirement, InputLabelReview,
+    OutputKeyRequirement, explain_direct_replay, explain_obligation_context, explain_pair_replay,
+    inspect_input_labels, review_input_labels,
 };
 #[cfg(test)]
 pub(crate) mod tests;

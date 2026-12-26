@@ -25,6 +25,22 @@ pub fn review_input_labels(
     requirements: &[InputLabelRequirement<'_>],
     max_output_bytes: usize,
 ) -> Result<String, ExplanationError> {
+    inspect_input_labels(document, requirements, max_output_bytes).map(|review| review.report)
+}
+
+/// 同一轮审阅的发现与可读报告。缺少要求的字段仍未确定，零漏标不授予披露许可。
+#[derive(Debug)]
+pub struct InputLabelReview {
+    pub report: String,
+    pub missed: usize,
+    pub unknown: usize,
+}
+
+pub fn inspect_input_labels(
+    document: &CanonicalDocument,
+    requirements: &[InputLabelRequirement<'_>],
+    max_output_bytes: usize,
+) -> Result<InputLabelReview, ExplanationError> {
     let mut out = Report {
         body: String::new(),
         limit: max_output_bytes,
@@ -107,5 +123,9 @@ pub fn review_input_labels(
         out,
         "仅核对顶层字段声明。外部要求由调用方提供，未认证其来源或完整性。未读取业务输入，未判定现实敏感性或非干扰。"
     )?;
-    Ok(out.body)
+    Ok(InputLabelReview {
+        report: out.body,
+        missed,
+        unknown,
+    })
 }

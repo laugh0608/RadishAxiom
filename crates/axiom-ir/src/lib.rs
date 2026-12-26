@@ -20,5 +20,7 @@ pub mod origins;
 pub mod query;
 pub mod replay;
 pub mod solver;
+#[doc(hidden)]
+pub mod surface;
 pub mod verification;
 pub mod version;
