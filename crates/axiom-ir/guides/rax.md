@@ -143,7 +143,13 @@ lit=crates/axiom-ir/tests/fixtures/lighting
 
 把[排练单](../tests/fixtures/lighting/original.rax)中整个 `match` 换成 `fades.must_find(c.cue_id).fall == c.last - c.peak`，再用 `mixed.json` 运行副本。`保证查找` 标出 `fades.must_find(c.cue_id)`。键 `L2` 实际输出 4，输入的 `last=5` 减 `peak=2` 得到 3。`失败等式` 标出整条比较，左值 4，右值 3。显式 `match` 中写成 `c.last - c.peak == f.fall` 时，左值 3，右值 4。
 
-这类定位限全公开、输入输出以同名的单个文本字段为主键、用当前行主键查找的保键 `map` 或 `filter → map`。要求存在却缺行时标出键和调用，若本次筛选确实排除了该行，再标筛选条件。`must_miss` 意外命中时只补充键和调用。两者都没有失败等式。若调用、所选分支或失败等式无法唯一定位，只标保证，隐藏行详情和相关实现。参见[三类失败对照](../../../docs/records/2026-12-26-output-lookup.md)。
+这类定位限公开输入输出、同名单文本主键，且输出由同一输入保键 `map` 或 `filter → map` 生成。查询可用[当前行主键](../../../docs/records/2026-12-26-output-lookup.md)或[当前行的其他直接文本字段](../../../docs/records/2026-12-26-output-reference.md)。
+
+例如 `bills.must_find(o.ref).amount == o.price - o.discount`。当订单 A 的 `ref` 是 B，报告会同时列出行键 A、查询字段 `ref` 和查找键 B。按以下顺序读结果。
+
+- 输入里没有 B 时，只标查找调用和行详情。若 B 存在且被筛掉，另标排除 B 的筛选条件。A 自己是否被筛掉不决定 B 的去留。
+- 命中 B 后，`must_miss` 会报告意外命中。只有实际比较失败才标出等式、A 的两个操作数、两侧值和 B 的字段实现。
+- 若查找、所选分支、失败等式或用于解释缺行的筛选条件无法唯一定位，只标保证，隐藏行详情和相关实现。
 
 相关位置仅用于查阅。缺少可靠解释时不推断错误行。片段只展示一行，指针按字符对齐，字符串内容用星号遮盖，行尾注释隐藏。显式的 `check --target` 会显示对应源码原文。请只使用公开合成数据。
 

@@ -816,6 +816,12 @@ impl<'a> Engine<'a> {
                     {
                         trace.lookup(anchor, path, &keys, found.is_some());
                     }
+                    if let [key] = keys.as_slice()
+                        && path.as_slice() == ["expression", "body", "subject"]
+                        && let Some(trace) = self.active_trace(anchor)
+                    {
+                        trace.lookup(*key, found);
+                    }
                     match found {
                         Some(row) => Val::Some(row),
                         None => Val::None,

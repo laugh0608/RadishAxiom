@@ -636,7 +636,7 @@ ensures {
                 labels.append((label, pos))
         assert sorted(re.findall(r"^(\S+) (\d+:\d+)", err, re.M)) == sorted(labels), err
         assert err.count("\n  | ") == 2 * len(labels), err
-        details = [line for line in err.splitlines() if line.startswith(("键 ", "操作数 ", "左值 "))]
+        details = [line for line in err.splitlines() if line.startswith(("键 ", "行键 ", "操作数 ", "左值 "))]
         expected = [summary] if summary else []
         if values:
             left, right = values
@@ -644,6 +644,8 @@ ensures {
         assert sorted(details) == sorted(expected), err
         if not summary:
             assert len(err.splitlines()) == 5, err
+        elif summary.startswith("行键 "):
+            assert err.index("\n保证查找 ") < err.index("\n" + summary), err
 
     a = dict(id="A", ref="X", keep=True, price="7", discount="0")
     b = dict(a, id="B", discount="2")
@@ -684,12 +686,79 @@ ensures {
     check(execute(repeated, b))
     check(execute(found("false"), b))  # 两支恒假，不能只看命中分支推定缺席要求。
 
-    # 非主键查询、前提拒绝和运算越界均不能借用同键输出查找的定位。
-    other = execute(short.replace("o.id", "o.ref"), a)
-    check(other)
-    # 查询值碰巧等于本行主键仍不算按主键查找。
-    check(execute(short.replace("o.id", "o.ref"), dict(b, ref="B")))
-    check(execute(miss.replace("o.id", "o.ref"), dict(b, ref="B")))
+    # 非主键查找。A 的预期来自 A 的 7 - 2，实际值来自 B 的 12 + 1。
+    # 删掉 B、筛掉 B、命中 B 但金额错误三者都返回 false。
+    def by_ref(expr):
+        return expr.replace("o.id", "o.ref")
+
+    requester = dict(a, ref="B", discount="2")
+    target = dict(b, ref="B", price="12", discount="1")
+    filtered = dict(target, keep=False)
+    prefix = '行键 "A" · 查询字段 ref · 查找键 "B" · '
+    missing = prefix + "被引用行不存在"
+    excluded = prefix + "被引用行已被筛掉"
+    mismatch = prefix + '命中行 "B" 的 amount 应为 5，实际为 13'
+    query = by_ref(lookup)
+    equivalent(run, program, *map(by_ref, [short, full, swapped, clause, outer]))
+    for condition, call, expr in [(by_ref(short), by_ref(find), by_ref(short)),
+                                  (by_ref(full), query, eq), (by_ref(swapped), query, flip)]:
+        check(execute(condition, requester), missing, call=call)
+        check(execute(condition, requester, filtered), excluded, call=call, implementation="o.keep")
+        values = (5, 13) if expr == flip else (13, 5)
+        for direct in (False, True):
+            err = execute(condition, requester, target, c, direct=direct)
+            check(err, mismatch, call=call, equality=expr, implementation="o.price + o.discount",
+                  values=values)
+        # 被筛掉的是 A 自身，B 仍在。不能把 A 的筛选条件标为缺行原因。
+        check(execute(condition, dict(requester, keep=False), target), mismatch, call=call,
+              equality=expr, implementation="o.price + o.discount", values=values)
+        assert "未违反保证" in execute(condition, requester, dict(target, price="5", discount="0"), code=0)
+
+    # B、C 的输出金额相同。改查 C 后要同时换掉查找键与命中行。
+    err = execute(by_ref(short), dict(requester, ref="C"), target, dict(target, id="C"))
+    check(err, mismatch.replace('"B"', '"C"'), call=by_ref(find), equality=by_ref(short),
+          implementation="o.price + o.discount", values=(13, 5))
+
+    # 命中分支为常量真或重复等式，都不影响唯一的缺行分支。
+    for condition in (by_ref(found("true")), by_ref(clause)):
+        check(execute(condition, requester), missing, call=query)
+        check(execute(condition, requester, filtered), excluded, call=query, implementation="o.keep")
+    check(execute(by_ref(clause), requester, target, c))
+    for rows in [(requester,), (requester, filtered), (requester, target)]:
+        check(execute(by_ref(outer), *rows))
+
+    # 只有把缺行归因于筛选时才依赖谓词来源。
+    duplicate_filter = source.replace("o.keep)", "o.keep and o.keep)")
+    check(execute(by_ref(short), requester, filtered, template=duplicate_filter))
+    check(execute(short, absent, template=duplicate_filter))
+    check(execute(by_ref(short), requester, template=duplicate_filter), missing, call=by_ref(find))
+    check(execute(by_ref(short), requester, target, template=duplicate_filter), mismatch,
+          call=by_ref(find), equality=by_ref(short), implementation="o.price + o.discount",
+          values=(13, 5))
+
+    equivalent(run, program, *map(by_ref, [miss, forbidden, repeated]))
+    for condition, call in [(by_ref(miss), by_ref(miss)), (by_ref(forbidden), query)]:
+        check(execute(condition, requester, target), prefix + '命中行 "B"，不应命中却命中', call=call)
+        assert "未违反保证" in execute(condition, requester, code=0)
+        assert "未违反保证" in execute(condition, requester, filtered, code=0)
+    check(execute(by_ref(repeated), requester, target))
+
+    # 查询值碰巧等于本行主键时仍按查询字段解释。
+    self_ref = dict(b, ref="B")
+    same = '行键 "B" · 查询字段 ref · 查找键 "B" · '
+    check(execute(by_ref(short), self_ref), same + '命中行 "B" 的 amount 应为 5，实际为 9',
+          call=by_ref(find), equality=by_ref(short), implementation="o.price + o.discount", values=(9, 5))
+    check(execute(by_ref(miss), self_ref), same + '命中行 "B"，不应命中却命中', call=by_ref(miss))
+    check(execute(by_ref(short), dict(self_ref, keep=False)), same + "被引用行已被筛掉",
+          call=by_ref(find), implementation="o.keep")
+    check(execute(by_ref(short), a), '行键 "A" · 查询字段 ref · 查找键 "X" · 被引用行不存在',
+          call=by_ref(find))
+
+    # 两支恒假、非减法比较和允许缺行的比较均不在本次范围内。
+    check(execute(by_ref(found("false")), requester))
+    check(execute(by_ref(found("false")), requester, target))
+    check(execute(by_ref(found("r.amount == o.price")), requester, target))
+    check(execute(by_ref(full.replace("none => false", "none => true")), requester, target))
     check(execute(found("r.amount == o.price"), b))
     check(execute(found(eq).replace("none => false", "none => true"), b))
     check(execute(found("false"), absent))
@@ -697,8 +766,12 @@ ensures {
     assert "前提拒绝，未检查保证" in rejected and "\n保证 " not in rejected
     fault = execute(short, dict(b, price="99"))
     assert "program-fault" in fault
-    for err in (other, rejected, fault):
-        assert not any(s in err for s in ("保证查找", "失败等式", "操作数", "相关实现")), err
+    ref_rejected = execute(by_ref(short), requester, dict(target, discount="13"), code=2)
+    assert "前提拒绝，未检查保证" in ref_rejected and "\n保证 " not in ref_rejected
+    ref_fault = execute(by_ref(short), requester, dict(target, price="100"))
+    assert "program-fault" in ref_fault
+    for err in (rejected, fault, ref_rejected, ref_fault):
+        assert not any(s in err for s in ("保证查找", "失败等式", "操作数", "相关实现", "行键 ")), err
 
     # 仍是保键映射，但主键改名或换成整数不提供行级提示。
     renamed = source.replace("Bills key(id) capacity(3) { id:", "Bills key(bill) capacity(3) { bill:")
@@ -708,6 +781,15 @@ ensures {
         check(execute(short, row, template=template))
         check(execute(short, dict(row, keep=False), template=template))
         check(execute(miss, row, template=template))
+    numeric = integer.replace("ref: public Text", "ref: public Money")
+    for template, first, second in [
+        (renamed, requester, target),
+        (numeric, dict(requester, id="1", ref="2"), dict(target, id="2", ref="2")),
+    ]:
+        check(execute(by_ref(short), first, template=template))
+        check(execute(by_ref(short), first, dict(second, keep=False), template=template))
+        check(execute(by_ref(short), first, second, template=template))
+        check(execute(by_ref(miss), first, second, template=template))
 
 
 def row_failures(run, tmp):

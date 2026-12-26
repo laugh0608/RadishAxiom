@@ -140,6 +140,7 @@ fn direct_replay_escapes_terminal_controls_in_enum_descriptions() {
         key_field: "order_id".into(),
         key: "O1".into(),
         output: "order_tiers".into(),
+        reference: None,
         issue: RowIssue::LookupEnumMismatch {
             reference_input: "customers".into(),
             reference_key_field: "customer_id".into(),

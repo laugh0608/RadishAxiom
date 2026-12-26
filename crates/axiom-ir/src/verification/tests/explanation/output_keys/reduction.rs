@@ -102,6 +102,7 @@ fn shrinking_the_reverse_lookup_keeps_x_and_rechecks_the_forward_guarantee() {
             output: "net_orders".into(),
             key_field: "order_id".into(),
             key: "x".into(),
+            reference: None,
             issue: RowIssue::MissingInputKey,
         }
     );

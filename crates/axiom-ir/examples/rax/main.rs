@@ -6,7 +6,7 @@ mod scalar_output;
 use diagnostic::excerpt;
 use radishaxiom_ir::{
     query::GeneratorIdentity,
-    replay::{ReplayLimits, ReplayOutcome, RowIssue},
+    replay::{ReferenceState, ReplayLimits, ReplayOutcome, RowIssue},
     surface::{self, Compiled, PreconditionDiagnostic},
 };
 use std::{
@@ -202,8 +202,22 @@ fn run(compiled: &Compiled, src: &str, world: &[u8]) -> Result<ExitCode> {
         related("保证查找", src, loc);
     }
     if let Some(row) = locations.row {
+        if let Some(reference) = &row.reference {
+            eprint!(
+                "行键 {:?} · 查询字段 {} · 查找键 {:?} · ",
+                row.key, reference.field, reference.key
+            );
+            if let ReferenceState::Hit { key } = &reference.state {
+                eprint!("命中行 {key:?}");
+            }
+        }
         match &row.issue {
-            RowIssue::MissingRow => eprintln!("键 {:?} 缺行", row.key),
+            RowIssue::MissingRow => match row.reference.as_ref().map(|r| &r.state) {
+                Some(ReferenceState::Missing) => eprintln!("被引用行不存在"),
+                Some(ReferenceState::Filtered { .. }) => eprintln!("被引用行已被筛掉"),
+                _ => eprintln!("键 {:?} 缺行", row.key),
+            },
+            RowIssue::UnexpectedRow if row.reference.is_some() => eprintln!("，不应命中却命中"),
             RowIssue::UnexpectedRow if output_lookup => {
                 eprintln!("键 {:?} 不应命中却命中", row.key);
             }
@@ -213,10 +227,11 @@ fn run(compiled: &Compiled, src: &str, world: &[u8]) -> Result<ExitCode> {
                 actual,
                 operands: [(x, a), (y, b)],
             } => {
+                if row.reference.is_none() {
+                    eprint!("键 {:?}", row.key);
+                }
                 eprintln!(
-                    "键 {:?} 的 {} 应为 {}，实际为 {}",
-                    row.key,
-                    field,
+                    " 的 {field} 应为 {}，实际为 {}",
                     expected.as_str(),
                     actual.as_str()
                 );

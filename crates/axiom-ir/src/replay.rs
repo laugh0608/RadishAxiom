@@ -24,7 +24,9 @@ use crate::{
     version::IrVersion,
 };
 use budget::Budget;
-pub use diagnosis::{DiagnosedReplay, RowDiagnosis, RowIssue, RowViolation};
+pub use diagnosis::{
+    DiagnosedReplay, OutputReference, ReferenceState, RowDiagnosis, RowIssue, RowViolation,
+};
 use flat::Json;
 pub(crate) use noninterference::PairSummary;
 pub use noninterference::{

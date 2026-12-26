@@ -268,6 +268,11 @@ impl VerificationPreview<'_> {
                 }
                 if let RowDiagnosis::Explained(row) = &pending.replay.diagnosis {
                     match row.issue {
+                        RowIssue::MissingRow | RowIssue::UnexpectedRow
+                            if row.reference.is_some() =>
+                        {
+                            writeln!(out, "  该保证按引用字段查输出，须按被引用键核对结果。")?;
+                        }
                         RowIssue::MissingInputKey => writeln!(
                             out,
                             "  该输出键在指定输入中不存在。row-coverage 检查实际筛选与映射，不能代替查回指定输入的保证。"

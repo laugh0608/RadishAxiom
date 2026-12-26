@@ -10,7 +10,10 @@ use super::{
 use crate::{
     json::Value,
     obligations::ObligationSubject,
-    replay::{DiagnosedReplay, RowDiagnosis, RowIssue, RowViolation, preview::PreconditionKind},
+    replay::{
+        DiagnosedReplay, ReferenceState, RowDiagnosis, RowIssue, RowViolation,
+        preview::PreconditionKind,
+    },
 };
 use std::collections::BTreeMap;
 
@@ -350,13 +353,22 @@ impl Compiled {
                 locations.equality = Some(Location::at(source, span));
             }
             RowIssue::MissingRow => {
-                if let Some(id) = &replay.excluded_by_filter {
+                let filter = match row.reference.as_ref().map(|r| &r.state) {
+                    Some(ReferenceState::Filtered { node }) => Some(node),
+                    Some(ReferenceState::Missing) => None,
+                    Some(ReferenceState::Hit { .. }) => return Ok(FailureLocations::default()),
+                    None => replay.excluded_by_filter.as_ref(),
+                };
+                if let Some(id) = filter {
                     let origin = self
                         .locations
                         .anchors
                         .get(id)
                         .and_then(|paths| paths.get("predicate"))
                         .ok_or("原型诊断与当前实现位置不一致")?;
+                    if !origin.unique {
+                        return Ok(FailureLocations::default());
+                    }
                     locations.implementation = Some(Location::at(source, &origin.span));
                 }
                 return Ok(locations);
@@ -402,5 +414,7 @@ impl Compiled {
 
 #[cfg(test)]
 mod lookup_preconditions;
+#[cfg(test)]
+mod output_references;
 #[cfg(test)]
 mod tests;

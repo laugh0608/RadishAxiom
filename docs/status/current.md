@@ -35,7 +35,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-[输出查找](../records/2026-12-26-output-lookup.md)已定位同键缺行、意外命中和单式减法失败。建议审阅非主键查找的缩减边界。暂停新增机器语法、机器 CLI，公共格式和核心 IO 未开放。
+[非主键查找](../records/2026-12-26-output-reference.md)已区分引用行不存在与被筛掉。建议审阅命中后多等式的定位与缩减。暂停新增机器语法、机器 CLI，公共格式和核心 IO 未开放。
 
 **已确认保留[无 Poly 的 Linux 自建路线](../query/solver-execution-implementation-plan.md#first-exit-review)，G0 继续后置。** 复审 G0 前，须取得具体宿主的资料，明确维护人、时间与空间预算及单批投入上限。建议最多用 0.5 人日核定可行性。若无法确认输入受写保护，或无法确认失联后能独立回收进程树，C3 仍受阻。未批准探测、重建、构建、改限或执行。
 

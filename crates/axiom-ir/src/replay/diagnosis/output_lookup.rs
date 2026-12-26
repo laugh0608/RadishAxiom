@@ -41,23 +41,27 @@ impl Engine<'_> {
         };
 
         // 节点类型检查已验证 filter 保持表形状、map 直接投影源主键。
-        // 此处还须核对来源端口、两侧键名与本次查找字段，才能用行键标识查询。
+        // 还须核对来源端口与两侧键名。按别的字段查找时，行键不能代替查找键。
         let output_def = self.node_definition(output_node);
         let same_key = lookup_field == key_field && out_pk == key_field;
         let direct_filter =
             |node: &Value| text(node, "kind") == "filter" && text(node, "source") == input_node;
         let map_source = (text(output_def, "kind") == "map").then(|| text(output_def, "source"));
         let direct_map = map_source == Some(input_node);
-        let keyed_map = same_key
-            && (direct_map || map_source.is_some_and(|id| direct_filter(self.node_definition(id))));
+        let filter = map_source.filter(|id| direct_filter(self.node_definition(id)));
+        let keyed_map = out_pk == key_field && (direct_map || filter.is_some());
+        let by_reference = keyed_map && !same_key;
         let none = get(body, "none");
         let some = get(body, "some");
         let (path, conjunct_index, issue) = match event {
             Event::NoneArm(e) if ptr::eq(e, body) && boolean(none, false) => {
                 // 规范 IR 还可直接返回 filter。仅保留其原有的同键缺行解释。
-                let issue = if (keyed_map || (same_key && direct_filter(output_def)))
-                    && !boolean(some, false)
-                {
+                let required = if by_reference {
+                    boolean(some, true) || (text(some, "op") == "eq" && direct_difference(some))
+                } else {
+                    !boolean(some, false)
+                };
+                let issue = if required && (keyed_map || (same_key && direct_filter(output_def))) {
                     RowIssue::MissingRow
                 } else if text(output_def, "kind") == "group" {
                     RowIssue::MissingGroupRow {
@@ -101,10 +105,15 @@ impl Engine<'_> {
                 }
                 // 单式只接受直接减法。合取仍要求所有子句均为减法且直接映射输入。
                 let issue = if all_differences || (index.is_none() && direct_difference(e)) {
-                    if !keyed_map || !boolean(none, false) || (all_differences && !direct_map) {
+                    if !keyed_map
+                        || !boolean(none, false)
+                        || (all_differences && !(direct_map && same_key))
+                    {
                         return Ok(RowDiagnosis::Unavailable);
                     }
                     self.mismatch(row, e, left, right, b)?
+                } else if by_reference {
+                    return Ok(RowDiagnosis::Unavailable);
                 } else {
                     self.aggregate_mismatch(e, left, right, lookup_field, lookup_key, b)?
                 };
@@ -116,6 +125,22 @@ impl Engine<'_> {
             }
             _ => return Ok(RowDiagnosis::Unavailable),
         };
+        let reference = if by_reference {
+            let Some(reference) = self.output_reference(
+                row,
+                lookup_field,
+                input_node,
+                filter,
+                issue == RowIssue::MissingRow,
+                b,
+            )?
+            else {
+                return Ok(RowDiagnosis::Unavailable);
+            };
+            Some(reference)
+        } else {
+            None
+        };
         Ok(RowDiagnosis::Explained(Box::new(RowViolation {
             obligation: b.copy(obligation)?,
             contract: b.copy(self.target_anchor)?,
@@ -125,8 +150,73 @@ impl Engine<'_> {
             key_field: b.copy(key_field)?,
             key: b.text_copy(key)?,
             output: b.copy(output)?,
+            reference,
             issue,
         })))
+    }
+
+    fn output_reference(
+        &self,
+        row: usize,
+        field: &str,
+        input: &str,
+        filter: Option<&str>,
+        missing: bool,
+        b: &mut Budget,
+    ) -> Result<Option<OutputReference>> {
+        let Some((query, hit)) = self.trace.as_ref().and_then(|t| t.outer_lookup) else {
+            return Ok(None);
+        };
+        // 直接字段求值返回原值索引。核对的是同一次求值，不能拿后一行的请求补位。
+        if query != self.field(row, field) || hit.is_none() != missing {
+            return Ok(None);
+        }
+        let Val::Text(value) = &self.values[query] else {
+            return Ok(None);
+        };
+        let pk = &self.table_type(input).primary_key[0];
+        let state = if let Some(found) = hit {
+            let actual = self.field(found, pk);
+            let Val::Text(key) = &self.values[actual] else {
+                return Ok(None);
+            };
+            if self.scalar_cmp(query, actual, b)? != Ordering::Equal {
+                return Ok(None);
+            }
+            ReferenceState::Hit {
+                key: b.text_copy(key)?,
+            }
+        } else {
+            // 只有输出缺行才沿保键路径核对该键对应的输入，不能用外层行的选择结果。
+            let mut state = ReferenceState::Missing;
+            for &candidate in self.computed[input].rows.iter() {
+                b.step()?;
+                match self.scalar_cmp(self.field(candidate, pk), query, b)? {
+                    Ordering::Less => continue,
+                    Ordering::Greater => break,
+                    Ordering::Equal => {}
+                }
+                let Some(id) = filter else { return Ok(None) };
+                let selected = &self.computed[id];
+                if !selected.ok {
+                    return Ok(None);
+                }
+                for &kept in selected.selected.iter() {
+                    b.step()?;
+                    if kept == candidate {
+                        return Ok(None);
+                    }
+                }
+                state = ReferenceState::Filtered { node: b.copy(id)? };
+                break;
+            }
+            state
+        };
+        Ok(Some(OutputReference {
+            field: b.copy(field)?,
+            key: b.text_copy(value)?,
+            state,
+        }))
     }
 
     fn aggregate_mismatch(

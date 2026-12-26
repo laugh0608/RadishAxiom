@@ -100,7 +100,27 @@ pub struct RowViolation {
     pub key_field: String,
     pub key: String,
     pub output: String,
+    /// 仅用于以非主键字段查输出的保证。随逐行诊断参与每次试删和末轮复核。
+    pub reference: Option<OutputReference>,
     pub issue: RowIssue,
+}
+
+/// 外层行的查询字段及本次实际查询值。输入输出共享同名单文本主键。
+#[derive(Debug, Eq, PartialEq)]
+pub struct OutputReference {
+    pub field: String,
+    pub key: String,
+    pub state: ReferenceState,
+}
+
+#[derive(Debug, Eq, PartialEq)]
+pub enum ReferenceState {
+    /// 保键路径的源输入中没有该主键。
+    Missing,
+    /// 源输入有该行，且该筛选节点的实际选择结果排除了它。
+    Filtered { node: String },
+    /// 命中行由输出端口和实际主键唯一标识，重放时行号可能改变。
+    Hit { key: String },
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -175,6 +195,32 @@ impl fmt::Display for RowViolation {
             "{kind} {table:?} 的 {:?} = {:?}，",
             self.key_field, self.key
         )?;
+        if let Some(reference) = &self.reference {
+            writeln!(
+                f,
+                "查询字段 {:?}，查找键 {:?}",
+                reference.field, reference.key
+            )?;
+            match &reference.state {
+                ReferenceState::Missing => {
+                    return write!(f, "输入 {:?} 中被引用行不存在", self.input);
+                }
+                ReferenceState::Filtered { node } => {
+                    return write!(f, "被引用行已被筛掉，筛选节点 {node}");
+                }
+                ReferenceState::Hit { key } => {
+                    write!(
+                        f,
+                        "输出 {:?} 命中行 {:?} = {:?}",
+                        self.output, self.key_field, key
+                    )?;
+                    if self.issue == RowIssue::UnexpectedRow {
+                        return write!(f, "，不应命中却命中");
+                    }
+                    write!(f, "\n输入行 {:?} 的操作数 ", self.key)?;
+                }
+            }
+        }
         match &self.issue {
             RowIssue::MissingRow => write!(f, "输出 {:?} 缺少该键对应的行", self.output),
             RowIssue::MissingInputKey => write!(f, "在输入 {:?} 中找不到该键", self.input),
@@ -352,6 +398,8 @@ pub(super) struct RowTrace<'a> {
     failed_conjunct: Option<Event<'a>>,
     root: Option<&'a Value>,
     first: Option<(usize, Option<Event<'a>>)>,
+    // 只记最外层单键查找的值索引，绝不把索引写入跨重放的失败身份。
+    outer_lookup: Option<(usize, Option<usize>)>,
     rows: Option<Vec<(usize, Option<Event<'a>>)>>,
     suppressed: usize,
 }
@@ -363,6 +411,7 @@ impl<'a> RowTrace<'a> {
             failed_conjunct: None,
             root: None,
             first: None,
+            outer_lookup: None,
             rows: compare.then(Vec::new),
             suppressed: 0,
         }
@@ -378,6 +427,12 @@ impl<'a> RowTrace<'a> {
 
     pub(super) fn none(&mut self, expr: &'a Value) {
         self.event = Some(Event::NoneArm(expr));
+    }
+
+    pub(super) fn lookup(&mut self, key: usize, hit: Option<usize>) {
+        if self.first.is_none() {
+            self.outer_lookup = Some((key, hit));
+        }
     }
 
     pub(super) fn some(&mut self, expr: &'a Value) {
@@ -404,8 +459,12 @@ impl<'a> RowTrace<'a> {
         let first = self.failed_conjunct.take().or(event);
         // 同一目标只记录顶层 forall_rows。全部行都通过时也需要定位实际查找分支。
         self.root.get_or_insert(root);
-        if !holds && self.first.is_none() {
-            self.first = Some((row, first));
+        if self.first.is_none() {
+            if holds {
+                self.outer_lookup = None;
+            } else {
+                self.first = Some((row, first));
+            }
         }
         if let Some(rows) = &mut self.rows {
             // 顶层 forall_rows 每个已计入 Rows 的行至多一个索引。
@@ -477,7 +536,8 @@ impl<'a> Engine<'a> {
         let RowDiagnosis::Explained(row) = diagnosis else {
             return Ok(None);
         };
-        if row.issue != RowIssue::MissingRow {
+        // 非主键查找单独记录被引用行的筛选来源。这里的 index 仅代表外层失败行。
+        if row.reference.is_some() || row.issue != RowIssue::MissingRow {
             return Ok(None);
         }
         let Some((index, _)) = self.trace.as_ref().and_then(|t| t.first) else {
@@ -584,6 +644,7 @@ impl<'a> Engine<'a> {
                 output: b.copy(output)?,
                 key_field: b.copy(key)?,
                 key: b.text_copy(value)?,
+                reference: None,
                 issue: RowIssue::MissingInputKey,
             })));
         }
@@ -648,6 +709,7 @@ impl<'a> Engine<'a> {
                 key_field: b.copy(key_field)?,
                 key: b.text_copy(key)?,
                 output: b.copy(output)?,
+                reference: None,
                 issue,
             })));
         }
@@ -750,6 +812,7 @@ impl<'a> Engine<'a> {
             key_field: b.copy(key_field)?,
             key: b.text_copy(key)?,
             output: b.copy(output)?,
+            reference: None,
             issue,
         })))
     }
