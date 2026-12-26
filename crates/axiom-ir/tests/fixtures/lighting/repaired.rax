@@ -1,0 +1,26 @@
+type Tick = Int<0..=5>
+table Cues key(cue_id) capacity(2) {
+    cue_id: public Text, first: public Tick, peak: public Tick, last: public Tick
+}
+table Fades key(cue_id) capacity(2) {
+    cue_id: public Text, rise: public Tick, fall: public Tick
+}
+
+transform rehearse(cues: Cues) -> fades: Fades effects []
+requires { forall c in cues { c.first <= c.peak and c.peak <= c.last } }
+ensures {
+    forall c in cues {
+        match fades.lookup(c.cue_id) {
+            none => false,
+            some(f) => f.rise == c.peak - c.first
+                and f.fall == c.last - c.peak
+        }
+    }
+}
+{
+    return cues.map(c => {
+        c.cue_id,
+        rise: c.peak - c.first,
+        fall: c.last - c.peak
+    })
+}

@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""小剧场排练单。只用现有 rax 和 offline_review，从独立业务要求复核六份源码。"""
+import argparse
+from collections import Counter
+from difflib import unified_diff
+from itertools import product
+import json
+from pathlib import Path
+import runpy
+import subprocess
+from tempfile import TemporaryDirectory
+
+from p4b_replay_semantics import canonical, observe, world_bytes
+
+if not __debug__:
+    raise RuntimeError("assertions must be enabled")
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = ROOT / "crates/axiom-ir/tests/fixtures/lighting"
+P2 = runpy.run_path(str(ROOT / "scripts/generate-p2-profile-review.py"))
+PROFILE = "axiom-p4-map-filter-replay-v0.1"
+STRUCTURAL = {"ir-structure", "effect-empty", "field-origin"}
+SAMPLE = (("L1", 1, 3, 5),)
+PAIR = (("L1", 1, 2, 5), ("L2", 0, 3, 4))
+INSTANT = (("L1", 3, 3, 3),)
+MIXED = (("L1", 2, 2, 4), ("L2", 1, 2, 5))
+
+
+def edit(source, old, new):
+    assert source.count(old) == 1
+    return source.replace(old, new)
+
+
+def candidates(tmp):
+    original = (FIXTURES / "original.rax").read_text(encoding="utf-8")
+    repaired = (FIXTURES / "repaired.rax").read_text(encoding="utf-8")
+    assert repaired == edit(original, "fall: c.last - c.first", "fall: c.last - c.peak")
+    sources = {
+        "original": original,
+        "K": edit(original, "f.fall == c.last - c.peak", "c.last - c.peak <= f.fall"),
+        "P": edit(original, "fall: c.last - c.first", "fall: c.peak - c.first"),
+        "R": edit(original, "c.first <= c.peak", "c.first == c.peak"),
+        "T": repaired,
+        "V": edit(repaired, "c.peak <= c.last", "c.peak <= c.last and c.first != c.last"),
+    }
+    for name, source in sources.items():
+        path = tmp / f"{name}.rax"
+        path.write_text(source, encoding="utf-8")
+        if name != "original":
+            print("".join(unified_diff(original.splitlines(True), source.splitlines(True),
+                                       "original", name, n=0)), end="")
+        # 仅这六份手写布局。在原接口、前提与保证下重新检查每份实现。
+        anchor = "\n{\n    return cues.map"
+        assert original.count(anchor) == source.count(anchor) == 1
+        restored = original.partition(anchor)[0] + anchor + source.partition(anchor)[2]
+        same, = [label for label, code in sources.items() if code == restored]
+        yield name, path, same
+
+
+def data(rows):
+    return {"cues": [{"cue_id": k, "first": str(a), "peak": str(b), "last": str(c)}
+                     for k, a, b, c in rows]}
+
+
+def expected(rows):
+    # 先按业务说明独立计算两段时长。非法时序没有期望输出。
+    if not all(a <= b <= c for _, a, b, c in rows):
+        return None
+    return "".join(f'cue_id="{k}"  fall={c - b}  rise={b - a}\n' for k, a, b, c in rows)
+
+
+def execute(rax, source, goal, rows, rejection=None):
+    result = subprocess.run([rax, "run", source, "--rows", "-"], input=canonical(data(rows)),
+                            capture_output=True, timeout=15)
+    out, err = result.stdout.decode(), result.stderr.decode()
+    info = source.name, rows, result.returncode, out, err
+    assert result.returncode in (0, 1, 2) and "panicked" not in err, info
+    if result.returncode:
+        assert not out, info
+    if rejection:
+        assert result.returncode == 2 and "输入拒绝，未检查保证" in err, info
+        assert f"原因 {rejection}" in err and goal not in err, info
+        return "input"
+    reference = expected(rows)
+    if result.returncode == 2:
+        assert "前提拒绝，未检查保证" in err and "原因 false" in err and goal not in err, info
+        return "pre" if reference is None else "excluded"
+    assert reference is not None and goal in err, info
+    if result.returncode == 1:
+        assert "本次输入违反保证" in err and "原因 false" in err, info
+        return "failed"
+    assert "本次输入未违反保证" in err, info
+    if out == reference:
+        return "correct"
+    # K 的错误也要核对到具体值，避免将少行或格式变化计入同一类。
+    assert source.stem == "K" and out == "".join(
+        f'cue_id="{k}"  fall={c - a}  rise={b - a}\n' for k, a, b, c in rows
+    ), info
+    return "wrong"
+
+
+def check_rows(rax, source, goal):
+    def run(*rows):
+        return execute(rax, source, goal, rows)
+
+    counts = Counter()
+    for a, b, c in product(range(6), repeat=3):
+        outcome = run(("L1", a, b, c))
+        counts[outcome] += 1
+        if not a <= b <= c:
+            assert outcome == "pre", (source.name, a, b, c, outcome)
+            continue
+        # 逐点检查哪些时刻能区分版本。只对照总数可能遗漏两次相反的误判。
+        predicted = {
+            "original": "correct" if a == b else "failed",
+            "K": "correct" if a == b else "wrong",
+            "P": "correct" if b - a == c - b else "failed",
+            "R": "correct" if a == b else "excluded",
+            "T": "correct",
+            "V": "excluded" if a == c else "correct",
+        }
+        assert outcome == predicted[source.stem], (source.name, a, b, c, outcome)
+    assert counts["pre"] == 160
+    assert run() == "correct"
+    if source.stem == "original":
+        assert [run(row) for row in MIXED] == ["correct", "failed"]
+    for reason, rows in [
+        ("range", (("L1", 0, 2, 6),)),
+        ("duplicate-key", SAMPLE * 2),
+        ("capacity", (*PAIR, ("L3", 2, 2, 4))),
+    ]:
+        execute(rax, source, goal, rows, reason)
+    print(source.stem, dict(counts))
+    return counts
+
+
+def output(*args):
+    result = subprocess.run(args, capture_output=True, timeout=15)
+    assert result.returncode == 0 and not result.stderr and result.stdout, (args, result.stderr)
+    return result.stdout
+
+
+def compile_source(rax, source):
+    ir = output(rax, "ir", source)
+    doc = json.loads(ir)
+    path = source.with_suffix(".jcs")
+    path.write_bytes(ir)
+    doc_id = P2["identity"]("axiom-ir-v0.2:document", doc)
+    targets = P2["proposed_definitions"](doc, doc_id)
+    manifest = P2["obligation_set"](dict(ir=doc, ir_artifact=P2["raw_digest"](ir),
+                                         ir_document_digest=doc_id, definitions=targets))
+    assert output(rax, "obligations", source) == canonical(manifest)
+    listing = output(rax, "check", source).decode()
+    assert doc_id in listing and P2["raw_digest"](canonical(manifest)) in listing
+    assert len(targets) == 13
+    for item in targets:
+        assert f"{item['definition']['kind']} {item['id']} " in listing
+    dynamic = [item for item in targets if item["definition"]["kind"] not in STRUCTURAL]
+    assert len(dynamic) == 8
+    goal, = [item["id"] for item in dynamic if item["definition"]["kind"] == "contract-guarantee"]
+    return path, doc, dynamic, goal
+
+
+def active_rows(rows):
+    return {"cues": [dict(active=True, row=dict(cue_id=k, first=a, peak=b, last=c))
+                     for k, a, b, c in rows]}
+
+
+def replay(review, world, ir, doc, targets, goal, rows, decision):
+    inputs = active_rows(rows)
+    payload = world.read_bytes()
+    assert world_bytes(doc, inputs) == payload
+    for item in targets:
+        target = item["id"]
+        args = ("replay", ir, world, "--profile", PROFILE, "--target", target)
+        if ir.stem == "original" and rows == MIXED and target == goal:
+            report = output(review, *args, "--reduce").decode()
+            assert "尚无可靠的逐行解释" in report and "缩减不适用" in report
+        else:
+            report = output(review, *args).decode()
+        line, = (s for s in report.splitlines() if s.startswith("原始观察  "))
+        observed = json.loads(line.split("  ", 1)[1])
+        assert observed == observe(doc, inputs, item["definition"]), (ir, rows, target)
+        assert target in report and P2["raw_digest"](payload) in report
+        if decision == "excluded":
+            assert observed["kind"] == "pre-rejected" and observed["reason"] == "false"
+        elif decision == "failed" and target == goal:
+            assert observed["kind"] == "target-violated" and observed["witness"]["reason"] == "false"
+        else:
+            assert observed["kind"] == "target-not-violated"
+
+
+def compare(review, tmp, ir, world, name):
+    report = output(review, "compare", tmp / "original.jcs", ir, world).decode()
+    for path in (world, ir, tmp / "original.jcs"):
+        assert P2["raw_digest"](path.read_bytes()) in report
+    for field, changed in (("前提", {"R", "V"}), ("保证", {"K"}), ("节点或输出绑定", {"P", "T", "V"})):
+        assert field + ("有变化" if name in changed else "未变") in report
+    assert "接口未变" in report and "类型及字段标签未变" in report
+    assert report.count("5 项结构材料，8 项本机观察") == 2
+    assert "归因未确定" in report and "未执行求解器" in report
+
+
+def check(rax, review, tmp):
+    assert json.loads((FIXTURES / "rehearsal.json").read_bytes()) == data(SAMPLE)
+    # 不把候选自己的成功当作符合原业务要求。每列依次为正确输出、错误输出、保证为假、排除合法输入。
+    expected_counts = {
+        "original": (21, 0, 35, 0), "K": (21, 35, 0, 0), "P": (12, 0, 44, 0),
+        "R": (21, 0, 0, 35), "T": (56, 0, 0, 0), "V": (50, 0, 0, 6),
+    }
+    # 单独核对第二行才出错和两行时长相反的输入。
+    decisions = {
+        "original": ("failed", "failed", "correct", "failed"),
+        "K": ("wrong", "wrong", "correct", "wrong"),
+        "P": ("correct", "failed", "correct", "failed"),
+        "R": ("excluded", "excluded", "correct", "excluded"),
+        "T": ("correct", "correct", "correct", "correct"),
+        "V": ("correct", "correct", "excluded", "correct"),
+    }
+    restored, results = {}, {}
+    worlds = (SAMPLE, PAIR, INSTANT, MIXED)
+    for name, source, label in candidates(tmp):
+        restored[name] = label
+        ir, doc, targets, goal = compile_source(rax, source)
+        counts = check_rows(rax, source, goal)
+        assert tuple(counts[k] for k in ("correct", "wrong", "failed", "excluded")) == expected_counts[name]
+        results[name] = tuple(execute(rax, source, goal, rows) for rows in worlds)
+        assert results[name] == decisions[name], (name, results[name])
+        for index, rows in enumerate(worlds):
+            world = tmp / f"input-{index}.jcs"
+            if name == "original":
+                world.write_bytes(world_bytes(doc, active_rows(rows)))
+            replay(review, world, ir, doc, targets, goal, rows, results[name][index])
+            if index == 0 and name != "original":
+                compare(review, tmp, ir, world, name)
+    assert restored == {"original": "original", "K": "original", "P": "P", "R": "original", "T": "T", "V": "T"}
+    for name, label in restored.items():
+        print(name, "保留实现并恢复原前提和保证，与以下已复跑源码相同", label, results[label])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("rax", type=Path)
+    parser.add_argument("offline_review", type=Path)
+    args = parser.parse_args()
+    with TemporaryDirectory(prefix="axiom-lighting-") as folder:
+        check(args.rax.resolve(strict=True), args.offline_review.resolve(strict=True), Path(folder))
+    print("排练单通过 · 六份源码、每份 216 组单行刻度、四组输入的 192 项动态观察、五组离线对照")
+
+
+if __name__ == "__main__":
+    main()
