@@ -196,7 +196,7 @@ ADR 0007 的完整管线入口与 ADR 0011–0014 的 launcher / isolation 边�
 
 正式模型调用继续遵循[实验预注册](experiments/agent-representation-preregistration-v0.md)。执行锁前重点审计三种表示的等价任务信息、适配器能力和错误判定；语义等价的正确 / 错误候选应得到相同评分事实，避免把 adapter 差异误归因于表示。非正式装置 smoke 不使用四个正式任务的模型回答。
 
-[首域诊断审阅](records/2026-12-26-table-diagnostics.md)后按[三批反馈计划](research/table-diagnostic-feedback.md)推进。[首批测试与试读](records/2026-12-26-replay-feedback.md)能区分数值越界、连接故障和检查不适用。[唯一匹配对照](records/2026-12-26-join-projection.md)能在测试内区分直接投影的来源，普通成功观察未留通用配对。接着审阅分组直接来源与原输入的差异。
+[首域诊断审阅](records/2026-12-26-table-diagnostics.md)后已完成[三批反馈对照](research/table-diagnostic-feedback.md)。[首批测试与试读](records/2026-12-26-replay-feedback.md)能区分数值越界、连接故障和检查不适用。[唯一匹配对照](records/2026-12-26-join-projection.md)能在测试内区分直接投影的来源，普通成功观察未留通用配对。[分组对照](records/2026-12-26-group-sources.md)确认守恒只核对直接来源，首个失败事件未必改值。已修复键比较耗尽预算时的误报。
 
 逐目标反馈先用独立合成案例检查。让审阅者从失败义务定位到原条件、键、期望与观察，区分修复实现、排除输入和削弱保证。Agent 只提出候选，修正后按原要求重建完整义务集并重放原见证，不能凭单项错误消失宣布修复成功。正式 H4 仍比较携带相同事实的 `F-TEXT` 与 `F-EVIDENCE` 两轮内修复率。人类可读说明、额外提示和契约差异诊断不得单独注入任一分支，扩展实验需另行注册。
 

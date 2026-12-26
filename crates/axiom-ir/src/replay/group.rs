@@ -398,16 +398,14 @@ impl<'a> Engine<'a> {
         for &out_row in &sorted_actual {
             b.step()?;
             let out_key = self.key(out_row, out_table, b)?;
-            let matched = groups
-                .iter()
-                .find_map(|(gk, rows)| {
-                    if self.key_cmp(gk, &out_key, b).ok()? == Ordering::Equal {
-                        Some(rows.as_slice())
-                    } else {
-                        None
-                    }
-                })
-                .unwrap_or(&[]);
+            // 仅在比较都成功且没有相等键时按空组核对。预算耗尽须中止重放。
+            let mut matched: &[usize] = &[];
+            for (gk, rows) in &groups {
+                if self.key_cmp(gk, &out_key, b)? == Ordering::Equal {
+                    matched = rows;
+                    break;
+                }
+            }
             for agg in aggregates {
                 b.step()?;
                 let agg_name = text(agg, "name");

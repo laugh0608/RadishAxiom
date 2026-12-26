@@ -59,7 +59,7 @@ def build_doc(enum_types, record_types, table_types, nodes, outputs, contracts):
 
 
 def ax_b03_cases(dest, names):
-    """AX-B03 三候选 × 五组手算区分输入。"""
+    """AX-B03 三候选 × 原五组输入及四组来源对照。"""
     worlds = [
         ("base", {"usage_events": active([
             {"event_id": "E1", "account_id": "A1", "units": 4},
@@ -79,6 +79,17 @@ def ax_b03_cases(dest, names):
             {"event_id": "EX", "account_id": "A2", "units": 2},
         ])}),
     ]
+    # 固定事件键。同组抵消、跨组抵消、首个见证行未改、所有账户原本就是 ALL。
+    for scenario, first, second, units in [
+        ("balanced", "A1", "A1", (0, 2)),
+        ("split-balanced", "A1", "A2", (0, 2)),
+        ("second-only", "A1", "A1", (1, 4)),
+        ("already-all", "ALL", "ALL", (4, 6)),
+    ]:
+        worlds.append((scenario, {"usage_events": active([
+            {"event_id": "E1", "account_id": first, "units": units[0]},
+            {"event_id": "E2", "account_id": second, "units": units[1]},
+        ])}))
     for variant in ["correct", "wrong-single-group", "wrong-unit-sum"]:
         doc = json.loads(
             (ROOT / f"crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b03-{variant}.jcs").read_bytes()

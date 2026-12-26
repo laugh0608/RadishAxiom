@@ -5,6 +5,9 @@ use crate::{
 };
 use std::sync::OnceLock;
 
+#[path = "tests_group_sources.rs"]
+mod sources;
+
 fn group_dir() -> &'static std::path::Path {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
@@ -127,8 +130,9 @@ fn python_oracle_matches_every_group_vector_and_strict_round_trip() {
             assert_eq!(text(&parsed, "rule_digest"), raw_digest(RULE_V0_3));
         }
     }
-    assert_eq!(checked_cases, 21);
-    assert!(checked_targets >= 150);
+    // 原 21 组 206 项，加上 4 个世界 × 3 个候选（每个世界 9 + 12 + 12 项）。
+    assert_eq!(checked_cases, 21 + 4 * 3);
+    assert_eq!(checked_targets, 206 + 4 * (9 + 12 + 12));
 }
 
 #[test]
@@ -371,6 +375,54 @@ fn local_injected_group_conservation_and_coverage_cover_all_five_p2_cases() {
         .group_conservation_check(group_id, &[], &[], &mut b)
         .unwrap();
     assert!(!v);
+}
+
+#[test]
+fn conservation_key_budget_exhaustion_is_never_a_missing_group() {
+    for case in [
+        "ax-b03-correct-base",
+        "group-empty-aggregates",
+        "group-composite-capacity-exceeded",
+    ] {
+        let (doc, set, world, _) = load_case(case);
+        let id = obligations_of_kind(&set, ObligationKind::GroupConservation)[0];
+        let baseline = replay_v03(&doc, &set, id, &world, limits()).unwrap();
+        assert_eq!(baseline.outcome(), ReplayOutcome::TargetNotViolated);
+        let exact = ReplayLimits {
+            comparisons: baseline.usage().comparisons,
+            text_bytes: baseline.usage().text_bytes,
+            ..limits()
+        };
+        let bounded = replay_v03(&doc, &set, id, &world, exact).unwrap();
+        assert_eq!(bounded.result_bytes(), baseline.result_bytes());
+        check_v03(bounded.canonical_bytes(), &doc, &set, id, &world, exact).unwrap();
+
+        for resource in [ReplayResource::Comparisons, ReplayResource::TextBytes] {
+            let mut short = exact;
+            match resource {
+                ReplayResource::Comparisons => short.comparisons -= 1,
+                ReplayResource::TextBytes => short.text_bytes -= 1,
+                _ => unreachable!(),
+            }
+            // 即使没有聚合字段或已有容量故障，也不能把查找失败当作空组继续核对。
+            for result in [
+                replay_v03(&doc, &set, id, &world, short),
+                check_v03(bounded.canonical_bytes(), &doc, &set, id, &world, short),
+            ] {
+                assert!(
+                    matches!(
+                        result,
+                        Err(ReplayError::ResourceLimit {
+                            stage: ReplayStage::Evaluation,
+                            resource: r,
+                        }) if r == resource
+                    ),
+                    "{case} {resource:?}: {:?}",
+                    result.map(|o| o.outcome())
+                );
+            }
+        }
+    }
 }
 
 #[test]

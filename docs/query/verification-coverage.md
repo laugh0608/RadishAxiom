@@ -15,7 +15,7 @@ maintenance: living
 | 输入 | 已复核的操作 | 容易混淆的边界 |
 | --- | --- | --- |
 | [B01 订单](../../crates/axiom-ir/guides/offline-review.md#batch) | [批次入口](../records/2026-12-23-order-batch.md)可从三份规范 IR 原件中选择一至三份，不能重复。`--manifest` 一次导出一个候选，`--check` 按 IR 顺序核对等量清单和汇总 | 请求和查询在本地重建。即使直接重放未违反目标，`backend_result` 仍为 `missing` |
-| [B02 连接与 B03 汇总](../../crates/axiom-ir/guides/offline-review.md#replay) | 按显式版本和目标重放、诊断及缩减。[84 次连接和 165 次分组观察](../records/2026-12-23-direct-replay.md)覆盖多个输入 | 连接的多匹配故障与唯一错连分列。对直接来源守恒仍可能违反原始业务保证 |
+| [B02 连接与 B03 汇总](../../crates/axiom-ir/guides/offline-review.md#replay) | 按显式版本和目标重放、诊断及缩减。[首轮 84 次连接和 165 次分组观察](../records/2026-12-23-direct-replay.md)，分组现扩至[九组输入共 297 项](../records/2026-12-26-group-sources.md) | 连接的多匹配故障与唯一错连分列。对直接来源守恒仍可能违反原始业务保证 |
 | [B04 工单](../../crates/axiom-ir/guides/offline-review.md#pair) | [35 组输入对](../records/2026-12-23-pair-replay.md)先查良构、前提及公开等价。拒绝时不运行左右单世界目标。非干扰违例可同步删行后复核 | 两侧同时漏行时，公开输出可能一致。另列单世界保证，双世界报告隐藏键和取值 |
 
 [独立库存案例](../../crates/axiom-ir/guides/offline-review.md#stock)复用文件入口，单独核对修正、收窄前提与削弱保证。七份库存候选不计入四题十二候选，也未开展[真人首次定位](../development-plan.md#agent-装置与人类反馈)。
@@ -28,7 +28,7 @@ P2 数量按表中候选顺序，第一项均为 `correct`。见[十二候选测
 | --- | --- | --- | --- |
 | B01 订单 · `wrong-add` / `wrong-drop-zero` | 13 / 13 / 13 | 每候选 4 项结构支持、9 份 v0.5 请求，配 P4-A v0.2。27 份原容量查询在限内 | [单世界 v0.1](../records/2026-10-13-p4b-validation.md)，[离线批次](../records/2026-12-20-offline-verification-batch.md)。实际结果未取得，[E6](solver-execution-implementation-plan.md#e6-scope)不能替代正确候选 |
 | B02 连接 · `wrong-constant-tier` / `wrong-region-join` | 8 / 8 / 8 | [ADR 0038](../adr/0038-p3-lookup-join-query-encoding.md)独立 join v0.1，每候选 4 份，12 份原容量全超限。即使缩小字节，P4-A 仍拒绝此 profile | [单世界 v0.2](../records/2026-12-20-p4b-lookup-join-validation.md)按 [ADR 0035](../adr/0035-p4-lookup-join-concrete-replay.md)重放。J5 见下，不进入 B01 批次 |
-| B03 分组 · `wrong-single-group` / `wrong-unit-sum` | 14 / 17 / 17 | 缺 group 查询和请求配对，不能借用 map / filter | [单世界 v0.3](../records/2026-12-20-p4b-group-validation.md)按 [ADR 0036](../adr/0036-p4-group-concrete-replay.md)重放。覆盖和守恒分别归因，公共迁移另核 M2 |
+| B03 分组 · `wrong-single-group` / `wrong-unit-sum` | 14 / 17 / 17 | 缺 group 查询和请求配对，不能借用 map / filter | [单世界 v0.3](../records/2026-12-20-p4b-group-validation.md)按 [ADR 0036](../adr/0036-p4-group-concrete-replay.md)重放。覆盖和守恒分别归因，守恒查找键超预算返回 `ResourceLimit`。公共迁移另核 M2 |
 | B04 敏感字段 · `wrong-sensitive-filter` / `wrong-sensitive-priority` | 10 / 13 / 10 | v0.5 单世界 15 份中 12 份在限内，3 份 `contract-guarantee` 超限。双世界查询与后端请求仍缺 | [双世界非干扰 v0.1](../records/2026-12-20-p4b-noninterference-validation.md)按 [ADR 0037](../adr/0037-p4-noninterference-concrete-replay.md)重放，[本机预览](../records/2026-12-20-ax-b04-dual-world-preview-and-query-size.md)不替代单世界保证 |
 
 [原容量逐项尺寸与勘误](../records/2026-12-21-query-validation-errata.md#capacity)给出 B02 / B04 的 27 项测量，与首题的 27 份请求是两组材料。尺寸、profile 接受、工具与宿主资格、实际结果、独立复核逐层判断。[分项复测](../records/2026-12-21-p3-capacity.md)定位了输入主键、连接和契约查找的展开成本。[P4-A 探针](high-capacity-model-review.md)复现了函数定义的拒绝，现有 profile 与 1 MiB 限额维持。

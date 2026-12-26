@@ -502,7 +502,8 @@ def group_replay(run, tmp):
     cases = replay_vectors(
         run, tmp, "group", profile,
         ("ax-b03-correct", "ax-b03-wrong-single-group", "ax-b03-wrong-unit-sum"),
-        ("base", "unit-one-only", "zero-unit-event", "boundary", "invalid"),
+        ("base", "unit-one-only", "zero-unit-event", "boundary", "invalid",
+         "balanced", "split-balanced", "second-only", "already-all"),
     )
     unit = IR / "ax-b03-wrong-unit-sum.jcs"
     single = IR / "ax-b03-wrong-single-group.jcs"
