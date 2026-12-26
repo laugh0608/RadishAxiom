@@ -12,6 +12,9 @@ use crate::{
 };
 use std::{cmp::Ordering, fmt, ptr};
 
+#[cfg(test)]
+mod join_projection;
+
 pub struct DiagnosedReplay {
     pub observation: TargetReplayObservation,
     pub diagnosis: RowDiagnosis,

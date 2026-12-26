@@ -338,8 +338,62 @@ def replay_vectors(run, tmp, family, profile, candidates, scenarios):
     return directory
 
 
+def join_projection_checks(run, tmp, profile):
+    """只在独立解释器求投影时读双行上下文。普通成功观察不携带它。"""
+    from p4b_replay_semantics import FAULT, Trace, observe, world_bytes
+
+    class Projection(Trace):
+        def expr(self, e, env, anchor, path):
+            if len(path) == 3 and path[0] == "fields" and path[2] == "expression":
+                left, right = self.context
+                node = self.nodes[anchor]
+                assert (left["node"], right["node"]) == (node["left"], node["right"])
+                assert left["key"][0]["value"] == "O1"
+                assert right["key"][0]["value"] == self.expected
+                self.visits += 1
+            return super().expr(e, env, anchor, path)
+
+    def active(**row):
+        return {"active": True, "row": row}
+
+    for i, (first, second, tier, region) in enumerate([
+        ("south", "south", 1, None), ("north", "north", 1, None),
+        ("north", "south", 1, "C1"), ("south", "north", 1, "C2"), ("south", "north", 0, "C2"),
+    ]):
+        inputs = {"orders": [active(customer_id="C1", order_id="O1", region="north")],
+                  "customers": [active(customer_id="C1", region=first, tier=0),
+                                active(customer_id="C2", region=second, tier=tier)]}
+        world = tmp / f"projection-{i}.world.jcs"
+        for name, right in [("correct", "C1"), ("wrong-region-join", region), ("wrong-constant-tier", "C1")]:
+            path = IR / f"ax-b02-{name}.jcs"
+            doc = json.loads(path.read_bytes())
+            raw = world_bytes(doc, inputs)
+            if not world.exists():
+                world.write_bytes(raw)
+            assert world.read_bytes() == raw
+            trace = Projection(doc, inputs)
+            trace.visits, trace.expected = 0, right
+            output = trace.node(doc["outputs"][0]["node"])
+            assert trace.visits == (0 if right is None else 2)
+            assert not trace.context and (output is FAULT) == (right is None)
+            if right is not None:
+                value = 1 if name == "wrong-constant-tier" else tier if right == "C2" else 0
+                assert output == [{"order_id": "O1", "tier": value}]
+            items = json.loads((SETS / path.name).read_bytes())["obligations"]
+            dynamic = {"totality", "row-coverage", "key-cardinality", "contract-guarantee"}
+            targets = [item for item in items if item["definition"]["kind"] in dynamic]
+            assert len(targets) == 4 and {item["definition"]["kind"] for item in targets} == dynamic
+            for item in targets:
+                definition = item["definition"]
+                report = run("replay", path, world, "--profile", profile, "--target", item["id"])
+                assert report_json(report, "原始观察") == observe(doc, inputs, definition)
+                assert all(s in report for s in (digest(path), digest(SETS / path.name), digest(world), item["id"]))
+            assert world.read_bytes() == raw
+
+
 def join_replay(run, tmp, ir):
     profile = "axiom-p4-map-filter-join-replay-v0.2"
+    join_projection_checks(run, tmp, profile)
     cases = replay_vectors(
         run, tmp, "join", profile,
         ("ax-b02-correct", "ax-b02-wrong-region-join", "ax-b02-wrong-constant-tier"),
@@ -880,7 +934,7 @@ def main():
         contracts_and_privacy(run, tmp, ir)
         rejections(run, tmp, ir)
         assert not list(work.iterdir())
-    print("offline_review OK · 十二个候选、144 项义务定位、绑定与来源、订单修正与 27 份离线请求、连接与分组重放及缩减、35 组双世界输入、库存 37 项具体观察、契约变化、字段保护和拒绝路径")
+    print("offline_review OK · 十二个候选、144 项义务定位、绑定与来源、订单修正与 27 份离线请求、连接与分组重放及缩减、60 项连接投影对照、35 组双世界输入、库存 37 项具体观察、契约变化、字段保护和拒绝路径")
 
 
 if __name__ == "__main__":

@@ -266,6 +266,20 @@ fn d2_reachability_and_d3_dual_upstream_precedence_are_exact() {
         "context",
     ));
     assert_eq!(ctx.len(), 2);
+    // 唯一命中后发生字段越界时，这一条位置确有双键。不得借给另一行的 join-match。
+    let (doc, _, _, _) = load_case("join-multi-before-arith");
+    let ir = json::parse(doc.canonical_bytes(), limits().ir_json).unwrap();
+    for (frame, port, key) in [(&ctx[0], "left_in", "L2"), (&ctx[1], "right_in", "R3")] {
+        let node = array(get(&ir, "nodes"))
+            .iter()
+            .find(|n| text(n, "id") == text(frame, "node"))
+            .unwrap();
+        assert_eq!(text(get(node, "definition"), "port"), port);
+        let keys = array(get(frame, "key"));
+        assert_eq!(keys.len(), 1);
+        assert_eq!(text(&keys[0], "kind"), "text");
+        assert_eq!(text(&keys[0], "value"), key);
+    }
 
     // D3: both left and right upstream map nodes fail -> join dependency source MUST be left.
     let (doc, obligations, world, _) = load_case("join-dep-both-fail");
