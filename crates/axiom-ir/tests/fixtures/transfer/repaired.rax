@@ -1,0 +1,19 @@
+fn label(site: Text, bin: Text) -> Text effects [] {
+    return site + "/" + bin
+}
+
+fn transfer(from_site: Text, from_bin: Text, to_site: Text, to_bin: Text) -> Text effects [] {
+    let pickup = label(from_site, from_bin)
+    let delivery = label(to_site, to_bin)
+    return pickup + " -> " + delivery
+}
+
+fn main() -> Text effects []
+ensures result == "北馆/07 -> 南馆/07"
+{
+    let origin = "北馆"
+    let origin_bin = "07"
+    let destination = "南馆"
+    let destination_bin = "07"
+    return transfer(origin, origin_bin, destination, destination_bin)
+}

@@ -1,6 +1,8 @@
 use super::*;
 use crate::surface::{Diagnostic, Entry, compile, compile_entry};
 
+mod transfer;
+
 const MAIN: &str = include_str!("../../../examples/rax/hello-main.rax");
 const GREET: &str = include_str!("../../../examples/rax/greet.rax");
 const TABLE: &str = include_str!("../../../examples/rax/hello-short.rax");
