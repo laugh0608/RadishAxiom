@@ -49,6 +49,33 @@ fn distinguish_bad_name_failed_return_and_changed_requirement() {
 }
 
 #[test]
+fn generated_argument_feedback() {
+    let old = text(ORIGINAL);
+    for (id, source, bin) in [
+        ("X", delivery(r#"to_site, "07""#), "字面量（变化）"),
+        ("Y", REPAIRED.to_owned(), "形参 to_bin（变化）"),
+        ("Z", delivery("to_site, from_bin"), "形参 from_bin（未变）"),
+    ] {
+        let new = text(&source);
+        let report = feedback::report(&old, ORIGINAL, &new, &source).unwrap();
+        let expected = format!(
+            concat!(
+                "原源码 {}\n新源码 {}\n",
+                "仅列直接实参有变化的调用及无法对应的位置，不追踪局部初值或判定修复。\n",
+                "transfer → delivery → label  调用 7:20 → 7:20  定义 1:1 → 1:1\n",
+                "  #1 site  形参 from_site → 形参 to_site（变化）\n",
+                "  #2 bin  形参 from_bin → {}\n"
+            ),
+            old.source_digest(),
+            new.source_digest(),
+            bin
+        );
+        assert_eq!(report, expected);
+        println!("{id}\n{report}");
+    }
+}
+
+#[test]
 fn same_verdict_and_call_target_but_different_arguments() {
     // 要求出自任务。限定这一行的两处实参改动，包含整个 main 在内的其余字节都不变。
     assert_eq!(REPAIRED, delivery("to_site, to_bin"));
@@ -206,4 +233,24 @@ fn replay_with_independent_sites_and_bins() {
             }
         }
     }
+}
+
+// 补做反例。调用正确却丢弃接收标签，原样例仍会通过。
+#[test]
+fn matching_call_feedback_cannot_certify_the_return_path() {
+    let bypass = change(REPAIRED, r#" + delivery"#, r#" + "南馆/07""#);
+    let old = text(ORIGINAL);
+    let good = text(REPAIRED);
+    let bad = text(&bypass);
+    let a = feedback::report(&old, ORIGINAL, &good, REPAIRED).unwrap();
+    let b = feedback::report(&old, ORIGINAL, &bad, &bypass).unwrap();
+    assert_ne!(good.source_digest(), bad.source_digest());
+    assert!(a.lines().skip(2).eq(b.lines().skip(2)));
+    let diff = good.compare(REPAIRED, &bad, &bypass).unwrap();
+    assert!(diff.implementation_changed && diff.old_meets_old && diff.new_meets_old);
+    let probe = sample(&bypass, ["北馆", "07", "南馆", "03"], "北馆/07 -> 南馆/03");
+    assert!(matches!(
+        text(&probe).evaluate(&probe),
+        Ok(TextOutcome::Violated { .. })
+    ));
 }

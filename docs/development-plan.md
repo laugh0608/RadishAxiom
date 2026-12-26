@@ -234,7 +234,7 @@ ADR 0007 的完整管线入口与 ADR 0011–0014 的 launcher / isolation 边�
 
 [候选比较与退出条件](research/research-plan.md#surface-syntax)先核对同一语义与翻译，再比较生成、修复和审阅成本。A 类子集已覆盖三题的仓内翻译与离线重放。[查找与同名投影](research/concise-rax.md)已核对。[无参纯文本入口](semantics/pure-text-entry-design.md)能独立返回文本并核对保证，与表程序对照了 13 组要求。[纯函数原型](semantics/pure-functions.md)复用内部结构检查参数绑定、运行调用、对照修正并生成可回译的源码。
 
-[机器入口基线](records/2026-12-26-machine-entry.md)已验原保证与资源边界。[编辑对照](records/2026-12-26-reference-edits.md#results)中，局部符号和直接源码均免去位置重写，二者仍可同值错绑。[转运签修复](records/2026-12-26-transfer-repair.md)用现有源码完成。暂停新增机器语法与机器 CLI，先在测试内[试验实参差异反馈](research/agent-program-representation.md#repair-feedback)。首域映射、使用成本、公共兼容、核心 IO、敏感输入与正式实验另审。
+[机器入口基线](records/2026-12-26-machine-entry.md)已验原保证与资源边界。[编辑对照](records/2026-12-26-reference-edits.md#results)中，局部符号和直接源码均免去位置重写，二者仍可同值错绑。[转运签修复](records/2026-12-26-transfer-repair.md)用现有源码完成。[实参差异反馈](records/2026-12-26-argument-feedback.md)有助于看源码前定位漏改，仍须复核返回表达式。暂停新增机器语法与机器 CLI。首域映射、使用成本、公共兼容、核心 IO、敏感输入与正式实验另审。
 
 ## 待决策事项的归位
 
