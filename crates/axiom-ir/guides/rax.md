@@ -128,6 +128,15 @@ printf '%s\n' '{"seeds":[{"id":"你好，世界"}]}' | ./rax run "$src/echo.rax"
 | [usage-wrong-single-group](../examples/rax/usage-wrong-single-group.rax) | 按 A1 查找时缺行。核对分组前的账户赋值 |
 | [usage-wrong-unit-sum](../examples/rax/usage-wrong-unit-sum.rax) | A1 应为 10，实际为 2。核对 `sum(units)` 和前一步写入的 1 |
 
+在仓库根目录重放[灯光排练单](../tests/fixtures/lighting/original.rax)，查看两条时长等式中先失败的一条。
+
+```sh
+lit=crates/axiom-ir/tests/fixtures/lighting
+./rax run "$lit/original.rax" --rows "$lit/mixed.json"
+```
+
+命令退出 1，标准错误显示键 `L2` 的 `fall` 应为 3，实际为 4。保证要求从末刻减去峰值时刻，实现却减去了起始时刻。这里的行详情限公开输入、按同名主键查输出、直接比较输出字段与两个输入整数字段之差的合取。
+
 相关位置仅用于查阅。缺少可靠解释时不推断错误行。片段只展示一行，指针按字符对齐，字符串内容用星号遮盖，行尾注释隐藏。显式的 `check --target` 会显示对应源码原文。请只使用公开合成数据。
 
 ## 查看表义务和规范原件

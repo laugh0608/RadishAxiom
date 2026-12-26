@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""小剧场排练单。只用现有 rax 和 offline_review，从独立业务要求复核六份源码。"""
+"""小剧场排练单。用 rax 和 offline_review 核对业务要求、失败现场与删行重放。"""
 import argparse
 from collections import Counter
 from difflib import unified_diff
@@ -69,6 +69,18 @@ def expected(rows):
     return "".join(f'cue_id="{k}"  fall={c - b}  rise={b - a}\n' for k, a, b, c in rows)
 
 
+def first_mismatch(name, rows):
+    # 规范合取先比 fall，再比 rise。按输入手算各候选，不能从诊断反推出保留行。
+    for row in rows:
+        _, a, b, c = row
+        actual = b if name == "E" else c - a
+        if actual != c - b:
+            return row, 0, "fall", "last", c, "peak", b, actual
+        if name == "both" and b != b - a:
+            return row, 1, "rise", "peak", b, "first", a, b
+    raise AssertionError((name, rows))
+
+
 def execute(rax, source, goal, rows, rejection=None):
     result = subprocess.run([rax, "run", source, "--rows", "-"], input=canonical(data(rows)),
                             capture_output=True, timeout=15)
@@ -88,6 +100,12 @@ def execute(rax, source, goal, rows, rejection=None):
     assert reference is not None and goal in err, info
     if result.returncode == 1:
         assert "本次输入违反保证" in err and "原因 false" in err, info
+        details = [line for line in err.splitlines() if line.startswith("键 ")]
+        if source.stem in ("original", "E", "both"):
+            row, _, field, _, left, _, right, actual = first_mismatch(source.stem, rows)
+            assert details == [f'键 "{row[0]}" 的 {field} 应为 {left - right}，实际为 {actual}'], info
+        elif source.stem == "nested":
+            assert not details and "应为" not in err, info
         return "failed"
     assert "本次输入未违反保证" in err, info
     if out == reference:
@@ -140,7 +158,7 @@ def output(*args):
     return result.stdout
 
 
-def compile_source(rax, source, *, dynamic_count=8):
+def compile_source(rax, source, *, dynamic_count=8, structural_count=5):
     ir = output(rax, "ir", source)
     doc = json.loads(ir)
     path = source.with_suffix(".jcs")
@@ -152,7 +170,7 @@ def compile_source(rax, source, *, dynamic_count=8):
     assert output(rax, "obligations", source) == canonical(manifest)
     listing = output(rax, "check", source).decode()
     assert doc_id in listing and P2["raw_digest"](canonical(manifest)) in listing
-    assert len(targets) == 5 + dynamic_count
+    assert len(targets) == structural_count + dynamic_count
     for item in targets:
         assert f"{item['definition']['kind']} {item['id']} " in listing
     dynamic = [item for item in targets if item["definition"]["kind"] not in STRUCTURAL]
@@ -166,6 +184,35 @@ def active_rows(rows):
                      for k, a, b, c in rows]}
 
 
+def report_value(report, label):
+    value, = (s.split("  ", 1)[1] for s in report.splitlines() if s.startswith(label + "  "))
+    return value
+
+
+def check_reduction(review, ir, doc, item, rows, report):
+    if ir.stem == "nested":
+        assert "尚无可靠的逐行解释" in report and "缩减不适用" in report
+        assert "逐行诊断" not in report and "缩减输入" not in report
+        return
+    row, index, field, x, a, y, b, actual = first_mismatch(ir.stem, rows)
+    detail = (f'路径 expression/body/some/and\n规范合取子句 values[{index}]\n'
+              f'输入 "cues" 的 "cue_id" = "{row[0]}"，"{x}" = {a}，"{y}" = {b}\n'
+              f'输出 "fades" 的 "{field}" 应为 {a - b}，实际为 {actual}')
+    assert detail in report and "同一目标复核一致，合计删除 1 行" in report, report
+    assert "删行尝试 3 次" in report
+    kept = active_rows([row])
+    saved = ir.with_suffix(".reduced.jcs")
+    saved.write_bytes(report_value(report, "缩减输入").encode())
+    assert saved.read_bytes() == world_bytes(doc, kept)
+    assert report_value(report, "缩减输入摘要") == P2["raw_digest"](saved.read_bytes())
+    again = output(review, "replay", ir, saved, "--profile", PROFILE, "--target", item["id"], "--reduce").decode()
+    assert detail in again and "本次扫描无可删行" in again and "删行尝试 1 次" in again
+    digest = report_value(report, "缩减观察摘要")
+    assert digest != report_value(report, "原始观察摘要") and digest == report_value(again, "原始观察摘要")
+    assert report_value(again, "原始观察") == report_value(report, "缩减观察")
+    assert json.loads(report_value(again, "原始观察")) == observe(doc, kept, item["definition"])
+
+
 def replay(review, world, ir, doc, targets, goal, rows, decision):
     inputs = active_rows(rows)
     payload = world.read_bytes()
@@ -173,13 +220,12 @@ def replay(review, world, ir, doc, targets, goal, rows, decision):
     for item in targets:
         target = item["id"]
         args = ("replay", ir, world, "--profile", PROFILE, "--target", target)
-        if ir.stem == "original" and rows == MIXED and target == goal:
+        if target == goal and (ir.stem in ("both", "nested") or (ir.stem in ("original", "E") and rows == MIXED)):
             report = output(review, *args, "--reduce").decode()
-            assert "尚无可靠的逐行解释" in report and "缩减不适用" in report
+            check_reduction(review, ir, doc, item, rows, report)
         else:
             report = output(review, *args).decode()
-        line, = (s for s in report.splitlines() if s.startswith("原始观察  "))
-        observed = json.loads(line.split("  ", 1)[1])
+        observed = json.loads(report_value(report, "原始观察"))
         assert observed == observe(doc, inputs, item["definition"]), (ir, rows, target)
         assert target in report and P2["raw_digest"](payload) in report
         if decision == "excluded":
@@ -221,6 +267,30 @@ def split_review(rax, review, world, programs):
         print(label, "双行", joined, "拆行", *separate)
 
 
+def multiple_failures(rax, review, original):
+    both = edit(original.read_text(encoding="utf-8"), "rise: c.peak - c.first", "rise: c.peak")
+    # 若删 B，A 的 active 会先失败。后续 backup 查找可能覆盖该现场，嵌套形态拒绝解释。
+    nested = edit(both, "fall: public Tick", "fall: public Tick, active: public Bool, backup: public Bool")
+    nested = edit(nested, "fall: c.last - c.first", "fall: c.last - c.first, active: true, backup: true")
+    nested = edit(nested, "and f.fall == c.last - c.peak", """and f.fall == c.last - c.peak
+                and f.active == (match fades.lookup("B") { none => false, some(g) => true })
+                and f.backup == (match fades.lookup(c.cue_id) { none => false, some(g) => true })""")
+    # 首例两行各错两式且数值相同，次例 A 只错第二式，B 仍两式都错。
+    twins = (("A", 1, 2, 5), ("B", 1, 2, 5))
+    rise = (("A", 1, 1, 3), ("B", 2, 4, 4))
+    for name, code, structural, cases in [
+        ("both", both, 5, (twins, rise)), ("nested", nested, 7, (twins, twins[:1])),
+    ]:
+        source = original.with_name(name + ".rax")
+        source.write_text(code, encoding="utf-8")
+        ir, doc, targets, goal = compile_source(rax, source, dynamic_count=7, structural_count=structural)
+        world = source.with_suffix(".world.jcs")
+        for rows in cases:
+            assert execute(rax, source, goal, rows) == "failed"
+            world.write_bytes(world_bytes(doc, active_rows(rows)))
+            replay(review, world, ir, doc, targets, goal, rows, "failed")
+
+
 def check(rax, review, tmp):
     assert json.loads((FIXTURES / "rehearsal.json").read_bytes()) == data(SAMPLE)
     assert json.loads((FIXTURES / "mixed.json").read_bytes()) == data(MIXED)
@@ -259,6 +329,7 @@ def check(rax, review, tmp):
     for name, label in restored.items():
         print(name, "保留实现并恢复原前提和保证，与以下已复跑源码相同", label, results[label])
     split_review(rax, review, tmp / f"input-{worlds.index(MIXED)}.jcs", programs)
+    multiple_failures(rax, review, programs["original"][0])
 
 
 def main():
@@ -268,7 +339,8 @@ def main():
     args = parser.parse_args()
     with TemporaryDirectory(prefix="axiom-lighting-") as folder:
         check(args.rax.resolve(strict=True), args.offline_review.resolve(strict=True), Path(folder))
-    print("排练单通过 · 六份源码、每份 216 组单行刻度、四组输入的 192 项动态观察、五组离线对照。另验拆行与 E 的 7 项观察")
+    print("排练单通过 · 六份源码、每份 216 组单行刻度、四组输入的 192 项动态观察、五组离线对照。"
+          "另验拆行与 E 的 7 项观察、双错和嵌套的 28 项观察及删行复核")
 
 
 if __name__ == "__main__":

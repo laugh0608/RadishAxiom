@@ -97,6 +97,7 @@ fn shrinking_the_reverse_lookup_keeps_x_and_rechecks_the_forward_guarantee() {
             obligation: target.into(),
             contract: contract.clone(),
             path: ["expression", "body", "none", "value"],
+            conjunct_index: None,
             input: "orders".into(),
             output: "net_orders".into(),
             key_field: "order_id".into(),

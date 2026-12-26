@@ -5,6 +5,8 @@ use crate::{
 };
 use std::sync::OnceLock;
 
+#[path = "tests_group_reduction.rs"]
+mod reduction;
 #[path = "tests_group_sources.rs"]
 mod sources;
 

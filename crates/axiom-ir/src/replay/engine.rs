@@ -628,7 +628,16 @@ impl<'a> Engine<'a> {
                         }
                         Ok(id) => {
                             if op == "and" {
-                                answer &= self.bool(id)
+                                let holds = self.bool(id);
+                                if answer
+                                    && !holds
+                                    && let Some(trace) = self.active_trace(anchor)
+                                    && matches!(path.as_slice(), [root, body, some, values]
+                                        if root == "expression" && body == "body" && some == "some" && values == "values")
+                                {
+                                    trace.fail_conjunct(v);
+                                }
+                                answer &= holds;
                             } else {
                                 answer |= self.bool(id)
                             }

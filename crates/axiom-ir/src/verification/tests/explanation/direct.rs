@@ -75,6 +75,7 @@ fn direct_replay_escapes_terminal_controls_in_enum_descriptions() {
         obligation: "target".into(),
         contract: "contract".into(),
         path: ["expression", "body", "some", "some"],
+        conjunct_index: None,
         input: "orders".into(),
         key_field: "order_id".into(),
         key: "O1".into(),

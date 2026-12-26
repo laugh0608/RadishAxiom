@@ -1,150 +1,46 @@
-//! 灯光排练单的测试内试读。直接读取普通诊断本次冻结的首个不相等的比较现场，
-//! 不重算表达式，不借用表对照模式最后一次比较的值，不改变普通诊断或规范观察。
+//! 灯光排练单的直接减法合取。核对普通诊断、规范观察与删行重放。
 use super::*;
 use crate::{
     query::GeneratorIdentity,
     replay::{
         ReplayOutcome::{InputRejected, PreRejected, TargetNotViolated, TargetViolated},
         ReplayProfile::MapFilterV0_1,
-        ReplayWorldInput, check_target_replay, diagnose_target, run,
+        ReplayWorldInput, check_target_replay, diagnose_target, preview, replay_target,
         tests::{generator, limits, with_sensitive_declaration},
     },
     surface::{Compiled, compile},
 };
 
+mod reduction;
+
 const ORIGINAL: &str = include_str!("../../../tests/fixtures/lighting/original.rax");
 const FIXED: &str = include_str!("../../../tests/fixtures/lighting/repaired.rax");
 const MIXED: &str = include_str!("../../../tests/fixtures/lighting/mixed.json");
 
-impl Engine<'_> {
-    pub(in crate::replay) fn lighting_equality(
-        &self,
-        result: &Observation<'_>,
-        obligation: &str,
-        b: &mut Budget,
-    ) -> Result<Option<RowViolation>> {
-        // 某行先得 false、后续行再出故障时，保证最终没有正常算出真假。
-        let Observation::Violated {
-            detail:
-                Detail::Guarantee {
-                    reason: Some("false"),
-                    contract,
-                    ..
-                },
-        } = result
-        else {
-            return Ok(None);
-        };
-        let Some(RowTrace {
-            root: Some(root),
-            first: Some((row, Some(Event::Equality(eq, left, right)))),
-            rows: None,
-            ..
-        }) = &self.trace
-        else {
-            return Ok(None);
-        };
-        b.stage = ReplayStage::Diagnosis;
-        if !self.public_fields(b)? || *contract != self.target_anchor {
-            return Ok(None);
-        }
-        let table = get(root, "table");
-        let body = get(root, "body");
-        let Some((output, key)) = row_lookup(body, "output") else {
-            return Ok(None);
-        };
-        let input = text(table, "name");
-        if text(table, "kind") != "input" || !boolean(get(body, "none"), false) {
-            return Ok(None);
-        }
-        let src = self.interfaces[&("input", input)];
-        let dst = self.interfaces[&("output", output)];
-        let map = self.node_definition(dst);
-        if text(map, "kind") != "map"
-            || text(map, "source") != src
-            || self.table_type(src).primary_key != [key]
-            || self.table_type(dst).primary_key != [key]
-        {
-            return Ok(None);
-        }
-
-        let some = get(body, "some");
-        if text(some, "op") != "and" {
-            return Ok(None);
-        }
-        // 用本次求值记录的表达式指针确认直接子句，不按源码行号或左右顺序猜测。
-        let mut found = false;
-        for clause in array(get(some, "values")) {
-            b.step()?;
-            if text(clause, "op") != "eq" {
-                return Ok(None);
-            }
-            found |= ptr::eq(*eq, clause);
-        }
-        if !found {
-            return Ok(None);
-        }
-        // mismatch 以绑定方向区分输出字段与输入差值，读取的两侧是本次比较的值索引。
-        let Some(issue @ RowIssue::ValueMismatch { .. }) =
-            self.mismatch(*row, eq, *left, *right, b)?
-        else {
-            return Ok(None);
-        };
-        let Val::Text(value) = &self.values[self.field(*row, key)] else {
-            return Ok(None);
-        };
-        Ok(Some(RowViolation {
-            obligation: b.copy(obligation)?,
-            contract: b.copy(contract)?,
-            path: ["expression", "body", "some", "and"],
-            input: b.copy(input)?,
-            output: b.copy(output)?,
-            key_field: b.copy(key)?,
-            key: b.text_copy(value)?,
-            issue,
-        }))
-    }
-}
-
-struct Trial {
-    ordinary: DiagnosedReplay,
-    spot: Option<RowViolation>,
-    total: ReplayUsage,
-}
-
-fn inspect(input: ReplayInput<'_>, budget: ReplayLimits) -> Result<Trial> {
-    let mut spot = None;
-    let traced = run(
-        MapFilterV0_1,
-        input,
-        budget,
-        Trace::FirstEquality(&mut spot),
-    )?;
-    // 以下额外重放只作回归对照。定位完成时原 Engine 已释放。
-    let ordinary = diagnose_target(MapFilterV0_1, input, budget)?;
+fn inspect(input: ReplayInput<'_>, budget: ReplayLimits) -> Result<DiagnosedReplay> {
+    let diagnosed = diagnose_target(MapFilterV0_1, input, budget)?;
+    let plain = replay_target(MapFilterV0_1, input, budget)?;
     assert_eq!(
-        traced.observation.canonical_bytes(),
-        ordinary.observation.canonical_bytes()
+        diagnosed.observation.canonical_bytes(),
+        plain.canonical_bytes()
     );
-    assert_eq!(traced.diagnosis, ordinary.diagnosis);
-    assert_eq!(traced.reason, ordinary.reason);
     let checked = check_target_replay(
-        traced.observation.canonical_bytes(),
+        diagnosed.observation.canonical_bytes(),
         MapFilterV0_1,
         input,
         budget,
     )?;
-    assert_eq!(traced.observation.usage(), checked.usage());
-    if let Some(row) = &spot {
+    assert_eq!(diagnosed.observation.usage(), checked.usage());
+    if let RowDiagnosis::Explained(row) = &diagnosed.diagnosis {
         assert_eq!(row.obligation, input.obligation_id);
-        assert_eq!(ordinary.diagnosis, RowDiagnosis::Unavailable);
-        assert_eq!(ordinary.reason, Some("false"));
+        assert_eq!(diagnosed.reason, Some("false"));
+        let (shown, output) = preview::evaluate(MapFilterV0_1, input, budget)?;
+        assert!(output.is_empty());
+        assert_eq!(shown.diagnosis, diagnosed.diagnosis);
+        assert_eq!(shown.reason, diagnosed.reason);
+        assert_eq!(shown.observation.canonical_bytes(), plain.canonical_bytes());
     }
-    Ok(Trial {
-        ordinary,
-        spot,
-        total: traced.usage,
-    })
+    Ok(diagnosed)
 }
 
 fn provided<'a>(p: &'a Compiled, world: &'a [u8], g: &'a GeneratorIdentity) -> ReplayInput<'a> {
@@ -157,15 +53,19 @@ fn provided<'a>(p: &'a Compiled, world: &'a [u8], g: &'a GeneratorIdentity) -> R
     }
 }
 
-fn trial(source: &str, rows: &str, budget: ReplayLimits) -> Result<Trial> {
+fn trial(source: &str, rows: &str, budget: ReplayLimits) -> Result<DiagnosedReplay> {
     let p = compile(source).unwrap();
     let world = p.input_world(rows.as_bytes()).unwrap();
     inspect(provided(&p, &world, &generator()), budget)
 }
 
-fn assert_spot(t: &Trial, key: &str, field: &str, expected: &str, actual: &str) {
-    assert_eq!(t.ordinary.observation.outcome(), TargetViolated);
-    let row = t.spot.as_ref().unwrap();
+fn assert_spot(t: &DiagnosedReplay, key: &str, field: &str, expected: &str, actual: &str) {
+    assert_eq!(t.observation.outcome(), TargetViolated);
+    let RowDiagnosis::Explained(row) = &t.diagnosis else {
+        panic!("expected failure on {key}")
+    };
+    assert_eq!(row.path, ["expression", "body", "some", "and"]);
+    assert_eq!(row.conjunct_index, Some(usize::from(field == "rise")));
     assert_eq!(
         (
             row.input.as_str(),
@@ -196,12 +96,12 @@ fn two_implementations_fail_on_the_same_row_with_different_values() {
     for (name, source, actual) in [("original", ORIGINAL, "4"), ("E", other.as_str(), "2")] {
         let t = trial(source, MIXED, limits()).unwrap();
         assert_spot(&t, "L2", "fall", "3", actual);
-        println!("{name} · {}", t.spot.unwrap());
-        println!("ordinary {:?} total {:?}", t.ordinary.usage, t.total);
+        println!("{name} · {:?}", t.diagnosis);
+        println!("plain {:?} total {:?}", t.observation.usage(), t.usage);
     }
     let fixed = trial(FIXED, MIXED, limits()).unwrap();
-    assert_eq!(fixed.ordinary.observation.outcome(), TargetNotViolated);
-    assert!(fixed.spot.is_none());
+    assert_eq!(fixed.observation.outcome(), TargetNotViolated);
+    assert_eq!(fixed.diagnosis, RowDiagnosis::NotApplicable);
 }
 
 fn cue(key: &str, [first, peak, last]: [u8; 3]) -> String {
@@ -235,18 +135,15 @@ fn compare_with_split_replay_at_either_position() {
                             diagnose_target(MapFilterV0_1, provided(&p, &one, &g), limits())
                                 .unwrap();
                         let joined = inspect(provided(&p, &pair, &g), limits()).unwrap();
-                        assert_eq!(
-                            joined.ordinary.observation.outcome(),
-                            split.observation.outcome()
-                        );
+                        assert_eq!(joined.observation.outcome(), split.observation.outcome());
                         let expected = c - b;
                         let actual = if use_peak { b } else { c - a };
                         if actual == expected {
                             assert_eq!(split.observation.outcome(), TargetNotViolated);
-                            assert!(joined.spot.is_none());
+                            assert_eq!(joined.diagnosis, RowDiagnosis::NotApplicable);
                         } else {
                             count += 1;
-                            assert_eq!(split.diagnosis, RowDiagnosis::Unavailable);
+                            assert_eq!(split.diagnosis, joined.diagnosis);
                             assert_spot(
                                 &joined,
                                 keys[index],
@@ -273,8 +170,8 @@ fn conjunction_order_operand_direction_and_two_failing_rows() {
     let switched = trial(&reversed, MIXED, limits()).unwrap();
     assert_spot(&switched, "L2", "fall", "3", "4");
     assert_eq!(
-        switched.spot,
-        trial(ORIGINAL, MIXED, limits()).unwrap().spot
+        switched.diagnosis,
+        trial(ORIGINAL, MIXED, limits()).unwrap().diagnosis
     );
 
     let bad_rise = FIXED.replace("rise: c.peak - c.first", "rise: c.peak");
@@ -318,7 +215,6 @@ fn no_equality_for_rejection_fault_or_an_unsupported_clause() {
     assert_eq!(
         trial(&fault, &sheet(&[cue("L1", [1, 2, 3])]), limits())
             .unwrap()
-            .ordinary
             .reason,
         Some("false")
     );
@@ -337,9 +233,17 @@ fn no_equality_for_rejection_fault_or_an_unsupported_clause() {
         (&unsupported, MIXED, TargetViolated, Some("false")),
     ] {
         let t = trial(source, rows, limits()).unwrap();
-        assert_eq!(t.ordinary.observation.outcome(), outcome);
-        assert_eq!(t.ordinary.reason, reason);
-        assert!(t.spot.is_none());
+        assert_eq!(t.observation.outcome(), outcome);
+        assert_eq!(t.reason, reason);
+        let unavailable = outcome == TargetViolated && reason == Some("false");
+        assert_eq!(
+            t.diagnosis,
+            if unavailable {
+                RowDiagnosis::Unavailable
+            } else {
+                RowDiagnosis::NotApplicable
+            }
+        );
     }
 }
 
@@ -366,14 +270,14 @@ fn even_an_unused_sensitive_declaration_blocks_details() {
         limits(),
     )
     .unwrap();
-    assert_eq!(t.ordinary.reason, Some("false"));
-    assert!(t.spot.is_none());
+    assert_eq!(t.reason, Some("false"));
+    assert_eq!(t.diagnosis, RowDiagnosis::Unavailable);
 }
 
 #[test]
 fn charge_to_remaining_diagnosis_budget_or_return_no_detail() {
     let t = trial(ORIGINAL, MIXED, limits()).unwrap();
-    let total = &t.total;
+    let total = &t.usage;
     let mut exact = ReplayLimits {
         evaluation_steps: total.evaluation_steps,
         value_cells: total.value_cells,
@@ -386,26 +290,26 @@ fn charge_to_remaining_diagnosis_budget_or_return_no_detail() {
     let g = generator();
     let input = provided(&p, &world, &g);
     for _ in 0..10 {
-        let used = inspect(input, exact).unwrap().total;
+        let used = inspect(input, exact).unwrap().usage;
         if exact.value_cells == used.value_cells {
             break;
         }
         exact.value_cells = used.value_cells;
     }
     let bounded = inspect(input, exact).unwrap();
-    assert_eq!(bounded.total.value_cells, exact.value_cells);
-    assert_eq!(bounded.total.evaluation_steps, exact.evaluation_steps);
-    assert_eq!(bounded.total.text_bytes, exact.text_bytes);
-    assert_eq!(bounded.spot, t.spot);
+    assert_eq!(bounded.usage.value_cells, exact.value_cells);
+    assert_eq!(bounded.usage.evaluation_steps, exact.evaluation_steps);
+    assert_eq!(bounded.usage.text_bytes, exact.text_bytes);
+    assert_eq!(bounded.diagnosis, t.diagnosis);
     assert_eq!(
-        bounded.ordinary.observation.result_bytes(),
-        t.ordinary.observation.result_bytes()
+        bounded.observation.result_bytes(),
+        t.observation.result_bytes()
     );
     let repeated = inspect(input, exact).unwrap();
-    assert_eq!(bounded.total, repeated.total);
+    assert_eq!(bounded.usage, repeated.usage);
     assert_eq!(
-        bounded.ordinary.observation.canonical_bytes(),
-        repeated.ordinary.observation.canonical_bytes()
+        bounded.observation.canonical_bytes(),
+        repeated.observation.canonical_bytes()
     );
     for resource in [R::EvaluationSteps, R::ValueCells, R::TextBytes] {
         let mut short = exact;
@@ -416,53 +320,73 @@ fn charge_to_remaining_diagnosis_budget_or_return_no_detail() {
             _ => unreachable!(),
         }
         assert_eq!(
-            diagnose_target(MapFilterV0_1, input, short).unwrap().usage,
-            bounded.ordinary.usage
+            replay_target(MapFilterV0_1, input, short).unwrap().usage(),
+            bounded.observation.usage()
         );
-        let mut spot = None;
         assert!(matches!(
-            run(MapFilterV0_1, input, short, Trace::FirstEquality(&mut spot)),
+            diagnose_target(MapFilterV0_1, input, short),
             Err(ReplayError::ResourceLimit { stage: ReplayStage::Diagnosis, resource: r }) if r == resource
         ));
-        assert!(spot.is_none());
+        assert!(matches!(
+            preview::evaluate(MapFilterV0_1, input, short),
+            Err(ReplayError::ResourceLimit { stage: ReplayStage::Diagnosis, resource: r }) if r == resource
+        ));
     }
 }
 
-// 对照模式记每行最后一次比较。它会把同一失败行后面通过的相等比较也记下来。
-#[test]
-fn last_comparison_is_not_a_failure_witness() {
+// 与比较表记录的末次事件分开检查。同一行的嵌套查找不应改写合取首错。
+fn trace_fields(p: &Compiled, world: &[u8], compare: bool) -> (String, Option<RowIssue>) {
     use crate::{json, replay::flat::Json};
-    let p = compile(ORIGINAL).unwrap();
     let target = p.guarantee().unwrap();
     let ir = json::parse(p.document().canonical_bytes(), limits().ir_json).unwrap();
     let def = json::parse(target.canonical_definition(), limits().ir_json).unwrap();
-    let world = p.input_world(MIXED.as_bytes()).unwrap();
     let mut b = Budget::new(limits());
-    let (j, root) = Json::parse(&world, &mut b).unwrap();
+    let (j, root) = Json::parse(world, &mut b).unwrap();
     let mut e = Engine::new(p.document(), &ir, &def, target.kind(), &mut b).unwrap();
-    e.trace = Some(RowTrace::new(true));
+    e.trace = Some(RowTrace::new(compare));
     let (result, outcome) = e.run(&j, root, &mut b).unwrap();
     assert_eq!(outcome, TargetViolated);
-    let Some((row, Some(Event::Equality(eq, left, right)))) = e.trace.as_ref().unwrap().first
-    else {
-        panic!("missing comparison")
+    let trace = e.trace.as_ref().unwrap();
+    let Some((_, Some(Event::Equality(eq, _, _)))) = trace.first else {
+        panic!("missing first clause")
     };
+    let field = bound_field(get(eq, "left"), "0")
+        .or_else(|| bound_field(get(eq, "right"), "0"))
+        .unwrap()
+        .to_owned();
+    let diagnosis = e.diagnose(&result, target.id(), &mut b).unwrap();
+    let ordinary =
+        diagnose_target(MapFilterV0_1, provided(p, world, &generator()), limits()).unwrap();
+    assert_eq!(diagnosis, ordinary.diagnosis);
+    let last = trace.rows.as_ref().and_then(|rows| {
+        let (row, Some(Event::Equality(eq, left, right))) = rows.last().copied()? else {
+            return None;
+        };
+        e.mismatch(row, eq, left, right, &mut b).unwrap()
+    });
+    (field, last)
+}
+
+#[test]
+fn last_comparison_is_not_a_failure_witness() {
+    let p = compile(ORIGINAL).unwrap();
+    let world = p.input_world(MIXED.as_bytes()).unwrap();
+    let (field, last) = trace_fields(&p, &world, true);
+    assert_eq!(field, "fall");
     let Some(RowIssue::ValueMismatch {
         field,
         expected,
         actual,
         ..
-    }) = e.mismatch(row, eq, left, right, &mut b).unwrap()
+    }) = last
     else {
-        panic!("expected a difference expression")
+        panic!("missing final difference expression")
     };
     assert_eq!(
         (field.as_str(), expected.as_str(), actual.as_str()),
         ("rise", "1", "1")
     );
-    assert!(
-        e.lighting_equality(&result, target.id(), &mut b)
-            .unwrap()
-            .is_none()
-    );
+    let ordinary =
+        diagnose_target(MapFilterV0_1, provided(&p, &world, &generator()), limits()).unwrap();
+    assert_spot(&ordinary, "L2", "fall", "3", "4");
 }

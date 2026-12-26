@@ -35,7 +35,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-[失败等式定位](../research/table-diagnostic-feedback.md#lighting)限测试。建议审阅删行时如何保留同一失败现场。暂停新增机器语法与机器 CLI，公共格式和核心 IO 未开放。
+[排练单减法合取](../records/2026-12-26-reduction-equality.md)已接入本机诊断和缩减。建议复核换边、重排和去重后的源码定位。暂停新增机器语法与机器 CLI，公共格式和核心 IO 未开放。
 
 **已确认保留[无 Poly 的 Linux 自建路线](../query/solver-execution-implementation-plan.md#first-exit-review)，G0 继续后置。** 复审 G0 前，须取得具体宿主的资料，明确维护人、时间与空间预算及单批投入上限。建议最多用 0.5 人日核定可行性。若无法确认输入受写保护，或无法确认失联后能独立回收进程树，C3 仍受阻。未批准探测、重建、构建、改限或执行。
 

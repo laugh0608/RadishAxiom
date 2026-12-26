@@ -16,6 +16,7 @@ use std::{cmp::Ordering, fmt, ptr};
 mod join_projection;
 #[cfg(test)]
 mod lighting;
+mod output_lookup;
 
 pub struct DiagnosedReplay {
     pub observation: TargetReplayObservation,
@@ -90,6 +91,8 @@ pub struct RowViolation {
     pub obligation: String,
     pub contract: String,
     pub path: [&'static str; 4],
+    /// 同一契约下 some/and 的规范 values 下标。按规范求值顺序参与删行比较。
+    pub conjunct_index: Option<usize>,
     pub input: String,
     pub key_field: String,
     pub key: String,
@@ -156,6 +159,9 @@ impl fmt::Display for RowViolation {
         writeln!(f, "义务 {}，契约 {}", self.obligation, self.contract)?;
         let [root, body, arm, branch] = self.path;
         writeln!(f, "路径 {root}/{body}/{arm}/{branch}")?;
+        if let Some(index) = self.conjunct_index {
+            writeln!(f, "规范合取子句 values[{index}]")?;
+        }
         let (kind, table) = if self.issue == RowIssue::MissingInputKey {
             ("输出", &self.output)
         } else {
@@ -334,10 +340,13 @@ enum Event<'a> {
     NoneArm(&'a Value),
     SomeArm(&'a Value),
     Equality(&'a Value, usize, usize),
+    UnsupportedConjunct,
 }
 
 pub(super) struct RowTrace<'a> {
     event: Option<Event<'a>>,
+    // 顶层命中分支的直接等式与后续查找、表对照各自独立。
+    failed_conjunct: Option<Event<'a>>,
     root: Option<&'a Value>,
     first: Option<(usize, Option<Event<'a>>)>,
     rows: Option<Vec<(usize, Option<Event<'a>>)>>,
@@ -348,6 +357,7 @@ impl<'a> RowTrace<'a> {
     pub(super) fn new(compare: bool) -> Self {
         Self {
             event: None,
+            failed_conjunct: None,
             root: None,
             first: None,
             rows: compare.then(Vec::new),
@@ -372,17 +382,27 @@ impl<'a> RowTrace<'a> {
     }
 
     pub(super) fn equality(&mut self, expr: &'a Value, left: usize, right: usize, equal: bool) {
-        if self.rows.is_some() || (!equal && !matches!(self.event, Some(Event::Equality(..)))) {
+        if self.rows.is_some() || !equal {
             self.event = Some(Event::Equality(expr, left, right));
         }
     }
 
+    // 在合取第一次变为 false 时冻结该直接子句。后续查找仍会写 event，
+    // 供表对照使用。首错若非等式，不能拿后面的失败等式补位。
+    pub(super) fn fail_conjunct(&mut self, clause: &'a Value) {
+        self.failed_conjunct = Some(match self.event {
+            Some(event @ Event::Equality(eq, ..)) if ptr::eq(eq, clause) => event,
+            _ => Event::UnsupportedConjunct,
+        });
+    }
+
     pub(super) fn finish_row(&mut self, root: &'a Value, row: usize, holds: bool) {
         let event = self.event.take();
+        let first = self.failed_conjunct.take().or(event);
         // 同一目标只记录顶层 forall_rows。全部行都通过时也需要定位实际查找分支。
         self.root.get_or_insert(root);
         if !holds && self.first.is_none() {
-            self.first = Some((row, event));
+            self.first = Some((row, first));
         }
         if let Some(rows) = &mut self.rows {
             // 顶层 forall_rows 每个已计入 Rows 的行至多一个索引。
@@ -402,6 +422,16 @@ pub(crate) fn bound_field<'a>(expr: &'a Value, index: &str) -> Option<&'a str> {
     }
     let record = get(expr, "record");
     (text(record, "op") == "bound" && text(record, "index") == index).then(|| text(expr, "field"))
+}
+
+fn difference_fields(expr: &Value) -> Option<(&str, &str)> {
+    if text(expr, "op") != "int_sub" {
+        return None;
+    }
+    Some((
+        bound_field(get(expr, "left"), "1")?,
+        bound_field(get(expr, "right"), "1")?,
+    ))
 }
 
 /// 只识别以当前行的一个字段为键的直接查找。两种方向共用同一绑定检查。
@@ -503,12 +533,16 @@ impl<'a> Engine<'a> {
             detail:
                 Detail::Guarantee {
                     reason: Some("false"),
+                    contract,
                     ..
                 },
         } = result
         else {
             return Ok(RowDiagnosis::NotApplicable);
         };
+        if *contract != self.target_anchor {
+            return Err(ReplayError::BindingMismatch);
+        }
         b.stage = ReplayStage::Diagnosis;
         let Some(RowTrace {
             root: Some(root),
@@ -542,6 +576,7 @@ impl<'a> Engine<'a> {
                 obligation: b.copy(obligation)?,
                 contract: b.copy(self.target_anchor)?,
                 path: ["expression", "body", "none", "value"],
+                conjunct_index: None,
                 input: b.copy(input)?,
                 output: b.copy(output)?,
                 key_field: b.copy(key)?,
@@ -556,10 +591,7 @@ impl<'a> Engine<'a> {
             if row_lookup(body, "input").is_some() {
                 return self.diagnose_nested_lookup(table, body, *row, *event, obligation, b);
             }
-            if row_lookup(body, "output").is_some() {
-                return self.diagnose_group_lookup(table, body, *row, *event, obligation, b);
-            }
-            return Ok(RowDiagnosis::Unavailable);
+            return self.diagnose_output_lookup(table, body, *row, *event, obligation, b);
         }
         if text(body, "op") != "if" {
             return Ok(RowDiagnosis::Unavailable);
@@ -608,6 +640,7 @@ impl<'a> Engine<'a> {
                 obligation: b.copy(obligation)?,
                 contract: b.copy(self.target_anchor)?,
                 path: ["expression", "body", arm, selected],
+                conjunct_index: None,
                 input: b.copy(input)?,
                 key_field: b.copy(key_field)?,
                 key: b.text_copy(key)?,
@@ -709,140 +742,13 @@ impl<'a> Engine<'a> {
             obligation: b.copy(obligation)?,
             contract: b.copy(self.target_anchor)?,
             path,
+            conjunct_index: None,
             input: b.copy(input)?,
             key_field: b.copy(key_field)?,
             key: b.text_copy(key)?,
             output: b.copy(output)?,
             issue,
         })))
-    }
-
-    /// 识别 `forall_rows(input) -> match_option(lookup(output, [bound(0).group_field]))`
-    /// 汇总保证（如 AX-B03），定位缺失分组行或 `count_where` / `sum_where` 聚合不符。
-    fn diagnose_group_lookup(
-        &self,
-        table: &Value,
-        body: &Value,
-        row: usize,
-        event: Event<'_>,
-        obligation: &str,
-        b: &mut Budget,
-    ) -> Result<RowDiagnosis> {
-        let Some((output, group_field)) = row_lookup(body, "output") else {
-            return Ok(RowDiagnosis::Unavailable);
-        };
-        if !self.public_fields(b)? {
-            return Ok(RowDiagnosis::Unavailable);
-        }
-        let input = text(table, "name");
-        let input_node = self.interfaces[&("input", input)];
-        let output_node = self.interfaces[&("output", output)];
-        let [key_field] = self.table_type(input_node).primary_key.as_slice() else {
-            return Ok(RowDiagnosis::Unavailable);
-        };
-        let [out_pk] = self.table_type(output_node).primary_key.as_slice() else {
-            return Ok(RowDiagnosis::Unavailable);
-        };
-        b.step()?;
-        let Val::Text(key) = &self.values[self.field(row, key_field)] else {
-            return Ok(RowDiagnosis::Unavailable);
-        };
-        let Val::Text(group_key) = &self.values[self.field(row, group_field)] else {
-            return Ok(RowDiagnosis::Unavailable);
-        };
-
-        let some = get(body, "some");
-        let (path, issue) = match event {
-            Event::NoneArm(e) if ptr::eq(e, body) && boolean(get(body, "none"), false) => {
-                let issue = if group_field == key_field && out_pk == key_field {
-                    RowIssue::MissingRow
-                } else {
-                    RowIssue::MissingGroupRow {
-                        group_field: b.copy(group_field)?,
-                        group_key: b.text_copy(group_key)?,
-                    }
-                };
-                (["expression", "body", "none", "value"], issue)
-            }
-            Event::Equality(e, left, right) => {
-                let is_direct = ptr::eq(e, some);
-                let is_conjunct = text(some, "op") == "and"
-                    && array(get(some, "values")).iter().any(|v| ptr::eq(v, e));
-                if !is_direct && !is_conjunct {
-                    return Ok(RowDiagnosis::Unavailable);
-                }
-                let Some(issue) =
-                    self.aggregate_mismatch(e, left, right, group_field, group_key, b)?
-                else {
-                    return Ok(RowDiagnosis::Unavailable);
-                };
-                (
-                    [
-                        "expression",
-                        "body",
-                        "some",
-                        if is_conjunct { "and" } else { "eq" },
-                    ],
-                    issue,
-                )
-            }
-            _ => return Ok(RowDiagnosis::Unavailable),
-        };
-        Ok(RowDiagnosis::Explained(Box::new(RowViolation {
-            obligation: b.copy(obligation)?,
-            contract: b.copy(self.target_anchor)?,
-            path,
-            input: b.copy(input)?,
-            key_field: b.copy(key_field)?,
-            key: b.text_copy(key)?,
-            output: b.copy(output)?,
-            issue,
-        })))
-    }
-
-    fn aggregate_mismatch(
-        &self,
-        eq: &Value,
-        left: usize,
-        right: usize,
-        group_field: &str,
-        group_key: &str,
-        b: &mut Budget,
-    ) -> Result<Option<RowIssue>> {
-        let (l, r) = (get(eq, "left"), get(eq, "right"));
-        let agg_op = |expr: &Value| -> Option<&'static str> {
-            match text(expr, "op") {
-                "count_where" => Some("count_where"),
-                "sum_where" => Some("sum_where"),
-                _ => None,
-            }
-        };
-        // 在 match_option.some 内，bound(0) 是查到的输出汇总行。eq 规范顺序不固定。
-        let (output_field, aggregate_op, actual_id, expected_id) =
-            if let (Some(field), Some(op)) = (bound_field(l, "0"), agg_op(r)) {
-                (field, op, left, right)
-            } else if let (Some(op), Some(field)) = (agg_op(l), bound_field(r, "0")) {
-                (field, op, right, left)
-            } else {
-                return Ok(None);
-            };
-        let (Val::Int(actual), Val::Int(expected)) =
-            (&self.values[actual_id], &self.values[expected_id])
-        else {
-            return Ok(None);
-        };
-        b.charge(
-            R::ValueCells,
-            actual.as_str().len() + expected.as_str().len(),
-        )?;
-        Ok(Some(RowIssue::AggregateMismatch {
-            group_field: b.copy(group_field)?,
-            group_key: b.text_copy(group_key)?,
-            output_field: b.copy(output_field)?,
-            aggregate_op,
-            expected: expected.clone(),
-            actual: actual.clone(),
-        }))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1113,13 +1019,7 @@ impl<'a> Engine<'a> {
                 actual: actual.clone(),
             }));
         }
-        if text(sub, "op") != "int_sub" {
-            return Ok(None);
-        }
-        let (Some(x), Some(y)) = (
-            bound_field(get(sub, "left"), "1"),
-            bound_field(get(sub, "right"), "1"),
-        ) else {
+        let Some((x, y)) = difference_fields(sub) else {
             return Ok(None);
         };
         b.charge(R::EvaluationSteps, 2)?;
