@@ -13,7 +13,7 @@ pub(super) enum Admission {
     Nonempty,
 }
 
-pub(super) fn admission(r: &DiagnosedReplay) -> Admission {
+fn admission(r: &DiagnosedReplay) -> Admission {
     match r.observation.outcome() {
         ReplayOutcome::InputRejected => Admission::Invalid,
         ReplayOutcome::PreRejected => Admission::Rejected,
@@ -29,7 +29,7 @@ pub(super) fn admission(r: &DiagnosedReplay) -> Admission {
 }
 
 impl Admission {
-    pub(super) fn description(&self) -> &'static str {
+    fn description(&self) -> &'static str {
         match self {
             Self::Invalid => "输入检查未通过",
             Self::Rejected => "前提检查未通过",
@@ -46,19 +46,35 @@ fn assumptions(ir: &Value) -> impl Iterator<Item = &Value> {
     })
 }
 
+pub(super) fn write_admission(
+    document: &CanonicalDocument,
+    replay: &DiagnosedReplay,
+    out: &mut Report,
+) -> Result<Admission, fmt::Error> {
+    let status = admission(replay);
+    writeln!(out, " · {}", status.description())?;
+    if matches!(status, Admission::Invalid | Admission::Rejected) {
+        write_rejection(Some(document), replay, out)?;
+    }
+    Ok(status)
+}
+
 pub(super) fn write_rejection(
-    ir: &Value,
+    public_document: Option<&CanonicalDocument>,
     replay: &DiagnosedReplay,
     out: &mut Report,
 ) -> fmt::Result {
-    if let Some(i) = replay.rejected_assumption {
-        let id = text(&array(get(ir, "contracts"))[i], "id");
+    if let (Some(document), Some(i)) = (public_document, replay.rejected_assumption) {
+        // 下标指向按 ID 排序的规范契约，不使用翻译前的声明顺序。
+        let id = document.components().contracts()[i].id();
         write!(out, "  首个拒绝前提 {id} ·")?;
+    } else {
+        write!(out, "  观察依据 ·")?;
     }
     if let Some(reason) = replay.reason {
-        write!(out, "  {}", describe_reason(reason))?;
+        write!(out, " {}", describe_reason(reason))?;
     }
-    writeln!(out, "，未执行转换。")
+    writeln!(out, "，未执行转换，未检查保证。")
 }
 
 #[derive(Default)]
@@ -165,25 +181,21 @@ impl VerificationPreview<'_> {
                 "missing precondition observation",
             ))?;
             let r = &t.replay;
-            let status = admission(r);
-            writeln!(
+            write!(
                 out,
-                "输入 {} {} · {} · {}",
+                "输入 {} {} · {}",
                 index + 1,
                 p.world_digest(),
                 if r.has_input_rows {
                     "至少一张表有行"
                 } else {
                     "空表"
-                },
-                status.description()
+                }
             )?;
-            match status {
+            match write_admission(p.document(), r, out)? {
                 Admission::Empty => empty = true,
                 Admission::Nonempty => nonempty = true,
-                Admission::Invalid | Admission::Rejected => {
-                    write_rejection(ir, r, out)?;
-                }
+                Admission::Invalid | Admission::Rejected => {}
             }
             writeln!(
                 out,

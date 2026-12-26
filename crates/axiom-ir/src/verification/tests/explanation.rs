@@ -48,7 +48,7 @@ fn claims_come_from_the_ir_and_findings_from_this_world_only() {
             .split_once("契约 ")
             .unwrap()
             .1
-            .split_once("候选实际转换")
+            .split_once("候选转换定义")
             .unwrap()
             .0;
         assert_eq!(contract.get_or_insert_with(|| wording.to_owned()), wording);

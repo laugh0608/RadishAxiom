@@ -98,7 +98,7 @@ fn only_one_amount_is_repaired_under_the_same_guarantee() {
         orders::check_targets(&report, &original, &candidate, true, true);
         assert!(report.contains("依赖 backend-attestation 的声明 0/13"));
         assert!(report.contains("独立规则或证书验证 0/13"));
-        let mapping = report.split_once("候选实际转换").unwrap().1;
+        let mapping = report.split_once("候选转换定义").unwrap().1;
         assert!(mapping.contains(if fix_zero {
             r#"若 "discount_cents" = "subtotal_cents"，则取 "subtotal_cents" - "discount_cents"（then），否则取 "discount_cents" + "subtotal_cents"（else）"#
         } else {

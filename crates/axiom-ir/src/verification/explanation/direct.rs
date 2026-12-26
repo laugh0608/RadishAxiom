@@ -3,8 +3,8 @@ use super::*;
 use crate::{
     obligations::raw_digest,
     replay::{
-        DiagnosedReplay, ReductionLimits, ReplayInput, ReplayProfile, ReplayWorldInput,
-        check_target_replay, diagnose_target, reduce_witness,
+        DiagnosedReplay, ReductionLimits, ReplayInput, ReplayOutcome, ReplayProfile,
+        ReplayWorldInput, check_target_replay, diagnose_target, reduce_witness,
     },
 };
 
@@ -56,7 +56,7 @@ pub fn explain_direct_replay(
     }
     if !reduce || !public {
         let replay = diagnose_target(profile, input, limits.replay).map_err(fail)?;
-        original(&mut out, world, &replay, public)?;
+        original(&mut out, world, &replay, public.then_some(input.document))?;
         if reduce {
             writeln!(out, "缩减不适用，含非公开字段。")?;
         }
@@ -82,7 +82,7 @@ pub fn explain_direct_replay(
         Ok::<_, ExplanationError>((result.original, result.reduced))
     };
     let (first, mut next) = pass(world)?;
-    original(&mut out, world, &first, true)?;
+    original(&mut out, world, &first, Some(input.document))?;
     if !matches!(first.diagnosis, RowDiagnosis::Explained(_)) {
         writeln!(out, "缩减不适用，需要可以逐行解释的保证违例。")?;
         return Ok(out.body);
@@ -143,7 +143,7 @@ fn original(
     out: &mut Report,
     world: &[u8],
     replay: &DiagnosedReplay,
-    public: bool,
+    public_document: Option<&CanonicalDocument>,
 ) -> Result<(), ExplanationError> {
     let observation = &replay.observation;
     writeln!(
@@ -152,10 +152,15 @@ fn original(
         preview::observation_description(observation.outcome())
     )?;
     // 固定原因不含业务取值。即使隐藏行详情，也须区分关系未就绪与实际检查过的目标。
-    if let Some(reason) = replay.reason {
+    if matches!(
+        observation.outcome(),
+        ReplayOutcome::InputRejected | ReplayOutcome::PreRejected
+    ) {
+        preconditions::write_rejection(public_document, replay, out)?;
+    } else if let Some(reason) = replay.reason {
         writeln!(out, "观察依据 · {}", describe_reason(reason))?;
     }
-    if !public {
+    if public_document.is_none() {
         writeln!(out, "含非公开字段，省略输入、观察及逐行详情。")?;
         return Ok(());
     }

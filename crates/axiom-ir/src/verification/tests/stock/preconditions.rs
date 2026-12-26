@@ -156,6 +156,51 @@ fn an_empty_table_can_fail_an_independent_lookup_assumption() {
     assert!(rejected.contains("空表 · 前提检查未通过") && !rejected.contains("已有空表见证"));
     let both = p.explain_preconditions(&[&q], 64_000).unwrap();
     assert!(both.contains("已观察到合法非空输入") && !both.contains("全部输入表为空且满足前提"));
+    let report = p.explain_change(&p, 64_000).unwrap();
+    assert!(report.contains("输入表均为空") && !report.contains("空且满足前提"));
+    for side in ["原始", "候选"] {
+        assert!(report.contains(&format!("{side}契约 · 前提检查未通过\n  首个拒绝前提 ")));
+    }
+    assert_eq!(report.matches("未执行转换，未检查保证").count(), 2);
+}
+
+#[test]
+fn each_public_side_names_its_own_rejected_assumption_once() {
+    use crate::{json, replay::text};
+    let (_, _, world) = hand("stock-baseline");
+    let a = preview("bounded", &world);
+    let b = preview("pre-fault", &world);
+    let rejection = |p: &VerificationPreview<'_>, reason: &str| {
+        let body = json::parse(
+            observed(p).observation.result_bytes(),
+            replay_limits().ir_json,
+        )
+        .unwrap();
+        assert_eq!(text(&body, "kind"), "pre-rejected");
+        assert_eq!(text(&body, "reason"), reason);
+        text(&body, "contract").to_owned()
+    };
+    let (left, right) = (rejection(&a, "false"), rejection(&b, "fault"));
+    assert_ne!(left, right);
+    let report = a.explain_change(&b, 64_000).unwrap();
+    for (side, id, why) in [
+        ("原始", left, "公式求值成功，结果为假（false）"),
+        ("候选", right, "前提求值失败（fault）"),
+    ] {
+        assert!(report.contains(&format!(
+            "{side}契约 · 前提检查未通过\n  首个拒绝前提 {id} · {why}，未执行转换，未检查保证。"
+        )));
+    }
+    assert_eq!(report.matches("首个拒绝前提").count(), 2);
+    assert!(!report.contains("实现修正") && !report.contains("前提收窄"));
+    let d = crate::replay::tests::with_sensitive_declaration(a.document());
+    let hidden =
+        preview_verification(d.canonical_bytes(), &world, &generator(), None, limits()).unwrap();
+    for (l, r) in [(&hidden, &b), (&b, &hidden)] {
+        let report = l.explain_change(r, 64_000).unwrap();
+        assert!(report.contains("仅列结构差异"));
+        assert!(!report.contains("首个拒绝前提") && !report.contains("前提检查未通过"));
+    }
 }
 
 #[test]

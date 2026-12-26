@@ -1,20 +1,40 @@
-//! 原型的本机展示。只从当前已求值的表读值，不改变规范观察或再次解释表达式。
+//! 原型的本机展示。只从本次求值读取事实，不改变规范观察或再次解释表达式。
+mod precondition;
 use super::{
     Budget, DiagnosedReplay, ReplayError, ReplayInput, ReplayLimits, ReplayProfile, ReplayResource,
     Result, Trace,
     engine::{Engine, Val},
 };
 use crate::declarations::Label;
+pub(super) use precondition::PreTrace;
+pub(crate) use precondition::{Precondition, RejectedComparison};
 use std::fmt::{self, Write};
 
 pub(crate) fn evaluate(
     profile: ReplayProfile,
     input: ReplayInput<'_>,
     limits: ReplayLimits,
+    precondition: Option<Precondition<'_>>,
 ) -> Result<(DiagnosedReplay, String)> {
     let mut output = String::new();
-    let replay = super::run(profile, input, limits, Trace::Preview(&mut output))?;
+    let replay = super::run(
+        profile,
+        input,
+        limits,
+        Trace::Preview(&mut output, precondition),
+    )?;
     Ok((replay, output))
+}
+
+fn scalar(engine: &Engine<'_>, value: usize, writer: &mut DisplayBudget<'_>) -> Result<()> {
+    match &engine.values[value] {
+        Val::Text(s) => write!(writer, "{s:?}"),
+        Val::Bool(v) => write!(writer, "{v}"),
+        Val::Int(v) => writer.write_str(v.as_str()),
+        Val::Enum(ty, n) => writer.write_str(&engine.enums[ty].members[*n]),
+        _ => return Err(ReplayError::Internal("unsupported display type")),
+    }
+    .map_err(|_| writer.budget.error(ReplayResource::OutputBytes))
 }
 
 struct DisplayBudget<'a> {
@@ -79,14 +99,7 @@ pub(super) fn render(engine: &Engine<'_>, out: &mut String, b: &mut Budget) -> R
             writer.budget.step()?;
             write!(writer, "{}{}=", if i == 0 { "" } else { "  " }, f.name)
                 .map_err(|_| writer.budget.error(ReplayResource::OutputBytes))?;
-            match &engine.values[value] {
-                Val::Text(s) => write!(writer, "{s:?}"),
-                Val::Bool(v) => write!(writer, "{v}"),
-                Val::Int(v) => writer.write_str(v.as_str()),
-                Val::Enum(ty, n) => writer.write_str(&engine.enums[ty].members[*n]),
-                _ => return Err(ReplayError::Internal("unsupported display type")),
-            }
-            .map_err(|_| writer.budget.error(ReplayResource::OutputBytes))?;
+            scalar(engine, value, &mut writer)?;
         }
         writeln!(writer).map_err(|_| writer.budget.error(ReplayResource::OutputBytes))?;
     }

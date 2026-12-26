@@ -377,7 +377,7 @@ pub(super) fn write(ir: &Value, out: &mut Report, label: &str) -> fmt::Result {
     for c in array(get(ir, "contracts")) {
         write_contract(c, out)?;
     }
-    writeln!(out, "{label}实际转换")?;
+    writeln!(out, "{label}转换定义")?;
     for n in array(get(ir, "nodes")) {
         let d = get(n, "definition");
         write!(out, "节点 {} {} ", text(n, "id"), text(d, "kind"))?;

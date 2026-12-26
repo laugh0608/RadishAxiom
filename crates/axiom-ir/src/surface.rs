@@ -23,7 +23,7 @@ use crate::{
     },
 };
 use ast::Error;
-pub use locations::{FailureLocations, Location};
+pub use locations::{FailureLocations, Location, PreconditionFailure};
 pub use pure_text::{TextComparison, TextEntry, TextGoal, TextOutcome, TextTarget};
 use std::fmt;
 
@@ -183,7 +183,15 @@ impl Compiled {
             generator,
             world: ReplayWorldInput::Provided(world),
         };
-        replay::preview::evaluate(self.profile, input, limits)
+        let unique = |id: &str, i| self.locations.condition(id, i).is_some();
+        let pre = self.locations.traced_assumption.as_deref().map(|contract| {
+            replay::preview::Precondition {
+                contract,
+                source_digest: self.source_digest(),
+                unique: &unique,
+            }
+        });
+        replay::preview::evaluate(self.profile, input, limits, pre)
     }
 }
 

@@ -253,7 +253,7 @@ pub fn diagnose_target(
 enum Trace<'a> {
     Off,
     First,
-    Preview(&'a mut String),
+    Preview(&'a mut String, Option<preview::Precondition<'a>>),
     Comparison {
         lookup: diagnosis::KeyLookup<'a>,
         table: &'a mut diagnosis::ComparedTable,
@@ -350,6 +350,9 @@ fn run(
     let (world_json, root) = Json::parse(world, &mut b)?;
     b.stage = ReplayStage::Input;
     let mut engine = engine::Engine::new(input.document, &ir, &definition, target.kind(), &mut b)?;
+    if let Trace::Preview(_, Some(pre)) = &trace {
+        engine.precondition = Some(preview::PreTrace::new(*pre));
+    }
     let diagnose = !matches!(trace, Trace::Off);
     if diagnose && target.kind() == ObligationKind::ContractGuarantee {
         engine.trace = Some(diagnosis::RowTrace::new(matches!(
@@ -395,13 +398,15 @@ fn run(
         &mut b,
     )?;
     // finish 已固定规范观察及其 usage。额外的本机解释只可使用剩余预算。
-    let diagnosis = if diagnose {
-        engine.diagnose(&result, input.obligation_id, &mut b)?
+    let (diagnosis, excluded_by_filter) = if diagnose && outcome == ReplayOutcome::TargetViolated {
+        let diagnosis = engine.diagnose(&result, input.obligation_id, &mut b)?;
+        let filter = engine.excluded_by_filter(&diagnosis, &mut b)?;
+        (diagnosis, filter)
     } else {
-        RowDiagnosis::NotApplicable
+        (RowDiagnosis::NotApplicable, None)
     };
-    let excluded_by_filter = engine.excluded_by_filter(&diagnosis, &mut b)?;
-    if let Trace::Preview(ref mut output) = trace
+    let precondition = engine.precondition_failure(&result, &observation, &mut b)?;
+    if let Trace::Preview(ref mut output, _) = trace
         && outcome == ReplayOutcome::TargetNotViolated
     {
         b.stage = ReplayStage::Diagnosis;
@@ -412,6 +417,10 @@ fn run(
         table,
         review,
     } = trace
+        && matches!(
+            outcome,
+            ReplayOutcome::TargetViolated | ReplayOutcome::TargetNotViolated
+        )
     {
         table.keys = engine.output_keys(lookup, review, &mut b)?;
         if review == diagnosis::TableReview::InputRows && table.keys.is_some() {
@@ -420,6 +429,7 @@ fn run(
     }
     Ok(DiagnosedReplay {
         observation,
+        precondition,
         has_input_rows: engine.has_input_rows,
         rejected_assumption: match result {
             engine::Observation::Pre { contract_index, .. } => Some(contract_index),

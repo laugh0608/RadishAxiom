@@ -12,7 +12,7 @@
 
 | 日期 | 范围 | 本机记录 |
 | --- | --- | --- |
-| 12-26 | 诊断反馈 | [越界与适用性](2026-12-26-replay-feedback.md) · [连接投影](2026-12-26-join-projection.md) · [分组与预算](2026-12-26-group-sources.md) |
+| 12-26 | 诊断反馈 | [越界与适用性](2026-12-26-replay-feedback.md) · [连接投影](2026-12-26-join-projection.md) · [分组与预算](2026-12-26-group-sources.md) · [前提拒绝定位](2026-12-26-precondition-location.md) |
 | 12-26 | 首域审阅 | [三题诊断与返回路径](2026-12-26-table-diagnostics.md) |
 | 12-26 | 实参反馈 | [转运签绑定差异与试读](2026-12-26-argument-feedback.md) |
 | 12-26 | 合成修复 | [图书转运签](2026-12-26-transfer-repair.md) · [灯光排练单](2026-12-26-lighting-review.md) · [失败等式](2026-12-26-lighting-equality.md) · [删行与合取首错](2026-12-26-reduction-equality.md) · [失败等式源码定位](2026-12-26-source-equality.md) |

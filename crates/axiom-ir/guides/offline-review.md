@@ -26,6 +26,8 @@ world=crates/axiom-ir/examples/offline_review
 
 `compare` 只接受一份直接输入世界。两侧各用自己的 IR 和完整 P2 调用 [`preview_verification`](../src/verification/preview.rs)，复用同一份世界字节和同一生成器声明，不附请求计划。先看[修正对照](../src/verification/explanation/change.rs)中的前提、保证和实现差异，再看具体键、残余违反和覆盖缺口。
 
+“转换定义”列出静态节点。对公开输入，若某侧发生前提拒绝，摘要单列该侧首个拒绝前提 ID 和原因。条件为假与前提求值故障都令本次重放停在转换之前。此时“违反 0”不能说明实现已修复。IR 原件没有源码区间，需要定位具体条件时用同一份源码和输入运行 [`rax run`](rax.md#排练单为什么被排除)。
+
 <a id="target"></a>
 
 ## 从一项保证找到漏行的位置

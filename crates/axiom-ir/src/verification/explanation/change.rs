@@ -524,7 +524,7 @@ fn presence_finding(
                 && new.reason == Some("false")
                 && delta.added_one_assumption =>
         {
-            Some("前提收窄 · 新增前提排除了原见证，未执行转换。原要求下的缺行仍未修复。")
+            Some("前提收窄 · 新增前提排除了原见证。原要求下的缺行仍未修复。")
         }
         (false, false, true)
             if changed.adds_positive_guard(&rule)
@@ -812,25 +812,20 @@ impl VerificationPreview<'_> {
                 })
             });
         let mut faults = [Vec::new(), Vec::new()];
+        let mut empty = false;
         for ((label, p), local) in sides.into_iter().zip(&mut faults) {
             p.write_comparison_header(label, &mut out)?;
             p.write_observations(&mut out, detailed)?;
+            // 每侧只引用首项观察。即使输入表为空，也可能被独立的查找前提拒绝。
+            if let Some((_, t)) = p.pending_targets().next() {
+                empty |= !t.replay.has_input_rows;
+                write!(out, "{label}契约")?;
+                preconditions::write_admission(p.document(), &t.replay, &mut out)?;
+            }
             *local = p.write_range_faults(&mut out)?;
         }
-        if let (Some((_, a)), Some((_, b))) = (
-            self.pending_targets().next(),
-            candidate.pending_targets().next(),
-        ) {
-            // 相同的输入原件已经按 P4-B 的独立预算读取，不用 IR 预算重复解析。
-            if !a.replay.has_input_rows {
-                writeln!(out, "本次输入表均为空，不能作为合法非空输入见证。")?;
-            } else {
-                // 输入检查和前提先于具体目标，且对同一份预览的所有目标一致。
-                for (label, t) in [("原始", a), ("候选", b)] {
-                    let status = preconditions::admission(&t.replay).description();
-                    writeln!(out, "{label}契约 · {status}")?;
-                }
-            }
+        if empty {
+            writeln!(out, "本次输入表均为空，不能作为合法非空输入见证。")?;
         }
         let (field, key) = match requirement {
             Some(Requirement::Field(req)) => {

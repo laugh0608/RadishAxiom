@@ -149,6 +149,7 @@ pub(super) struct Engine<'a> {
     pub instances: usize,
     pub range: Option<Range<'a>>,
     pub trace: Option<RowTrace<'a>>,
+    pub precondition: Option<super::preview::PreTrace<'a>>,
 }
 impl<'a> Engine<'a> {
     pub fn new(
@@ -264,6 +265,7 @@ impl<'a> Engine<'a> {
             instances: 0,
             range: None,
             trace: None,
+            precondition: None,
         })
     }
     fn type_budget(ty: &ValueType, b: &mut Budget) -> Result<()> {
@@ -671,6 +673,12 @@ impl<'a> Engine<'a> {
                         _ => order != Ordering::Less,
                     }
                 };
+                if !v
+                    && b.stage == ReplayStage::Pre
+                    && let Some(trace) = &mut self.precondition
+                {
+                    trace.reject(anchor, path, &self.context, a, c);
+                }
                 Val::Bool(v)
             }
             "int_add" | "int_sub" | "fixed_add" | "fixed_sub" => {

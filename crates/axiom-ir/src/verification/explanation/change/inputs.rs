@@ -57,14 +57,7 @@ impl VerificationPreview<'_> {
                 .pending_targets()
                 .next()
                 .ok_or(ExplanationError::Binding("missing input observation"))?;
-            let status = preconditions::admission(&t.replay);
-            writeln!(out, " · {}", status.description())?;
-            if matches!(
-                status,
-                preconditions::Admission::Invalid | preconditions::Admission::Rejected
-            ) {
-                preconditions::write_rejection(&ir, &t.replay, &mut out)?;
-            }
+            preconditions::write_admission(p.document(), &t.replay, &mut out)?;
             p.write_observations(&mut out, true)?;
             p.write_range_faults(&mut out)?;
         }

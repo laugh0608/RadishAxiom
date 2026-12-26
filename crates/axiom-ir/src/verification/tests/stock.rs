@@ -70,7 +70,12 @@ fn zero_stock_changes_are_attributed_to_the_right_layer() {
             report.contains("候选契约 · 有合法非空输入见证"),
             variant != "narrow"
         );
-        assert!(report.contains("原始实际转换") && report.contains("候选实际转换"));
+        assert!(report.contains("原始转换定义") && report.contains("候选转换定义"));
+        assert!(!report.contains("实际转换"));
+        assert_eq!(
+            report.matches("未执行转换，未检查保证").count(),
+            usize::from(variant == "narrow")
+        );
         assert!(!report.contains("超出当前可解释范围"));
         assert_ne!(
             baseline.obligations().artifact_digest(),
@@ -207,5 +212,11 @@ fn mixed_changes_rejections_and_binding_mismatches_do_not_certify_a_fix() {
         .explain_change(&preview("narrow", &duplicate), 64_000)
         .unwrap();
     assert!(report.contains("输入被拒绝") && report.contains("归因未确定"));
-    assert!(!report.contains("前提收窄"));
+    assert!(!report.contains("前提收窄") && !report.contains("首个拒绝前提"));
+    assert_eq!(
+        report
+            .matches("主键重复（duplicate-key），未执行转换，未检查保证")
+            .count(),
+        2
+    );
 }

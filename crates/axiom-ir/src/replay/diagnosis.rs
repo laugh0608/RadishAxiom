@@ -21,6 +21,8 @@ mod output_lookup;
 pub struct DiagnosedReplay {
     pub observation: TargetReplayObservation,
     pub diagnosis: RowDiagnosis,
+    /// 仅供带源码的本机预览。与保证违例及其缩减身份分开。
+    pub(crate) precondition: Option<Box<super::preview::RejectedComparison>>,
     /// 至少一张输入表有行。是否合法、是否通过前提仍由本次观察决定。
     pub(crate) has_input_rows: bool,
     /// 首个拒绝前提在规范 IR 的 contracts 数组中的下标。仅供同一候选的本机诊断。
@@ -513,7 +515,7 @@ impl<'a> Engine<'a> {
     }
 
     // 不能仅凭输出标签推断控制路径上没有敏感输入。
-    fn public_fields(&self, b: &mut Budget) -> Result<bool> {
+    pub(super) fn public_fields(&self, b: &mut Budget) -> Result<bool> {
         for record in self.records.values() {
             b.charge(R::EvaluationSteps, record.fields.len())?;
             if record.fields.iter().any(|f| f.label != Label::Public) {

@@ -25,6 +25,9 @@ SAMPLE = (("L1", 1, 3, 5),)
 PAIR = (("L1", 1, 2, 5), ("L2", 0, 3, 4))
 INSTANT = (("L1", 3, 3, 3),)
 MIXED = (("L1", 2, 2, 4), ("L2", 1, 2, 5))
+FIRST = "c.first <= c.peak"
+LAST = "c.peak <= c.last"
+EQUAL = "c.first == c.peak"
 
 
 def edit(source, old, new):
@@ -82,6 +85,28 @@ def first_mismatch(name, rows):
     raise AssertionError((name, rows))
 
 
+def check_precondition(code, err, witness):
+    assert "未执行转换" in err and "前提拒绝，未检查保证" in err and "原因 false" in err, err
+    assert not any(s in err for s in ("违反保证", "相关实现", "分组前映射", "失败等式", "应为",
+                                      "program-fault", "缩减", "删行", "hidden-note")), err
+    labels = re.findall(r"^(\S+) (\d+:\d+)", err, re.M)
+    root = [("前提", "10:12")]
+    if witness is None:
+        assert labels == root and err.count("\n  | ") == 2, err
+        assert not any(s in err for s in ("失败条件", "键 ", "左值", "右值")), err
+        return
+    key, condition, left, right = witness
+    assert code.count(condition) == 1
+    before = code.partition(condition)[0]
+    line, column = before.count("\n") + 1, len(before.rsplit("\n", 1)[-1]) + 1
+    assert labels == root + [("失败条件", f"{line}:{column}")], err
+    assert f'失败条件 {line}:{column}  "{condition}"\n' in err, err
+    fragment, caret = err.partition("\n失败条件 ")[2].splitlines()[1:3]
+    start = fragment.removeprefix("  | ").index(condition)
+    assert caret == "  | " + " " * start + "^" * len(condition), err
+    assert re.findall(r"^键 .*$", err, re.M) == [f'键 "{key}" · 左值 {left} · 右值 {right}'], err
+
+
 def execute(rax, source, goal, rows, rejection=None):
     result = subprocess.run([rax, "run", source, "--rows", "-"], input=canonical(data(rows)),
                             capture_output=True, timeout=15)
@@ -93,11 +118,27 @@ def execute(rax, source, goal, rows, rejection=None):
     if rejection:
         assert result.returncode == 2 and "输入拒绝，未检查保证" in err, info
         assert f"原因 {rejection}" in err and goal not in err, info
+        assert "前提" not in err and "失败条件" not in err and "左值" not in err, info
         return "input"
     reference = expected(rows)
     if result.returncode == 2:
         assert "前提拒绝，未检查保证" in err and "原因 false" in err and goal not in err, info
+        # V 含否定，整条前提退回根位置。其余版本按规范行序和条件序独立选首错。
+        witness = None
+        if source.stem != "V":
+            equality = source.stem == "R"
+            for key, a, b, c in rows:
+                rejected = a != b if equality else a > b
+                if rejected:
+                    witness = (key, EQUAL if equality else FIRST, a, b)
+                    break
+                if b > c:
+                    witness = (key, LAST, b, c)
+                    break
+            assert witness is not None, info
+        check_precondition(source.read_text(encoding="utf-8"), err, witness)
         return "pre" if reference is None else "excluded"
+    assert "失败条件" not in err and "前提拒绝" not in err, info
     assert reference is not None and goal in err, info
     if result.returncode == 1:
         assert "本次输入违反保证" in err and "原因 false" in err, info
@@ -234,6 +275,8 @@ def replay(review, world, ir, doc, targets, goal, rows, decision):
         assert target in report and P2["raw_digest"](payload) in report
         if decision == "excluded":
             assert observed["kind"] == "pre-rejected" and observed["reason"] == "false"
+            assert f'首个拒绝前提 {observed["contract"]}' in report and "未执行转换，未检查保证" in report
+            assert "逐行诊断" not in report and "失败条件" not in report
         elif decision == "failed" and target == goal:
             assert observed["kind"] == "target-violated" and observed["witness"]["reason"] == "false"
         else:
@@ -249,6 +292,11 @@ def compare(review, tmp, ir, world, name):
     assert "接口未变" in report and "类型及字段标签未变" in report
     assert report.count("5 项结构材料，8 项本机观察") == 2
     assert "归因未确定" in report and "未执行求解器" in report
+    assert "候选转换定义" in report and "候选实际转换" not in report
+    assert report.count("未执行转换，未检查保证") == int(name == "R")
+    if name == "R":
+        assert "前提未通过 8，未违反 0，违反 0" in report
+        assert "候选契约 · 前提检查未通过\n  首个拒绝前提 " in report and "实现修正" not in report
 
 
 def split_review(rax, review, world, programs):
@@ -361,8 +409,67 @@ def equation_locations(rax, tmp):
     check_locations(rax, tmp, variants, examples / "usage.json", "21:5", "total_units 应为 3，实际为 2", prepared=True)
 
 
+def precondition_locations(rax, review, tmp):
+    original = (FIXTURES / "original.rax").read_text(encoding="utf-8")
+    source = tmp / "precondition.rax"
+    world = tmp / "precondition.world.jcs"
+    first = (("A", 4, 2, 5),)
+    both = (("A", 4, 3, 2), ("B", 5, 2, 1))
+    crossed = (("A", 1, 4, 3), ("B", 4, 2, 5))
+    later = (("A", 1, 2, 5), ("B", 4, 2, 5))
+    reverse = "c.peak == c.first"
+    pair = FIRST + " and " + LAST
+
+    def variants(*cases):
+        # 同组改写的 IR、P2 原件和同输入的 P4-B 观察都不随源码位置或歧义改变。
+        baseline, observations = None, {}
+        for body, rows, witness in cases:
+            code = edit(original, pair, body)
+            source.write_text(code, encoding="utf-8")
+            ir, doc, targets, goal = compile_source(rax, source)
+            identity = (ir.read_bytes(), output(rax, "obligations", source))
+            if baseline is None:
+                baseline = identity
+            assert identity == baseline
+            inputs = active_rows(rows)
+            world.write_bytes(world_bytes(doc, inputs))
+            result = subprocess.run([rax, "run", source, world], capture_output=True, timeout=15)
+            err = result.stderr.decode()
+            assert result.returncode == 2 and not result.stdout and goal not in err, err
+            check_precondition(code, err, witness)
+            report = output(review, "replay", ir, world, "--profile", PROFILE, "--target", goal, "--reduce").decode()
+            observed = json.loads(report_value(report, "原始观察"))
+            item, = [t for t in targets if t["id"] == goal]
+            assert observed == observe(doc, inputs, item["definition"])
+            assert observed["kind"] == "pre-rejected" and observed["reason"] == "false"
+            assert observed["location"] == dict(anchor=observed["contract"], path=["expression"], context=[])
+            digest = report_value(report, "原始观察摘要")
+            assert observations.setdefault(rows, digest) == digest
+            assert "缩减不适用" in report and not any(s in report for s in ("逐行诊断", "删行尝试", "缩减输入"))
+
+    # A 单独执行会违反保证，但 B 被排除时，整份输入都不能执行转换。
+    variants((FIRST, later, ("B", FIRST, 4, 2)), (FIRST + " and " + FIRST, later, None))
+    variants((pair, both, ("A", FIRST, 4, 3)),
+             (LAST + "\n    and " + FIRST + " // hidden-note\n", both, ("A", FIRST, 4, 3)),
+             (LAST + " and " + FIRST, crossed, ("A", LAST, 4, 3)),
+             (pair + " and " + FIRST, crossed, ("A", LAST, 4, 3)),
+             (pair + " and " + FIRST, both, None),
+             (f"({pair}) and ({LAST} and {FIRST})", both, None))
+    variants((EQUAL, first, ("A", EQUAL, 4, 2)), (reverse, first, ("A", reverse, 2, 4)),
+             (reverse + " and " + EQUAL, first, None))
+    variants((EQUAL + " and " + LAST, both, ("A", EQUAL, 4, 3)),
+             (LAST + " and " + reverse, both, ("A", reverse, 3, 4)),
+             (LAST + " and " + reverse + " and " + EQUAL, both, None))
+    tail = "c.peak == c.last"
+    variants((tail + " and " + reverse, both, ("A", reverse, 3, 4)),
+             (EQUAL + " and " + tail, (("A", 1, 1, 5), *both[1:]), ("A", tail, 1, 5)))
+    variants(("not (" + EQUAL + ")", INSTANT, None), ("c.first != c.peak", INSTANT, None))
+    variants(("if " + EQUAL + " { " + LAST + " } else { " + FIRST + " }", first, None))
+
+
 def check(rax, review, tmp):
     equation_locations(rax, tmp)
+    precondition_locations(rax, review, tmp)
     assert json.loads((FIXTURES / "rehearsal.json").read_bytes()) == data(SAMPLE)
     assert json.loads((FIXTURES / "mixed.json").read_bytes()) == data(MIXED)
     # 不把候选自己的成功当作符合原业务要求。每列依次为正确输出、错误输出、保证为假、排除合法输入。
@@ -411,7 +518,8 @@ def main():
     with TemporaryDirectory(prefix="axiom-lighting-") as folder:
         check(args.rax.resolve(strict=True), args.offline_review.resolve(strict=True), Path(folder))
     print("排练单通过 · 六份源码、每份 216 组单行刻度、四组输入的 192 项动态观察、五组离线对照。"
-          "另验拆行与 E 的 7 项观察、双错和嵌套的 28 项观察及删行复核、九份失败等式源码定位")
+          "另验拆行与 E 的 7 项观察、双错和嵌套的 28 项观察及删行复核、九份失败等式源码定位、"
+          "19 组前提拒绝定位与观察原件")
 
 
 if __name__ == "__main__":

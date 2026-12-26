@@ -112,14 +112,12 @@ fn related(label: &str, src: &str, loc: surface::Location) {
 }
 
 fn run(compiled: &Compiled, src: &str, world: &[u8]) -> Result<ExitCode> {
-    let target = compiled.guarantee()?;
-    let loc = compiled.locate(src, compiled.document().document_id(), target.id())?;
     let digest = radishaxiom_digest::digest_hex(include_bytes!("main.rs"));
     let generator = GeneratorIdentity::new(&format!("sha256:{digest}"))?;
     let (replay, output) = compiled.preview(world, &generator, LIMITS)?;
     let (status, code) = match replay.observation.outcome() {
         ReplayOutcome::InputRejected => ("输入拒绝，未检查保证", 2),
-        ReplayOutcome::PreRejected => ("前提拒绝，未检查保证", 2),
+        ReplayOutcome::PreRejected => ("前提拒绝，未检查保证 · 未执行转换", 2),
         ReplayOutcome::TargetViolated => ("本次输入违反保证", 1),
         ReplayOutcome::TargetNotViolated => ("本次输入未违反保证", 0),
     };
@@ -133,9 +131,18 @@ fn run(compiled: &Compiled, src: &str, world: &[u8]) -> Result<ExitCode> {
                 pre.column,
                 excerpt(src, &pre.bytes)
             );
+            if let Some(failure) = compiled.precondition_failure(src, &replay)? {
+                related("失败条件", src, failure.condition);
+                eprintln!(
+                    "键 {} · 左值 {} · 右值 {}",
+                    failure.key, failure.left, failure.right
+                );
+            }
         }
         ReplayOutcome::InputRejected => {}
         _ => {
+            let target = compiled.guarantee()?;
+            let loc = compiled.locate(src, compiled.document().document_id(), target.id())?;
             eprintln!("保证 {}:{}  {}", loc.line, loc.column, target.id());
             if code == 1 {
                 eprintln!("{}", excerpt(src, &loc.bytes));
@@ -150,10 +157,14 @@ fn run(compiled: &Compiled, src: &str, world: &[u8]) -> Result<ExitCode> {
             "capacity" => " · 表的行数超过容量",
             "false" if code == 1 => " · 保证表达式的值为假",
             "false" => " · 前提表达式的值为假",
+            "fault" => " · 前提求值失败",
             "program-fault" => " · 转换求值失败",
             _ => "",
         };
         eprintln!("原因 {reason}{hint}");
+    }
+    if code == 2 {
+        return Ok(ExitCode::from(code));
     }
     if let Some(n) = surface::join_match_count(&replay) {
         eprintln!("连接要求每行恰好匹配 1 行，本次匹配 {n} 行");

@@ -150,6 +150,14 @@ def orders(run, tmp):
     path.write_bytes(good.read_bytes().replace(b" <= ", b" == "))
     rejected = run("run", path, WORLD, code=2).stderr.decode()
     assert "前提 " + position(path, "forall o in orders { o.") in rejected and "\n保证 " not in rejected
+    condition = "o.discount_cents == o.subtotal_cents"
+    assert f'失败条件 {position(path, condition)}  "{condition}"' in rejected
+    assert '键 "b" · 左值 5 · 右值 20' in rejected and "未执行转换" in rejected
+    # 枚举成员在左，按源码顺序报告两侧的实际观测值。
+    path.write_bytes(good.read_bytes().replace(
+        b"o.discount_cents <= o.subtotal_cents", b"OrderState.pending == o.state"))
+    rejected = run("run", path, WORLD, code=2).stderr.decode()
+    assert '键 "a" · 左值 pending · 右值 settled' in rejected and "相关实现" not in rejected
     path.write_bytes(good.read_bytes().replace(b"order_id: o.order_id", b'order_id: "fixed"'))
     assert position(path, '"fixed"') in run("ir", path, code=2).stderr.decode()
 
@@ -386,6 +394,8 @@ def relational(run, tmp):
     rows["customers"].pop()
     pre = run("run", tiers, "--rows", "-", data=json.dumps(rows).encode(), code=2)
     assert "前提拒绝" in pre.stderr.decode() and "\n保证 " not in pre.stderr.decode()
+    assert "未执行转换" in pre.stderr.decode()
+    assert not any(x in pre.stderr.decode() for x in ("失败条件", "键 ", "左值", "连接条件", "相关实现"))
     del rows["customers"]
     bad = run("run", tiers, "--rows", "-", data=json.dumps(rows).encode(), code=2)
     assert "缺少输入端口 customers" in bad.stderr.decode()

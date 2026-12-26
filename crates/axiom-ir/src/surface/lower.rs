@@ -389,7 +389,6 @@ impl<'a> Builder<'a> {
     fn build(mut self, c: &Checked<'a>) -> (Vec<u8>, Locations) {
         let p = c.program;
         self.locations.program = p.name.span.clone();
-        self.locations.precondition = p.requires.as_ref().map(|e| e.span.clone());
         let mut enums = Items::new();
         for decl in &p.types {
             if let Declaration::Enum { name, members } = decl {
@@ -447,7 +446,10 @@ impl<'a> Builder<'a> {
                 ("role", text(role)),
                 ("expression", self.expr(c, expr)),
             ]);
-            self.anchor(&mut contracts, ContentKind::Contract, def, &expr.span);
+            let id = self.anchor(&mut contracts, ContentKind::Contract, def, &expr.span);
+            if role == "assume" {
+                self.locations.record_assumption(id, expr);
+            }
         }
         let doc = object([
             ("format", text("axiom-ir")),

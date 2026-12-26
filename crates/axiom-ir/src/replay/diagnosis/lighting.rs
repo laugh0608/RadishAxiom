@@ -11,6 +11,7 @@ use crate::{
     surface::{Compiled, compile},
 };
 
+mod preconditions;
 mod reduction;
 
 const ORIGINAL: &str = include_str!("../../../tests/fixtures/lighting/original.rax");
@@ -34,7 +35,7 @@ fn inspect(input: ReplayInput<'_>, budget: ReplayLimits) -> Result<DiagnosedRepl
     if let RowDiagnosis::Explained(row) = &diagnosed.diagnosis {
         assert_eq!(row.obligation, input.obligation_id);
         assert_eq!(diagnosed.reason, Some("false"));
-        let (shown, output) = preview::evaluate(MapFilterV0_1, input, budget)?;
+        let (shown, output) = preview::evaluate(MapFilterV0_1, input, budget, None)?;
         assert!(output.is_empty());
         assert_eq!(shown.diagnosis, diagnosed.diagnosis);
         assert_eq!(shown.reason, diagnosed.reason);
@@ -328,7 +329,7 @@ fn charge_to_remaining_diagnosis_budget_or_return_no_detail() {
             Err(ReplayError::ResourceLimit { stage: ReplayStage::Diagnosis, resource: r }) if r == resource
         ));
         assert!(matches!(
-            preview::evaluate(MapFilterV0_1, input, short),
+            preview::evaluate(MapFilterV0_1, input, short, None),
             Err(ReplayError::ResourceLimit { stage: ReplayStage::Diagnosis, resource: r }) if r == resource
         ));
     }

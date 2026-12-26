@@ -2,6 +2,66 @@ use super::*;
 use crate::replay::{ReductionError, RowViolation};
 
 #[test]
+fn precondition_rejection_stops_before_guarantee_diagnosis_or_deletion() {
+    let g = generator();
+    for (name, reason) in [("stock-bounded", "false"), ("stock-pre-fault", "fault")] {
+        let (doc, _, world) = hand(name);
+        let hidden = crate::replay::tests::with_sensitive_declaration(&doc);
+        for (document, public) in [(&doc, true), (&hidden, false)] {
+            let preview =
+                preview_verification(document.canonical_bytes(), &world, &g, None, limits())
+                    .unwrap();
+            let target = guarantee(preview.obligations());
+            let (_, PreviewStep::Solve(t)) = preview.step(target).unwrap() else {
+                panic!()
+            };
+            let body =
+                json::parse(t.replay.observation.result_bytes(), replay_limits().ir_json).unwrap();
+            assert_eq!(text(&body, "kind"), "pre-rejected");
+            assert_eq!(text(&body, "reason"), reason);
+            let id = text(&body, "contract");
+            let input = ReplayInput {
+                document,
+                obligations: preview.obligations(),
+                obligation_id: target,
+                generator: &g,
+                world: ReplayWorldInput::Provided(&world),
+            };
+            let budget = ReductionLimits {
+                replay: replay_limits(),
+                max_attempts: 0,
+                max_candidate_bytes: 0,
+            };
+            for reduce in [false, true] {
+                let report = explain_direct_replay(
+                    ReplayProfile::MapFilterV0_1,
+                    input,
+                    budget,
+                    reduce,
+                    64_000,
+                )
+                .unwrap();
+                assert!(report.contains("输入未通过前置条件检查"));
+                assert!(report.contains(&format!("（{reason}），未执行转换，未检查保证。")));
+                assert_eq!(report.contains(&format!("首个拒绝前提 {id}")), public);
+                assert_eq!(report.contains(id), public);
+                assert_eq!(report.contains("原始观察  "), public);
+                assert_eq!(report.contains("缩减不适用"), reduce);
+                for forbidden in [
+                    "删行尝试",
+                    "缩减输入",
+                    "逐行诊断",
+                    "保证为假",
+                    "program-fault",
+                ] {
+                    assert!(!report.contains(forbidden));
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn direct_replay_limits_cover_the_last_scan_and_the_complete_report() {
     let (doc, set, world) = hand(AX_B01[1]);
     let g = generator();

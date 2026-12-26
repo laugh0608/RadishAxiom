@@ -1,9 +1,13 @@
 //! 伴随位置只供诊断，永不参与内容身份、求值或证据。
-use super::{Compiled, JSON, ast::Span, position};
+use super::{
+    Compiled, JSON,
+    ast::{Expr, Kind, Op, Span},
+    position,
+};
 use crate::{
     json::Value,
     obligations::ObligationSubject,
-    replay::{DiagnosedReplay, RowDiagnosis, RowIssue, RowViolation},
+    replay::{DiagnosedReplay, ReplayOutcome, RowDiagnosis, RowIssue, RowViolation},
 };
 use std::collections::BTreeMap;
 
@@ -15,13 +19,14 @@ pub(super) struct Mark {
 #[derive(Debug)]
 struct Origin {
     span: Span,
-    unique_equality: bool,
+    comparison: Option<Op>,
 }
 
 #[derive(Debug, Default)]
 pub(super) struct Locations {
     pub program: Span,
     pub precondition: Option<Span>,
+    pub traced_assumption: Option<String>,
     pub fields: BTreeMap<String, Span>,
     pub prepared: BTreeMap<String, Span>,
     pub group_key: Option<String>,
@@ -52,7 +57,7 @@ impl Locations {
             String::new(),
             Origin {
                 span: span.clone(),
-                unique_equality: false,
+                comparison: None,
             },
         );
         collect(value, "", marks, paths, true);
@@ -79,7 +84,53 @@ impl Locations {
             _ => return None,
         };
         let origin = self.anchors.get(&row.contract)?.get(&path)?;
-        origin.unique_equality.then_some(&origin.span)
+        matches!(origin.comparison, Some(Op::Eq)).then_some(&origin.span)
+    }
+
+    // 只接入遍历一张输入表的直接比较。否定、分支、查找中的假值未必导致拒绝。
+    pub fn record_assumption(&mut self, id: String, expr: &Expr) {
+        fn direct(e: &Expr, row: &str) -> bool {
+            match &e.kind {
+                Kind::Binary(Op::And, a, b) => direct(a, row) && direct(b, row),
+                Kind::Binary(Op::Eq | Op::Le, a, b) => {
+                    // 至少一侧读取当前行。另一侧可为枚举成员或布尔值，保持字符串字面量遮盖。
+                    let sides = [a, b];
+                    sides
+                        .iter()
+                        .any(|x| matches!(&x.kind, Kind::Member(owner, _) if owner.text == row))
+                        && sides
+                            .iter()
+                            .all(|x| matches!(x.kind, Kind::Member(..) | Kind::Bool(_)))
+                }
+                _ => false,
+            }
+        }
+        self.precondition = Some(expr.span.clone());
+        if let Kind::Forall { row, body, .. } = &expr.kind
+            && direct(body, &row.text)
+        {
+            self.traced_assumption = Some(id);
+        }
+    }
+
+    pub fn condition(&self, contract: &str, conjunct: Option<usize>) -> Option<(&Span, bool)> {
+        let path = match conjunct {
+            None => "expression/body".to_owned(),
+            Some(i) => format!("expression/body/values/{i}"),
+        };
+        let paths = self.anchors.get(contract)?;
+        let origin = paths.get(&path)?;
+        let op = origin.comparison?;
+        // 规范化可能交换等式两侧。标记随操作数移动，按原始区间恢复观察值顺序。
+        let left = &paths.get(&format!("{path}/left"))?.span;
+        let right = &paths.get(&format!("{path}/right"))?.span;
+        if left.end <= right.start {
+            Some((&origin.span, false))
+        } else if matches!(op, Op::Eq) && right.end <= left.start {
+            Some((&origin.span, true))
+        } else {
+            None
+        }
     }
 }
 
@@ -104,7 +155,11 @@ fn collect(
                     path.to_owned(),
                     Origin {
                         span: mark.span.clone(),
-                        unique_equality: unique && matches!(op, Value::String(s) if s == "eq"),
+                        comparison: match op {
+                            Value::String(s) if unique && s == "eq" => Some(Op::Eq),
+                            Value::String(s) if unique && s == "le" => Some(Op::Le),
+                            _ => None,
+                        },
                     },
                 );
             }
@@ -144,6 +199,15 @@ pub struct FailureLocations {
     pub equality: Option<Location>,
     pub implementation: Option<Location>,
     pub prepared: Option<Location>,
+}
+
+/// 仅用于当前源码的本机预览。值按源码左右顺序展示，文本已加引号和转义。
+#[derive(Debug)]
+pub struct PreconditionFailure<'a> {
+    pub condition: Location,
+    pub key: &'a str,
+    pub left: &'a str,
+    pub right: &'a str,
 }
 
 impl Location {
@@ -201,6 +265,40 @@ impl Compiled {
                 .as_ref()
                 .ok_or("本候选没有前提")?,
         )
+    }
+
+    /// 无唯一来源时连同行键和两侧值一起隐藏，只保留前提位置。
+    pub fn precondition_failure<'a>(
+        &self,
+        source: &str,
+        replay: &'a DiagnosedReplay,
+    ) -> Result<Option<PreconditionFailure<'a>>, &'static str> {
+        let Some(f) = &replay.precondition else {
+            return Ok(None);
+        };
+        if !self.same_source(source)
+            || f.source_digest != self.source_digest
+            || replay.observation.artifact_digest() != f.observation_digest
+            || replay.observation.outcome() != ReplayOutcome::PreRejected
+            || replay.reason != Some("false")
+            || self.locations.traced_assumption.as_ref() != Some(&f.contract)
+        {
+            return Err("源码、前提或观察与本次诊断不一致");
+        }
+        let Some((span, swapped)) = self.locations.condition(&f.contract, f.conjunct) else {
+            return Ok(None);
+        };
+        let (left, right) = if swapped {
+            (&f.right, &f.left)
+        } else {
+            (&f.left, &f.right)
+        };
+        Ok(Some(PreconditionFailure {
+            condition: Location::at(source, span),
+            key: &f.key,
+            left,
+            right,
+        }))
     }
 
     pub fn join_condition(&self, source: &str) -> Result<Location, &'static str> {
