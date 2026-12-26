@@ -2,6 +2,8 @@
 mod change;
 mod claims;
 mod direct;
+#[cfg(test)]
+mod feedback;
 mod labels;
 mod location;
 mod pair;

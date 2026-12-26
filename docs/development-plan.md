@@ -196,6 +196,8 @@ ADR 0007 的完整管线入口与 ADR 0011–0014 的 launcher / isolation 边�
 
 正式模型调用继续遵循[实验预注册](experiments/agent-representation-preregistration-v0.md)。执行锁前重点审计三种表示的等价任务信息、适配器能力和错误判定；语义等价的正确 / 错误候选应得到相同评分事实，避免把 adapter 差异误归因于表示。非正式装置 smoke 不使用四个正式任务的模型回答。
 
+[首域诊断审阅](records/2026-12-26-table-diagnostics.md)后按[三批反馈计划](research/table-diagnostic-feedback.md)推进。[首批测试与试读](records/2026-12-26-replay-feedback.md)能区分数值越界、连接故障和检查不适用。接着分别审阅唯一匹配来源、分组直接来源与原输入的差异。
+
 逐目标反馈先用独立合成案例检查。让审阅者从失败义务定位到原条件、键、期望与观察，区分修复实现、排除输入和削弱保证。Agent 只提出候选，修正后按原要求重建完整义务集并重放原见证，不能凭单项错误消失宣布修复成功。正式 H4 仍比较携带相同事实的 `F-TEXT` 与 `F-EVIDENCE` 两轮内修复率。人类可读说明、额外提示和契约差异诊断不得单独注入任一分支，扩展实验需另行注册。
 
 首轮按原协议报告模型和任务分层、原始分母、失败层级、token / 时间与配对修复结果。四题重复只能支撑该范围内结论；新任务、跨模型系列或跨领域确认另行注册。H4 有效而 H1 不支持时，按原协议保留反馈研究、重新评估表示；不为维持语言优势叙事修改阈值。
@@ -234,7 +236,7 @@ ADR 0007 的完整管线入口与 ADR 0011–0014 的 launcher / isolation 边�
 
 [候选比较与退出条件](research/research-plan.md#surface-syntax)先核对同一语义与翻译，再比较生成、修复和审阅成本。A 类子集已覆盖三题的仓内翻译与离线重放。[查找与同名投影](research/concise-rax.md)已核对。[无参纯文本入口](semantics/pure-text-entry-design.md)能独立返回文本并核对保证，与表程序对照了 13 组要求。[纯函数原型](semantics/pure-functions.md)复用内部结构检查参数绑定、运行调用、对照修正并生成可回译的源码。
 
-[机器入口基线](records/2026-12-26-machine-entry.md)已验原保证与资源边界。[编辑对照](records/2026-12-26-reference-edits.md#results)中，局部符号和直接源码均免去位置重写，二者仍可同值错绑。[转运签修复](records/2026-12-26-transfer-repair.md)用现有源码完成。[实参差异反馈](records/2026-12-26-argument-feedback.md)有助于看源码前定位漏改，仍须复核返回表达式。暂停新增机器语法与机器 CLI。首域映射、使用成本、公共兼容、核心 IO、敏感输入与正式实验另审。
+[机器入口基线](records/2026-12-26-machine-entry.md)已验原保证与资源边界。[编辑对照](records/2026-12-26-reference-edits.md#results)中，局部符号和直接源码均免去位置重写，二者仍可同值错绑。[转运签修复](records/2026-12-26-transfer-repair.md)用现有源码完成。[实参差异反馈](records/2026-12-26-argument-feedback.md)有助于看源码前定位漏改，该反例用普通差异可定位返回表达式，暂不扩展追踪。暂停新增机器语法与机器 CLI。首域映射、使用成本、公共兼容、核心 IO、敏感输入与正式实验另审。
 
 ## 待决策事项的归位
 
