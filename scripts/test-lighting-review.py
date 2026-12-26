@@ -6,6 +6,7 @@ from difflib import unified_diff
 from itertools import product
 import json
 from pathlib import Path
+import re
 import runpy
 import subprocess
 from tempfile import TemporaryDirectory
@@ -104,8 +105,11 @@ def execute(rax, source, goal, rows, rejection=None):
         if source.stem in ("original", "E", "both"):
             row, _, field, _, left, _, right, actual = first_mismatch(source.stem, rows)
             assert details == [f'键 "{row[0]}" 的 {field} 应为 {left - right}，实际为 {actual}'], info
+            location = "16:21" if field == "fall" else "15:24"
+            assert re.findall(r"^失败等式 (\d+:\d+)", err, re.M) == [location], info
         elif source.stem == "nested":
             assert not details and "应为" not in err, info
+            assert re.findall(r"^(\S+) \d+:\d+", err, re.M) == ["保证"], info
         return "failed"
     assert "本次输入未违反保证" in err, info
     if out == reference:
@@ -291,7 +295,74 @@ def multiple_failures(rax, review, original):
             replay(review, world, ir, doc, targets, goal, rows, "failed")
 
 
+def check_locations(rax, tmp, variants, rows, guarantee, detail, *, prepared=False):
+    # 每组程序只改写源码。位置应随原始区间改变，规范 IR 和完整 P2 必须逐字相同。
+    path = tmp / "locations.rax"
+    baseline = None
+    for code, equation in variants:
+        path.write_text(code, encoding="utf-8")
+        identity = (output(rax, "ir", path), output(rax, "obligations", path))
+        if baseline is None:
+            baseline = identity
+        assert identity == baseline
+        goal, = [o["id"] for o in json.loads(identity[1])["obligations"]
+                 if o["definition"]["kind"] == "contract-guarantee"]
+        result = subprocess.run([rax, "run", path, "--rows", rows], capture_output=True, timeout=15)
+        err = result.stderr.decode()
+        assert result.returncode == 1 and not result.stdout and "原因 false" in err, err
+        assert f"保证 {guarantee}  {goal}" in err and detail in err, err
+        labels = re.findall(r"^(\S+) \d+:\d+", err, re.M)
+        if equation is None:
+            assert labels == ["保证"] and err.count("\n  | ") == 2, err
+            continue
+        expected_labels = ["保证", "失败等式", "相关实现"] + (["分组前映射"] if prepared else [])
+        assert sorted(labels) == sorted(expected_labels), err
+        assert code.count(equation) == 1
+        before = code.partition(equation)[0]
+        line = before.count("\n") + 1
+        column = len(before.rsplit("\n", 1)[-1]) + 1
+        assert re.findall(r"^失败等式 (\d+:\d+)", err, re.M) == [f"{line}:{column}"], err
+        fragment, caret = err.partition("\n失败等式 ")[2].splitlines()[1:3]
+        visible = equation.splitlines()[0].replace('"A2"', '"**"')
+        assert fragment.removeprefix("  | ")[column - 1:].startswith(visible), err
+        assert caret == "  | " + " " * (column - 1) + "^" * len(visible), err
+        assert '"A2"' not in err and "//" not in err and "hidden-note" not in err, err
+
+
+def equation_locations(rax, tmp):
+    source = (FIXTURES / "original.rax").read_text(encoding="utf-8")
+    rise, fall = "f.rise == c.peak - c.first", "f.fall == c.last - c.peak"
+    reverse = "c.last - c.peak == f.fall"
+    sep = "\n                and "
+    pair = rise + sep + fall
+    lookup = "match fades.lookup(c.cue_id) {\n            none => false,\n            some(f) => " + pair + "\n        }"
+    renamed = edit(lookup, pair, reverse + sep + rise).replace("some(f)", "some(z)").replace("f.", "z.")
+    variants = [
+        (source, fall),
+        (edit(source, pair, reverse + sep + rise), reverse),
+        (edit(source, pair, rise + sep + "(c.peak - c.first == f.rise" + sep + fall + ")"), fall),
+        (edit(source, fall, fall + sep + reverse), None),
+        (edit(source, lookup, lookup + "\n        and " + renamed), None),
+    ]
+    check_locations(rax, tmp, variants, FIXTURES / "mixed.json", "12:5", '键 "L2" 的 fall 应为 3，实际为 4')
+
+    examples = ROOT / "crates/axiom-ir/examples/rax"
+    group = (examples / "usage-wrong-unit-sum.rax").read_text(encoding="utf-8")
+    total = "g.total_units == usage_events.sum_where(\n                    u => u.account_id == e.account_id, u => u.units)"
+    other = "usage_events.sum_where(w => e.account_id == w.account_id, w => w.units) == g.total_units"
+    variants = [(group, total), (edit(group, total, total + sep + other), None)]
+    check_locations(rax, tmp, variants, examples / "usage.json", "21:5", "total_units 应为 10，实际为 2", prepared=True)
+    # 单式与两条完全合并的等式得到同一规范 eq，不能仅凭没有合取下标就判唯一。
+    single = 'g.total_units == usage_events.sum_where(u => u.account_id == "A2", u => u.units)'
+    head, rest = group.split("some(g) =>")
+    _, tail = rest.split("}", 1)
+    body = head + "some(g) =>\n                " + single + " // hidden-note\n        }" + tail
+    variants = [(body, single), (edit(body, single, single + sep + single), None)]
+    check_locations(rax, tmp, variants, examples / "usage.json", "21:5", "total_units 应为 3，实际为 2", prepared=True)
+
+
 def check(rax, review, tmp):
+    equation_locations(rax, tmp)
     assert json.loads((FIXTURES / "rehearsal.json").read_bytes()) == data(SAMPLE)
     assert json.loads((FIXTURES / "mixed.json").read_bytes()) == data(MIXED)
     # 不把候选自己的成功当作符合原业务要求。每列依次为正确输出、错误输出、保证为假、排除合法输入。
@@ -340,7 +411,7 @@ def main():
     with TemporaryDirectory(prefix="axiom-lighting-") as folder:
         check(args.rax.resolve(strict=True), args.offline_review.resolve(strict=True), Path(folder))
     print("排练单通过 · 六份源码、每份 216 组单行刻度、四组输入的 192 项动态观察、五组离线对照。"
-          "另验拆行与 E 的 7 项观察、双错和嵌套的 28 项观察及删行复核")
+          "另验拆行与 E 的 7 项观察、双错和嵌套的 28 项观察及删行复核、九份失败等式源码定位")
 
 
 if __name__ == "__main__":

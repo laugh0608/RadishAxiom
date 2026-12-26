@@ -3,10 +3,10 @@
 use super::{
     ast::*,
     check::{Checked, Type},
-    locations::Locations,
+    locations::{Locations, Mark},
 };
 use crate::{
-    expressions::normalization::normalize_checked,
+    expressions::normalization::normalize_with_duplicates,
     json::{self, Value},
     normalization::content_id,
     version::{ContentKind, IrVersion},
@@ -58,7 +58,7 @@ fn entries(items: Items) -> Value {
 #[derive(Default)]
 struct Builder<'a> {
     enums: BTreeMap<&'a str, String>,
-    marks: Vec<Span>,
+    marks: Vec<Mark>,
     locations: Locations,
 }
 
@@ -87,7 +87,10 @@ impl<'a> Builder<'a> {
         // The third member slot is source metadata only. Keep it with the op
         // through operand reordering; json::encode never emits this slot.
         if let Value::Object(fields) = &mut value {
-            self.marks.push(span.clone());
+            self.marks.push(Mark {
+                span: span.clone(),
+                repeated: false,
+            });
             fields
                 .iter_mut()
                 .find(|m| m.0 == key)
@@ -243,7 +246,14 @@ impl<'a> Builder<'a> {
         mut def: Value,
         span: &Span,
     ) -> String {
-        normalize_checked(&mut def);
+        normalize_with_duplicates(&mut def, &mut |kept| {
+            // 此处的 op 均由 expr 标记。只标记本次合并的出现位置，不按值全局匹配。
+            let Value::Object(fields) = kept else {
+                unreachable!("checked boolean operand")
+            };
+            let (_, _, offset) = fields.iter().find(|m| m.0 == "op").expect("marked op");
+            self.marks[*offset - 1].repeated = true;
+        });
         let id = insert(items, kind, def);
         self.locations.record(&id, span, &items[&id], &self.marks);
         id

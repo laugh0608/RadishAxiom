@@ -208,10 +208,14 @@ fn run(compiled: &Compiled, src: &str, world: &[u8]) -> Result<ExitCode> {
             _ => eprintln!("{row}"),
         }
     }
-    if let Some(loc) = compiled.implementation_location(src, &replay)? {
+    let locations = compiled.failure_locations(src, &replay)?;
+    if let Some(loc) = locations.equality {
+        related("失败等式", src, loc);
+    }
+    if let Some(loc) = locations.implementation {
         related("相关实现", src, loc);
     }
-    if let Some(loc) = compiled.prepared_location(src, &replay)? {
+    if let Some(loc) = locations.prepared {
         related("分组前映射", src, loc);
     }
     if code == 0 {

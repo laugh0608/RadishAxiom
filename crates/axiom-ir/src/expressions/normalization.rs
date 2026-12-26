@@ -5,23 +5,28 @@ use crate::declarations::{self as decode, Members};
 use crate::json::{self, Value};
 
 pub(crate) fn normalize_checked(value: &mut Value) {
+    normalize_with_duplicates(value, &mut |_| {});
+}
+
+/// 同一套规范化规则。删除重复项前，允许源码翻译器只读观察将保留的子式。
+pub(crate) fn normalize_with_duplicates(value: &mut Value, repeated: &mut impl FnMut(&Value)) {
     match value {
         Value::Array(values) => {
             for value in values {
-                normalize_checked(value);
+                normalize_with_duplicates(value, repeated);
             }
         }
         Value::Object(members) => {
             for (_, value, _) in members.iter_mut() {
-                normalize_checked(value);
+                normalize_with_duplicates(value, repeated);
             }
-            normalize_operator(value);
+            normalize_operator(value, repeated);
         }
         Value::String(_) | Value::Bool(_) => {}
     }
 }
 
-fn normalize_operator(value: &mut Value) {
+fn normalize_operator(value: &mut Value, repeated: &mut impl FnMut(&Value)) {
     let Value::Object(members) = value else {
         unreachable!()
     };
@@ -30,7 +35,7 @@ fn normalize_operator(value: &mut Value) {
         return;
     };
     match op.as_str() {
-        "and" | "or" => normalize_boolean(value),
+        "and" | "or" => normalize_boolean(value, repeated),
         "eq" => {
             let left = position(members, "left");
             let right = position(members, "right");
@@ -65,7 +70,7 @@ fn field_name(value: &Value) -> &str {
     decode::string(decode::member(members, "name"), "").expect("checked field name")
 }
 
-fn normalize_boolean(value: &mut Value) {
+fn normalize_boolean(value: &mut Value, repeated: &mut impl FnMut(&Value)) {
     let Value::Object(members) = value else {
         unreachable!()
     };
@@ -99,7 +104,14 @@ fn normalize_boolean(value: &mut Value) {
         .map(|value| (encoded(&value), value))
         .collect();
     keyed.sort_by(|left, right| left.0.cmp(&right.0));
-    keyed.dedup_by(|left, right| left.0 == right.0);
+    // dedup_by 把靠后的待删项作为第一个参数。合取折为单项时，标记随保留项移动。
+    keyed.dedup_by(|later, kept| {
+        if later.0 != kept.0 {
+            return false;
+        }
+        repeated(&kept.1);
+        true
+    });
     *values = keyed.into_iter().map(|(_, value)| value).collect();
     if values.len() == 1 {
         *value = values.pop().expect("one operand");

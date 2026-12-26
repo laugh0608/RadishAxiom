@@ -371,7 +371,7 @@ impl Parser<'_> {
                 1,
             )
         } else {
-            self.found_equality(&row, budget - 1)?
+            self.found_equality(&row, table.span.start, budget - 1)?
         };
         if !matches!(self.peek().raw, "}" | ",") {
             return Err(self
@@ -395,7 +395,7 @@ impl Parser<'_> {
         Ok((expr, key_height.max(height) + 1))
     }
 
-    fn found_equality(&mut self, row: &Name, budget: usize) -> Parsed<(Expr, usize)> {
+    fn found_equality(&mut self, row: &Name, start: usize, budget: usize) -> Parsed<(Expr, usize)> {
         self.expect(".", "must_find 后须指定要比较的字段")?;
         let field = self.name()?;
         self.expect("==", "must_find 只支持完整的字段等式")?;
@@ -406,7 +406,8 @@ impl Parser<'_> {
             kind: Kind::Member(row.clone(), field),
         };
         let eq = Expr {
-            span: row.span.start..rhs.span.end,
+            // 完整简写从输出表名开始。内部绑定仍由 must_find 的原位置标识。
+            span: start..rhs.span.end,
             kind: Kind::Binary(Op::Eq, Box::new(left), Box::new(rhs)),
         };
         Ok((eq, height + 1))
