@@ -62,7 +62,7 @@ status: open
 
 按[原型用例](obligation-location.md#prototype)评审声明与内容 ID、作用域与分支、源码与 IR 摘要绑定及不完整翻译的拒绝。`normalize_document` 不会补造缺失的 ID。原型已对照三题规范字节与完整 P2，并用文本问候验证结果展示。[简写对照](concise-rax.md)分开计量行数与词法标记，未评价模型成本。[无参纯文本原型](../semantics/pure-text-entry-design.md)另用同组文字对照无参、单行与空表，不纳入表语法的等价性比较。[纯函数可读投影](../semantics/pure-functions.md)能回译核对绑定。
 
-[问候对照](../records/2026-12-26-greet-bindings.md)与[位置基线](../records/2026-12-26-machine-entry.md)已验。[三组编辑](../records/2026-12-26-reference-edits.md#results)均有合法错绑仍满足保证的例子，符号未显示相对直接源码的附带改写优势。[转运签复核](../records/2026-12-26-transfer-repair.md#review)发现三份判定相同的修复可按实参来源区分。[实参反馈对照](../records/2026-12-26-argument-feedback.md)观察到看源码前的判断差别，最终结果相同。[返回路径复审](agent-program-representation.md#repair-feedback)停在原测试。[重放反馈](../records/2026-12-26-replay-feedback.md)、[连接投影](../records/2026-12-26-join-projection.md)与[分组来源](table-diagnostic-feedback.md#group)已做限定对照。[灯光排练单](table-diagnostic-feedback.md#lighting)试读能用差异和补测区分候选，待审失败等式定位。暂停新增机器语法与机器 CLI。误译、来源错绑或遗漏契约就退回设计，停止评估收益。保留原 IR 入口。
+[问候对照](../records/2026-12-26-greet-bindings.md)与[位置基线](../records/2026-12-26-machine-entry.md)已验。[三组编辑](../records/2026-12-26-reference-edits.md#results)均有合法错绑仍满足保证的例子，符号未显示相对直接源码的附带改写优势。[转运签复核](../records/2026-12-26-transfer-repair.md#review)发现三份判定相同的修复可按实参来源区分。[实参反馈对照](../records/2026-12-26-argument-feedback.md)观察到看源码前的判断差别，最终结果相同。[返回路径复审](agent-program-representation.md#repair-feedback)停在原测试。[重放反馈](../records/2026-12-26-replay-feedback.md)、[连接投影](../records/2026-12-26-join-projection.md)与[分组来源](table-diagnostic-feedback.md#group)已做限定对照。[灯光排练单](table-diagnostic-feedback.md#lighting)试读能用差异和补测区分候选，失败等式定位限测试。暂停新增机器语法与机器 CLI。误译、来源错绑或遗漏契约就退回设计，停止评估收益。保留原 IR 入口。
 
 | 工作 | 交付与判断依据 | 暂停或退回条件 |
 | --- | --- | --- |

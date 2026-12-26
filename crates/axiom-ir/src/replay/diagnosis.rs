@@ -14,6 +14,8 @@ use std::{cmp::Ordering, fmt, ptr};
 
 #[cfg(test)]
 mod join_projection;
+#[cfg(test)]
+mod lighting;
 
 pub struct DiagnosedReplay {
     pub observation: TargetReplayObservation,

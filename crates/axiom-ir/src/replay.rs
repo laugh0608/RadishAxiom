@@ -253,6 +253,8 @@ pub fn diagnose_target(
 enum Trace<'a> {
     Off,
     First,
+    #[cfg(test)]
+    FirstEquality(&'a mut Option<diagnosis::RowViolation>),
     Preview(&'a mut String),
     Comparison {
         lookup: diagnosis::KeyLookup<'a>,
@@ -406,6 +408,10 @@ fn run(
     {
         b.stage = ReplayStage::Diagnosis;
         preview::render(&engine, output, &mut b)?;
+    }
+    #[cfg(test)]
+    if let Trace::FirstEquality(slot) = &mut trace {
+        **slot = engine.lighting_equality(&result, input.obligation_id, &mut b)?;
     }
     if let Trace::Comparison {
         lookup,

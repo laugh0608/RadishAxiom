@@ -140,7 +140,7 @@ def output(*args):
     return result.stdout
 
 
-def compile_source(rax, source):
+def compile_source(rax, source, *, dynamic_count=8):
     ir = output(rax, "ir", source)
     doc = json.loads(ir)
     path = source.with_suffix(".jcs")
@@ -152,11 +152,11 @@ def compile_source(rax, source):
     assert output(rax, "obligations", source) == canonical(manifest)
     listing = output(rax, "check", source).decode()
     assert doc_id in listing and P2["raw_digest"](canonical(manifest)) in listing
-    assert len(targets) == 13
+    assert len(targets) == 5 + dynamic_count
     for item in targets:
         assert f"{item['definition']['kind']} {item['id']} " in listing
     dynamic = [item for item in targets if item["definition"]["kind"] not in STRUCTURAL]
-    assert len(dynamic) == 8
+    assert len(dynamic) == dynamic_count
     goal, = [item["id"] for item in dynamic if item["definition"]["kind"] == "contract-guarantee"]
     return path, doc, dynamic, goal
 
@@ -201,8 +201,29 @@ def compare(review, tmp, ir, world, name):
     assert "归因未确定" in report and "未执行求解器" in report
 
 
+def split_review(rax, review, world, programs):
+    # 第二次试读沿用四份程序并重新编号。E 直接读 peak，少一个减法范围目标。
+    original, _ = programs["original"]
+    e = original.with_name("E.rax")
+    e.write_text(edit(original.read_text(encoding="utf-8"), "fall: c.last - c.first", "fall: c.peak"),
+                 encoding="utf-8")
+    ir, doc, targets, goal = compile_source(rax, e, dynamic_count=7)
+    replay(review, world, ir, doc, targets, goal, MIXED, "failed")
+    programs["E"] = (e, goal)
+    for label, name, outcome in [
+        ("original", "original", "failed"), ("A", "V", "correct"), ("B", "R", "excluded"),
+        ("C", "K", "wrong"), ("D", "T", "correct"), ("E", "E", "failed"),
+    ]:
+        source, goal = programs[name]
+        joined = execute(rax, source, goal, MIXED)
+        separate = [execute(rax, source, goal, [row]) for row in MIXED]
+        assert joined == outcome and separate == ["correct", outcome], (label, joined, separate)
+        print(label, "双行", joined, "拆行", *separate)
+
+
 def check(rax, review, tmp):
     assert json.loads((FIXTURES / "rehearsal.json").read_bytes()) == data(SAMPLE)
+    assert json.loads((FIXTURES / "mixed.json").read_bytes()) == data(MIXED)
     # 不把候选自己的成功当作符合原业务要求。每列依次为正确输出、错误输出、保证为假、排除合法输入。
     expected_counts = {
         "original": (21, 0, 35, 0), "K": (21, 35, 0, 0), "P": (12, 0, 44, 0),
@@ -217,11 +238,12 @@ def check(rax, review, tmp):
         "T": ("correct", "correct", "correct", "correct"),
         "V": ("correct", "correct", "excluded", "correct"),
     }
-    restored, results = {}, {}
+    restored, results, programs = {}, {}, {}
     worlds = (SAMPLE, PAIR, INSTANT, MIXED)
     for name, source, label in candidates(tmp):
         restored[name] = label
         ir, doc, targets, goal = compile_source(rax, source)
+        programs[name] = (source, goal)
         counts = check_rows(rax, source, goal)
         assert tuple(counts[k] for k in ("correct", "wrong", "failed", "excluded")) == expected_counts[name]
         results[name] = tuple(execute(rax, source, goal, rows) for rows in worlds)
@@ -236,6 +258,7 @@ def check(rax, review, tmp):
     assert restored == {"original": "original", "K": "original", "P": "P", "R": "original", "T": "T", "V": "T"}
     for name, label in restored.items():
         print(name, "保留实现并恢复原前提和保证，与以下已复跑源码相同", label, results[label])
+    split_review(rax, review, tmp / f"input-{worlds.index(MIXED)}.jcs", programs)
 
 
 def main():
@@ -245,7 +268,7 @@ def main():
     args = parser.parse_args()
     with TemporaryDirectory(prefix="axiom-lighting-") as folder:
         check(args.rax.resolve(strict=True), args.offline_review.resolve(strict=True), Path(folder))
-    print("排练单通过 · 六份源码、每份 216 组单行刻度、四组输入的 192 项动态观察、五组离线对照")
+    print("排练单通过 · 六份源码、每份 216 组单行刻度、四组输入的 192 项动态观察、五组离线对照。另验拆行与 E 的 7 项观察")
 
 
 if __name__ == "__main__":
