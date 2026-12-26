@@ -77,6 +77,11 @@ fn reserved(name: &str) -> bool {
     )
 }
 
+// 源码和测试内的符号入口使用同一份纯文本保留名。
+pub(super) fn text_reserved(name: &str) -> bool {
+    reserved(name) || matches!(name, "fn" | "Text" | "result" | "println")
+}
+
 impl<'a> Parser<'a> {
     fn new(tokens: &'a [Token<'a>], eof: usize) -> Self {
         Self {
@@ -125,7 +130,7 @@ impl<'a> Parser<'a> {
     fn empty_effects(&mut self) -> Parsed<()> {
         self.expect("effects", "须显式声明 effects []")?;
         self.expect("[", "须显式声明 effects []")?;
-        self.expect("]", "原型仅支持空效果")
+        super::check_empty_effects(self.eat("]")).map_err(|message| self.peek().error(message))
     }
 
     fn name(&mut self) -> Parsed<Name> {

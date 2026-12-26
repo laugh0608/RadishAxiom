@@ -6,6 +6,8 @@
 
 RadishAxiom 是面向 AI Agent 的验证优先语言与可信语义层。项目关注的核心问题不是创造一种新奇语法，而是缩小程序表达中的歧义和隐含状态，使 Agent 生成的程序能够被类型检查、约束验证、反例分析和独立审计。
 
+设计初衷是让 Agent 更容易表达正确的程序，让编译器更严格地检查程序，让人类更可靠地理解和审阅程序。按[程序表达研究](research/agent-program-representation.md#route)分别核验翻译准确性、修复效果和审阅成本，保留重新选择表达方式的空间。
+
 项目标语：
 
 > Constraints in. Evidence out.

@@ -60,7 +60,9 @@ status: open
 
 [横向第二批](../records/2026-12-22-language-location.md)已从 B01 保证回读量化绑定、查键分支和实际筛选节点，核对漏零时行覆盖与保证的差异。[四题定位](obligation-location.md)还用同区错连、分组前改值和仅改敏感字段的输入区分误读。该批工具从规范 IR 开始。[后续原型](../records/2026-12-25-rax-examples.md)另验 A 类订单、连接和汇总。工单和其他写法仍作人工对照。
 
-按[原型用例](obligation-location.md#prototype)评审声明与内容 ID、作用域与分支、源码与 IR 摘要绑定及不完整翻译的拒绝。`normalize_document` 不会补造缺失的 ID。原型已对照三题规范字节与完整 P2，并用文本问候验证结果展示。[简写对照](concise-rax.md)分开计量行数与词法标记，未评价模型成本。[无参纯文本原型](../semantics/pure-text-entry-design.md)另用同组文字对照无参、单行与空表，不纳入表语法的等价性比较。[纯函数可读投影](../semantics/pure-functions.md)能回译核对绑定。[Agent 专用表示设计](agent-program-representation.md)已启动。先用 `greet` 核对结构化引用、独立保证和错绑拒绝。机器输入仍待实现，不能把本机回译计作模型收益。前端误译、来源映射错绑或遗漏契约时，停在该写法的设计审阅，保留原 IR 入口。
+按[原型用例](obligation-location.md#prototype)评审声明与内容 ID、作用域与分支、源码与 IR 摘要绑定及不完整翻译的拒绝。`normalize_document` 不会补造缺失的 ID。原型已对照三题规范字节与完整 P2，并用文本问候验证结果展示。[简写对照](concise-rax.md)分开计量行数与词法标记，未评价模型成本。[无参纯文本原型](../semantics/pure-text-entry-design.md)另用同组文字对照无参、单行与空表，不纳入表语法的等价性比较。[纯函数可读投影](../semantics/pure-functions.md)能回译核对绑定。
+
+[问候对照](../records/2026-12-26-greet-bindings.md)与[位置基线](../records/2026-12-26-machine-entry.md)已验。[三组编辑](../records/2026-12-26-reference-edits.md#results)均有合法错绑仍满足保证的例子，符号未显示相对直接源码的附带改写优势。先按[复审条件](agent-program-representation.md#edit-review)核对额外工具需求。误译、来源错绑或遗漏契约就退回设计，停止评估收益。保留原 IR 入口。
 
 | 工作 | 交付与判断依据 | 暂停或退回条件 |
 | --- | --- | --- |

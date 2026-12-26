@@ -4,6 +4,9 @@ use super::{Location, SOURCE_LIMIT, ast::Span, raw_digest};
 
 mod eval;
 #[cfg(test)]
+mod machine;
+pub(super) mod rules;
+#[cfg(test)]
 mod tests;
 mod view;
 
@@ -104,6 +107,21 @@ pub struct TextComparison {
     pub new_meets_new: bool,
 }
 
+impl Candidate {
+    // 两侧的原件由入口分别核对。基线总是左侧，不从新保证推断修复。
+    fn compare(&self, revised: &Self) -> Result<TextComparison, &'static str> {
+        let original = self.run()?;
+        let result = revised.run()?;
+        Ok(TextComparison {
+            guarantee_changed: self.expected != revised.expected,
+            implementation_changed: self.functions != revised.functions,
+            old_meets_old: original == self.expected,
+            new_meets_old: result == self.expected,
+            new_meets_new: result == revised.expected,
+        })
+    }
+}
+
 impl TextEntry {
     pub(super) fn new(
         source: &str,
@@ -168,17 +186,7 @@ impl TextEntry {
     ) -> Result<TextComparison, &'static str> {
         self.check_source(source)?;
         revised.check_source(revised_source)?;
-        let old = &self.candidate;
-        let new = &revised.candidate;
-        let a = old.run()?;
-        let b = new.run()?;
-        Ok(TextComparison {
-            guarantee_changed: !self.same_task(revised),
-            implementation_changed: old.functions != new.functions,
-            old_meets_old: a == old.expected,
-            new_meets_old: b == old.expected,
-            new_meets_new: b == new.expected,
-        })
+        self.candidate.compare(&revised.candidate)
     }
 
     pub fn targets(&self) -> Vec<TextTarget<'_>> {

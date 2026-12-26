@@ -2,6 +2,7 @@ use super::*;
 use crate::surface::{Diagnostic, Entry, compile, compile_entry};
 
 const MAIN: &str = include_str!("../../../examples/rax/hello-main.rax");
+const GREET: &str = include_str!("../../../examples/rax/greet.rax");
 const TABLE: &str = include_str!("../../../examples/rax/hello-short.rax");
 
 fn text(src: &str) -> TextEntry {
@@ -9,6 +10,123 @@ fn text(src: &str) -> TextEntry {
         panic!("expected a pure text entry");
     };
     entry
+}
+
+pub(super) fn greet_candidate() -> Candidate {
+    // 直接从示例手算。两个函数的位置 0 分别是 name 和 who。
+    Candidate {
+        expected: "Hello World".into(),
+        functions: vec![
+            Function {
+                arity: 1,
+                locals: vec![vec![Term::Literal("Hello ".into())]],
+                returned: vec![Term::Slot(1), Term::Slot(0)],
+            },
+            Function {
+                arity: 0,
+                locals: vec![vec![Term::Literal("World".into())]],
+                returned: vec![Term::Call {
+                    function: 0,
+                    args: vec![vec![Term::Slot(0)]],
+                }],
+            },
+        ],
+    }
+}
+
+#[test]
+fn greet_matches_the_handwritten_bindings_before_and_after_projection() {
+    use TextGoal as Goal;
+
+    let expected = greet_candidate();
+    let original = text(GREET);
+    let view = original.view(GREET).unwrap();
+    let projected = text(&view);
+    assert_ne!(original.source_digest(), projected.source_digest());
+    for (entry, source, other) in [
+        (&original, GREET, &projected),
+        (&projected, &view, &original),
+    ] {
+        assert_eq!(entry.candidate, expected);
+        assert!(
+            matches!(entry.evaluate(source), Ok(TextOutcome::Satisfied(s)) if s == "Hello World")
+        );
+        let targets = entry.targets();
+        // 两处空效果的文字相同，仍须分别紧跟各自的函数签名。
+        for pair in targets.windows(2) {
+            if pair[1].goal() == Goal::EmptyEffects {
+                assert!(matches!(pair[0].goal(), Goal::Helper | Goal::Entry));
+                let gap = pair[0].location().bytes.end..pair[1].location().bytes.start;
+                assert_eq!(source.get(gap), Some(" "));
+            }
+        }
+        let sites = targets
+            .into_iter()
+            .map(|target| {
+                let site = entry.locate(source, target).unwrap();
+                let definition = target.definition().map(|loc| &source[loc.bytes.clone()]);
+                (target.goal(), &source[site.bytes], definition)
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            sites,
+            [
+                (Goal::Helper, "fn greet(name: Text) -> Text", None),
+                (Goal::EmptyEffects, "effects []", None),
+                (Goal::Binding, r#"let prefix = "Hello ""#, None),
+                (Goal::HelperReturn, "return prefix + name", None),
+                (Goal::Concat, "prefix + name", None),
+                (Goal::Entry, "fn main() -> Text", None),
+                (Goal::EmptyEffects, "effects []", None),
+                (
+                    Goal::Postcondition,
+                    r#"ensures result == "Hello World""#,
+                    None
+                ),
+                (Goal::Binding, r#"let who = "World""#, None),
+                (Goal::UniqueReturn, "return greet(who)", None),
+                (
+                    Goal::Call(0),
+                    "greet(who)",
+                    Some("fn greet(name: Text) -> Text")
+                ),
+            ]
+        );
+        for target in other.targets() {
+            assert!(entry.locate(source, target).is_err());
+        }
+    }
+}
+
+#[test]
+fn reversing_greet_preserves_the_violation_even_after_projection() {
+    let wrong = GREET.replace("return prefix + name", "return name + prefix");
+    let view = text(&wrong).view(&wrong).unwrap();
+    for source in [&wrong, &view] {
+        let entry = text(source);
+        assert_eq!(
+            entry.candidate.functions[0].returned,
+            [Term::Slot(0), Term::Slot(1)]
+        );
+        let TextOutcome::Violated {
+            expected,
+            returned,
+            guarantee,
+            body,
+        } = entry.evaluate(source).unwrap()
+        else {
+            panic!("reversing the operands must violate the original guarantee");
+        };
+        assert_eq!(
+            (expected, returned.as_str()),
+            ("Hello World", "WorldHello ")
+        );
+        assert_eq!(
+            &source[guarantee.bytes],
+            r#"ensures result == "Hello World""#
+        );
+        assert_eq!(&source[body.bytes], "return greet(who)");
+    }
 }
 
 #[test]

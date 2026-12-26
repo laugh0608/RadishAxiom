@@ -4,9 +4,9 @@ maintenance: living
 
 # RadishAxiom 当前状态
 
-更新日期：2026-12-25
+更新日期：2026-12-26
 
-**[仓内 .rax 原型](../../crates/axiom-ir/guides/rax.md)可运行 `./rax demo hello-main`。** [订单、连接与分组](../records/2026-12-25-rax-examples.md)九份 IR 与完整 P2 一致，111 项可定位源码。四题 IR 可定位 144 项，仅订单支持离线批次。
+**[仓内 .rax 原型](../../crates/axiom-ir/guides/rax.md)可运行 `./rax demo greet`。** [订单、连接与分组](../records/2026-12-25-rax-examples.md)九份 IR 与完整 P2 一致，111 项可定位源码。四题 IR 可定位 144 项，仅订单支持离线批次。
 
 AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readback)，[55 组跨仓对照](../records/2026-12-25-ax-b01-launch.md)通过。尚缺合格制品、运行宿主、实际结果与完整 Evidence 的同摘要复核。
 
@@ -35,7 +35,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-[Agent 结构化输入](../research/agent-program-representation.md)已批准启动设计。先用 `greet` 审阅绑定、错绑与回译。机器入口、公共格式和核心 IO 未开放。
+[合成编辑对照](../records/2026-12-26-reference-edits.md)已验。先[审阅工具需求](../research/agent-program-representation.md#edit-review)。机器输入限测试，公共格式和核心 IO 未开放。
 
 **已确认保留[无 Poly 的 Linux 自建路线](../query/solver-execution-implementation-plan.md#first-exit-review)，G0 继续后置。** 复审 G0 前，须取得具体宿主的资料，明确维护人、时间与空间预算及单批投入上限。建议最多用 0.5 人日核定可行性。若无法确认输入受写保护，或无法确认失联后能独立回收进程树，C3 仍受阻。未批准探测、重建、构建、改限或执行。
 
@@ -48,7 +48,7 @@ Checker 用干净树交接。v0.2 后端仅限 `simulation`，单件 1 MiB、合
 ### 近期边界与恢复条件
 
 - **维持[两级出口](../development-plan.md#里程碑与完成标准)**。先为 `correct` 闭合 9 项实际结果、4 项结构支持及同摘要独立复核，再完成 P0–P9。[E5 / E6](../query/solver-execution-implementation-plan.md#e6-scope)仅是校准与单次诊断。
-- **日常范围**。本机 macOS 推进语义、语言设计与工具链。原型限 A 类子集和公开合成输入。公开 `raxc`、语法定稿、SDK / IDE、通用 guest / runner、headers / GCC / Binutils 补证与正式实验后置。Linux / Windows 兼容留到发布准备期。[Rattle](../research/rattle-tracking.md) 与 [Blood](../research/blood-tracking.md) 每四周复核，不引入依赖。
+- **日常范围**。本机 macOS 推进语义、语言设计与工具链。原型限 A 类源码与测试内机器输入，仅用公开合成材料。公开 `raxc`、语法定稿、SDK / IDE、通用 guest / runner、headers / GCC / Binutils 补证与正式实验后置。Linux / Windows 兼容留到发布准备期。[Rattle](../research/rattle-tracking.md) 与 [Blood](../research/blood-tracking.md) 每四周复核，不引入依赖。
 
 <a id="b04-index-pause"></a>
 

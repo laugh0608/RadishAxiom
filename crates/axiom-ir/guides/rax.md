@@ -37,7 +37,7 @@ src=crates/axiom-ir/examples/rax/hello-main.rax
 
 ## 用纯函数生成问候
 
-这里的 `.rax` 是人可以直接读写的源码。教学示例带有手写的中文注释，`view` 从内部结构重新生成同一种语法并去掉注释。Agent 也可以写这种源码。[Agent 专用结构化输入](../../../docs/research/agent-program-representation.md)尚在设计中。
+这里的 `.rax` 是人可以直接读写的源码。教学示例带有手写的中文注释，`view` 从内部结构重新生成同一种语法并去掉注释。Agent 也可以写这种源码。[Agent 结构化输入](../../../docs/research/agent-program-representation.md)只在仓内 Rust 测试中验证，`./rax` 不接受该输入。
 
 打开[带注释的 greet.rax](../examples/rax/greet.rax)。`greet(name: Text)` 接收文本参数，`let prefix` 保存前缀，`+` 按顺序拼接。`main` 调用 `greet(who)`。保证仍是独立写出的 `"Hello World"`，驱动负责终端显示。
 

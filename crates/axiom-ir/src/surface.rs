@@ -29,6 +29,14 @@ use std::fmt;
 
 pub const SOURCE_LIMIT: usize = parser::SOURCE_LIMIT;
 
+fn check_empty_effects(empty: bool) -> Result<(), &'static str> {
+    if empty {
+        Ok(())
+    } else {
+        Err("原型仅支持空效果")
+    }
+}
+
 #[derive(Debug)]
 pub struct Diagnostic {
     pub line: usize,

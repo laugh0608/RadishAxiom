@@ -10,6 +10,7 @@ if not __debug__:
     raise RuntimeError("assertions must be enabled")
 
 TABLE = Path(__file__).resolve().parents[1] / "crates/axiom-ir/examples/rax/hello-short.rax"
+GREET = TABLE.with_name("greet.rax")
 
 
 def helper(signature, body):
@@ -83,6 +84,44 @@ def comparison(source, other, call):
         assert "新实现对原保证 满足" in lines and "新实现对新保证 满足" in lines
 
 
+def retargeted_greet(source, other, call):
+    # 两份程序都含相同的两个辅助函数。只改调用目标，避免增加函数本身造成差异。
+    fixed = helper("fixed(name: Text)", 'return "Hello World"')
+    greet = GREET.read_text(encoding="utf-8")
+    projected = source.with_name("projected.rax")
+
+    def check_call(path, callee):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        definition, = (i for i, line in enumerate(lines, 1) if line.startswith(f"fn {callee}("))
+        site, = (i for i, line in enumerate(lines, 1) if line.strip() == f"return {callee}(who)")
+        column = lines[site - 1].index(callee) + 1
+        links = [line for line in call("check", path).splitlines() if line.startswith("参数与调用 ")]
+        assert links == [f"参数与调用 {site}:{column} → 定义 {definition}:1"], links
+
+    # 每组独立指定保证。组内两份源码的 who 和保证均相同。
+    for name, expected, verdict in [("World", "Hello World", "满足"), ("Ada", "Hello Ada", "违反")]:
+        baseline = fixed + greet.replace('let who = "World"', f'let who = "{name}"').replace(
+            'ensures result == "Hello World"', f'ensures result == "{expected}"')
+        source.write_bytes(baseline.encode())
+        other.write_bytes(baseline.replace("return greet(who)", "return fixed(who)").encode())
+        for path, callee in ((source, "greet"), (other, "fixed")):
+            view = call("view", path)
+            assert "fn fixed(" in view and "fn greet(" in view
+            projected.write_bytes(view.encode())
+            assert call("view", projected) == view
+            failed = callee == "fixed" and verdict == "违反"
+            for current in (path, projected):
+                check_call(current, callee)
+                output = call("run", current, code=1 if failed else 0)
+                assert output == ("" if failed else expected + "\n")
+            diff = call("compare", path, projected).splitlines()
+            assert "保证 不变" in diff and "实现 不变" in diff
+
+        diff = call("compare", source, other).splitlines()
+        assert "保证 不变" in diff and "实现 变化" in diff and "原实现对原保证 满足" in diff
+        assert f"新实现对原保证 {verdict}" in diff and f"新实现对新保证 {verdict}" in diff
+
+
 def rejections(source, call):
     main = main_fn('return ""')
     bad_helpers = [
@@ -97,6 +136,7 @@ def rejections(source, call):
     ]
     # 即使没有调用，错误的辅助函数也不能通过。
     invalid = [prefix + main for prefix in bad_helpers]
+    invalid.append(main.replace('ensures result == ""', ""))
     invalid.extend([IDENTITY, main + IDENTITY, IDENTITY + main + main,
                     helper("f()", "return secret") + main_fn('let secret = "" return f()')])
     for body in ['let a = "" let a = "" return a', "let x = x return x",
@@ -165,9 +205,10 @@ def main():
 
         projections(source, other, call)
         comparison(source, other, call)
+        retargeted_greet(source, other, call)
         rejections(source, call)
         bounds(source, other, call)
-    print("纯函数通过 · 调用与绑定、投影回译、结构对照、静态拒绝与动态预算")
+    print("纯函数通过 · 调用与绑定、同值换绑与区分输入、投影回译、结构对照、静态拒绝与动态预算")
 
 
 if __name__ == "__main__":

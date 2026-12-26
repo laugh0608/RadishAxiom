@@ -6,7 +6,7 @@ statusNote: 横向前三批的本机范围已验，真人独立试读与真实�
 
 # RadishAxiom 开发目标与验收计划
 
-更新日期：2026-12-25
+更新日期：2026-12-26
 
 本计划供项目所有者、实现者与复核者判断交付是否完成。产品工作流见[产品定义](product-definition.md)，归属见[能力专题地图](topics.md)，排期与暂停条件只查[当前状态](status/current.md)。本页不授予执行权限，不改变语义、信任、公共格式或[既有决策](adr/README.md)。
 
@@ -232,7 +232,9 @@ ADR 0007 的完整管线入口与 ADR 0011–0014 的 launcher / isolation 边�
 
 ### `.rax` 表面语法与程序表达设计
 
-[候选比较与退出条件](research/research-plan.md#surface-syntax)先核对同一语义与翻译，再比较生成、修复和审阅成本。A 类子集已覆盖三题的仓内翻译与离线重放。[查找与同名投影](research/concise-rax.md)已核对。[无参纯文本入口](semantics/pure-text-entry-design.md)能独立返回文本并核对保证，与表程序对照了 13 组要求。[纯函数原型](semantics/pure-functions.md)复用内部结构检查参数绑定、运行调用、对照修正并生成可回译的源码。[Agent 结构化表示](research/agent-program-representation.md)已启动设计，先核对两种输入能否构造同一份候选。机器入口、模型收益与核心 IO 另审。含敏感字段的工单、语法定稿、公开工具与实验注册另审。
+[候选比较与退出条件](research/research-plan.md#surface-syntax)先核对同一语义与翻译，再比较生成、修复和审阅成本。A 类子集已覆盖三题的仓内翻译与离线重放。[查找与同名投影](research/concise-rax.md)已核对。[无参纯文本入口](semantics/pure-text-entry-design.md)能独立返回文本并核对保证，与表程序对照了 13 组要求。[纯函数原型](semantics/pure-functions.md)复用内部结构检查参数绑定、运行调用、对照修正并生成可回译的源码。
+
+[机器入口基线](records/2026-12-26-machine-entry.md)已验原保证与资源边界。[编辑对照](records/2026-12-26-reference-edits.md#results)中，局部符号和直接源码均免去位置重写，二者仍可同值错绑。先[复核实际工具需求](research/agent-program-representation.md#edit-review)。首域映射、使用成本、公共兼容、核心 IO、敏感输入与正式实验另审。
 
 ## 待决策事项的归位
 

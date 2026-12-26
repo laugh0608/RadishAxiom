@@ -12,10 +12,10 @@ status: done
 | 路径 | 本批实现 | 未覆盖范围 |
 | --- | --- | --- |
 | 表转换 | 维持 `.rax` 到表 IR v0.2、完整 P2 和源码位置的路径。原 [IR 人类投影](../ir/axiom-ir-v0.2.md#规范机器字节与人类投影) 是格式化 JSON | 没有通用表 IR 到传统源码的反向翻译 |
-| 纯文本 | 从源码解析出唯一内部结构。`run` 求值，`compare` 对照要求与实现，`view` 从内部结构生成可读 `.rax` 并回译核对 | 没有公共机器序列化、独立的 Agent 输入通道或 Evidence |
+| 纯文本 | 从源码解析出唯一内部结构。`run` 求值，`compare` 对照要求与实现，`view` 从内部结构生成可读 `.rax` 并回译核对 | 没有公共机器序列化、命令行机器输入通道或 Evidence |
 | Agent 研究 | 以绑定、变更范围和反例作为反馈依据 | [C 类结构化表示](../research/surface-syntax.md)仍在研究，和[预注册实验](../experiments/agent-representation-preregistration-v0.md)分开。尚不能声称对模型更省 token、首答或修复成功率更高 |
 
-语言的内部结构可以优先考虑绑定明确、易于局部修改和检查。人类阅读所需的名字、空白与排版不决定结果。当前的可读投影验证一小部分路径，还需要独立的机器入口和真实 Agent 对照，才能检验立项设想。
+语言的内部结构可以优先考虑绑定明确、易于局部修改和检查。人类阅读所需的名字、空白与排版不决定结果。[测试内的机器入口](../records/2026-12-26-machine-entry.md)接受位置或局部符号，直接构造相同的有类型候选。三种写法共用静态规则、求值、比较和回译检查。只有原件通过各自的来源核对后，才能比较新实现对新旧保证的结果。真实 Agent 和真人审阅效果仍待对照。
 
 ## 最小语义
 
@@ -80,4 +80,4 @@ rustup run 1.97.1 cargo test --locked --offline -p radishaxiom-ir --lib surface:
 | 改名不改变位置绑定。两个实参值相同，调换引用仍被识别。回译核对后重复投影字节一致。控制字符和方向控制符转义，超限不写前缀 | [投影与错绑回归](../../crates/axiom-ir/src/surface/pure_text/view.rs)、[定位与预算回归](../../crates/axiom-ir/src/surface/pure_text/tests.rs) |
 | 旧入口 13 组对照、原表九份基准和 111 项定位继续通过 | [无参与表对照](../../scripts/test-pure-text-design.py)、[原表回归](../../scripts/test-rax-example.py) |
 
-内部回译仍使用同一个解析器。手写预期和错绑用例可以发现部分错误，不能独立证明翻译正确。未运行正式模型实验、真人试读、求解器或独立 Checker。[Agent 专用表示设计](../research/agent-program-representation.md)已启动，先用同一组正例和错绑反例评审输入，核对能否忠实构造当前绑定。格式与实现另审。
+内部回译仍使用同一个解析器。手写预期和错绑用例可以发现部分错误，不能独立证明翻译正确。未运行正式模型实验、真人试读、求解器或独立 Checker。[问候对照](../records/2026-12-26-greet-bindings.md)另验相同输出下的调用换绑和错误投影拒绝。[三组编辑对照](../records/2026-12-26-reference-edits.md)区分保留原意的附带改写和主动改调错误目标。
