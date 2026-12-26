@@ -177,14 +177,28 @@ fn same_field_and_values_or_a_collapsed_single_comparison() {
             check(&p, &src, &failure(&p, rows), unique(order, &v, '0'));
         }
     }
-    // 仅有一条减法等式时没有对应的逐行诊断，不能从静态位置猜首错。
+    // 单式和去重后只剩单式的规范失败相同，只有唯一来源可标出局部位置。
     for order in ["0", "00"] {
         for mask in 0..1 << order.len() {
-            let src = ORIGINAL.replace(&pair, &terms([FALL, RISE], order, mask).join(SEP));
+            let v = terms([FALL, RISE], order, mask);
+            let src = ORIGINAL.replace(&pair, &v.join(SEP));
             let p = compile(&src).unwrap();
             let r = failure(&p, MIXED);
-            assert_eq!(r.diagnosis, RowDiagnosis::Unavailable);
-            check(&p, &src, &r, None);
+            let RowDiagnosis::Explained(row) = &r.diagnosis else {
+                panic!("应定位单条减法")
+            };
+            assert_eq!(row.key, "L2");
+            assert_eq!(row.path, ["expression", "body", "some", "eq"]);
+            assert_eq!(row.conjunct_index, None);
+            let expected = unique(order, &v, '0');
+            check(&p, &src, &r, expected);
+            let loc = p.failure_locations(&src, &r).unwrap();
+            assert_eq!(loc.lookup.is_some(), expected.is_some());
+            assert_eq!(loc.row.is_some(), expected.is_some());
+            assert_eq!(
+                loc.values,
+                expected.map(|e| if e == FALL { ("4", "3") } else { ("3", "4") })
+            );
         }
     }
 }
@@ -306,4 +320,225 @@ fn only_resolve_the_bound_guarantee_and_never_guess_a_missing_path() {
         .id()
         .to_owned();
     assert!(p.failure_locations(ORIGINAL, &r).is_err());
+}
+
+const FIND: &str = "fades.must_find(c.cue_id).fall == c.last - c.peak";
+const REVERSED: &str =
+    "match fades.lookup(c.cue_id) { none => false, some(f) => c.last - c.peak == f.fall }";
+
+fn outer(body: &str, filter: Option<&str>) -> String {
+    let start = ORIGINAL.find("match fades.").unwrap();
+    let end = ORIGINAL.find("\n    }\n}").unwrap();
+    let s = ORIGINAL
+        .replace(&ORIGINAL[start..end], body)
+        .replace("capacity(2)", "capacity(4)");
+    match filter {
+        Some(condition) => s.replace(
+            "return cues.map",
+            &format!("let kept = cues.filter(c => {condition})\n    return kept.map"),
+        ),
+        None => s,
+    }
+}
+
+#[test]
+fn output_lookup_keeps_the_first_failure_through_the_last_round() {
+    use crate::replay::{
+        ReductionLimits, ReplayInput, ReplayProfile::MapFilterV0_1 as PROFILE,
+        ReplayWorldInput::Provided, RowIssue, check_target_replay, reduce_witness, tests::selected,
+    };
+    // B、C 除键以外完全相同。即使 result 字节相同，也不能删掉 B 换成 C。
+    let rows = br#"{"cues":[{"cue_id":"A","first":"0","peak":"0","last":"3"},
+        {"cue_id":"B","first":"1","peak":"2","last":"5"},
+        {"cue_id":"C","first":"1","peak":"2","last":"5"},
+        {"cue_id":"D","first":"0","peak":"0","last":"0"}]}"#;
+    let g = generator();
+    let cap = ReductionLimits {
+        replay: limits(),
+        max_attempts: 4,
+        max_candidate_bytes: 100_000,
+    };
+    for (forms, filter, arm, leaf) in [
+        ([FIND, REVERSED], Some("c.first == c.peak"), "none", "value"),
+        (
+            [
+                "fades.must_miss(c.cue_id)",
+                "match fades.lookup(c.cue_id) { none => true, some(f) => false }",
+            ],
+            Some("not (c.first == c.peak)"),
+            "some",
+            "value",
+        ),
+        ([FIND, REVERSED], None, "some", "eq"),
+        (
+            [FIND, REVERSED],
+            Some("not (c.last == c.peak)"),
+            "some",
+            "eq",
+        ),
+    ] {
+        let reference = compile(&outer(forms[0], filter)).unwrap();
+        for body in [
+            forms[0].to_owned(),
+            forms[1].to_owned(),
+            format!("{0} and {0}", forms[1]),
+        ] {
+            let src = outer(&body, filter);
+            let p = compile(&src).unwrap();
+            same_program(&p, &reference);
+            let w = p.input_world(rows).unwrap();
+            let input = ReplayInput {
+                document: p.document(),
+                obligations: p.obligations(),
+                obligation_id: p.guarantee().unwrap().id(),
+                world: Provided(&w),
+                generator: &g,
+            };
+            let r = failure(&p, rows);
+            let RowDiagnosis::Explained(row) = &r.diagnosis else {
+                panic!("{src}")
+            };
+            assert_eq!(row.key, "B");
+            assert_eq!(row.path, ["expression", "body", arm, leaf]);
+            assert_eq!(row.conjunct_index, None);
+            match &row.issue {
+                RowIssue::MissingRow => assert_eq!(arm, "none"),
+                RowIssue::UnexpectedRow => assert_eq!((arm, leaf), ("some", "value")),
+                RowIssue::ValueMismatch {
+                    field,
+                    operands: [(x, a), (y, b)],
+                    expected,
+                    actual,
+                } => {
+                    assert_eq!(leaf, "eq");
+                    assert_eq!([field.as_str(), x, y], ["fall", "last", "peak"]);
+                    assert_eq!(
+                        [a.as_str(), b.as_str(), expected.as_str(), actual.as_str()],
+                        ["5", "2", "3", "4"]
+                    );
+                }
+                _ => panic!("{:?}", row.issue),
+            }
+            let (other, _) = p.preview(&selected(&w, &[2]), &g, limits()).unwrap();
+            assert_eq!(
+                other.observation.result_bytes(),
+                r.observation.result_bytes()
+            );
+            assert_ne!(other.diagnosis, r.diagnosis);
+            let run = reduce_witness(PROFILE, input, cap).unwrap();
+            assert_eq!(
+                run.original.observation.canonical_bytes(),
+                r.observation.canonical_bytes()
+            );
+            let red = run.reduced.unwrap();
+            assert_eq!((run.attempts, red.removed_rows), (4, 3));
+            assert_eq!(red.world, selected(&w, &[1]));
+            let last = ReplayInput {
+                world: Provided(&red.world),
+                ..input
+            };
+            let end = reduce_witness(PROFILE, last, cap).unwrap();
+            assert_eq!(end.attempts, 1);
+            assert!(end.reduced.is_none());
+            let bytes = red.replay.observation.canonical_bytes();
+            assert_eq!(end.original.observation.canonical_bytes(), bytes);
+            check_target_replay(bytes, PROFILE, last, limits()).unwrap();
+            for candidate in [&r, &run.original, &red.replay, &end.original] {
+                assert_eq!(candidate.diagnosis, r.diagnosis);
+                assert_eq!(candidate.excluded_by_filter, r.excluded_by_filter);
+                let l = p.failure_locations(&src, candidate).unwrap();
+                let unique = forms.contains(&body.as_str());
+                assert_eq!(l.row.is_some(), unique);
+                assert_eq!(l.lookup.is_some(), unique);
+                assert_eq!(l.equality.is_some(), unique && leaf == "eq");
+                assert_eq!(l.values.is_some(), unique && leaf == "eq");
+                assert_eq!(
+                    l.implementation.is_some(),
+                    unique && (arm == "none" || leaf == "eq")
+                );
+                assert!(l.prepared.is_none());
+            }
+        }
+    }
+}
+
+#[test]
+fn output_lookup_preview_rejects_a_different_source_or_observation() {
+    let src = outer(FIND, None);
+    let p = compile(&src).unwrap();
+    let other = outer(REVERSED, None);
+    let q = compile(&other).unwrap();
+    same_program(&p, &q);
+    let mut r = failure(&p, MIXED);
+    assert!(q.failure_locations(&other, &r).is_err());
+    let different = failure(
+        &p,
+        br#"{"cues":[{"cue_id":"A","first":"1","peak":"2","last":"3"}]}"#,
+    );
+    assert_eq!(
+        r.observation.result_bytes(),
+        different.observation.result_bytes()
+    );
+    r.observation = different.observation;
+    assert!(p.failure_locations(&src, &r).is_err());
+}
+
+#[test]
+fn output_lookup_requires_public_declarations() {
+    use crate::{
+        obligations::{ObligationProfile, generate_obligations},
+        replay::tests::with_sensitive_declaration,
+    };
+    for (body, filter) in [
+        (FIND, Some("c.first == c.peak")),
+        ("fades.must_miss(c.cue_id)", None),
+        (REVERSED, None),
+    ] {
+        let src = outer(body, filter);
+        let mut p = compile(&src).unwrap();
+        let known = failure(&p, MIXED);
+        assert!(matches!(known.diagnosis, RowDiagnosis::Explained(_)));
+        p.document = with_sensitive_declaration(p.document());
+        p.obligations = generate_obligations(
+            p.document(),
+            ObligationProfile::VerificationV0_2,
+            crate::verification::tests::limits().obligations,
+        )
+        .unwrap();
+        let hidden = failure(&p, MIXED);
+        assert_eq!(
+            known.observation.result_bytes(),
+            hidden.observation.result_bytes()
+        );
+        assert_eq!(hidden.diagnosis, RowDiagnosis::Unavailable);
+        assert!(hidden.excluded_by_filter.is_none());
+        let l = p.failure_locations(&src, &hidden).unwrap();
+        assert!(l.row.is_none() && l.lookup.is_none() && l.values.is_none());
+        check(&p, &src, &hidden, None);
+    }
+}
+
+#[test]
+fn output_lookup_preview_must_fit_the_remaining_diagnosis_budget() {
+    use crate::replay::{ReplayError, ReplayResource, ReplayStage};
+    let p = compile(&outer(FIND, None)).unwrap();
+    let w = p.input_world(MIXED).unwrap();
+    let g = generator();
+    let (r, _) = p.preview(&w, &g, limits()).unwrap();
+    let mut exact = limits();
+    // 预算本身会编码进观察。按缩短后的十进制位数重新计算开销。
+    for _ in 0..5 {
+        exact.value_cells = p.preview(&w, &g, exact).unwrap().0.usage.value_cells;
+    }
+    let (fit, _) = p.preview(&w, &g, exact).unwrap();
+    assert_eq!(fit.diagnosis, r.diagnosis);
+    assert_eq!(fit.usage.value_cells, exact.value_cells);
+    exact.value_cells -= 1;
+    assert!(matches!(
+        p.preview(&w, &g, exact),
+        Err(ReplayError::ResourceLimit {
+            stage: ReplayStage::Diagnosis,
+            resource: ReplayResource::ValueCells,
+        })
+    ));
 }

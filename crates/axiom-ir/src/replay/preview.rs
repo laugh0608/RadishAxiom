@@ -10,19 +10,26 @@ pub(super) use precondition::PreTrace;
 pub(crate) use precondition::{PreIssue, PreRejection, Precondition, PreconditionKind};
 use std::fmt::{self, Write};
 
+#[derive(Clone, Copy)]
+pub(crate) struct Source<'a> {
+    pub digest: &'a str,
+    pub precondition: Option<Precondition<'a>>,
+}
+
+/// 仅绑定带源码的本机展示。缩减在同一规范目标内比较完整行诊断。
+pub(crate) struct Binding {
+    pub source_digest: String,
+    pub observation_digest: String,
+}
+
 pub(crate) fn evaluate(
     profile: ReplayProfile,
     input: ReplayInput<'_>,
     limits: ReplayLimits,
-    precondition: Option<Precondition<'_>>,
+    source: Option<Source<'_>>,
 ) -> Result<(DiagnosedReplay, String)> {
     let mut output = String::new();
-    let replay = super::run(
-        profile,
-        input,
-        limits,
-        Trace::Preview(&mut output, precondition),
-    )?;
+    let replay = super::run(profile, input, limits, Trace::Preview(&mut output, source))?;
     Ok((replay, output))
 }
 

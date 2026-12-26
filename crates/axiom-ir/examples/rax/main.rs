@@ -6,7 +6,7 @@ mod scalar_output;
 use diagnostic::excerpt;
 use radishaxiom_ir::{
     query::GeneratorIdentity,
-    replay::{ReplayLimits, ReplayOutcome, RowDiagnosis, RowIssue},
+    replay::{ReplayLimits, ReplayOutcome, RowIssue},
     surface::{self, Compiled, PreconditionDiagnostic},
 };
 use std::{
@@ -196,21 +196,35 @@ fn run(compiled: &Compiled, src: &str, world: &[u8]) -> Result<ExitCode> {
         eprintln!("连接要求每行恰好匹配 1 行，本次匹配 {n} 行");
         related("连接条件", src, compiled.join_condition(src)?);
     }
-    if let RowDiagnosis::Explained(row) = &replay.diagnosis {
+    let locations = compiled.failure_locations(src, &replay)?;
+    let output_lookup = locations.lookup.is_some();
+    if let Some(loc) = locations.lookup {
+        related("保证查找", src, loc);
+    }
+    if let Some(row) = locations.row {
         match &row.issue {
             RowIssue::MissingRow => eprintln!("键 {:?} 缺行", row.key),
+            RowIssue::UnexpectedRow if output_lookup => {
+                eprintln!("键 {:?} 不应命中却命中", row.key);
+            }
             RowIssue::ValueMismatch {
                 field,
                 expected,
                 actual,
-                ..
-            } => eprintln!(
-                "键 {:?} 的 {} 应为 {}，实际为 {}",
-                row.key,
-                field,
-                expected.as_str(),
-                actual.as_str()
-            ),
+                operands: [(x, a), (y, b)],
+            } => {
+                eprintln!(
+                    "键 {:?} 的 {} 应为 {}，实际为 {}",
+                    row.key,
+                    field,
+                    expected.as_str(),
+                    actual.as_str()
+                );
+                if let Some((left, right)) = locations.values {
+                    eprintln!("操作数 {x}={} · {y}={}", a.as_str(), b.as_str());
+                    eprintln!("左值 {left} · 右值 {right}");
+                }
+            }
             RowIssue::LookupEnumMismatch {
                 output_field,
                 expected,
@@ -245,7 +259,6 @@ fn run(compiled: &Compiled, src: &str, world: &[u8]) -> Result<ExitCode> {
             _ => eprintln!("{row}"),
         }
     }
-    let locations = compiled.failure_locations(src, &replay)?;
     if let Some(loc) = locations.equality {
         related("失败等式", src, loc);
     }

@@ -25,7 +25,7 @@ struct Origin {
     span: Span,
     unique: bool,
     lookup: Option<LookupForm>,
-    comparison: Option<Op>,
+    operator: Option<Op>,
 }
 
 #[derive(Debug, Default)]
@@ -65,7 +65,7 @@ impl Locations {
                 span: span.clone(),
                 unique: true,
                 lookup: None,
-                comparison: None,
+                operator: None,
             },
         );
         collect(value, "", marks, paths, true);
@@ -92,7 +92,48 @@ impl Locations {
             _ => return None,
         };
         let origin = self.anchors.get(&row.contract)?.get(&path)?;
-        (origin.unique && matches!(origin.comparison, Some(Op::Eq))).then_some(&origin.span)
+        (origin.unique && matches!(origin.operator, Some(Op::Eq))).then_some(&origin.span)
+    }
+
+    // 减法的期望值来自输入行，实际值来自输出行。按原文区间恢复顺序，
+    // 不能从规范 eq 左右顺序或两个值的大小推断。
+    fn difference_values<'a>(
+        &self,
+        contract: &str,
+        expected: &'a str,
+        actual: &'a str,
+    ) -> Option<(&'a str, &'a str)> {
+        let paths = self.anchors.get(contract)?;
+        let l = paths
+            .get("expression/body/some/left")
+            .filter(|o| o.unique)?;
+        let r = paths
+            .get("expression/body/some/right")
+            .filter(|o| o.unique)?;
+        let (sub, field) = match (l.operator, r.operator) {
+            (Some(Op::Sub), None) => (l, r),
+            (None, Some(Op::Sub)) => (r, l),
+            _ => return None,
+        };
+        if sub.span.end <= field.span.start {
+            Some((expected, actual))
+        } else if field.span.end <= sub.span.start {
+            Some((actual, expected))
+        } else {
+            None
+        }
+    }
+
+    // 前提和保证共用同一套来源检查。隐式分支只有方法名区间，
+    // 查找总是回指从表名到右括号的完整调用。
+    fn lookup_call(&self, contract: &str, form: LookupForm, arm: &str) -> Option<&Span> {
+        let paths = self.anchors.get(contract)?;
+        let unique = |path: &str| paths.get(path).filter(|o| o.unique);
+        unique("expression/body")?;
+        unique(arm)?;
+        let call = unique("expression/body/subject")?;
+        (call.lookup == Some(form) || call.lookup == Some(LookupForm::Explicit))
+            .then_some(&call.span)
     }
 }
 
@@ -119,9 +160,10 @@ fn collect(
                         span: mark.span.clone(),
                         unique,
                         lookup: mark.lookup,
-                        comparison: match op {
+                        operator: match op {
                             Value::String(s) if s == "eq" => Some(Op::Eq),
                             Value::String(s) if s == "le" => Some(Op::Le),
+                            Value::String(s) if s == "int_sub" => Some(Op::Sub),
                             _ => None,
                         },
                     },
@@ -159,7 +201,12 @@ pub struct Location {
 
 /// 保证位置以外的本机提示。失败等式有多个来源时不再标出其他位置。
 #[derive(Debug, Default)]
-pub struct FailureLocations {
+pub struct FailureLocations<'a> {
+    /// 允许连同位置展示的行详情。规范逐行诊断另供缩减比较。
+    pub row: Option<&'a RowViolation>,
+    pub lookup: Option<Location>,
+    /// 最外层输出查找中实际失败的单条减法比较，按源码左右排列。
+    pub values: Option<(&'a str, &'a str)>,
     pub equality: Option<Location>,
     pub implementation: Option<Location>,
     pub prepared: Option<Location>,
@@ -205,6 +252,13 @@ impl Compiled {
             && self.source_digest == crate::obligations::raw_digest(source.as_bytes())
     }
 
+    fn matches_preview(&self, replay: &DiagnosedReplay) -> bool {
+        replay.preview_binding.as_ref().is_some_and(|binding| {
+            binding.source_digest == self.source_digest
+                && binding.observation_digest == replay.observation.artifact_digest()
+        })
+    }
+
     fn local(&self, source: &str, span: &Span) -> Result<Location, &'static str> {
         if !self.same_source(source) {
             return Err("源码身份变化，请重新翻译");
@@ -223,16 +277,19 @@ impl Compiled {
     }
 
     /// 只接受当前保证的逐行解释。无法唯一回指失败等式时，调用者只标保证。
-    pub fn failure_locations(
+    pub fn failure_locations<'a>(
         &self,
         source: &str,
-        replay: &DiagnosedReplay,
-    ) -> Result<FailureLocations, &'static str> {
+        replay: &'a DiagnosedReplay,
+    ) -> Result<FailureLocations<'a>, &'static str> {
         let RowDiagnosis::Explained(row) = &replay.diagnosis else {
             return Ok(FailureLocations::default());
         };
         let goal = self.guarantee().map_err(|_| "本候选没有保证")?;
         if !self.same_source(source)
+            || (replay.preview_binding.is_some() && !self.matches_preview(replay))
+            || replay.observation.outcome() != crate::replay::ReplayOutcome::TargetViolated
+            || replay.reason != Some("false")
             || row.obligation != goal.id()
             || !matches!(goal.subject(JSON).map_err(|_| "无法读取保证位置")?,
                 ObligationSubject::Contract { id, path } if id == row.contract && path.is_empty())
@@ -240,13 +297,54 @@ impl Compiled {
             return Err("源码、保证或契约与本次诊断不一致");
         }
 
-        let mut locations = FailureLocations::default();
+        let mut locations = FailureLocations {
+            row: Some(row),
+            ..Default::default()
+        };
+        // 只检查实际执行的分支。缺行时，未执行的 some 即使重复也不影响调用。
+        let call = match (&row.issue, row.path) {
+            (RowIssue::MissingRow, ["expression", "body", "none", "value"]) => {
+                Some((LookupForm::MustFind, "expression/body/none"))
+            }
+            (RowIssue::UnexpectedRow, ["expression", "body", "some", "value"]) => {
+                Some((LookupForm::MustMiss, "expression/body/some"))
+            }
+            (
+                RowIssue::ValueMismatch {
+                    expected, actual, ..
+                },
+                ["expression", "body", "some", "eq"],
+            ) => {
+                let Some(values) = self.locations.difference_values(
+                    &row.contract,
+                    expected.as_str(),
+                    actual.as_str(),
+                ) else {
+                    return Ok(FailureLocations::default());
+                };
+                locations.values = Some(values);
+                Some((LookupForm::MustFind, "expression/body/some"))
+            }
+            _ => None,
+        };
+        if let Some((form, arm)) = call {
+            if row.conjunct_index.is_some() {
+                return Ok(FailureLocations::default());
+            }
+            let Some(span) = self.locations.lookup_call(&row.contract, form, arm) else {
+                return Ok(FailureLocations::default());
+            };
+            locations.lookup = Some(Location::at(source, span));
+        }
         match &row.issue {
             RowIssue::ValueMismatch { .. }
             | RowIssue::FieldMismatch { .. }
             | RowIssue::LookupEnumMismatch { .. }
             | RowIssue::AggregateMismatch { .. } => {
                 let Some(span) = self.locations.equality(row) else {
+                    if locations.lookup.is_some() {
+                        return Ok(FailureLocations::default());
+                    }
                     return Ok(locations);
                 };
                 locations.equality = Some(Location::at(source, span));

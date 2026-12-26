@@ -20,6 +20,26 @@ pub(crate) fn selected(world: &[u8], indices: &[usize]) -> Vec<u8> {
 }
 
 #[test]
+fn filter_only_ir_keeps_its_existing_missing_row_diagnosis() {
+    // 直接返回 filter 的库存 IR 没有 .rax 调用位置，原有缺行重放仍应可用。
+    let (d, _, w) = hand("stock-baseline");
+    let (d, s) = diagnosis::changed_guarantee(&d, |body| {
+        *body = copy(get(body, "then"));
+    });
+    let g = generator();
+    let input = provided(&d, &s, guarantee(&s), &w, &g);
+    let run = reduce_witness(PROFILE, input, budget()).unwrap();
+    let RowDiagnosis::Explained(row) = run.original.diagnosis else {
+        panic!("直接筛选遗漏了库存行")
+    };
+    assert_eq!(row.issue, RowIssue::MissingRow);
+    assert_eq!(row.key, "A");
+    assert!(run.original.excluded_by_filter.is_some());
+    assert_eq!(run.attempts, 1);
+    assert!(run.reduced.is_none());
+}
+
+#[test]
 fn field_mismatch_keeps_the_key_and_both_values_when_reduced() {
     let (d, s, w) = hand("stock-value-equality");
     let g = generator();

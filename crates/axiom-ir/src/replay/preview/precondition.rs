@@ -2,7 +2,7 @@
 //! 才为最终被拒绝的前提复制展示值。查找键来自实际请求，不从连接条件反推。
 use super::{DisplayBudget, scalar};
 use crate::replay::{
-    Budget, ReplayStage, Result, TargetReplayObservation,
+    Budget, ReplayStage, Result,
     engine::{Context, Engine, Observation},
 };
 
@@ -18,7 +18,6 @@ pub(crate) enum PreconditionKind {
 pub(crate) struct Precondition<'a> {
     pub contract: &'a str,
     pub kind: PreconditionKind,
-    pub source_digest: &'a str,
     pub unique: &'a dyn Fn(&str, &PreIssue<usize>) -> bool,
 }
 
@@ -38,8 +37,6 @@ pub(crate) enum PreIssue<T> {
 }
 
 pub(crate) struct PreRejection {
-    pub source_digest: String,
-    pub observation_digest: String,
     pub contract: String,
     pub key: String,
     pub issue: PreIssue<String>,
@@ -140,7 +137,6 @@ impl Engine<'_> {
     pub(in crate::replay) fn precondition_failure(
         &self,
         result: &Observation<'_>,
-        observation: &TargetReplayObservation,
         b: &mut Budget,
     ) -> Result<Option<Box<PreRejection>>> {
         let (
@@ -199,8 +195,6 @@ impl Engine<'_> {
             },
         };
         Ok(Some(Box::new(PreRejection {
-            source_digest: b.copy(pre.source_digest)?,
-            observation_digest: b.copy(observation.artifact_digest())?,
             contract: b.copy(contract)?,
             key,
             issue,

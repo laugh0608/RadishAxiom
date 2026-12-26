@@ -243,8 +243,12 @@ def check_reduction(review, ir, doc, item, rows, report):
     detail = (f'路径 expression/body/some/and\n规范合取子句 values[{index}]\n'
               f'输入 "cues" 的 "cue_id" = "{row[0]}"，"{x}" = {a}，"{y}" = {b}\n'
               f'输出 "fades" 的 "{field}" 应为 {a - b}，实际为 {actual}')
-    assert detail in report and "同一目标复核一致，合计删除 1 行" in report, report
-    assert "删行尝试 3 次" in report
+    check_retained_row(review, ir, doc, item, rows, row, detail, report)
+
+
+def check_retained_row(review, ir, doc, item, rows, row, detail, report):
+    assert detail in report and f"同一目标复核一致，合计删除 {len(rows) - 1} 行" in report, report
+    assert f"删行尝试 {len(rows) + 1} 次" in report
     kept = active_rows([row])
     saved = ir.with_suffix(".reduced.jcs")
     saved.write_bytes(report_value(report, "缩减输入").encode())
@@ -256,6 +260,36 @@ def check_reduction(review, ir, doc, item, rows, report):
     assert digest != report_value(report, "原始观察摘要") and digest == report_value(again, "原始观察摘要")
     assert report_value(again, "原始观察") == report_value(report, "缩减观察")
     assert json.loads(report_value(again, "原始观察")) == observe(doc, kept, item["definition"])
+
+
+def output_lookup_reduction(rax, review, tmp):
+    # A 满足要求。B 与 C 的数值完全相同，两行都会违反同一保证。
+    rows = (("A", 0, 0, 3), ("B", 1, 2, 5), ("C", 1, 2, 5))
+    src = (FIXTURES / "original.rax").read_text(encoding="utf-8").replace("capacity(2)", "capacity(3)")
+    body = src[src.index("match fades."):src.index("\n    }\n}")]
+    find = "fades.must_find(c.cue_id).fall == c.last - c.peak"
+    for query, predicate, leaf, issue in [
+        (find, EQUAL, "none/value", '输出 "fades" 缺少该键对应的行'),
+        ("fades.must_miss(c.cue_id)", "c.first != c.peak", "some/value",
+         '输出 "fades" 列出了该键对应的行，当前分支要求该行缺席'),
+        (find, None, "some/eq", '"last" = 5，"peak" = 2\n输出 "fades" 的 "fall" 应为 3，实际为 4'),
+    ]:
+        text = edit(src, body, query)
+        if predicate:
+            text = edit(text, "return cues.map", f"let kept = cues.filter(c => {predicate})\n    return kept.map")
+        path = tmp / "output.rax"
+        path.write_text(text, encoding="utf-8")
+        ir = path.with_suffix(".jcs")
+        ir.write_bytes(output(rax, "ir", path))
+        doc = json.loads(ir.read_bytes())
+        items = json.loads(output(rax, "obligations", path))["obligations"]
+        item, = [x for x in items if x["definition"]["kind"] == "contract-guarantee"]
+        world = tmp / "output.world.jcs"
+        world.write_bytes(world_bytes(doc, active_rows(rows)))
+        report = output(review, "replay", ir, world, "--profile", PROFILE, "--target", item["id"], "--reduce").decode()
+        assert json.loads(report_value(report, "原始观察")) == observe(doc, active_rows(rows), item["definition"])
+        detail = f'路径 expression/body/{leaf}\n输入 "cues" 的 "cue_id" = "B"，{issue}'
+        check_retained_row(review, ir, doc, item, rows, rows[1], detail, report)
 
 
 def replay(review, world, ir, doc, targets, goal, rows, decision):
@@ -470,6 +504,7 @@ def precondition_locations(rax, review, tmp):
 def check(rax, review, tmp):
     equation_locations(rax, tmp)
     precondition_locations(rax, review, tmp)
+    output_lookup_reduction(rax, review, tmp)
     assert json.loads((FIXTURES / "rehearsal.json").read_bytes()) == data(SAMPLE)
     assert json.loads((FIXTURES / "mixed.json").read_bytes()) == data(MIXED)
     # 不把候选自己的成功当作符合原业务要求。每列依次为正确输出、错误输出、保证为假、排除合法输入。
@@ -519,7 +554,7 @@ def main():
         check(args.rax.resolve(strict=True), args.offline_review.resolve(strict=True), Path(folder))
     print("排练单通过 · 六份源码、每份 216 组单行刻度、四组输入的 192 项动态观察、五组离线对照。"
           "另验拆行与 E 的 7 项观察、双错和嵌套的 28 项观察及删行复核、九份失败等式源码定位、"
-          "19 组前提拒绝定位与观察原件")
+          "19 组前提拒绝定位与观察原件、三类输出查找的删行与末轮复核")
 
 
 if __name__ == "__main__":

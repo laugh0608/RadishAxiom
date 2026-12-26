@@ -21,6 +21,7 @@ mod output_lookup;
 pub struct DiagnosedReplay {
     pub observation: TargetReplayObservation,
     pub diagnosis: RowDiagnosis,
+    pub(crate) preview_binding: Option<Box<super::preview::Binding>>,
     /// 仅供带源码的本机预览。与保证违例及其缩减身份分开。
     pub(crate) precondition: Option<Box<super::preview::PreRejection>>,
     /// 至少一张输入表有行。是否合法、是否通过前提仍由本次观察决定。

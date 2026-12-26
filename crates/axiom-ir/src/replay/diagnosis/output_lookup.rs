@@ -1,4 +1,4 @@
-//! 输出单键查找命中后的直接比较。只从本次求值取值，规范位置随诊断一起比较。
+//! 最外层输出查找。只从本次求值取值，规范位置随诊断一起比较。
 use super::*;
 
 fn direct_difference(eq: &Value) -> bool {
@@ -17,7 +17,7 @@ impl Engine<'_> {
         obligation: &str,
         b: &mut Budget,
     ) -> Result<RowDiagnosis> {
-        let Some((output, group_field)) = row_lookup(body, "output") else {
+        let Some((output, lookup_field)) = row_lookup(body, "output") else {
             return Ok(RowDiagnosis::Unavailable);
         };
         if !self.public_fields(b)? {
@@ -36,22 +36,47 @@ impl Engine<'_> {
         let Val::Text(key) = &self.values[self.field(row, key_field)] else {
             return Ok(RowDiagnosis::Unavailable);
         };
-        let Val::Text(group_key) = &self.values[self.field(row, group_field)] else {
+        let Val::Text(lookup_key) = &self.values[self.field(row, lookup_field)] else {
             return Ok(RowDiagnosis::Unavailable);
         };
 
+        // 节点类型检查已验证 filter 保持表形状、map 直接投影源主键。
+        // 此处还须核对来源端口、两侧键名与本次查找字段，才能用行键标识查询。
+        let output_def = self.node_definition(output_node);
+        let same_key = lookup_field == key_field && out_pk == key_field;
+        let direct_filter =
+            |node: &Value| text(node, "kind") == "filter" && text(node, "source") == input_node;
+        let map_source = (text(output_def, "kind") == "map").then(|| text(output_def, "source"));
+        let direct_map = map_source == Some(input_node);
+        let keyed_map = same_key
+            && (direct_map || map_source.is_some_and(|id| direct_filter(self.node_definition(id))));
+        let none = get(body, "none");
         let some = get(body, "some");
         let (path, conjunct_index, issue) = match event {
-            Event::NoneArm(e) if ptr::eq(e, body) && boolean(get(body, "none"), false) => {
-                let issue = if group_field == key_field && out_pk == key_field {
+            Event::NoneArm(e) if ptr::eq(e, body) && boolean(none, false) => {
+                // 规范 IR 还可直接返回 filter。仅保留其原有的同键缺行解释。
+                let issue = if (keyed_map || (same_key && direct_filter(output_def)))
+                    && !boolean(some, false)
+                {
                     RowIssue::MissingRow
-                } else {
+                } else if text(output_def, "kind") == "group" {
                     RowIssue::MissingGroupRow {
-                        group_field: b.copy(group_field)?,
-                        group_key: b.text_copy(group_key)?,
+                        group_field: b.copy(lookup_field)?,
+                        group_key: b.text_copy(lookup_key)?,
                     }
+                } else {
+                    return Ok(RowDiagnosis::Unavailable);
                 };
                 (["expression", "body", "none", "value"], None, issue)
+            }
+            Event::SomeArm(e)
+                if ptr::eq(e, body) && keyed_map && boolean(none, true) && boolean(some, false) =>
+            {
+                (
+                    ["expression", "body", "some", "value"],
+                    None,
+                    RowIssue::UnexpectedRow,
+                )
             }
             Event::Equality(e, left, right) => {
                 // 地址只用来识别同次求值的出现位置。重放会重新解析 IR。
@@ -74,20 +99,14 @@ impl Engine<'_> {
                 } else if !ptr::eq(e, some) {
                     return Ok(RowDiagnosis::Unavailable);
                 }
-                let issue = if all_differences {
-                    // 所有子句都须是同一命中行与外层输入行之间的直接整数减法。
-                    let map = self.node_definition(output_node);
-                    if group_field != key_field
-                        || out_pk != key_field
-                        || !boolean(get(body, "none"), false)
-                        || text(map, "kind") != "map"
-                        || text(map, "source") != input_node
-                    {
+                // 单式只接受直接减法。合取仍要求所有子句均为减法且直接映射输入。
+                let issue = if all_differences || (index.is_none() && direct_difference(e)) {
+                    if !keyed_map || !boolean(none, false) || (all_differences && !direct_map) {
                         return Ok(RowDiagnosis::Unavailable);
                     }
                     self.mismatch(row, e, left, right, b)?
                 } else {
-                    self.aggregate_mismatch(e, left, right, group_field, group_key, b)?
+                    self.aggregate_mismatch(e, left, right, lookup_field, lookup_key, b)?
                 };
                 let Some(issue) = issue else {
                     return Ok(RowDiagnosis::Unavailable);

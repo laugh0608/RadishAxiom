@@ -253,7 +253,7 @@ pub fn diagnose_target(
 enum Trace<'a> {
     Off,
     First,
-    Preview(&'a mut String, Option<preview::Precondition<'a>>),
+    Preview(&'a mut String, Option<preview::Source<'a>>),
     Comparison {
         lookup: diagnosis::KeyLookup<'a>,
         table: &'a mut diagnosis::ComparedTable,
@@ -350,8 +350,8 @@ fn run(
     let (world_json, root) = Json::parse(world, &mut b)?;
     b.stage = ReplayStage::Input;
     let mut engine = engine::Engine::new(input.document, &ir, &definition, target.kind(), &mut b)?;
-    if let Trace::Preview(_, Some(pre)) = &trace {
-        engine.precondition = Some(preview::PreTrace::new(*pre));
+    if let Trace::Preview(_, Some(src)) = &trace {
+        engine.precondition = src.precondition.map(preview::PreTrace::new);
     }
     let diagnose = !matches!(trace, Trace::Off);
     if diagnose && target.kind() == ObligationKind::ContractGuarantee {
@@ -405,7 +405,17 @@ fn run(
     } else {
         (RowDiagnosis::NotApplicable, None)
     };
-    let precondition = engine.precondition_failure(&result, &observation, &mut b)?;
+    let precondition = engine.precondition_failure(&result, &mut b)?;
+    let preview_binding = if let Trace::Preview(_, Some(src)) = &trace
+        && (precondition.is_some() || matches!(diagnosis, RowDiagnosis::Explained(_)))
+    {
+        Some(Box::new(preview::Binding {
+            source_digest: b.copy(src.digest)?,
+            observation_digest: b.copy(observation.artifact_digest())?,
+        }))
+    } else {
+        None
+    };
     if let Trace::Preview(ref mut output, _) = trace
         && outcome == ReplayOutcome::TargetNotViolated
     {
@@ -429,6 +439,7 @@ fn run(
     }
     Ok(DiagnosedReplay {
         observation,
+        preview_binding,
         precondition,
         has_input_rows: engine.has_input_rows,
         rejected_assumption: match result {

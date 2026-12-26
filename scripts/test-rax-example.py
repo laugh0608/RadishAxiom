@@ -30,6 +30,19 @@ def position(src, fragment, *, exact=False, offset=0):
     return pos
 
 
+def marked(err, label, expression, pos):
+    assert f'{label} {pos}  "{expression}"\n' in err, err
+    code, caret = err.partition("\n" + label + " ")[2].splitlines()[1:3]
+    assert caret == "  | " + " " * code.removeprefix("  | ").index(expression) + "^" * len(expression)
+
+
+def equivalent(run, program, predicate, *others):
+    for op in ("ir", "obligations"):
+        original = run(op, program(predicate)).stdout
+        for other in others:
+            assert run(op, program(other)).stdout == original
+
+
 def expected_span(doc, definition):
     """由冻结义务的主体确定订单源码中的原表达式。契约中的减法始终保留。"""
     subject = definition["subject"]
@@ -122,6 +135,7 @@ def order_candidates(run, good, add, drop):
         status = replay.stderr.decode()
         assert "保证 " + position(src, "forall o in orders {", exact=True) + "  " + target in status
         assert ("本次输入未违反保证" if src == good else "本次输入违反保证") in status
+        assert "保证查找" not in status  # 查找位于 if 分支内。
         if src == add:
             assert '键 "a" 的 net_cents 应为 0，实际为 20' in status
             expr = "o.subtotal_cents + o.discount_cents"
@@ -421,12 +435,6 @@ def lookup_preconditions(run, tmp):
         data = json.dumps(dict(customers=customers, orders=orders)).encode()
         return run("run", path, "--rows", "-", data=data, code=code).stderr.decode()
 
-    def equivalent(predicate, *others):
-        for op in ("ir", "obligations"):
-            original = run(op, program(predicate)).stdout
-            for other in others:
-                assert run(op, program(other)).stdout == original
-
     def rejected(predicate, customers, query=None, failure=None, *, orders=(first,), key="O1",
                  call=lookup, forbidden=False):
         path = program(predicate)
@@ -444,9 +452,7 @@ def lookup_preconditions(run, tmp):
             pos = f"{len(before)}:{len(before[-1]) + 1}"
             labels.append((label, pos))
             if label != "前提":
-                assert f'{label} {pos}  "{expression}"\n' in err, err
-                code, caret = err.partition("\n" + label + " ")[2].splitlines()[1:3]
-                assert caret == "  | " + " " * code.removeprefix("  | ").index(expression) + "^" * len(expression)
+                marked(err, label, expression, pos)
 
         mark("前提", "forall o in orders")
         reasons = ("关联记录缺失", "命中后条件不成立", "不应命中却命中")
@@ -481,7 +487,7 @@ def lookup_preconditions(run, tmp):
     swapped = fk.replace("=> true", f"=> {flipped} and o.region == c.region")
     repeated = pair.replace(tier, f"{tier} and {flipped}")
     outer = pair + "\n        and " + swapped.replace("some(c)", "some(z)").replace("c.", "z.")
-    equivalent(pair, swapped, repeated, outer)
+    equivalent(run, program, pair, swapped, repeated, outer)
 
     # 两行都失败。首行命中且两个条件均假，规范顺序先看等级，次行缺失不能抢先。
     wrong = dict(good, region="south", tier="silver")
@@ -505,13 +511,13 @@ def lookup_preconditions(run, tmp):
     # 简写缺行时即使源码含有 ==，也没有执行比较。命中后才标完整原式。
     find = "customers.must_find(o.customer_id)"
     equal_region = f"{find}.region == o.region"
-    equivalent(equal_region, fk.replace("=> true", "=> " + region))
+    equivalent(run, program, equal_region, fk.replace("=> true", "=> " + region))
     rejected(equal_region, [dict(silver, region="south")], "C1", orders=[first, second], call=find)
     rejected(equal_region, [wrong], "C1", (equal_region, '"south"', '"north"'),
              orders=[first, second], call=find)
     find_region = "customers.must_find(o.region)"
     equal_tier = f"{find_region}.tier == CustomerTier.gold"
-    equivalent(equal_tier, by_region, by_region.replace(tier, flipped))
+    equivalent(run, program, equal_tier, by_region, by_region.replace(tier, flipped))
     rejected(equal_tier, [good], "north", call=find_region)
     rejected(equal_tier, [good, dict(hit, tier="silver")], "north",
              (equal_tier, "silver", "gold"), call=find_region)
@@ -520,7 +526,7 @@ def lookup_preconditions(run, tmp):
     miss = "customers.must_miss(o.region)"
     explicit_miss = f"match {other} {{ none => true, some(c) => false }}"
     duplicate = f"{explicit_miss} and {explicit_miss.replace('some(c)', 'some(z)')}"
-    equivalent(miss, explicit_miss, duplicate)
+    equivalent(run, program, miss, explicit_miss, duplicate)
     both = [first, dict(second, region="south")]
     for predicate, call in ((miss, miss), (explicit_miss, other)):
         rejected(predicate, [hit], "north", orders=both, call=call, forbidden=True)
@@ -585,6 +591,125 @@ def lookup_preconditions(run, tmp):
                 assert "未执行转换" in err and "连接条件" not in err
 
 
+def output_lookups(run, tmp):
+    # 实现误用加法。A 的折扣为零，B 与 C 可分别构造缺行和金额错误。
+    path = tmp / "output-lookup.rax"
+    source = """type Money = Int<0..=100>
+table Orders key(id) capacity(3) {
+    id: public Text, ref: public Text, keep: public Bool,
+    price: public Money, discount: public Money
+}
+table Bills key(id) capacity(3) { id: public Text, amount: public Money }
+transform settle(orders: Orders) -> bills: Bills effects []
+requires { forall o in orders { o.discount <= o.price } }
+ensures {
+    forall o in orders {
+        CONDITION
+    }
+}
+{
+    let selected = orders.filter(o => o.keep)
+    return selected.map(o => { o.id, amount: o.price + o.discount })
+}
+"""
+
+    def program(condition, direct=False, template=source):
+        text = template.replace("CONDITION", condition)
+        if direct:
+            text = text.replace("    let selected = orders.filter(o => o.keep)\n", "")
+            text = text.replace("selected.map", "orders.map")
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def execute(condition, *rows, code=1, direct=False, template=source):
+        data = json.dumps(dict(orders=rows)).encode()
+        path = program(condition, direct, template)
+        return run("run", path, "--rows", "-", data=data, code=code).stderr.decode()
+
+    def check(err, summary=None, *, call=None, equality=None, implementation=None, values=None):
+        assert "本次输入违反保证" in err and "原因 false" in err and "前提" not in err, err
+        labels = [("保证", position(path, "forall o in orders {", exact=True))]
+        for label, expr in [("保证查找", call), ("失败等式", equality), ("相关实现", implementation)]:
+            if expr:
+                pos = position(path, expr)
+                marked(err, label, expr, pos)
+                labels.append((label, pos))
+        assert sorted(re.findall(r"^(\S+) (\d+:\d+)", err, re.M)) == sorted(labels), err
+        assert err.count("\n  | ") == 2 * len(labels), err
+        details = [line for line in err.splitlines() if line.startswith(("键 ", "操作数 ", "左值 "))]
+        expected = [summary] if summary else []
+        if values:
+            left, right = values
+            expected += ["操作数 price=7 · discount=2", f"左值 {left} · 右值 {right}"]
+        assert sorted(details) == sorted(expected), err
+        if not summary:
+            assert len(err.splitlines()) == 5, err
+
+    a = dict(id="A", ref="X", keep=True, price="7", discount="0")
+    b = dict(a, id="B", discount="2")
+    absent = dict(b, keep=False)
+    c = dict(b, id="C")
+    find, miss, lookup = ("bills." + name + "(o.id)" for name in ("must_find", "must_miss", "lookup"))
+    short = find + ".amount == o.price - o.discount"
+    eq, flip = "r.amount == o.price - o.discount", "o.price - o.discount == r.amount"
+
+    def found(expr):
+        return f"match {lookup} {{\n            none => false, some(r) => {expr}\n        }}"
+
+    full, swapped = found(eq), found(flip)
+    clause = found(f"{eq} and {flip}")
+    outer = full + " and " + swapped.replace("some(r)", "some(z)").replace("r.", "z.")
+    equivalent(run, program, short, full, swapped, clause, outer)
+    for condition, call, expr in [(short, find, short), (full, lookup, eq), (swapped, lookup, flip)]:
+        check(execute(condition, a, absent, c), '键 "B" 缺行', call=call, implementation="o.keep")
+        for direct in (False, True):
+            err = execute(condition, a, b, dict(c, keep=False), direct=direct)
+            check(err, '键 "B" 的 amount 应为 5，实际为 9', call=call, equality=expr,
+                  implementation="o.price + o.discount", values=(5, 9) if expr == flip else (9, 5))
+        assert "未违反保证" in execute(condition, a, code=0)
+
+    # 只有命中分支重复时，缺行仍有唯一来源。首错重复不能借用后续失败行。
+    check(execute(clause, a, absent, c), '键 "B" 缺行', call=lookup, implementation="o.keep")
+    check(execute(clause, a, b, dict(c, keep=False)))
+    check(execute(outer, a, absent, c))
+    check(execute(outer, a, b))
+
+    forbidden = f"match {lookup} {{ none => true, some(r) => false }}"
+    repeated = forbidden + " and " + forbidden.replace("some(r)", "some(z)")
+    equivalent(run, program, miss, forbidden, repeated)
+    for condition, call in [(miss, miss), (forbidden, lookup)]:
+        check(execute(condition, dict(a, keep=False), b, c), '键 "B" 不应命中却命中', call=call)
+        check(execute(condition, b, direct=True), '键 "B" 不应命中却命中', call=call)
+        assert "未违反保证" in execute(condition, absent, code=0)
+    check(execute(repeated, b))
+    check(execute(found("false"), b))  # 两支恒假，不能只看命中分支推定缺席要求。
+
+    # 非主键查询、前提拒绝和运算越界均不能借用同键输出查找的定位。
+    other = execute(short.replace("o.id", "o.ref"), a)
+    check(other)
+    # 查询值碰巧等于本行主键仍不算按主键查找。
+    check(execute(short.replace("o.id", "o.ref"), dict(b, ref="B")))
+    check(execute(miss.replace("o.id", "o.ref"), dict(b, ref="B")))
+    check(execute(found("r.amount == o.price"), b))
+    check(execute(found(eq).replace("none => false", "none => true"), b))
+    check(execute(found("false"), absent))
+    rejected = execute(short, absent, dict(c, discount="9"), code=2)
+    assert "前提拒绝，未检查保证" in rejected and "\n保证 " not in rejected
+    fault = execute(short, dict(b, price="99"))
+    assert "program-fault" in fault
+    for err in (other, rejected, fault):
+        assert not any(s in err for s in ("保证查找", "失败等式", "操作数", "相关实现")), err
+
+    # 仍是保键映射，但主键改名或换成整数不提供行级提示。
+    renamed = source.replace("Bills key(id) capacity(3) { id:", "Bills key(bill) capacity(3) { bill:")
+    renamed = renamed.replace("{ o.id, amount:", "{ bill: o.id, amount:")
+    integer = source.replace("id: public Text", "id: public Money")
+    for template, row in [(renamed, b), (integer, dict(b, id="1"))]:
+        check(execute(short, row, template=template))
+        check(execute(short, dict(row, keep=False), template=template))
+        check(execute(miss, row, template=template))
+
+
 def row_failures(run, tmp):
     orders = EXAMPLES / "orders.rax"
     for issue in ["主键升序", "duplicate-key", "enum-member", "range"]:
@@ -634,8 +759,10 @@ def main():
         row_failures(run, tmp)
         relational(run, tmp)
         lookup_preconditions(run, tmp)
+        output_lookups(run, tmp)
         assert not list(work.iterdir())
-    print("rax OK · 9 份基准 IR 与完整 P2、111 项定位、问候与订单简写对照、无参文本入口、跨候选拒绝、六种错误实现、文本变体、查找前提、行输入与错误标记")
+    print("rax OK · 9 份基准 IR 与完整 P2、111 项定位、问候与订单简写对照、无参文本入口、跨候选拒绝、"
+          "六种错误实现、文本变体、查找前提、保证输出查找、行输入与错误标记")
 
 
 if __name__ == "__main__":

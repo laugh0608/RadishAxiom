@@ -88,26 +88,17 @@ impl Locations {
     ) -> Option<Located<'s, 'v, T>> {
         let paths = self.anchors.get(id)?;
         let unique = |path: &str| paths.get(path).filter(|origin| origin.unique);
-        // 隐式布尔分支只有方法名区间。无论哪种写法，都只用完整调用回指查找。
-        let call = |shorthand| {
-            let subject = unique("expression/body/subject")?;
-            let form = subject.lookup?;
-            (form == LookupForm::Explicit || form == shorthand).then_some(&subject.span)
-        };
         let body = "expression/body";
-        unique(body)?;
         let (query, conjunct, left, right) = match issue {
             PreIssue::Missing { query } => {
-                unique("expression/body/none")?;
                 return Some(Located::Missing {
-                    lookup: call(LookupForm::MustFind)?,
+                    lookup: self.lookup_call(id, LookupForm::MustFind, "expression/body/none")?,
                     query,
                 });
             }
             PreIssue::Unexpected { query } => {
-                unique("expression/body/some")?;
                 return Some(Located::Unexpected {
-                    lookup: call(LookupForm::MustMiss)?,
+                    lookup: self.lookup_call(id, LookupForm::MustMiss, "expression/body/some")?,
                     query,
                 });
             }
@@ -120,20 +111,23 @@ impl Locations {
         };
         let (lookup, root) = match query {
             Some(query) => {
-                let subject = call(LookupForm::MustFind)?;
-                unique("expression/body/some")?;
-                (Some((subject, query)), "expression/body/some")
+                let arm = "expression/body/some";
+                let subject = self.lookup_call(id, LookupForm::MustFind, arm)?;
+                (Some((subject, query)), arm)
             }
-            None => (None, body),
+            None => {
+                unique(body)?;
+                (None, body)
+            }
         };
         let path = match conjunct {
             None => root.to_owned(),
             Some(i) => format!("{root}/values/{i}"),
         };
-        let Origin {
-            span, comparison, ..
-        } = unique(&path)?;
-        let op = (*comparison)?;
+        let Origin { span, operator, .. } = unique(&path)?;
+        let op @ (Op::Eq | Op::Le) = (*operator)? else {
+            return None;
+        };
         // 等式可能换边，值按原始操作数区间排列。非等式不允许换边。
         let a = &unique(&format!("{path}/left"))?.span;
         let b = &unique(&format!("{path}/right"))?.span;
@@ -219,8 +213,7 @@ impl Compiled {
             return Ok(None);
         };
         if !self.same_source(source)
-            || f.source_digest != self.source_digest
-            || replay.observation.artifact_digest() != f.observation_digest
+            || !self.matches_preview(replay)
             || replay.observation.outcome() != ReplayOutcome::PreRejected
             || replay.reason != Some("false")
             || self.locations.traced_assumption.as_ref().map(|(id, _)| id) != Some(&f.contract)

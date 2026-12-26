@@ -191,10 +191,13 @@ impl Compiled {
             .map(|(contract, kind)| replay::preview::Precondition {
                 contract,
                 kind: *kind,
-                source_digest: self.source_digest(),
                 unique: &unique,
             });
-        replay::preview::evaluate(self.profile, input, limits, pre)
+        let source = replay::preview::Source {
+            digest: self.source_digest(),
+            precondition: pre,
+        };
+        replay::preview::evaluate(self.profile, input, limits, Some(source))
     }
 }
 
