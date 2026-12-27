@@ -8,7 +8,7 @@ maintenance: living
 
 **[.rax 原型](../../crates/axiom-ir/guides/rax.md) 可运行 `./scripts/rax demo greet`。** [三题九份 IR 与完整 P2](../records/2026-12-25-rax-examples.md)匹配基线，111 项可定位源码。四题 IR 可定位 144 项，仅订单支持离线批次。
 
-表转换 [`--show-conflict`](../records/2026-12-27-rax-show-conflict.md) 默认关闭。[原保证复核报告](../records/2026-12-27-compare-report.md)限测试。
+表转换默认隐藏规范冲突，用 [`--show-conflict`](../records/2026-12-27-rax-show-conflict.md) 查看。
 
 AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readback)，[55 组跨仓对照](../records/2026-12-25-ax-b01-launch.md)通过。尚缺合格制品、运行宿主、实际结果与完整 Evidence 的同摘要复核。
 
@@ -37,9 +37,9 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-**下一步审阅[复核选项与生成器身份](../research/table-diagnostic-feedback.md#consistency)，默认关闭。**
+**下一步审阅 `offline_review compare` 的[原保证复核选项](../records/2026-12-27-closeout.md#compare)。** 目前限测试，建议默认关闭。确认生成器身份变化后，核对读入前的漏标检查、默认输出、退出码和超限降级。
 
-**已确认保留[无 Poly 的 Linux 自建路线](../query/solver-execution-implementation-plan.md#first-exit-review)，G0 继续后置。** 复审 G0 前，须取得具体宿主的资料，明确维护人、时间与空间预算及单批投入上限。建议最多用 0.5 人日核定可行性。若无法确认输入受写保护，或无法确认失联后能独立回收进程树，C3 仍受阻。未批准探测、重建、构建、改限或执行。
+**保留[无 Poly 的 Linux 自建路线](../query/solver-execution-implementation-plan.md#first-exit-review)，G0 后置。** 复审前须取得宿主资料，明确维护人、时间与空间预算及单批投入上限。建议用最多 0.5 人日核定可行性。若输入写保护或失联后独立回收进程树无法确认，C3 仍受阻。未批准探测、重建、构建、改限或执行。
 
 E0 先限本地诊断。实际归档、CLI 和接受记录尚无法计量。[真实批次](../evidence/ax-b01-delivery-plan.md#tool-budget)另审 C1、E0 用途与来源版本。输出观察量和首因待取证。
 
@@ -104,7 +104,7 @@ CARGO_PROFILE_TEST_OPT_LEVEL=1 CARGO_PROFILE_TEST_DEBUG_ASSERTIONS=true CARGO_PR
   cargo +1.97.1-x86_64-unknown-linux-gnu test --workspace --all-targets --locked --offline
 ```
 
-涉及 Darwin Store / 持久化或进程恢复时，在本机 macOS arm64 复跑原生测试并在 PR 登记宿主与结果（[Darwin 审阅](../checker-runtime-darwin-filesystem-review.md)）：
+涉及 [Darwin Store](../checker-runtime-darwin-filesystem-review.md)、持久化或进程恢复时，在 macOS arm64 复跑原生测试并在 PR 登记宿主与结果。
 
 ```bash
 cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-checker-runtime -p radishaxiom-checker-runtime-darwin-store --all-targets --locked --offline

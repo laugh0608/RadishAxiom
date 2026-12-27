@@ -37,7 +37,9 @@ status: open
 
 [班次冲突试验](../records/2026-12-27-reference-conflict.md#counts)从每份原输入单独试删时，864 次仅剩别的冲突，其中 384 次连被查键、字段和两个要求值都相同。保留两条要求的来源才能识别替换。[指定行对复核](../records/2026-12-27-reference-pair.md)已把配对次数从 10,656 降到 5,472，未测量加速比。
 
-[两式约束同一字段的变体](../records/2026-12-27-reference-requirements.md#counts)中，882 组输入同时出现三类冲突。[首对选择与全量枚举](../records/2026-12-27-reference-first.md#counts)在两份契约下均一致。[双方定位](../records/2026-12-27-reference-locations.md)的 56 组对照保留原诊断。[同次预览试验](../records/2026-12-27-reference-preview.md)已验公开字段、缺行算术和剩余预算。[本机预览内部](../records/2026-12-27-reference-internal.md)已接入，源码位置与提示超限时保留原首错。[终端对照](../records/2026-12-27-reference-terminal.md)中 204 次默认输出与原程序逐字节一致。[显式展示](../records/2026-12-27-rax-show-conflict.md)已限仓内表转换开放。[修改对照](../records/2026-12-27-reference-changes.md)已在测试内核对 35 组运行，下一步审阅[原保证复核的材料与预算](table-diagnostic-feedback.md#consistency)。
+[两式约束同一字段的变体](../records/2026-12-27-reference-requirements.md#counts)中，882 组输入同时出现三类冲突。[首对选择与全量枚举](../records/2026-12-27-reference-first.md#counts)在两份契约下均一致。[双方定位](../records/2026-12-27-reference-locations.md)的 56 组对照保留原诊断。[同次预览试验](../records/2026-12-27-reference-preview.md)已验公开字段、缺行算术和剩余预算。[本机预览内部](../records/2026-12-27-reference-internal.md)已接入，源码位置与提示超限时保留原首错。[终端对照](../records/2026-12-27-reference-terminal.md)中 204 次默认输出与原程序逐字节一致。[显式展示](../records/2026-12-27-rax-show-conflict.md)已限仓内表转换开放。[修改对照](../records/2026-12-27-reference-changes.md)已核对 35 组运行。
+
+[原保证复核](../records/2026-12-27-original-guarantees.md)在同次预览中复用候选表，四组只检查存在性就通过的输出均违反原保证。[完整报告试验](../records/2026-12-27-compare-report.md)用 35 份进程输出核对原文，附加段超限时整段撤回。下一步审阅[显式选项和生成器身份](table-diagnostic-feedback.md#consistency)，不从单次复核推断修复。
 
 [双输入订单](../../crates/axiom-ir/guides/order-inputs.md#同一程序换输入后的逐目标观察)是独立合成扩展示例，另加了从输出查回输入的保证。它有 14 项义务、10 项具体观察，与 AX-B01 原题每候选 13 项义务、9 项观察分开计数。
 

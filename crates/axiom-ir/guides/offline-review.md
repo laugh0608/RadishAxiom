@@ -112,7 +112,9 @@ goal=$("$review" inspect "$unit" | awk '$2 == "contract-guarantee" {print $3}')
 
 [受限规范冲突检查](../../../docs/records/2026-12-27-reference-internal.md)已接入带源码的本机预览内部。两条减法要求即使在缺行时也可能互相矛盾。要查看提示，请在原输入上使用带源码的 [`rax run SOURCE --show-conflict WORLD`](rax.md#show-conflict)。离线 IR 重放和删行不附带提示。缩减只保留原执行失败，删掉某行可能同时消除冲突。不能从终端未显示冲突推断规范相容。
 
-[班次候选对照](../../../docs/records/2026-12-27-reference-changes.md)中，收紧前提会排除原输入，削弱保证会让错误时刻通过。对照时先核对两份契约和输入是否仍被接受，再用原要求检查新输出。当前 `offline_review compare` 可列出这些班次的结构变化和观察，按原保证重查新输出仅在测试内完成。
+[班次候选对照](../../../docs/records/2026-12-27-reference-changes.md)中，收紧前提会排除原输入，削弱保证会让错误时刻通过。对照时先核对两份契约和输入是否仍被接受，再用原要求检查新输出。当前 `offline_review compare` 列出两侧结构变化和各自的观察。即使候选没有违反自己的保证，也要看它是否删去了原来的等式。
+
+[复用候选表核对原保证](../../../docs/records/2026-12-27-original-guarantees.md)及其[报告附加段](../../../docs/records/2026-12-27-compare-report.md)仅限 Rust 测试。[对照脚本](../../../scripts/test-reference-changes.py)的 `--check-rust-reports` 用 35 份实际输出逐字节核对主报告，`offline_review compare` 本身不接受此选项。
 
 <a id="pair"></a>
 
