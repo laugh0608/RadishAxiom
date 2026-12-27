@@ -256,6 +256,8 @@ pub fn diagnose_target(
 enum Trace<'a> {
     Off,
     First,
+    #[cfg(test)]
+    Recheck(&'a mut tests::original_guarantees::Probe),
     Preview(&'a mut String, Option<preview::Source<'a>>),
     Comparison {
         lookup: diagnosis::KeyLookup<'a>,
@@ -356,9 +358,12 @@ fn run(
     b.stage = ReplayStage::Input;
     let mut engine = engine::Engine::new(input.document, &ir, &definition, target.kind(), &mut b)?;
     #[cfg(test)]
-    let origin = (matches!(trace, Trace::First)
-        && target.kind() == ObligationKind::ContractGuarantee)
-        .then(|| tests::original_guarantees::Origin::new(profile, input, &engine));
+    let origin = match &mut trace {
+        Trace::Recheck(probe) if target.kind() == ObligationKind::ContractGuarantee => {
+            probe.begin(profile, input, &engine)
+        }
+        _ => None,
+    };
     if let Trace::Preview(_, Some(src)) = &trace {
         engine.precondition = src.precondition.map(preview::PreTrace::new);
     }
@@ -469,7 +474,7 @@ fn run(
     };
     if let Trace::Comparison {
         lookup,
-        table,
+        ref mut table,
         review,
     } = trace
         && matches!(
@@ -505,8 +510,10 @@ fn run(
         usage: b.usage,
     };
     #[cfg(test)]
-    if let Some(origin) = origin {
-        origin.observe(engine, &replay);
+    if let Some(origin) = origin
+        && let Trace::Recheck(probe) = trace
+    {
+        probe.finish(origin, engine, &replay);
     }
     Ok(replay)
 }

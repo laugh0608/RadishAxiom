@@ -2,7 +2,7 @@ use super::{cases::*, *};
 
 // 原程序同时要求检票与提醒正确、记录存在。候选只保留存在性，
 // 保证目标从两个变成一个，旧目标须逐一复核且不能各领一份预算。
-fn two_guarantees() -> CanonicalDocument {
+pub(super) fn two_guarantees() -> CanonicalDocument {
     let parse =
         |name| json::parse(program(name).document().canonical_bytes(), limits().ir_json).unwrap();
     let mut first = parse("original");
@@ -21,12 +21,16 @@ fn one_budget_for_all_original_guarantees_and_no_partial_findings() {
     let old = two_guarantees();
     let left = preview(&old, &w);
     let candidate = program("weak");
-    let run = |cap| trial(&left, candidate.document(), &w, cap).1;
-    let full = run(caps()).unwrap();
-    let usage = &full.work;
+    let run = |cap| -> Review<_> {
+        let (right, result) = trial(&left, candidate.document(), &w, cap);
+        let full = result?;
+        let (section, usage) = full.section(&left, &right, usize::MAX)?;
+        Ok((full, section, usage))
+    };
+    let (full, section, usage) = run(caps()).unwrap();
     assert_eq!(full.entries.len(), 2);
-    assert_eq!(full.display.lines().count(), 2);
-    assert_eq!(full.display.len(), usage.output_bytes);
+    assert_eq!(section.matches("原保证目标 ").count(), 2);
+    assert_eq!(section.len(), usage.output_bytes);
     for Checked {
         source: goal,
         finding: result,
@@ -47,10 +51,11 @@ fn one_budget_for_all_original_guarantees_and_no_partial_findings() {
     macro_rules! check {
         ($($field:ident => $resource:ident),+) => {{
             $(exact.work.$field=usage.$field;)+
-            let at_limit=run(exact).unwrap();
+            let (at_limit, display, work)=run(exact).unwrap();
             assert_eq!(at_limit.entries,full.entries);
             assert_eq!(at_limit.work,full.work);
-            assert_eq!(at_limit.display,full.display);
+            assert_eq!(work,usage);
+            assert_eq!(display,section);
             $(
                 assert!(usage.$field > 0, "missing budget coverage for {}",stringify!($field));
                 let mut short=exact;
@@ -120,7 +125,9 @@ fn existing_preview_limits_are_neither_borrowed_nor_downgraded() {
         )
         .err()
     );
-    assert!(RESULT.take().is_none() && TASK.take().is_none());
+    // 整批失败不能给下一次调用留下旧任务或结果。
+    let (_, again) = execute(size).unwrap();
+    assert!(matches!(again.unwrap().single(), Finding::False(_)));
 }
 
 #[test]

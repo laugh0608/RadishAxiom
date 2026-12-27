@@ -2,6 +2,13 @@
 
 //! Axiom IR、派生义务、限定查询和具体输入检查内部组件。
 
+// 观察原件绑定重放限额。测试直接编译示例使用的预算，避免抄录第二份常量。
+#[cfg(test)]
+extern crate self as radishaxiom_ir;
+#[cfg(test)]
+#[path = "../examples/offline_review/limits.rs"]
+pub mod offline_review_limits;
+
 pub mod contracts;
 pub mod declarations;
 pub mod document;

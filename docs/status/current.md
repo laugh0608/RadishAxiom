@@ -8,7 +8,7 @@ maintenance: living
 
 **[.rax 原型](../../crates/axiom-ir/guides/rax.md) 可运行 `./scripts/rax demo greet`。** [三题九份 IR 与完整 P2](../records/2026-12-25-rax-examples.md)匹配基线，111 项可定位源码。四题 IR 可定位 144 项，仅订单支持离线批次。
 
-表转换 [`--show-conflict`](../records/2026-12-27-rax-show-conflict.md) 默认关闭。[原保证复核](../records/2026-12-27-original-guarantees.md)限测试。
+表转换 [`--show-conflict`](../records/2026-12-27-rax-show-conflict.md) 默认关闭。[原保证复核报告](../records/2026-12-27-compare-report.md)限测试。
 
 AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readback)，[55 组跨仓对照](../records/2026-12-25-ax-b01-launch.md)通过。尚缺合格制品、运行宿主、实际结果与完整 Evidence 的同摘要复核。
 
@@ -37,7 +37,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-**下一步在测试内核对[原保证复核](../research/table-diagnostic-feedback.md#consistency)与完整对照报告的预算和降级。**
+**下一步审阅[复核选项与生成器身份](../research/table-diagnostic-feedback.md#consistency)，默认关闭。**
 
 **已确认保留[无 Poly 的 Linux 自建路线](../query/solver-execution-implementation-plan.md#first-exit-review)，G0 继续后置。** 复审 G0 前，须取得具体宿主的资料，明确维护人、时间与空间预算及单批投入上限。建议最多用 0.5 人日核定可行性。若无法确认输入受写保护，或无法确认失联后能独立回收进程树，C3 仍受阻。未批准探测、重建、构建、改限或执行。
 

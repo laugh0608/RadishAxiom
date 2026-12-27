@@ -136,6 +136,22 @@ pub fn preview_verification<'a>(
     plan: Option<&'a VerificationPlan>,
     limits: PreviewLimits,
 ) -> Result<VerificationPreview<'a>, PreviewError> {
+    preview_with(ir, world, generator, plan, limits, diagnose_target)
+}
+
+// 两条路径共用计划核对、逐目标顺序和整批计费。测试可为本次调用传入复核任务。
+pub(crate) fn preview_with<'a>(
+    ir: &[u8],
+    world: &'a [u8],
+    generator: &GeneratorIdentity,
+    plan: Option<&'a VerificationPlan>,
+    limits: PreviewLimits,
+    mut diagnose: impl FnMut(
+        ReplayProfile,
+        ReplayInput<'_>,
+        ReplayLimits,
+    ) -> Result<DiagnosedReplay, ReplayError>,
+) -> Result<VerificationPreview<'a>, PreviewError> {
     let mut remaining = limits.max_total_artifact_bytes;
     let (document, obligations) = read_targets(ir, limits.obligations, &mut remaining)?;
     let targets = obligations.obligations();
@@ -198,7 +214,7 @@ pub fn preview_verification<'a>(
             }
             Some(_) => return Err(mismatch()),
         };
-        let replay = diagnose_target(
+        let replay = diagnose(
             ReplayProfile::MapFilterV0_1,
             ReplayInput {
                 document: &document,

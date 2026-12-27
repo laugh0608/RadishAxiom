@@ -20,6 +20,8 @@ pub use explanation::{
 };
 #[cfg(test)]
 pub(crate) mod tests;
+#[cfg(test)]
+pub(crate) use preview::preview_with;
 pub use preview::{
     PendingTarget, PreviewError, PreviewLimits, PreviewStep, VerificationPreview,
     preview_verification,

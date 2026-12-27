@@ -155,15 +155,19 @@ impl Report {
         left: &VerificationPreview<'_>,
         right: &VerificationPreview<'_>,
     ) -> Review<()> {
-        let original = goals(left, self.parser)?;
+        let original = goals(left, self.limits.ir_json)?;
+        let captured = std::iter::once(&self.candidate).chain(&self.other_guarantees);
         if left.world_bytes() != right.world_bytes()
-            || goals(right, self.parser)?.first() != Some(&self.candidate)
+            || !goals(right, self.limits.ir_json)?.iter().eq(captured)
             || original.len() != self.entries.len()
         {
             return Err(Stop::Binding);
         }
         for (verified, entry) in original.iter().zip(&self.entries) {
-            if verified != &entry.source || verified.generator != self.candidate.generator {
+            if verified != &entry.source
+                || verified.generator != self.candidate.generator
+                || matches!(entry.finding, Finding::False(RowDiagnosis::NotApplicable))
+            {
                 return Err(Stop::Binding);
             }
             if let Finding::False(RowDiagnosis::Explained(row)) = &entry.finding

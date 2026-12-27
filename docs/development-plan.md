@@ -172,7 +172,7 @@ ADR 0007 的完整管线入口与 ADR 0011–0014 的 launcher / isolation 边�
 
 [指定行对与全量枚举](records/2026-12-27-reference-pair.md)逐步一致，测试能在编码候选正文前拒绝超限。[三类冲突来源](records/2026-12-27-reference-requirements.md)按行键和规范子句区分两条要求。相同删行记录仍可能属于多对冲突。[首对选择](records/2026-12-27-reference-first.md)已在两份班次契约内核对顺序、试删和预算。[双方源码定位](records/2026-12-27-reference-locations.md)已验共用等式、重复、换边和缺行，保留执行首错。[同次预览试验](records/2026-12-27-reference-preview.md)已验公开限制、缺行算术和六项预算隔离。[本机预览](records/2026-12-27-reference-internal.md)已在受限范围内分别记录执行首错和规范冲突，位置与内部提示按剩余预算计量。[终端对照](records/2026-12-27-reference-terminal.md)已验默认输出、首错和完整提示预算。[仓内表转换](records/2026-12-27-rax-show-conflict.md)已开放 `--show-conflict`，默认关闭，不改变缩减规则。若需改变契约或扩展观察格式，另行审阅。
 
-[修改前后对照](records/2026-12-27-reference-changes.md)中，九次提示消失都涉及前提或保证变化。单式仍可矛盾，退出 0 也可能只满足较弱保证。[同次预览复核](records/2026-12-27-original-guarantees.md)已在 Rust 测试内验证候选表复用、原保证全集、故障区分与预算隔离。完整报告的附加展示仍待核对，暂不自动归因。
+[修改前后对照](records/2026-12-27-reference-changes.md)中，九次提示消失都涉及前提或保证变化。单式仍可矛盾，退出 0 也可能只满足较弱保证。[同次预览复核](records/2026-12-27-original-guarantees.md)已在 Rust 测试内验证候选表复用、原保证全集、故障区分与预算隔离。[完整报告试验](records/2026-12-27-compare-report.md)已逐字节核对 35 份主报告，超限整段撤回，保留原错误。建议下一步审阅显式选项和生成器身份，暂不自动归因。
 
 前置条件可满足性、非空性见证和约束覆盖先作为本机诊断能力。本计划不新增义务种类，不修改 `strict_success` 或改变已有五态。若决定纳入正式语义或评分，先做版本化决策、正负例与兼容性迁移。尤其不得原地改写已被摘要绑定的语义、IR、Evidence 或实验协议。
 

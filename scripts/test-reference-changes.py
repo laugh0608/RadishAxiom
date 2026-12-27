@@ -4,6 +4,7 @@ import argparse
 from collections import Counter
 from itertools import combinations
 import json
+import os
 from pathlib import Path
 import runpy
 import subprocess
@@ -159,7 +160,8 @@ def check_observations(review, candidate, world, path, status):
 
 
 def compare(review, before, after, path, delta):
-    report = output(review, "compare", before.ir, after.ir, path).decode()
+    raw = output(review, "compare", before.ir, after.ir, path)
+    report = raw.decode()
     for label, changed in delta.items():
         assert label + ("有变化" if changed else "未变") in report
     assert before.goal in report and after.goal in report
@@ -168,6 +170,7 @@ def compare(review, before, after, path, delta):
     stale = subprocess.run([review, "replay", after.ir, path, "--profile", TOOLS["PROFILE"],
                             "--target", before.goal], capture_output=True, timeout=15)
     assert stale.returncode == 1 and not stale.stdout and "目标不属于本候选" in stale.stderr.decode()
+    return raw
 
 
 def original_pairs(label, rows):
@@ -268,7 +271,23 @@ def check_terminal(rax, candidate, rows, path, code, table, pair):
     assert run("--show-conflict") == (out, err + tail), (candidate.name, path)
 
 
-def check(rax, review, tmp):
+def check_rust_reports(tmp):
+    # 临时目录内只有本次合成输入和进程输出。仅给指定的 Rust 测试传递报告位置。
+    test = ("replay::tests::original_guarantees::comparison::"
+            "original_report_is_unchanged_for_every_matrix_entry")
+    run = subprocess.run(
+        ["cargo", "test", "--locked", "--offline", "-p", "radishaxiom-ir", "--lib",
+         test, "--", "--exact", "--nocapture"],
+        cwd=Path(__file__).resolve().parents[1],
+        env=dict(os.environ, RADISHAXIOM_COMPARE_BASELINES=str(tmp.resolve())),
+        stdout=subprocess.PIPE, text=True,
+    )
+    print(run.stdout, end="")
+    run.check_returncode()
+    assert "1 passed" in run.stdout, "未执行指定的报告对照测试"
+
+
+def check(rax, review, tmp, *, rust_reports=False):
     variants = {c.name: c for c in candidates(rax, tmp)}
     original = variants["original"]
     assert len({c.goal for c in variants.values()}) == 7
@@ -303,7 +322,11 @@ def check(rax, review, tmp):
             active = None if table is None else check_current_pairs(candidate, rows, world, pairs)
             total += check_observations(review, candidate, world, path, code)
             if name != "original":
-                compare(review, before, candidate, path, delta)
+                raw = compare(review, before, candidate, path, delta)
+            elif rust_reports:
+                raw = output(review, "compare", before.ir, candidate.ir, path)
+            if rust_reports:
+                (tmp / f"{name}-{label}.txt").write_bytes(raw)
             pair = pairs[0] if active and code == 1 and not delta["保证"] else None
             check_terminal(rax, candidate, rows, path, code, table, pair)
             cells.append(f"{code}{old}" + ("+" if pair else ""))
@@ -329,12 +352,17 @@ def check(rax, review, tmp):
     }, transitions
     assert total == 265 and counts == {"1F+": 12, "2-": 5, "0F": 4, "0P": 5, "1F": 9}, counts
     print("班次修改对照通过 · 30 组基础、5 组只保留检票等式、265 项动态观察、30 次跨候选对照")
+    if rust_reports:
+        check_rust_reports(tmp)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("rax", type=Path)
     parser.add_argument("offline_review", type=Path)
+    parser.add_argument("--check-rust-reports", action="store_true",
+                        help="逐字节核对 Rust 试验主报告与 35 份 compare 进程输出")
     args = parser.parse_args()
     with TemporaryDirectory(prefix="rax-changes-") as directory:
-        check(args.rax.resolve(strict=True), args.offline_review.resolve(strict=True), Path(directory))
+        check(args.rax.resolve(strict=True), args.offline_review.resolve(strict=True), Path(directory),
+              rust_reports=args.check_rust_reports)

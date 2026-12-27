@@ -73,6 +73,11 @@ pub(super) fn trial<'a>(
         assert_eq!(x.rejected_assumption, y.rejected_assumption);
         assert_eq!(x.excluded_by_filter, y.excluded_by_filter);
     }
+    if let Err(stop) = &result
+        && left.world_bytes() == w
+    {
+        comparison::assert_original_only(left, &reference, &right, &result, stop);
+    }
     (right, result)
 }
 
@@ -113,7 +118,8 @@ fn seven_programs_on_five_worlds_match_the_independent_matrix() {
             };
             let rechecked = match result {
                 Ok(report) => {
-                    assert_eq!(report.work.output_bytes, report.display.len());
+                    let (section, work) = report.section(&left, &right, usize::MAX).unwrap();
+                    assert_eq!(work.output_bytes, section.len());
                     match report.single() {
                         Finding::Holds => {
                             counts[0] += 1;

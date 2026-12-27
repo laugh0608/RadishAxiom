@@ -1,6 +1,7 @@
 //! 原保证在同次预览的候选表上重查。仅测试，不向预览或报告增加字段。
 mod binding;
 mod cases;
+mod comparison;
 mod failures;
 mod isolation;
 mod trips;
@@ -18,10 +19,10 @@ use crate::{
 use ReplayResource as R;
 use binding::{Binding, Goal};
 use engine::Engine;
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use trips::{rows, source};
 
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 enum Stop {
     Binding,
     NoMaterial,
@@ -34,6 +35,7 @@ enum Stop {
     ProgramFault,
     Empty,
     MaterialLimit,
+    ReportLimit,
     JsonLimit(json::ResourceLimit),
     Work(R),
 }
@@ -66,8 +68,8 @@ struct Checked {
 struct Report {
     entries: Vec<Checked>,
     candidate: Binding,
-    parser: JsonLimits,
-    display: String,
+    other_guarantees: Vec<Binding>,
+    limits: ReplayLimits,
     material: usize,
     work: ReplayUsage,
 }
@@ -196,7 +198,7 @@ impl Task {
         }
         let ir = json::parse(self.document.canonical_bytes(), self.cap.work.ir_json)
             .map_err(binding::parse_error)?;
-        let (findings, display) = evaluate(engine, &ir, &self.original, &mut b)?;
+        let findings = evaluate(engine, &ir, &self.original, &mut b)?;
         Ok(Report {
             entries: self
                 .original
@@ -205,8 +207,8 @@ impl Task {
                 .map(|(source, finding)| Checked { source, finding })
                 .collect(),
             candidate,
-            parser: self.cap.work.ir_json,
-            display,
+            other_guarantees: Vec::new(),
+            limits: self.cap.work,
             material,
             work: b.usage,
         })
@@ -245,11 +247,10 @@ fn evaluate<'a>(
     ir: &'a Value,
     original: &'a [Binding],
     b: &mut Budget,
-) -> Review<(Vec<Finding>, String)> {
+) -> Review<Vec<Finding>> {
     engine.ir = ir;
     engine.precondition = None;
     let mut all = Vec::new();
-    let mut display = String::new();
     for binding in original {
         let Goal { target, contract } = &binding.goal;
         // target 顺序核对候选节点故障并查原契约。按两张清单全长计上界。
@@ -259,31 +260,21 @@ fn evaluate<'a>(
         engine.trace = Some(crate::replay::diagnosis::RowTrace::new(false));
         engine.target_anchor = contract;
         let (observation, outcome) = engine.target(b)?;
-        let (finding, message) = match (outcome, observation.reason()) {
-            (ReplayOutcome::TargetNotViolated, None) => (Finding::Holds, "成立"),
-            (ReplayOutcome::TargetViolated, Some("false")) => (
-                Finding::False(engine.diagnose(&observation, target, b)?),
-                "为假",
-            ),
-            (ReplayOutcome::TargetViolated, Some("formula-fault")) => {
-                (Finding::FormulaFault, "公式故障")
+        let finding = match (outcome, observation.reason()) {
+            (ReplayOutcome::TargetNotViolated, None) => Finding::Holds,
+            (ReplayOutcome::TargetViolated, Some("false")) => {
+                Finding::False(engine.diagnose(&observation, target, b)?)
             }
+            (ReplayOutcome::TargetViolated, Some("formula-fault")) => Finding::FormulaFault,
             _ => return Err(Stop::Binding),
         };
-        for part in [target.as_str(), " ", message, "\n"] {
-            b.charge(R::OutputBytes, part.len())?;
-            display.push_str(part);
-        }
         all.push(finding);
     }
-    Ok((all, display))
+    Ok(all)
 }
 
-// 无跨线程共享。只拦截第一个保证，后续目标仍须全部预览成功才能取出结果。
-// 任务只持有原侧已校验的材料。候选表和值索引都不能离开本次 run。
+// 只统计转换次数。计数不参与任务选择或结果传递。
 thread_local! {
-    static TASK: RefCell<Option<Task>> = const {RefCell::new(None)};
-    static RESULT: RefCell<Option<Review<Report>>> = const {RefCell::new(None)};
     static EVALUATIONS: Cell<usize> = const { Cell::new(0) };
 }
 
@@ -318,11 +309,81 @@ impl<'a> Origin<'a> {
         }
         task.review(self.profile, self.input, engine, replay)
     }
+}
 
-    pub(in crate::replay) fn observe(self, engine: Engine<'_>, replay: &DiagnosedReplay) {
-        if let Some(task) = TASK.take() {
-            RESULT.set(Some(self.consume(task, engine, replay)));
+// 由单次预览独占。只从首个保证取表，后续保证也逐项记录观察身份和材料用量。
+pub(in crate::replay) struct Probe {
+    task: Option<Task>,
+    result: Review<Report>,
+    material_limit: usize,
+}
+
+impl Probe {
+    fn new(left: &VerificationPreview<'_>, cap: Caps) -> Self {
+        let (task, stop) = match Task::prepare(left, cap) {
+            Ok(task) => (Some(task), Stop::NoMaterial),
+            Err(stop) => (None, stop),
+        };
+        Self {
+            task,
+            result: Err(stop),
+            material_limit: cap.material,
         }
+    }
+
+    pub(in crate::replay) fn begin<'a>(
+        &self,
+        profile: ReplayProfile,
+        input: ReplayInput<'a>,
+        engine: &Engine<'a>,
+    ) -> Option<Origin<'a>> {
+        (self.task.is_some() || self.result.is_ok()).then(|| Origin::new(profile, input, engine))
+    }
+
+    pub(in crate::replay) fn finish(
+        &mut self,
+        origin: Origin<'_>,
+        engine: Engine<'_>,
+        replay: &DiagnosedReplay,
+    ) {
+        if let Some(task) = self.task.take() {
+            self.result = origin.consume(task, engine, replay);
+        } else if let Err(stop) = self.record(origin, engine, replay) {
+            self.result = Err(stop);
+        }
+    }
+
+    fn record(
+        &mut self,
+        origin: Origin<'_>,
+        engine: Engine<'_>,
+        replay: &DiagnosedReplay,
+    ) -> Review<()> {
+        let report = self.result.as_mut().expect("首项复核已完成");
+        report.material = report
+            .material
+            .checked_add(replay.observation.canonical_bytes().len())
+            .filter(|&n| n <= self.material_limit)
+            .ok_or(Stop::MaterialLimit)?;
+        let bound = Binding::from_run(origin.input, replay, report.limits.ir_json)?;
+        if !std::ptr::eq(origin.ir, engine.ir)
+            || bound.goal.contract != engine.target_anchor
+            || bound.generator != report.candidate.generator
+        {
+            return Err(Stop::Binding);
+        }
+        report.other_guarantees.push(bound);
+        Ok(())
+    }
+
+    fn complete(
+        self,
+        left: &VerificationPreview<'_>,
+        right: &VerificationPreview<'_>,
+    ) -> Review<Report> {
+        let report = self.result?;
+        report.validate(left, right)?;
+        Ok(report)
     }
 }
 
@@ -334,26 +395,15 @@ fn probe<'a>(
     preview: PreviewLimits,
     cap: Caps,
 ) -> std::result::Result<(VerificationPreview<'a>, Review<Report>), PreviewError> {
-    assert!(TASK.take().is_none() && RESULT.take().is_none());
-    match Task::prepare(left, cap) {
-        Ok(task) => TASK.set(Some(task)),
-        Err(stop) => RESULT.set(Some(Err(stop))),
-    }
-    let right = preview_verification(ir, world, g, None, preview);
-    TASK.take();
-    let result = RESULT.take().unwrap_or(Err(Stop::NoMaterial));
-    let right = right?;
-    let result = result.and_then(|mut report| {
-        // 首项在引擎内已计费。候选剩余保证到整份预览完成后才可用。
-        for (_, pending) in binding::targets(&right).skip(1) {
-            report.material = report
-                .material
-                .checked_add(pending.replay.observation.canonical_bytes().len())
-                .filter(|&n| n <= cap.material)
-                .ok_or(Stop::MaterialLimit)?;
-        }
-        report.validate(left, &right)?;
-        Ok(report)
-    });
+    let mut probe = Probe::new(left, cap);
+    let right = crate::verification::preview_with(
+        ir,
+        world,
+        g,
+        None,
+        preview,
+        |profile, input, limits| run(profile, input, limits, Trace::Recheck(&mut probe)),
+    )?;
+    let result = probe.complete(left, &right);
     Ok((right, result))
 }

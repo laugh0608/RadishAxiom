@@ -135,16 +135,19 @@ fn input_precondition_and_program_failures_never_use_partial_tables() {
     stopped(check(&original, &failed, &w), Stop::ProgramFault);
 }
 
-#[test]
-fn later_formula_fault_supersedes_false_but_missing_rows_skip_the_subtraction() {
+pub(super) fn fault_pair() -> (String, String, String) {
     let safe_projection = |name| {
         source(name)
             .replace("t.gap <= t.depart and ", "")
             .replace("gate: t.depart - t.gap", "gate: t.depart")
     };
-    let original = safe_projection("repair");
-    let candidate = safe_projection("weak");
     let abc = rows("ABC").replace("\"8\"", "\"91\"");
+    (safe_projection("repair"), safe_projection("weak"), abc)
+}
+
+#[test]
+fn later_formula_fault_supersedes_false_but_missing_rows_skip_the_subtraction() {
+    let (original, candidate, abc) = fault_pair();
     // A 的首次比较为假，C 的 90 - 91 真正执行时才是公式故障。
     let old = compile(&original).unwrap();
     let w = old.input_world(abc.as_bytes()).unwrap();
