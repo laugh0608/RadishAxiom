@@ -355,6 +355,10 @@ fn run(
     let (world_json, root) = Json::parse(world, &mut b)?;
     b.stage = ReplayStage::Input;
     let mut engine = engine::Engine::new(input.document, &ir, &definition, target.kind(), &mut b)?;
+    #[cfg(test)]
+    let origin = (matches!(trace, Trace::First)
+        && target.kind() == ObligationKind::ContractGuarantee)
+        .then(|| tests::original_guarantees::Origin::new(profile, input, &engine));
     if let Trace::Preview(_, Some(src)) = &trace {
         engine.precondition = src.precondition.map(preview::PreTrace::new);
     }
@@ -478,7 +482,7 @@ fn run(
             engine.compared_rows(lookup, &mut table.rows, &mut b)?;
         }
     }
-    Ok(DiagnosedReplay {
+    let replay = DiagnosedReplay {
         observation,
         preview_binding,
         conflict,
@@ -499,7 +503,12 @@ fn run(
         excluded_by_filter,
         diagnosis,
         usage: b.usage,
-    })
+    };
+    #[cfg(test)]
+    if let Some(origin) = origin {
+        origin.observe(engine, &replay);
+    }
+    Ok(replay)
 }
 pub fn check_target_replay(
     bytes: &[u8],

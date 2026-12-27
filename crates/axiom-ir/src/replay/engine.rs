@@ -1009,6 +1009,8 @@ impl<'a> Engine<'a> {
         Ok(first)
     }
     pub(super) fn eval_nodes(&mut self, b: &mut Budget) -> Result<()> {
+        #[cfg(test)]
+        super::tests::original_guarantees::count_evaluation();
         b.stage = ReplayStage::Evaluation;
         for i in 0..self.nodes.len() {
             self.node(self.nodes[i], b)?;

@@ -9,6 +9,7 @@ mod join;
 mod model;
 #[path = "tests_noninterference.rs"]
 mod noninterference;
+pub(in crate::replay) mod original_guarantees;
 pub(crate) mod preview_conflict;
 #[path = "tests_reduction.rs"]
 mod reduction;
