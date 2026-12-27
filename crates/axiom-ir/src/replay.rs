@@ -1,6 +1,7 @@
 //! ADR 0026 的有限具体目标重放；不调用 SMT、进程或 Evidence gate。
 mod arithmetic;
 mod budget;
+pub(crate) mod conflict;
 pub(crate) mod diagnosis;
 mod engine;
 mod flat;
@@ -23,7 +24,7 @@ use crate::{
     solver::{ModelWorldCandidate, SatModel, SolverError, SolverRequest, check_model_world},
     version::IrVersion,
 };
-use budget::Budget;
+pub(crate) use budget::Budget;
 pub use diagnosis::{
     DiagnosedReplay, OutputReference, ReferenceState, RowDiagnosis, RowIssue, RowViolation,
 };
@@ -269,6 +270,8 @@ fn run(
     limits: ReplayLimits,
     mut trace: Trace<'_>,
 ) -> Result<DiagnosedReplay> {
+    #[cfg(test)]
+    tests::preview_conflict::entered();
     match profile {
         ReplayProfile::MapFilterV0_1
         | ReplayProfile::MapFilterJoinV0_2
@@ -444,6 +447,22 @@ fn run(
         b.stage = ReplayStage::Diagnosis;
         preview::render(&engine, output, &mut b)?;
     }
+    // 先完成执行首错、源码绑定与原有输出。只借用这一轮已校验的材料。
+    let conflict = if let Trace::Preview(_, Some(src)) = &trace
+        && src.check_conflict
+        && outcome == ReplayOutcome::TargetViolated
+        && result.reason() == Some("false")
+    {
+        Some(Box::new(conflict::Report::check(
+            &engine,
+            &b,
+            src.digest,
+            input.obligation_id,
+            observation.artifact_digest(),
+        )?))
+    } else {
+        None
+    };
     if let Trace::Comparison {
         lookup,
         table,
@@ -462,6 +481,7 @@ fn run(
     Ok(DiagnosedReplay {
         observation,
         preview_binding,
+        conflict,
         precondition,
         has_input_rows: engine.has_input_rows,
         rejected_assumption: match result {

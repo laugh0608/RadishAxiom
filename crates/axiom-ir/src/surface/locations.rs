@@ -1,5 +1,7 @@
 //! 伴随位置只供诊断，永不参与内容身份、求值或证据。
+mod conflict;
 mod precondition;
+pub use conflict::TerminalPreview;
 pub use precondition::{PreconditionDiagnostic, PreconditionFailure};
 
 use super::{
@@ -41,6 +43,7 @@ pub(super) struct Locations {
     pub group_key: Option<String>,
     pub join_condition: Option<Span>,
     anchors: BTreeMap<String, BTreeMap<String, Origin>>,
+    conflict_positions: BTreeMap<usize, (usize, usize)>,
 }
 
 impl Locations {

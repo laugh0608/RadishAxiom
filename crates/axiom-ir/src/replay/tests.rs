@@ -9,6 +9,7 @@ mod join;
 mod model;
 #[path = "tests_noninterference.rs"]
 mod noninterference;
+pub(crate) mod preview_conflict;
 #[path = "tests_reduction.rs"]
 mod reduction;
 mod selected_budget;

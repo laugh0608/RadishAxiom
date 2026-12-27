@@ -26,8 +26,9 @@ const HELP: &str = "仓内 .rax 原型 · 仅使用公开合成输入
   rax ir SOURCE                    输出表转换的规范 IR v0.2 原件
   rax obligations SOURCE           输出表转换的完整 P2 原件
   rax run SOURCE                   无参运行纯文本 main，核对返回值保证
-  rax run SOURCE WORLD             在规范世界文件上重放保证
-  rax run SOURCE --rows FILE       从 JSON 行构造输入，传 - 从标准输入读取
+  rax run SOURCE [--show-conflict] WORLD        在规范世界文件上重放保证
+  rax run SOURCE [--show-conflict] --rows FILE  从 JSON 行构造输入，传 - 从标准输入读取
+  --show-conflict  仅表转换可用，默认关闭。在原诊断后追加本次输入的规范冲突（若有）
   仓库根目录执行 ./rax demo hello-main 运行纯文本问候，./rax demo hello 运行表问候
 不执行求解器，不生成 Evidence，不给出全域证明。";
 const FILE: usize = 1 << 20;
@@ -141,10 +142,11 @@ fn rejected(src: &str, detail: PreconditionDiagnostic<'_>) {
     }
 }
 
-fn run(compiled: &Compiled, src: &str, world: &[u8]) -> Result<ExitCode> {
+fn run(compiled: &Compiled, src: &str, world: &[u8], show_conflict: bool) -> Result<ExitCode> {
     let digest = radishaxiom_digest::digest_hex(include_bytes!("main.rs"));
     let generator = GeneratorIdentity::new(&format!("sha256:{digest}"))?;
-    let (replay, output) = compiled.preview(world, &generator, LIMITS)?;
+    let terminal = compiled.preview_for_terminal(world, &generator, LIMITS, show_conflict)?;
+    let replay = terminal.replay();
     let (status, code) = match replay.observation.outcome() {
         ReplayOutcome::InputRejected => ("输入拒绝，未检查保证", 2),
         ReplayOutcome::PreRejected => ("前提拒绝，未检查保证 · 未执行转换", 2),
@@ -161,7 +163,7 @@ fn run(compiled: &Compiled, src: &str, world: &[u8]) -> Result<ExitCode> {
                 pre.column,
                 excerpt(src, &pre.bytes)
             );
-            if let Some(detail) = compiled.precondition_diagnostic(src, &replay)? {
+            if let Some(detail) = compiled.precondition_diagnostic(src, replay)? {
                 rejected(src, detail);
             }
         }
@@ -192,11 +194,11 @@ fn run(compiled: &Compiled, src: &str, world: &[u8]) -> Result<ExitCode> {
     if code == 2 {
         return Ok(ExitCode::from(code));
     }
-    if let Some(n) = surface::join_match_count(&replay) {
+    if let Some(n) = surface::join_match_count(replay) {
         eprintln!("连接要求每行恰好匹配 1 行，本次匹配 {n} 行");
         related("连接条件", src, compiled.join_condition(src)?);
     }
-    let locations = compiled.failure_locations(src, &replay)?;
+    let locations = compiled.failure_locations(src, replay)?;
     let output_lookup = locations.lookup.is_some();
     if let Some(loc) = locations.lookup {
         related("保证查找", src, loc);
@@ -283,9 +285,15 @@ fn run(compiled: &Compiled, src: &str, world: &[u8]) -> Result<ExitCode> {
     if let Some(loc) = locations.prepared {
         related("分组前映射", src, loc);
     }
+    if let Some((title, body)) = terminal.conflict_hint() {
+        let mut err = io::stderr().lock();
+        err.write_all(title.as_bytes())?;
+        err.write_all(body.as_bytes())?;
+        err.flush()?;
+    }
     if code == 0 {
         let mut out = io::stdout().lock();
-        out.write_all(output.as_bytes())?;
+        out.write_all(terminal.output().as_bytes())?;
         out.flush()?;
     }
     Ok(ExitCode::from(code))
@@ -301,6 +309,16 @@ fn load_source(path: &OsString) -> Result<(String, surface::Entry)> {
         }
     })?;
     Ok((source, entry))
+}
+
+// 仅当后面还有输入时识别一次前缀。单独的同名 WORLD 和 --rows 后的 FILE 都是路径。
+fn table_options<'a>(op: &OsString, args: &'a [OsString]) -> (bool, &'a [OsString]) {
+    match args {
+        [flag, input @ ..] if op == "run" && flag == "--show-conflict" && !input.is_empty() => {
+            (true, input)
+        }
+        _ => (false, args),
+    }
 }
 
 fn dispatch(args: &[OsString]) -> Result<ExitCode> {
@@ -325,6 +343,7 @@ fn dispatch(args: &[OsString]) -> Result<ExitCode> {
         surface::Entry::Transform(compiled) => compiled,
         surface::Entry::Text(text) => return scalar::dispatch(&text, src, op, rest),
     };
+    let (show_conflict, rest) = table_options(op, rest);
     let mut out = io::stdout();
     match (op.to_str(), rest) {
         (Some("ir"), []) => out.write_all(compiled.document().canonical_bytes())?,
@@ -340,19 +359,21 @@ fn dispatch(args: &[OsString]) -> Result<ExitCode> {
             } else {
                 read(file, FILE)?
             };
-            return run(&compiled, src, &compiled.input_world(&rows)?).map_err(|err| {
-                if matches!(
-                    err.downcast_ref::<radishaxiom_ir::replay::ReplayError>(),
-                    Some(radishaxiom_ir::replay::ReplayError::NonCanonicalWorld { .. })
-                ) {
-                    format!("{err} · 请检查各输入表是否按主键升序排列").into()
-                } else {
-                    err
-                }
-            });
+            return run(&compiled, src, &compiled.input_world(&rows)?, show_conflict).map_err(
+                |err| {
+                    if matches!(
+                        err.downcast_ref::<radishaxiom_ir::replay::ReplayError>(),
+                        Some(radishaxiom_ir::replay::ReplayError::NonCanonicalWorld { .. })
+                    ) {
+                        format!("{err} · 请检查各输入表是否按主键升序排列").into()
+                    } else {
+                        err
+                    }
+                },
+            );
         }
         (Some("run"), [world]) if world != "--rows" => {
-            return run(&compiled, src, &read(world, FILE)?);
+            return run(&compiled, src, &read(world, FILE)?, show_conflict);
         }
         _ => return Err(HELP.into()),
     }
@@ -388,6 +409,25 @@ mod tests {
             radishaxiom_digest::digest_hex(include_bytes!("main.rs"))
         ))
         .unwrap()
+    }
+
+    #[test]
+    fn conflict_option_does_not_consume_a_file_name() {
+        let flag = "--show-conflict";
+        for (op, args, enabled) in [
+            ("run", vec![flag], false),
+            ("run", vec!["--rows", flag], false),
+            ("run", vec![flag, flag], true),
+            ("run", vec![flag, "--rows", flag], true),
+            ("run", vec![flag, "--rows", "-"], true),
+            ("run", vec!["world", flag], false),
+            ("check", vec![flag, "--target", "id"], false),
+        ] {
+            let args: Vec<_> = args.into_iter().map(OsString::from).collect();
+            let (show, input) = table_options(&op.into(), &args);
+            assert_eq!(show, enabled);
+            assert_eq!(input, &args[usize::from(enabled)..]);
+        }
     }
 
     #[test]

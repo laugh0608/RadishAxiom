@@ -1,6 +1,8 @@
 //! 被引用键、外层行键和实际映射结果必须来自同一次重放。
 mod conflict;
+mod conflict_locations;
 mod conjunction;
+mod first_conflict;
 mod requirements;
 use crate::{
     obligations::{ObligationProfile, generate_obligations},

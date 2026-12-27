@@ -23,7 +23,9 @@ use crate::{
     },
 };
 use ast::Error;
-pub use locations::{FailureLocations, Location, PreconditionDiagnostic, PreconditionFailure};
+pub use locations::{
+    FailureLocations, Location, PreconditionDiagnostic, PreconditionFailure, TerminalPreview,
+};
 pub use pure_text::{TextComparison, TextEntry, TextGoal, TextOutcome, TextTarget};
 use std::fmt;
 
@@ -133,7 +135,7 @@ fn compile_table(
     program: &ast::Program,
 ) -> Result<Compiled, Box<dyn std::error::Error>> {
     let typed = check::check(program).map_err(|e| Diagnostic::at(source, e))?;
-    let (bytes, locations) = lower::lower(&typed);
+    let (bytes, mut locations) = lower::lower(&typed);
     let document = check_canonical_document(&bytes, JSON)?;
     let obligations = generate_obligations(
         &document,
@@ -151,6 +153,7 @@ fn compile_table(
         ast::Body::Join(_) => ReplayProfile::MapFilterJoinV0_2,
         ast::Body::Group { .. } => ReplayProfile::MapFilterJoinGroupV0_3,
     };
+    locations.index_conflict_positions(source);
     Ok(Compiled {
         profile,
         source_digest: raw_digest(source.as_bytes()),
@@ -176,10 +179,41 @@ impl Compiled {
         generator: &GeneratorIdentity,
         limits: ReplayLimits,
     ) -> Result<(DiagnosedReplay, String), ReplayError> {
+        let target = self.guarantee()?.id();
+        let (mut replay, output) = self.preview_target(world, generator, limits, target, true)?;
+        self.present_conflict(&mut replay, target, limits)?;
+        Ok((replay, output))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn preview_base(
+        &self,
+        world: &[u8],
+        generator: &GeneratorIdentity,
+        limits: ReplayLimits,
+        check_conflict: bool,
+    ) -> Result<(DiagnosedReplay, String), ReplayError> {
+        self.preview_target(
+            world,
+            generator,
+            limits,
+            self.guarantee()?.id(),
+            check_conflict,
+        )
+    }
+
+    fn preview_target(
+        &self,
+        world: &[u8],
+        generator: &GeneratorIdentity,
+        limits: ReplayLimits,
+        obligation_id: &str,
+        check_conflict: bool,
+    ) -> Result<(DiagnosedReplay, String), ReplayError> {
         let input = ReplayInput {
             document: &self.document,
             obligations: &self.obligations,
-            obligation_id: self.guarantee()?.id(),
+            obligation_id,
             generator,
             world: ReplayWorldInput::Provided(world),
         };
@@ -195,6 +229,7 @@ impl Compiled {
             });
         let source = replay::preview::Source {
             digest: self.source_digest(),
+            check_conflict,
             precondition: pre,
         };
         replay::preview::evaluate(self.profile, input, limits, Some(source))

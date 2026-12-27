@@ -1,6 +1,6 @@
 //! 首错在检票，冲突在提醒。按输入要求核对冲突，不从重放结果推断。
 use super::*;
-use crate::replay::ReplayOutcome;
+use crate::replay::{ReplayOutcome, conflict::Outcome};
 
 const REPAIR: &str = include_str!("../../../../tests/fixtures/trips/repair.rax");
 
@@ -95,6 +95,14 @@ fn only_abc_keeps_both_the_gate_failure_and_the_warn_conflict() {
         }
         assert_eq!(r.observation.outcome(), ReplayOutcome::TargetViolated);
         assert_eq!(r.reason, Some("false"));
+        let review = r.conflict.as_ref().unwrap();
+        assert_eq!(
+            matches!(review.outcome, Outcome::Pair(_)),
+            conflicts.contains(&ids)
+        );
+        if !conflicts.contains(&ids) {
+            assert_eq!(review.outcome, Outcome::NoConflict);
+        }
         if r.diagnosis == initial.diagnosis {
             same_failure.push(ids);
         } else {
@@ -109,6 +117,8 @@ fn only_abc_keeps_both_the_gate_failure_and_the_warn_conflict() {
 
 #[test]
 fn changing_only_c_can_remove_the_conflict_without_changing_the_reduced_witness() {
+    use crate::replay::tests::preview_conflict::inspect;
+
     let p = compile(REPAIR).unwrap();
     let g = generator();
     // C 从要求 B=(67,65) 改为 B=(67,67)，与 A 一致。B 仍要求 A=(65,65)。
@@ -117,13 +127,26 @@ fn changing_only_c_can_remove_the_conflict_without_changing_the_reduced_witness(
         assert_eq!(demands, [("B", 67, 67), ("A", 65, 65), ("B", 67, warn)]);
         let (initial, _) = p.preview(&abc, &g, limits()).unwrap();
         assert_gate(&initial);
+        let (checked, extra) = inspect(&p, &abc, limits());
+        assert_eq!(checked.diagnosis, initial.diagnosis);
+        if lead == 25 {
+            let Outcome::Pair([a, c]) = extra.outcome else {
+                panic!("A 和 C 的提醒要求冲突")
+            };
+            assert_eq!((a.row.as_str(), c.row.as_str()), ("A", "C"));
+            assert_eq!((a.field.as_str(), c.field.as_str()), ("warn", "warn"));
+        } else {
+            assert_eq!(extra.outcome, Outcome::NoConflict);
+        }
         let first = reduce_witness(PROFILE, request(&p, &abc, &g), cap()).unwrap();
         assert_eq!(first.original.diagnosis, initial.diagnosis);
+        assert!(first.original.conflict.is_none());
         let [bc, ac, ab] = [[1, 2], [0, 2], [0, 1]].map(|ids| selected(&abc, &ids));
         assert_eq!(first.attempts, 3);
         assert_eq!(first.candidate_bytes, bc.len() + ac.len() + ab.len());
         let kept = first.reduced.unwrap();
         assert_eq!(kept.removed_rows, 1);
+        assert!(kept.replay.conflict.is_none());
         assert_eq!(kept.world, ab);
         let input = request(&p, &ab, &g);
         let end = reduce_witness(PROFILE, input, cap()).unwrap();
@@ -136,6 +159,18 @@ fn changing_only_c_can_remove_the_conflict_without_changing_the_reduced_witness(
         let last = p
             .preview_reduced_reference(REPAIR, &initial, &kept, limits())
             .unwrap();
+        // 删 C 后原首错仍在，不能把原输入的冲突附到末轮。
+        let (after, reduced_extra) = inspect(&p, &kept.world, limits());
+        assert_eq!(after.diagnosis, checked.diagnosis);
+        assert_eq!(
+            after.observation.canonical_bytes(),
+            last.observation.canonical_bytes()
+        );
+        assert_eq!(reduced_extra.outcome, Outcome::NoConflict);
+        assert_eq!(last.conflict.as_ref().unwrap().outcome, Outcome::NoConflict);
+        if let Some(original) = extra.binding {
+            assert!(!original.matches(&p, &after));
+        }
         assert_eq!(end.original.diagnosis, initial.diagnosis);
         assert_eq!(
             last.observation.canonical_bytes(),
@@ -155,4 +190,33 @@ fn changing_only_c_can_remove_the_conflict_without_changing_the_reduced_witness(
         left.replay.observation.canonical_bytes(),
         right.replay.observation.canonical_bytes()
     );
+}
+
+#[test]
+fn exhausting_the_original_display_does_not_change_reduction() {
+    let p = compile(REPAIR).unwrap();
+    let g = generator();
+    let (abc, _) = trips(&p, 25);
+    let mut tight = cap();
+    // 输出只能装下规范观察和部分提示。删行和末轮都沿用同一上限。
+    let (raw, _) = p.preview_base(&abc, &g, tight.replay, false).unwrap();
+    tight.replay.output_bytes = raw.usage.output_bytes + 64;
+    let (r, _) = p.preview(&abc, &g, tight.replay).unwrap();
+    assert_gate(&r);
+    let review = r.conflict.as_ref().unwrap();
+    assert_eq!(
+        review.outcome,
+        Outcome::Exhausted(ReplayResource::OutputBytes)
+    );
+    assert!(review.binding.is_none() && review.display.is_empty());
+    let reduced = reduce_witness(PROFILE, request(&p, &abc, &g), tight).unwrap();
+    assert_eq!(reduced.original.diagnosis, r.diagnosis);
+    assert_eq!(reduced.attempts, 3);
+    let kept = reduced.reduced.unwrap();
+    assert_eq!(kept.world, selected(&abc, &[0, 1]));
+    let last = p
+        .preview_reduced_reference(REPAIR, &r, &kept, tight.replay)
+        .unwrap();
+    assert_eq!(last.diagnosis, r.diagnosis);
+    assert_eq!(last.conflict.as_ref().unwrap().outcome, Outcome::NoConflict);
 }

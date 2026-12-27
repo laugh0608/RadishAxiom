@@ -13,6 +13,7 @@ use std::fmt::{self, Write};
 #[derive(Clone, Copy)]
 pub(crate) struct Source<'a> {
     pub digest: &'a str,
+    pub check_conflict: bool,
     pub precondition: Option<Precondition<'a>>,
 }
 

@@ -21,6 +21,8 @@ mod output_lookup;
 pub struct DiagnosedReplay {
     pub observation: TargetReplayObservation,
     pub diagnosis: RowDiagnosis,
+    /// 带源码的本机预览独有，绝不参与逐行诊断或删行比较。
+    pub(crate) conflict: Option<Box<super::conflict::Report>>,
     pub(crate) preview_binding: Option<Box<super::preview::Binding>>,
     /// 仅供带源码的本机预览。与保证违例及其缩减身份分开。
     pub(crate) precondition: Option<Box<super::preview::PreRejection>>,

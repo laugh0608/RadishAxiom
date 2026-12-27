@@ -167,6 +167,28 @@ match bills.lookup(o.ref) {
 
 相关位置仅用于查阅。缺少可靠解释时不推断错误行。片段只展示一行，指针按字符对齐，字符串内容用星号遮盖，行尾注释隐藏。显式的 `check --target` 会显示对应源码原文。请只使用公开合成数据。
 
+<a id="show-conflict"></a>
+
+## 同一字段被要求取两个值时
+
+表转换的 `run` 默认只报执行结果。把 `--show-conflict` 放在源码路径之后、世界文件或 `--rows` 之前，可以在原诊断后查看本次输入的首对规范冲突。
+
+```sh
+trips=crates/axiom-ir/tests/fixtures/trips
+./rax run "$trips/repair.rax" --show-conflict --rows "$trips/conflict.json"
+```
+
+[班次保证](../tests/fixtures/trips/repair.rax)要求每一行按 `service` 查输出。[这组三行](../tests/fixtures/trips/conflict.json)都查 C。命令退出 1，标准输出为空。按顺序读标准错误。
+
+1. 原执行首错在第 19 行。A 要求 C 的 `gate` 为 67，实际为 65。原查找、操作数、等式与实现位置均保留。
+2. “规范冲突”指向另一字段。A 和 B 都引用第 20 行的 `warn` 等式，A 要求 `72 − 5 = 67`，B 要求 `70 − 5 = 65`。改 C 的提醒时刻无法同时满足两条要求。两行都标子句 1，规范子句从 0 计数，结合行键区分来源。
+
+也可用 `run SOURCE --show-conflict WORLD` 或 `run SOURCE --show-conflict --rows -`。仅给 `run SOURCE --show-conflict` 时，最后一项仍是世界文件名。`run SOURCE --rows --show-conflict` 也照常读取同名行文件。纯文本入口不接受此选项。
+
+[检查范围](../../../docs/records/2026-12-27-rax-show-conflict.md)限字段全公开、同名单列文本主键、直接保键映射，从非主键文本字段显式查输出，缺行分支为假，命中后恰有两条规范化的整数减法等式。缺行时只列规范要求，不补实际值。某侧来源重复时仅在该侧标“无唯一位置”。预算不足时整段省略。没有提示不能推断规范相容或程序正确。
+
+[只删掉提醒等式](../../../docs/records/2026-12-27-reference-changes.md#single)也会让提示消失。此时 A 要求 C 的 `gate` 为 67，C 要求自己的 `gate` 为 65，仍然矛盾。判断修改是否解决原问题，先确认原输入仍被接受、原要求仍被检查。
+
 ## 排练单为什么被排除
 
 把峰值时刻设为 4，结束时刻设为 3。
@@ -197,6 +219,7 @@ src=crates/axiom-ir/examples/rax
 ./rax ir "$src/orders.rax" | cmp - crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b01-correct.jcs
 ./rax obligations "$src/orders.rax" | cmp - contracts/ir-derived-obligations-v0.2/sets/ax-b01-correct.jcs
 python3 -B scripts/test-rax-example.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"
+python3 -B scripts/test-reference-terminal.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"
 python3 -B scripts/test-pure-text-design.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"
 python3 -B scripts/test-rax-compare.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"
 python3 -B scripts/test-rax-functions.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"
@@ -213,6 +236,6 @@ python3 -B scripts/test-rax-functions.py "${CARGO_TARGET_DIR:-target}/debug/exam
 - 单输入可选一次 `filter` 再 `map`，或可选一次同表类型的 `map` 再 `group`。分组键与输出主键同名同类型。`count()` 的范围为 0 到输入容量，`sum` 读取整数字段。双输入仅支持一次 `lookup_join`，条件限一对同类型的左、右字段相等。映射与连接直接投影第一张表的键，允许改名。
 - 可选一条 `requires`，必需一条 `ensures`。最外层 `forall` 遍历第一张输入表。契约可查找连接右表，保证还可查找输出。完整 `match` 先写 `none` 再写 `some`，命中行只在对应分支可用。`if` 必须有 `else`。分组保证使用 `count_where` 和 `sum_where` 读取原输入，须与查到的输出整数字段直接比较。
 - 运算优先级从高到低为 `not`、`+ -`、`== != <=`、`and` 或 `&&`。拒绝链式比较和名字遮蔽。整数常量与加减法的范围须来自直接映射的目标字段或保证中直接比较的输出行字段。加减操作数范围须一致。
-- 行输入和规范世界各至多 1 MiB。具体重放沿用 P4-B 的 map/filter、连接及分组规则，观察和结果表展示共用 2 MiB 输出预算。结果仅一行且恰有一个非键列、值为普通文本时单独显示该文本。其他结果按行列出字段，控制字符转义。
+- 行输入和规范世界各至多 1 MiB。具体重放沿用 P4-B 的 map/filter、连接及分组规则，观察、结果表展示与可选冲突提示共用 2 MiB 输出预算。标题、转义后的正文和换行均计入提示。结果仅一行且恰有一个非键列、值为普通文本时单独显示该文本。其他结果按行列出字段，控制字符转义。
 
 [首批翻译记录](../../../docs/records/2026-12-25-rax-prototype.md) · [三题回归记录](../../../docs/records/2026-12-25-rax-examples.md) · [前端](../src/surface.rs) · [跨进程回归](../../../scripts/test-rax-example.py)

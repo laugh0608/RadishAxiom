@@ -1,0 +1,7 @@
+{
+  "trips": [
+    {"id":"A","service":"C","depart":"72","gap":"5","lead":"5","buffer":"1"},
+    {"id":"B","service":"C","depart":"70","gap":"3","lead":"5","buffer":"2"},
+    {"id":"C","service":"C","depart":"70","gap":"5","lead":"5","buffer":"3"}
+  ]
+}

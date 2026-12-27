@@ -108,7 +108,11 @@ goal=$("$review" inspect "$unit" | awk '$2 == "contract-guarantee" {print $3}')
 
 同一个被查键可能收到多行要求。用原输入逐字段核对，再判断具体输出错在何处。[班次的八个子集](../../../docs/records/2026-12-27-reference-consistency.md#subsets)中，缩减保留了 A 查 B 的检票首错，却删掉了与 A 的提醒要求冲突的 C。[冲突复核试验](../../../docs/records/2026-12-27-reference-conflict.md)另选 A 和 C，删去 B 后仍能核对两条要求，但原首错已无法重放。
 
-[同一行的不同等式](../../../docs/records/2026-12-27-reference-requirements.md)也可能冲突。逐项记下两侧的输入行键和规范子句。即使删行顺序与末轮输入相同，两条要求的来源也可能不同。冲突复核限测试，`--reduce` 仍只保留所选失败。
+[同一行的不同等式](../../../docs/records/2026-12-27-reference-requirements.md)也可能冲突。逐项记下两侧的输入行键和规范子句。即使删行顺序与末轮输入相同，两条要求的来源也可能不同。[首对冲突](../../../docs/records/2026-12-27-reference-first.md#order)可能出现在另一个字段，缺行时也可能仍在。[双方定位](../../../docs/records/2026-12-27-reference-locations.md)与[同次预览试验](../../../docs/records/2026-12-27-reference-preview.md)已核对不同来源。两行可以共用同一段等式，换边时按各行的减法计算要求值。`--reduce` 仍只保留所选失败。
+
+[受限规范冲突检查](../../../docs/records/2026-12-27-reference-internal.md)已接入带源码的本机预览内部。两条减法要求即使在缺行时也可能互相矛盾。要查看提示，请在原输入上使用带源码的 [`rax run SOURCE --show-conflict WORLD`](rax.md#show-conflict)。离线 IR 重放和删行不附带提示。缩减只保留原执行失败，删掉某行可能同时消除冲突。不能从终端未显示冲突推断规范相容。
+
+[班次候选对照](../../../docs/records/2026-12-27-reference-changes.md)中，收紧前提会排除原输入，削弱保证会让错误时刻通过。对照时先核对两份契约和输入是否仍被接受，再用原要求检查新输出。当前 `offline_review compare` 可列出这些班次的结构变化和观察，按原保证重查新输出仅在测试内完成。
 
 <a id="pair"></a>
 

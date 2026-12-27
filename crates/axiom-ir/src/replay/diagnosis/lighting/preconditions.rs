@@ -238,6 +238,7 @@ fn sensitive_declaration_blocks_local_values_even_with_a_matching_contract() {
         limits(),
         Some(preview::Source {
             digest: p.source_digest(),
+            check_conflict: false,
             precondition: Some(preview::Precondition {
                 kind: preview::PreconditionKind::Direct,
                 contract,

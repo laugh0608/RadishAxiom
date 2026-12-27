@@ -1,6 +1,6 @@
 use super::{ReplayError, ReplayLimits, ReplayResource as R, ReplayStage, ReplayUsage, Result};
 
-pub(super) struct Budget {
+pub(crate) struct Budget {
     pub limits: ReplayLimits,
     pub usage: ReplayUsage,
     pub stage: ReplayStage,
