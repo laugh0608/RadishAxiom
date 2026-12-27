@@ -43,7 +43,7 @@ statusNote: 已划定本地诊断的接受范围，仍缺实际制品、独立�
 | 归档内 CLI | 指定成员路径、长度和原始 SHA-256 对回最终 ELF。执行时再核实际装载字节，真实 Evidence 的工具原件须对回该文件。CLI 与归档摘要必须不同 |
 | 精确接受记录 | 核对外部指定的记录原字节、长度、用途及全部引用。P4 `tool.acceptance_record_digest` 绑定该记录。扩围决定变化时重新绑定，禁止向旧请求回填 |
 
-沿用 [P4 工具字段](p4-request-response-model-v0.1.md)与[后端身份关系](../../crates/axiom-ir/src/evidence_review/backend/source.rs)。[旧八份接受记录](../../contracts/toolchain-payload-acceptance-v0.1/README.md)、登记生成器、[模拟入口](solver-diagnostic-simulation-v0.1.md)及 v0.2 合成包保持原样。真实接受类型和读取规则另审，不能靠字段形状、生产者自报或模拟标签授予资格。
+沿用 [P4 工具字段](p4-request-response-model-v0.1.md)与[后端身份关系](../../crates/axiom-ir/src/evidence_review/backend/source.rs)。[旧八份接受记录](../../contracts/toolchain-payload-acceptance/v0.1/README.md)、登记生成器、[模拟入口](solver-diagnostic-simulation-v0.1.md)及 v0.2 合成包保持原样。真实接受类型和读取规则另审，不能靠字段形状、生产者自报或模拟标签授予资格。
 
 **实施时的最小回归。** 同一受审归档按获准用途重复复核须一致。分别拒绝换成员、等长换件、重复路径、归档与 CLI 互换、遗漏链接成员、变更许可、重算摘要后擅改用途、诊断记录用于真实批次、换宿主沿用旧资格。另验缺件或预算不足时不启动，旧记录和模拟结果逐字节不变。
 

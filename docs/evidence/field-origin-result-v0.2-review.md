@@ -31,16 +31,16 @@
 
 | 目标 | 规范来源及位置 | correct 记录 |
 | --- | --- | --- |
-| `net_orders.order_id` | 通过 filter 透传 `orders.order_id`。map 的规范路径为 `["fields","1","expression"]`。 | 目标 ID `sha256:4f97f098d0782f88070ab89ced9749d603fe316f79c826f828b3561ce51711f5`，值根 `37` 引用步骤 `35`。 [原始记录](../../contracts/core-field-origin-v0.1/records/ax-b01-correct-000.jcs) |
-| `net_orders.net_cents` | 在 `["fields","0","expression"]` 对经 filter 传入的 `subtotal_cents` 和 `discount_cents` 做减法。 | 目标 ID `sha256:e4b0331b7d9caf004b695af957e6e2751bed2d666515634d7295e4f72847671a`，值根 `37` 引用步骤 `32`。 [原始记录](../../contracts/core-field-origin-v0.1/records/ax-b01-correct-001.jcs) |
+| `net_orders.order_id` | 通过 filter 透传 `orders.order_id`。map 的规范路径为 `["fields","1","expression"]`。 | 目标 ID `sha256:4f97f098d0782f88070ab89ced9749d603fe316f79c826f828b3561ce51711f5`，值根 `37` 引用步骤 `35`。 [原始记录](../../contracts/core-field-origin/v0.1/records/ax-b01-correct-000.jcs) |
+| `net_orders.net_cents` | 在 `["fields","0","expression"]` 对经 filter 传入的 `subtotal_cents` 和 `discount_cents` 做减法。 | 目标 ID `sha256:e4b0331b7d9caf004b695af957e6e2751bed2d666515634d7295e4f72847671a`，值根 `37` 引用步骤 `32`。 [原始记录](../../contracts/core-field-origin/v0.1/records/ax-b01-correct-001.jcs) |
 
-correct 两份记录各 38 个导出步骤。行控制根 `26` 经筛选谓词读取 `orders.state`，求值根 `36` 保留两项 map 字段的求值判断。三候选各两项目标的值与控制根传播标签均为 `public`，且无静态缺口，分别使用自身的 IR、全集和目标身份。wrong-add 与 correct 的来源输入可以相同，wrong-drop-zero 的行筛选不同，业务反例归到精确 guarantee 及实际重放。 [三候选材料索引](../../contracts/core-field-origin-v0.1/cases.tsv) · [目标归因对照](../records/2026-10-17-query-compaction-validation.md)
+correct 两份记录各 38 个导出步骤。行控制根 `26` 经筛选谓词读取 `orders.state`，求值根 `36` 保留两项 map 字段的求值判断。三候选各两项目标的值与控制根传播标签均为 `public`，且无静态缺口，分别使用自身的 IR、全集和目标身份。wrong-add 与 correct 的来源输入可以相同，wrong-drop-zero 的行筛选不同，业务反例归到精确 guarantee 及实际重放。 [三候选材料索引](../../contracts/core-field-origin/v0.1/cases.tsv) · [目标归因对照](../records/2026-10-17-query-compaction-validation.md)
 
 | 对照 | 本机核对 | 审阅结论 |
 | --- | --- | --- |
-| 敏感筛选 `out.result` | `gaps=[]`、值根 `public`、控制根 `sensitive` | 三根记录可以有效。首批证明支持不通过控制条件。 [原始记录](../../contracts/core-field-origin-v0.1/records/origin-sensitive-filter-001.jcs) |
-| `x-x` 的兄弟字段缺口 | `out.id` 值根为 `public`，闭包仍含 `result` 的 gap `37`，由求值上下文带入 | 该缺口不能归为 `out.id` 的值依赖，也不能据此声明泄漏 `failed`。 [原始记录](../../contracts/core-field-origin-v0.1/records/origin-x-minus-x-001.jcs) |
-| 严格构造中的未读兄弟 | `out.result` 值与控制根均为 `public` 且无 gap，记录仍保留未投影兄弟字段的 `expr.int_add` | 必须保留严格求值前提。静态记录只陈述该语法上下文，故障判定另行取得。 [原始记录](../../contracts/core-field-origin-v0.1/records/origin-unread-sibling-fault-000.jcs) |
+| 敏感筛选 `out.result` | `gaps=[]`、值根 `public`、控制根 `sensitive` | 三根记录可以有效。首批证明支持不通过控制条件。 [原始记录](../../contracts/core-field-origin/v0.1/records/origin-sensitive-filter-001.jcs) |
+| `x-x` 的兄弟字段缺口 | `out.id` 值根为 `public`，闭包仍含 `result` 的 gap `37`，由求值上下文带入 | 该缺口不能归为 `out.id` 的值依赖，也不能据此声明泄漏 `failed`。 [原始记录](../../contracts/core-field-origin/v0.1/records/origin-x-minus-x-001.jcs) |
+| 严格构造中的未读兄弟 | `out.result` 值与控制根均为 `public` 且无 gap，记录仍保留未投影兄弟字段的 `expr.int_add` | 必须保留严格求值前提。静态记录只陈述该语法上下文，故障判定另行取得。 [原始记录](../../contracts/core-field-origin/v0.1/records/origin-unread-sibling-fault-000.jcs) |
 
 ## 结果与验收矩阵
 
@@ -59,7 +59,7 @@ correct 两份记录各 38 个导出步骤。行控制根 `26` 经筛选谓词�
 | S3-PREMISE | 只提交 P1 成功标记、用生产 P2 清单替代独立重建，或使用其他文档的真实前提 | 缺独立前提时不完整，已知错绑时拒绝 |
 | S3-EXEC | 以 `fixture-checker` 冒充 `prover`，提交合成记录充作实际执行，或提供超出绑定预算的完成产物 | 拒绝工具、执行或预算支持。实际生产中止与独立检查预算不足按各自结果记录 |
 
-本轮重新核对了六份 AX-B01 目标记录及三种语义对照。独立 Python 入口拒绝四个针对性变异，包括重绑头部后的跨字段替换、删除选择边、删除求值边及清除求值缺口索引。既有 P3-F 定向测试覆盖 758 份内部记录和 43 类记录变异。这些是内部材料核对。 [独立材料和复现命令](../../contracts/core-field-origin-v0.1/README.md)
+本轮重新核对了六份 AX-B01 目标记录及三种语义对照。独立 Python 入口拒绝四个针对性变异，包括重绑头部后的跨字段替换、删除选择边、删除求值边及清除求值缺口索引。既有 P3-F 定向测试覆盖 758 份内部记录和 43 类记录变异。这些是内部材料核对。 [独立材料和复现命令](../../contracts/core-field-origin/v0.1/README.md)
 
 ## 审阅出口
 

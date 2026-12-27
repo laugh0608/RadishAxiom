@@ -11,7 +11,7 @@
 | 身份 | 实际结果 |
 | --- | --- |
 | 原始长度 / SHA-256 | 242,787,896 bytes；`0ed06fdaffd4722a7702e0b4eebfafc897ab8f513e8e1b247cdd7e5c6df6ded2` |
-| 既有验收对应 | 与 [Rust source acceptance](../../../contracts/toolchain-payload-acceptance-v0.1/records/rustc-1.97.1-source.acceptance.json) 的同一 source 对象一致；不改其历史签名状态或方法 |
+| 既有验收对应 | 与 [Rust source acceptance](../../../contracts/toolchain-payload-acceptance/v0.1/records/rustc-1.97.1-source.acceptance.json) 的同一 source 对象一致；不改其历史签名状态或方法 |
 | 源码内版本 / commit | `1.97.1 (8bab26f4f 2026-07-14)`；`8bab26f4f68e0e26f0bb7960be334d5b520ea452` |
 | 完整 tar 流 | 3,772,501,504 bytes；SHA-256 `535ef70ed7ce23b36e4673c11ef175e36281e6be88f989c1e7f1dc4026ea0a1f` |
 | 归档逻辑成员数 | 323,914，与既有 source 库存一致 |

@@ -23,7 +23,7 @@ statusNote: 已复现现有 P4-A 的拒绝路径。UF 符号清单、模型文�
 
 ### 最小改动与实测结果
 
-用[离线探针](../../scripts/review-p4-uf-model.rs)对[容量 2 的 identity 输入](../../contracts/map-filter-query-v0.1/inputs/identity.jcs)生成 P2 的 `contract-guarantee` 请求。v0.5 的完整合成 stdout 为 `sat\n(\n`、25 行自由定义、`)\n`，共 729 字节。每行是 `(define-fun sNN () Sort value)\n`，编号 00–24。Bool 为 false，Int 为 0，Text 为 `@Text_0`。每个反例只在第一行定义前插入下列一行并保留所有自由定义。偏移按 stdout 从 0 起算。
+用[离线探针](../../scripts/review-p4-uf-model.rs)对[容量 2 的 identity 输入](../../contracts/map-filter-query/v0.1/inputs/identity.jcs)生成 P2 的 `contract-guarantee` 请求。v0.5 的完整合成 stdout 为 `sat\n(\n`、25 行自由定义、`)\n`，共 729 字节。每行是 `(define-fun sNN () Sort value)\n`，编号 00–24。Bool 为 false，Int 为 0，Text 为 `@Text_0`。每个反例只在第一行定义前插入下列一行并保留所有自由定义。偏移按 stdout 从 0 起算。
 
 | 插入行 | 状态 | 首个协议错误 | 错误位置 |
 | --- | --- | --- | --- |

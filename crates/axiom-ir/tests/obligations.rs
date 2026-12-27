@@ -9,7 +9,7 @@ use radishaxiom_ir::{
 };
 use std::{collections::BTreeSet, path::PathBuf};
 
-const CASES: &str = include_str!("../../../contracts/ir-derived-obligations-v0.2/cases.tsv");
+const CASES: &str = include_str!("../../../contracts/ir-derived-obligations/v0.2/cases.tsv");
 const PROFILE: ObligationProfile = ObligationProfile::VerificationV0_2;
 fn json_limits() -> JsonLimits {
     JsonLimits {
@@ -31,7 +31,7 @@ fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 fn vectors() -> PathBuf {
-    root().join("contracts/ir-derived-obligations-v0.2")
+    root().join("contracts/ir-derived-obligations/v0.2")
 }
 fn row(name: &str) -> Vec<&str> {
     CASES
@@ -153,7 +153,7 @@ fn independent_definitions_ids_complete_bytes_and_raw_digests_match_all_cases() 
 
 #[test]
 fn exported_mutations_reject_missing_extra_wrong_identity_binding_path_and_result() {
-    let negatives = include_str!("../../../contracts/ir-derived-obligations-v0.2/negative.tsv");
+    let negatives = include_str!("../../../contracts/ir-derived-obligations/v0.2/negative.tsv");
     assert_eq!(negatives.lines().count(), 29);
     for line in negatives.lines() {
         let parts: Vec<_> = line.split('\t').collect();
@@ -675,7 +675,7 @@ fn old_ir_and_old_sets_are_not_implicitly_migrated() {
         GenerationError::UnsupportedIrVersion(IrVersion::V0_1)
     );
     let old_set = include_bytes!(
-        "../../../contracts/pipeline-artifacts-v0.1/fixtures/minimal/obligation-set.jcs"
+        "../../../contracts/pipeline-artifacts/v0.1/fixtures/minimal/obligation-set.jcs"
     );
     assert!(
         check_obligation_set(old_set, &document("node"), PROFILE, limits(), json_limits()).is_err()

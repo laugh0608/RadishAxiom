@@ -16,7 +16,7 @@ use radishaxiom_ir::{
 use radishaxiom_solver_diagnostic_host::{SimulationPlan, raw_digest};
 
 const MAP: &[u8] =
-    include_bytes!("../../../../contracts/map-filter-query-v0.1/inputs/identity.jcs");
+    include_bytes!("../../../../contracts/map-filter-query/v0.1/inputs/identity.jcs");
 
 fn limits() -> VerificationLimits {
     let effects = EffectLimits {

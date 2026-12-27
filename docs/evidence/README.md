@@ -5,7 +5,7 @@
 ## P2 义务
 
 - [IR 派生义务 v0.2](ir-derived-obligations-v0.2.md) · [P2 审阅](p2-obligation-profile-review.md) · [第二切片决策](../adr/0016-core-semantic-slice-entry.md#第二切片p2-义务生成组件)
-- [独立样本](p2-profile-review/README.md) · [机器契约](../../contracts/ir-derived-obligations-v0.2/README.md)
+- [独立样本](p2-profile-review/README.md) · [机器契约](../../contracts/ir-derived-obligations/v0.2/README.md)
 
 ## 已有读取与候选格式
 

@@ -166,7 +166,7 @@ git diff --check
 | 反例：旧镜像 GnuPG 成功且包名 / 版本相同，但工具或身份来源未闭合 | 仍是诊断，不能自证环境可信或批准安装 |
 | 兼容边界：其他版本、快照、signer、Rust 签名或整个 builder | 不继承本决定；musl SHA-1 拒绝、旧诊断 JSON、冻结 acceptance 契约保持原样 |
 
-此表是文档层的条件审阅，不是新增密码学测试结果。公钥公告 / 密钥状态、keyring 包内对照、验证环境来源和持久留存仍按上节逐项补齐。现有 [Toolchain Payload Acceptance v0.1](../../../contracts/toolchain-payload-acceptance-v0.1/README.md)只覆盖其冻结的 Go / Rust 对象；本轮不把 musl 填入该生成链，也不执行生成器改写历史记录。
+此表是文档层的条件审阅，不是新增密码学测试结果。公钥公告 / 密钥状态、keyring 包内对照、验证环境来源和持久留存仍按上节逐项补齐。现有 [Toolchain Payload Acceptance v0.1](../../../contracts/toolchain-payload-acceptance/v0.1/README.md)只覆盖其冻结的 Go / Rust 对象；本轮不把 musl 填入该生成链，也不执行生成器改写历史记录。
 
 ### 身份资料与 keyring 包：原授权范围
 

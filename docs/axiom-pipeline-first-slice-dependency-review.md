@@ -44,7 +44,7 @@
 
 ### 首个纵向切片的验收材料
 
-沿用 [AX-B01 task](../benchmarks/keyed-finite-table-v0.1/ax-b01/task.json) 与 [readiness manifest](../contracts/implementation-readiness-v0.1/manifest.jcs)，不另造状态或成功码：
+沿用 [AX-B01 task](../benchmarks/keyed-finite-table-v0.1/ax-b01/task.json) 与 [readiness manifest](../contracts/implementation-readiness/v0.1/manifest.jcs)，不另造状态或成功码：
 
 - `AX-B01-CORRECT`：base 与 boundary，从 candidate 真实走完 P0–P9，再独立复核；公开 golden 只参与对照，不能驱动生产结果。
 - `AX-B01-WRONG-ADD` / `AX-B01-WRONG-DROP-ZERO`：必须按精确版本验证所声明目标确实违反，加入“其他义务失败而目标成立”的独立合成区分例。新 P2 / P3 中，wrong-drop-zero 的错误筛选仍可满足相对于实际谓词的内建 row-coverage，原业务丢行要求应由 contract-guarantee 定位；不能移植旧指定态标签。全部必需 attempt 真实产生，P6–P8 不运行。
@@ -55,7 +55,7 @@
 
 P3-E／F 的内部记录已接入 Evidence v0.2 候选读回。AX-B01 的 13 项 P2 义务中，结构、空效果和两个字段来源已有本仓 S1–S3 绑定。其余九项可生成精确 query 与离线请求，后端结果和来源绑定已有合成向量。完整验证须取得全义务和实际信任项的可用结果，再装配 Evidence 并完成独立验收。单目标后端尝试本身可在其余义务完成前实施，实际运行仍按其资格和授权范围。 [候选读回与后端绑定](evidence/evidence-v0.2-machine-contract/README.md) · [M1 迁移准备](records/2026-11-07-ax-b01-evidence-m1-preflight.md)
 
-AX-B01 的 P5 已形成严格夹具检查、同案宿主封套及 v0.2 回执，并在审阅限定的本机 Darwin arm64 release 范围完成七案生产接受。该范围止于 P5，回执门控为 `closed / p6-not-evaluated`。上表中的 P6、P7、P8 仍按各自前置，后续可消费已验收的 P5 原件。 [回执契约](../contracts/pipeline-artifacts-v0.2/README.md) · [本机接受记录](records/2026-11-07-ax-b01-p5-darwin-release-review.md#本机生产接受)
+AX-B01 的 P5 已形成严格夹具检查、同案宿主封套及 v0.2 回执，并在审阅限定的本机 Darwin arm64 release 范围完成七案生产接受。该范围止于 P5，回执门控为 `closed / p6-not-evaluated`。上表中的 P6、P7、P8 仍按各自前置，后续可消费已验收的 P5 原件。 [回执契约](../contracts/pipeline-artifacts/v0.2/README.md) · [本机接受记录](records/2026-11-07-ax-b01-p5-darwin-release-review.md#本机生产接受)
 
 [ADR 0027](adr/0027-compact-query-and-p4-binding.md)的 v0.5 紧凑表示与 P4-A v0.2 接入已使本批 AX-B01 原容量查询通过 1 MiB 字节门槛，P4-B 已有纯组件重放；这些结果未补齐真实模型来源、求解资源或公共结果支持。[ADR 0028](adr/0028-bounded-solver-calibration-entry.md)–[0030](adr/0030-solver-bootstrap-ffi-and-build-provenance.md)另外接受受限校准、Linux 监督和可追溯构建方向。E1–E3 / F1 模拟与纯组件、F2 原生源码、C0 来源静态审阅各自保留证据边界；E0 工具接受、Linux 目标制品和 E4 / E5 实际资格仍是单目标真实尝试的直接前置，不能将静态 `build_ready=false` 解释为可构建或可运行。
 

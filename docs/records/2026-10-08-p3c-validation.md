@@ -10,7 +10,7 @@ Ready 由来源成功和全部活动局部表达式成功组成，容量前候�
 
 既有 26 份 IR / 482 项义务逐项验收：v0.1 为 115 查询 / 1 资源拒绝 / 284 UnsupportedKind / 56 UnsupportedFeature / 26 check；v0.2 为 127 / 1 / 255 / 73 / 26；v0.3 为 139 / 1 / 226 / 90 / 26。新增 29 项 key-cardinality 请求中 12 项真实生成、17 项因整图功能边界拒绝，P2 集合字节与 ID 保留。
 
-另在生产唯一键谓词上注入合成 O*，16 个赋值区分三类错误；这些重复键不声称能由合法 map / filter 程序产生。材料、基线来源与复现详见 [v0.3 材料](../../contracts/map-filter-query-v0.3/README.md)。
+另在生产唯一键谓词上注入合成 O*，16 个赋值区分三类错误；这些重复键不声称能由合法 map / filter 程序产生。材料、基线来源与复现详见 [v0.3 材料](../../contracts/map-filter-query/v0.3/README.md)。
 
 ## 验证流水
 

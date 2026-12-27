@@ -12,7 +12,7 @@ maintenance: living
 
 `fixtures::check_fixture` 按实际规范 IR 检查 AX-B01 夹具的接口、值类型、键、容量和适用前置。 `host_data::convert_fixture` 使用固定清单、槽位与夹具原字节生成 `axiom-host-data` v0.2，`check_host_data` 从原材料重建并比较字节。输入和黄金使用不同角色，`execute_fixture_case` 保留输入先于黄金的实际尝试顺序，只有两槽均通过才返回同案封套对。 [ADR 0032](../../../docs/adr/0032-ax-b01-p5-component-entry.md) · [ADR 0033](../../../docs/adr/0033-p5-host-data-ir-v02-pairing.md)
 
-`record_p5_receipt` 与 `check_p5_receipt` 提供观察入口。显式的 `_with_acceptance` 入口按外部受信摘要核对接受记录、实际工具及构建来源，并重建同案回执。接受范围是单个 Darwin arm64 release 制品及审阅指定的本机宿主，由受保护启动和独立复跑提供运行事实。 [回执契约](../../../contracts/pipeline-artifacts-v0.2/README.md) · [受保护启动与七案接受](../../../docs/records/2026-11-07-ax-b01-p5-darwin-release-review.md#本机生产接受)
+`record_p5_receipt` 与 `check_p5_receipt` 提供观察入口。显式的 `_with_acceptance` 入口按外部受信摘要核对接受记录、实际工具及构建来源，并重建同案回执。接受范围是单个 Darwin arm64 release 制品及审阅指定的本机宿主，由受保护启动和独立复跑提供运行事实。 [回执契约](../../../contracts/pipeline-artifacts/v0.2/README.md) · [受保护启动与七案接受](../../../docs/records/2026-11-07-ax-b01-p5-darwin-release-review.md#本机生产接受)
 
 ## Evidence v0.2 候选读回
 

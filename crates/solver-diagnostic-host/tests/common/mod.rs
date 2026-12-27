@@ -213,7 +213,7 @@ pub fn case(path: &str, exact_target: Option<&str>) -> Case {
     }
 }
 pub fn minimal() -> Case {
-    case("contracts/map-filter-query-v0.1/inputs/minimal.jcs", None)
+    case("contracts/map-filter-query/v0.1/inputs/minimal.jcs", None)
 }
 pub fn wrong_add() -> Case {
     case(
@@ -222,7 +222,7 @@ pub fn wrong_add() -> Case {
     )
 }
 pub fn composite() -> Case {
-    case("contracts/solver-model-v0.1/inputs/composite.jcs", None)
+    case("contracts/solver-model/v0.1/inputs/composite.jcs", None)
 }
 
 // Hand-selected synthetic terms mirror the documented composite case, without

@@ -9,7 +9,7 @@
 
 `LauncherPolicy` parser 现在逐字段闭合 invocation：只接受两个精确 argument token、空且不继承的 environment、empty-then-EOF stdin、只读 canonical bundle、isolated empty working directory、禁止网络 / fallback、同一 exact slot retry，以及每次 spawn 前后 executable identity 复核。只满足对象 shape 或重算 policy digest，不能绕过这些语义检查。
 
-`ExecutionProfileContract` 先把 canonical `contracts/execution-profiles-v0.1/manifest.jcs` 的原始 SHA-256 绑定 policy，再严格读取唯一 `keyed-finite-table-independent-check-v0.1` profile 和 `keyed-finite-table-independent-check-process-v0.1` 外层 limit set。plan 因而固定：
+`ExecutionProfileContract` 先把 canonical `contracts/execution-profiles/v0.1/manifest.jcs` 的原始 SHA-256 绑定 policy，再严格读取唯一 `keyed-finite-table-independent-check-v0.1` profile 和 `keyed-finite-table-independent-check-process-v0.1` 外层 limit set。plan 因而固定：
 
 - executable 只来自与 registration artifact 长度 / SHA-256 和完整 target 一致的 observed identity；
 - argv 恰好是 `check` 与一个 `--bundle-root=<observed canonical path>`，不接受 PATH、相邻目录或额外参数；

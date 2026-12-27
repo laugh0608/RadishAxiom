@@ -624,9 +624,9 @@ mod tests {
     };
 
     const POLICY: &[u8] =
-        include_bytes!("../../../contracts/checker-runtime-payloads-v0.1/launcher-policy.jcs");
+        include_bytes!("../../../contracts/checker-runtime-payloads/v0.1/launcher-policy.jcs");
     const RECORD: &[u8] = include_bytes!(concat!(
-        "../../../contracts/checker-runtime-payloads-v0.1/records/",
+        "../../../contracts/checker-runtime-payloads/v0.1/records/",
         "checker-go0.1-dev-darwin-arm64-current-registered-inactive.json"
     ));
 

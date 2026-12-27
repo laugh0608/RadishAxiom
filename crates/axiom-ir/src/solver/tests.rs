@@ -126,7 +126,7 @@ fn plan(
 fn request(name: &str) -> SolverRequest {
     let l = limits();
     let (d, s, q) = setup(
-        &format!("contracts/map-filter-query-v0.1/inputs/{name}.jcs"),
+        &format!("contracts/map-filter-query/v0.1/inputs/{name}.jcs"),
         l,
     );
     plan(&d, &s, &q, l).unwrap()

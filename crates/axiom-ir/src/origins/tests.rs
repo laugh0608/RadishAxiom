@@ -52,7 +52,7 @@ fn independent_records_match_all_targets() {
     let directory = std::env::temp_dir().join(format!("radishaxiom-p3f-{}", std::process::id()));
     std::fs::create_dir(&directory).unwrap();
     let mut total = 0;
-    for line in include_str!("../../../../contracts/core-field-origin-v0.1/cases.tsv").lines() {
+    for line in include_str!("../../../../contracts/core-field-origin/v0.1/cases.tsv").lines() {
         let c: Vec<_> = line.split('\t').collect();
         let document = load(c[1]);
         assert_eq!(raw_digest(document.canonical_bytes()), c[2]);
@@ -163,7 +163,7 @@ fn target(obligations: &ObligationSet) -> &str {
         .id()
 }
 fn baseline() -> CanonicalDocument {
-    load("contracts/core-field-origin-v0.1/inputs/constant-after-gap.jcs")
+    load("contracts/core-field-origin/v0.1/inputs/constant-after-gap.jcs")
 }
 fn derive(document: &CanonicalDocument, obligations: &ObligationSet) -> OriginDerivation {
     derive_field_origin(
@@ -181,7 +181,7 @@ fn identities_profile_isolation_and_original_order_are_explicit() {
     let document = baseline();
     let obligations = set(&document);
     let record = derive(&document, &obligations);
-    let other = load("contracts/map-filter-query-v0.1/inputs/filter-capacity.jcs");
+    let other = load("contracts/map-filter-query/v0.1/inputs/filter-capacity.jcs");
     assert!(matches!(
         derive_field_origin(
             OriginProfile::CoreFieldOriginV0_1,
@@ -423,7 +423,7 @@ fn every_node_label_preserves_p1_analysis_without_consuming_its_results() {
     use build::{array, get, text};
     use std::collections::BTreeSet;
     let mut seen = BTreeSet::new();
-    for line in include_str!("../../../../contracts/core-field-origin-v0.1/cases.tsv").lines() {
+    for line in include_str!("../../../../contracts/core-field-origin/v0.1/cases.tsv").lines() {
         let c: Vec<_> = line.split('\t').collect();
         if !seen.insert(c[1]) {
             continue;
@@ -510,7 +510,7 @@ fn every_node_label_preserves_p1_analysis_without_consuming_its_results() {
 
 #[test]
 fn deep_shared_types_graphs_and_huge_capacity_do_not_expand_paths_or_worlds() {
-    let document = load("contracts/map-filter-query-v0.1/resource-inputs/deep-type-and-graph.jcs");
+    let document = load("contracts/map-filter-query/v0.1/resource-inputs/deep-type-and-graph.jcs");
     let obligations = set(&document);
     let record = derive(&document, &obligations);
     println!("P3-F deep shared graph usage: {:?}", record.usage());
@@ -533,8 +533,8 @@ fn deep_shared_types_graphs_and_huge_capacity_do_not_expand_paths_or_worlds() {
         }
     }
     for path in [
-        "contracts/core-field-origin-v0.1/inputs/huge-capacity.jcs",
-        "contracts/map-filter-query-v0.1/resource-inputs/nested-expansion.jcs",
+        "contracts/core-field-origin/v0.1/inputs/huge-capacity.jcs",
+        "contracts/map-filter-query/v0.1/resource-inputs/nested-expansion.jcs",
     ] {
         let document = load(path);
         let obligations = set(&document);

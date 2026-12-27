@@ -1,6 +1,6 @@
 # P3 查询编码审阅材料
 
-状态：范围已由 [ADR 0019](../../adr/0019-map-filter-query-encoding.md) 接受；本目录仍是静态审阅材料，不是 solver 执行、Evidence 或独立证明。实际组件材料见[查询验收](../../../contracts/map-filter-query-v0.1/README.md)。
+状态：范围已由 [ADR 0019](../../adr/0019-map-filter-query-encoding.md) 接受；本目录仍是静态审阅材料，不是 solver 执行、Evidence 或独立证明。实际组件材料见[查询验收](../../../contracts/map-filter-query/v0.1/README.md)。
 
 [审阅正文](../p3-query-encoding-review.md)提出首个 map / filter、numeric-range / contract-guarantee 内部切片。[materials.json](materials.json)绑定正文、生成入口、26 份现有 IR 与实际 P2 集合，并逐项列出全部 482 个义务 ID 的静态分类。candidate-by-shape-only 只表示本提案功能边界内的候选；没有评估展开预算，也不表示 query 已生成。其余义务没有从 P2 集合删除。
 

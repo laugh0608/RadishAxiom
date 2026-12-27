@@ -217,7 +217,7 @@ src=crates/axiom-ir/examples/rax
 ./scripts/rax check "$src/orders.rax"
 ./scripts/rax check "$src/orders.rax" --target sha256:b4ad73cf180f6a36803686d8b04f1449131f8650314d0d8fb23f0362cb94c759
 ./scripts/rax ir "$src/orders.rax" | cmp - crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b01-correct.jcs
-./scripts/rax obligations "$src/orders.rax" | cmp - contracts/ir-derived-obligations-v0.2/sets/ax-b01-correct.jcs
+./scripts/rax obligations "$src/orders.rax" | cmp - contracts/ir-derived-obligations/v0.2/sets/ax-b01-correct.jcs
 python3 -B scripts/test-rax-example.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"
 python3 -B scripts/test-reference-terminal.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"
 python3 -B scripts/test-pure-text-design.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"

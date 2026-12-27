@@ -46,7 +46,7 @@ pub(super) fn identity() -> GeneratorIdentity {
 }
 pub(super) fn doc(name: &str) -> CanonicalDocument {
     check_canonical_document(
-        &std::fs::read(root().join(format!("contracts/map-filter-query-v0.1/inputs/{name}.jcs")))
+        &std::fs::read(root().join(format!("contracts/map-filter-query/v0.1/inputs/{name}.jcs")))
             .unwrap(),
         json_limits(),
     )
@@ -125,10 +125,10 @@ fn actual_smt_text_matches_independent_concrete_semantics() {
 
 fn compare_semantics(profile: QueryProfile, version: &str, script: &str) {
     let vectors =
-        std::fs::read(root().join(format!("contracts/map-filter-query-{version}/cases.json")))
+        std::fs::read(root().join(format!("contracts/map-filter-query/{version}/cases.json")))
             .unwrap();
     let baseline: std::collections::BTreeMap<_, _> =
-        include_str!("../../../../contracts/map-filter-query-v0.2/v0.1-baseline.tsv")
+        include_str!("../../../../contracts/map-filter-query/v0.2/v0.1-baseline.tsv")
             .lines()
             .map(|line| {
                 let columns: Vec<_> = line.split('\t').collect();
@@ -153,7 +153,7 @@ fn compare_semantics(profile: QueryProfile, version: &str, script: &str) {
     assert!(manifest.status.success());
     let cases = json::parse(&manifest.stdout, json_limits()).unwrap();
     let previous: std::collections::BTreeMap<_, _> =
-        include_str!("../../../../contracts/map-filter-query-v0.3/v0.2-baseline.tsv")
+        include_str!("../../../../contracts/map-filter-query/v0.3/v0.2-baseline.tsv")
             .lines()
             .map(|line| {
                 let columns: Vec<_> = line.split('\t').collect();
@@ -298,7 +298,7 @@ fn bindings_tampering_and_deterministic_bytes_are_checked() {
     .unwrap();
     assert_eq!(
         minimum_query.bytes(),
-        std::fs::read(root().join("contracts/map-filter-query-v0.1/expected/minimal.smt2"))
+        std::fs::read(root().join("contracts/map-filter-query/v0.1/expected/minimal.smt2"))
             .unwrap()
     );
     let document = doc("int-add");
@@ -480,7 +480,7 @@ fn expansion_preflight_and_deep_reference_graphs_are_bounded() {
     let load = |name: &str| {
         check_canonical_document(
             &std::fs::read(root().join(format!(
-                "contracts/map-filter-query-v0.1/resource-inputs/{name}.jcs"
+                "contracts/map-filter-query/v0.1/resource-inputs/{name}.jcs"
             )))
             .unwrap(),
             json_limits(),

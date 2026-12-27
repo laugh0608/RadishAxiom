@@ -14,7 +14,7 @@
 
 用现有 Debian arm64 验证环境的 `sqv 1.3.0-3+b2` 对原始清单执行离线 OpenPGP 验签，限制签署时间在 `2026-08-02T00:00:00Z` 与 `2026-08-04T00:00:00Z` 之间。工具退出 0，输出与公布的完整主指纹一致。改动第一行摘要的一位后，按相同签名验签被拒绝。签名判定采用 `sqv` 的验证策略和此次固定的公开证书。初次预检发现该镜像未装 GnuPG，实际验签使用镜像内已有的 Sequoia 工具。 [Node.js 官方分离签名验证方式](https://github.com/nodejs/release-keys#verifying-release-packages)
 
-再对清单 32 条文件名和摘要做唯一性检查。`node-runtime` 登记的六个运行平台归档和一个源码归档均按文件名逐字匹配。验证范围止于签署的发布元数据。各平台归档仍需按其整包长度、SHA-256、只读归档清单、Node/V8 随附第三方依赖和许可证分别验收。 [现有工具登记](../../contracts/toolchain-adapters-v0.1/registry.json) · [制品验收边界](../../contracts/toolchain-payload-acceptance-v0.1/README.md#验收边界)
+再对清单 32 条文件名和摘要做唯一性检查。`node-runtime` 登记的六个运行平台归档和一个源码归档均按文件名逐字匹配。验证范围止于签署的发布元数据。各平台归档仍需按其整包长度、SHA-256、只读归档清单、Node/V8 随附第三方依赖和许可证分别验收。 [现有工具登记](../../contracts/toolchain-adapters/v0.1/registry.json) · [制品验收边界](../../contracts/toolchain-payload-acceptance/v0.1/README.md#验收边界)
 
 ## P7 宿主缺口
 
@@ -22,7 +22,7 @@
 | --- | --- | --- |
 | 精确平台和 payload | Darwin arm64 和 Linux arm64 均有已核对发布摘要，当前无获准的 P7 宿主或精确制品 | 先确认一个能按现行契约验证的实际宿主，再获取并检查对应精确归档。记录工具及宿主信任，不从已安装的 PATH 版本推导资格。 |
 | 6 秒与 128 MiB OS 硬限 | 已有 Darwin 原生探针未能建立 128 MiB 的物理工作内存硬限。Linux cgroup v2 的 `memory.max` 提供 cgroup 级限制，内核文档允许某些情况下短时超过，实际计量范围和整组回收尚待限定。Node 的 `--max-old-space-size=64` 对应 V8 old space | 选定 launcher 后核对 6,000 ms、134,217,728 bytes 的落实范围和实际强制行为。验证超时、OOM 和输出超限的真实失败归因，以及取消后终止和回收。若现有平台不能满足工作内存契约，须先另审宿主或 profile。 [Darwin 原生探针](../checker-runtime-darwin-process-isolation-review.md#128-mib-hard-working-memory-limit) · [Linux cgroup v2](https://www.kernel.org/doc/html/latest/admin-guide/cgroup-v2.html#memory-interface-files) · [Node 内存参数](https://nodejs.org/download/release/v24.19.0/docs/api/cli.html#--max-old-space-sizesize-in-mib) |
-| 最小权限与收尾 | 现行 invocation 已规定入口及唯一模块读取许可、空环境、单输入新进程、外层断网与有界双流。Node 官方将 Permission Model 定位为可信代码的纵深约束 | 对精确 launcher 和制品核验模块路径、继承环境及描述符、主机文件与网络隔离。保持 module、stdin、stdout 各 1 MiB 和 stderr 64 KiB。实际能力失败保留回执并按现行契约关闭。Checker 的 guest 资格须按其有权范围使用。 [固定 invocation](../../contracts/execution-profiles-v0.1/manifest.jcs) · [Node 权限模型](https://nodejs.org/download/release/v24.19.0/docs/api/permissions.html) |
+| 最小权限与收尾 | 现行 invocation 已规定入口及唯一模块读取许可、空环境、单输入新进程、外层断网与有界双流。Node 官方将 Permission Model 定位为可信代码的纵深约束 | 对精确 launcher 和制品核验模块路径、继承环境及描述符、主机文件与网络隔离。保持 module、stdin、stdout 各 1 MiB 和 stderr 64 KiB。实际能力失败保留回执并按现行契约关闭。Checker 的 guest 资格须按其有权范围使用。 [固定 invocation](../../contracts/execution-profiles/v0.1/manifest.jcs) · [Node 权限模型](https://nodejs.org/download/release/v24.19.0/docs/api/permissions.html) |
 | 目标门控 | 现有 P5 回执仍是 `closed / p6-not-evaluated` | 等实际 P4 结果与同案 P5 检查通过，再由 P6 生成绑定目标，获得具体执行授权后进入 P7。 [P6 / P7 契约](../adr/0007-first-verification-first-compilation-pipeline.md#p6确定性目标生成) |
 
 ## P7 宿主选型结论
@@ -50,7 +50,7 @@
 
 - 维持现有资源语义时，须有具名宿主和启动器能强制 134,217,728 bytes 的工作内存，并能对照 P7 的失败出口核对实际终止与回收。先登记计量对象、OS 强制机制和证据，再限定一个平台的精确 Node 归档。
 - 若要单独评审逐次 guest 方案，可从本机 macOS arm64 上的独立 `Hypervisor.framework` 冷启动器和 Linux AArch64 guest 入手。评审须明确 guest 物理内存上界、宿主运行开销和 Node 工作内存的各自计量域，并由所有者确认适用范围。现有 Checker 决定不提供这项授权。
-- 仅在明确资源语义和精确对象之后，才申请一次有限资格批次。验证入口与 module 的精确身份、空环境、最小只读能力、断网和有界双流。记录冷启动到 teardown 与 reap 的整段单调时间。按 6 秒期限预留收束时间，覆盖正常返回、超时、OOM、输出超额和取消后的回收。不能确认停止或完整输出时，保留原始事实与失败回执。真实 AX-B01 仍须等实际 P4 / P5 结果打开 P6 门控。 [P7 既有调用与失败映射](../../contracts/execution-profiles-v0.1/manifest.jcs) · [P7 / P8 门控顺序](../adr/0007-first-verification-first-compilation-pipeline.md#p7node-宿主执行)
+- 仅在明确资源语义和精确对象之后，才申请一次有限资格批次。验证入口与 module 的精确身份、空环境、最小只读能力、断网和有界双流。记录冷启动到 teardown 与 reap 的整段单调时间。按 6 秒期限预留收束时间，覆盖正常返回、超时、OOM、输出超额和取消后的回收。不能确认停止或完整输出时，保留原始事实与失败回执。真实 AX-B01 仍须等实际 P4 / P5 结果打开 P6 门控。 [P7 既有调用与失败映射](../../contracts/execution-profiles/v0.1/manifest.jcs) · [P7 / P8 门控顺序](../adr/0007-first-verification-first-compilation-pipeline.md#p7node-宿主执行)
 
 本轮使用公开资料、历史证据及本机合成探针完成裁决。Node 制品验收、真实读写权限、实际 OOM 与期限回收仍待具名资格批次。近期交付仍为 AX-B01 的实际后端结果和同一摘要的独立复核。
 

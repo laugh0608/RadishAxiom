@@ -8,10 +8,10 @@
 
 | 原件 | 原始摘要 | 文档域摘要 |
 | --- | --- | --- |
-| [request](../../contracts/keyed-finite-table-checker-bundles-v0.1/s/chk-proof-02/bundle/request.jcs) | `6f020229692fc3c1b500f569a39ed6fe2034063dcc3dfc21f754d74c5caf4a09` | `6c0f64b5b4c1111ec07081365a5f060f29620233616edcfd4c309cda7e61e75e` |
-| [manifest](../../contracts/keyed-finite-table-checker-bundles-v0.1/s/chk-proof-02/bundle/manifest.jcs) | `b6918df9c0de9dbea8f0fad50f1dca69367d23cca4c11030dc4d4ed255580b58` | — |
+| [request](../../contracts/keyed-finite-table-checker-bundles/v0.1/s/chk-proof-02/bundle/request.jcs) | `6f020229692fc3c1b500f569a39ed6fe2034063dcc3dfc21f754d74c5caf4a09` | `6c0f64b5b4c1111ec07081365a5f060f29620233616edcfd4c309cda7e61e75e` |
+| [manifest](../../contracts/keyed-finite-table-checker-bundles/v0.1/s/chk-proof-02/bundle/manifest.jcs) | `b6918df9c0de9dbea8f0fad50f1dca69367d23cca4c11030dc4d4ed255580b58` | — |
 | Evidence v0.1 | `b519aef5b208d8ef93d7559a000c56ab78eb59f99dca95ae6a7f58264c964e4d` | `eb2116912d543e7806947299c265afbb1fc9e38466a4a56855d60105819adf6e` |
-| [指定态预期结果](../../contracts/keyed-finite-table-checker-bundles-v0.1/s/chk-proof-02/expected-result.jcs) | `289319da33632e25c073bbe16d7b49d7c3e87d65262200a3c0c75e8607b5df68` | — |
+| [指定态预期结果](../../contracts/keyed-finite-table-checker-bundles/v0.1/s/chk-proof-02/expected-result.jcs) | `289319da33632e25c073bbe16d7b49d7c3e87d65262200a3c0c75e8607b5df68` | — |
 
 Go checker 工作树为干净的 `15001af778204b1a4fdc379eceeb0e26d02f7bd7`，源码摘要为 `sha256:338c65baae9ada95972f97340b44f5833ddd9507a05ac25791d62013d5e39c03`。其导入副本的 Evidence 原字节相同，但 Execution Profile 制品仍为 `sha256:f291e79b25723fad82d8a1e9e9e706ab74d40c6cac812333389519f239c6249e`，主仓当前为 `sha256:cf331d08d5c97c8edfd283531d22a6d5be4d16d77ee1283cbd82279b5533f054`。相应 request、manifest 和指定态预期结果也不同。本次测试显式读取主仓的包和预期文件。
 
@@ -19,7 +19,7 @@ Go checker 工作树为干净的 `15001af778204b1a4fdc379eceeb0e26d02f7bd7`，�
 
 ## 目标 IR 与义务重建
 
-从源 Evidence 的 subject 制品读取 IR 原件，调用 `axiom-ir-0.1-to-0.2 / 1`，复核 10 项 IR 身份映射。目标 IR 规范字节等于现有冻结向量，P2 结果与 Rust 和 Python 两条路径重建的 13 项定义、ID 及全集字节一致。 [迁移向量与身份映射](../../crates/axiom-ir/tests/fixtures/v0.2/mappings.tsv) · [目标 P2](../../contracts/ir-derived-obligations-v0.2/sets/ax-b01-correct.jcs)
+从源 Evidence 的 subject 制品读取 IR 原件，调用 `axiom-ir-0.1-to-0.2 / 1`，复核 10 项 IR 身份映射。目标 IR 规范字节等于现有冻结向量，P2 结果与 Rust 和 Python 两条路径重建的 13 项定义、ID 及全集字节一致。 [迁移向量与身份映射](../../crates/axiom-ir/tests/fixtures/v0.2/mappings.tsv) · [目标 P2](../../contracts/ir-derived-obligations/v0.2/sets/ax-b01-correct.jcs)
 
 | IR | 原始 SHA-256 | 文档域 SHA-256 | 语义 SHA-256 |
 | --- | --- | --- | --- |

@@ -12,9 +12,9 @@ use crate::{
 };
 
 const SMALL: &[u8] =
-    include_bytes!("../../../../../contracts/map-filter-query-v0.1/inputs/minimal.jcs");
+    include_bytes!("../../../../../contracts/map-filter-query/v0.1/inputs/minimal.jcs");
 const MAP: &[u8] =
-    include_bytes!("../../../../../contracts/map-filter-query-v0.1/inputs/identity.jcs");
+    include_bytes!("../../../../../contracts/map-filter-query/v0.1/inputs/identity.jcs");
 
 pub(crate) fn plan_limits() -> VerificationLimits {
     let solver = limits();
@@ -69,7 +69,7 @@ fn strict_ir_only_and_no_silent_skips() {
     ));
     // 先生成两项结构推导，遇到不支持的义务时仍须拒绝整份计划。
     let group = include_bytes!(
-        "../../../../../contracts/ir-derived-obligations-v0.2/inputs/empty-group-no-aggregates.jcs"
+        "../../../../../contracts/ir-derived-obligations/v0.2/inputs/empty-group-no-aggregates.jcs"
     );
     assert!(matches!(
         run(group),
@@ -152,7 +152,7 @@ fn request_sequence_rejects_gaps_duplicates_permutations_and_foreign_bindings() 
     batch[0] = first.canonical_bytes();
 
     let (doc, set, legacy_query) = setup(
-        "contracts/map-filter-query-v0.1/inputs/identity.jcs",
+        "contracts/map-filter-query/v0.1/inputs/identity.jcs",
         limits(),
     );
     let legacy = super::plan(&doc, &set, &legacy_query, limits()).unwrap();

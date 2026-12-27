@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn deep_shared_type_and_graph_layout_is_linear_and_world_is_iterative() {
     let l = limits();
-    let (d, set, q) = setup("contracts/solver-model-v0.1/inputs/deep-type.jcs", l);
+    let (d, set, q) = setup("contracts/solver-model/v0.1/inputs/deep-type.jcs", l);
     let req = plan(&d, &set, &q, l).unwrap();
     let source = synthetic(&req, false);
     let r = parse_solver_response(&req, response(&req, source.as_bytes())).unwrap();
@@ -49,7 +49,7 @@ fn set_limit(l: &mut SolverLimits, r: SolverResource, n: usize) {
 #[test]
 fn each_request_budget_refuses_before_success_and_exact_limits_are_inclusive() {
     let l = limits();
-    let (d, set, q) = setup("contracts/map-filter-query-v0.1/inputs/identity.jcs", l);
+    let (d, set, q) = setup("contracts/map-filter-query/v0.1/inputs/identity.jcs", l);
     let request = plan(&d, &set, &q, l).unwrap();
     for resource in [
         SolverResource::SymbolBytes,
@@ -93,7 +93,7 @@ fn each_request_budget_refuses_before_success_and_exact_limits_are_inclusive() {
 #[test]
 fn response_and_decode_budgets_have_exact_and_one_less_boundaries() {
     let l = limits();
-    let (d, set, q) = setup("contracts/map-filter-query-v0.1/inputs/identity.jcs", l);
+    let (d, set, q) = setup("contracts/map-filter-query/v0.1/inputs/identity.jcs", l);
     let req = plan(&d, &set, &q, l).unwrap();
     let source = replace_value(
         &req,
@@ -195,7 +195,7 @@ fn overflow_deep_frames_and_large_integers_are_bounded() {
     let nested = format!("sat {}{}", "(".repeat(10000), ")".repeat(10000));
     assert!(parse_solver_response(&req, response(&req, nested.as_bytes())).is_err());
     let l = limits();
-    let (d, set, q) = setup("contracts/map-filter-query-v0.1/inputs/identity.jcs", l);
+    let (d, set, q) = setup("contracts/map-filter-query/v0.1/inputs/identity.jcs", l);
     let mut l = l;
     l.integer_digits = 3;
     let req = plan(&d, &set, &q, l).unwrap();

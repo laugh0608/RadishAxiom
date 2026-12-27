@@ -130,7 +130,7 @@ initramfs 输入先采用固定 `newc` 布局，逐项列路径、类型、mode�
 
 ## Linux checker 的跨仓交接
 
-来源起点为[当前 Darwin 登记](../contracts/checker-runtime-payloads-v0.1/records/checker-go0.1-dev-darwin-arm64-current-registered-inactive.json)，其中包含：
+来源起点为[当前 Darwin 登记](../contracts/checker-runtime-payloads/v0.1/records/checker-go0.1-dev-darwin-arm64-current-registered-inactive.json)，其中包含：
 
 | 身份 | 既有值 | Linux 交接要求 |
 | --- | --- | --- |

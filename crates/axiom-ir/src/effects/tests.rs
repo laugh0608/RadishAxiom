@@ -65,7 +65,7 @@ fn derive(document: &CanonicalDocument, set: &ObligationSet) -> EffectDerivation
     .unwrap()
 }
 fn baseline() -> CanonicalDocument {
-    load("contracts/map-filter-query-v0.1/inputs/identity.jcs")
+    load("contracts/map-filter-query/v0.1/inputs/identity.jcs")
 }
 
 #[test]
@@ -73,7 +73,7 @@ fn full_records_match_independent_rules_and_both_paths_reject_mutations() {
     let directory = std::env::temp_dir().join(format!("radishaxiom-p3e-{}", std::process::id()));
     std::fs::create_dir(&directory).unwrap();
     let mut total = 0;
-    for line in include_str!("../../../../contracts/core-empty-effects-v0.1/cases.tsv").lines() {
+    for line in include_str!("../../../../contracts/core-empty-effects/v0.1/cases.tsv").lines() {
         let c: Vec<_> = line.split('\t').collect();
         let document = load(c[1]);
         assert_eq!(raw_digest(document.canonical_bytes()), c[2]);
@@ -290,7 +290,7 @@ fn identities_profile_isolation_and_original_order_are_explicit() {
     let document = baseline();
     let obligations = set(&document);
     let record = derive(&document, &obligations);
-    let other = load("contracts/map-filter-query-v0.1/inputs/filter-capacity.jcs");
+    let other = load("contracts/map-filter-query/v0.1/inputs/filter-capacity.jcs");
     assert!(matches!(
         derive_empty_effects(
             EffectProfile::CoreV0_1,
@@ -414,7 +414,7 @@ fn identities_profile_isolation_and_original_order_are_explicit() {
 
 #[test]
 fn deep_shared_graph_and_huge_capacity_do_not_expand_worlds() {
-    let document = load("contracts/map-filter-query-v0.1/resource-inputs/deep-type-and-graph.jcs");
+    let document = load("contracts/map-filter-query/v0.1/resource-inputs/deep-type-and-graph.jcs");
     let obligations = set(&document);
     let record = derive(&document, &obligations);
     assert_eq!(record.usage().steps, 10006); // input + 5000 × (predicate, filter) + output + formula / contract + effects / program
@@ -427,8 +427,8 @@ fn deep_shared_graph_and_huge_capacity_do_not_expand_worlds() {
     };
     assert_eq!(steps.len(), record.usage().steps);
     for path in [
-        "contracts/map-filter-query-v0.2/resource-inputs/huge-input.jcs",
-        "contracts/map-filter-query-v0.1/resource-inputs/nested-expansion.jcs",
+        "contracts/map-filter-query/v0.2/resource-inputs/huge-input.jcs",
+        "contracts/map-filter-query/v0.1/resource-inputs/nested-expansion.jcs",
     ] {
         let document = load(path);
         let obligations = set(&document);

@@ -22,8 +22,8 @@ RULES = {
     REPLAY: effects.digest((ROOT / "docs/query/p4-concrete-target-replay-v0.1.md").read_bytes()),
 }
 IR_BY_CASE = {
-    "minimal": ROOT / "contracts/map-filter-query-v0.1/inputs/minimal.jcs",
-    "composite-sat": ROOT / "contracts/solver-model-v0.1/inputs/composite.jcs",
+    "minimal": ROOT / "contracts/map-filter-query/v0.1/inputs/minimal.jcs",
+    "composite-sat": ROOT / "contracts/solver-model/v0.1/inputs/composite.jcs",
     "wrong-add-sat": ROOT / "crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b01-wrong-add.jcs",
 }
 
@@ -493,7 +493,7 @@ def checks(directory):
     packet["trust"] = [row for row in packet["trust"] if row["definition"]["category"] != "production-generator"]
     packet["obligation"]["result"]["assumptions"] = [row["id"] for row in packet["trust"]]
     rejects("trust-binding", verify, packet, blobs, source)
-    legacy = ROOT / "contracts/keyed-finite-table-checker-bundles-v0.1/s/chk-proof-02/bundle"
+    legacy = ROOT / "contracts/keyed-finite-table-checker-bundles/v0.1/s/chk-proof-02/bundle"
     old_request = strict((legacy / "request.jcs").read_bytes())
     old_raw = (legacy / "blobs/sha256" / old_request["evidence"].removeprefix("sha256:")).read_bytes()
     require(effects.digest(old_raw) == old_request["evidence"], "legacy-source")

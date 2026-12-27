@@ -1749,21 +1749,21 @@ mod tests {
     };
 
     const POLICY: &[u8] =
-        include_bytes!("../../../contracts/checker-runtime-payloads-v0.1/launcher-policy.jcs");
+        include_bytes!("../../../contracts/checker-runtime-payloads/v0.1/launcher-policy.jcs");
     const RECORD: &[u8] = include_bytes!(concat!(
-        "../../../contracts/checker-runtime-payloads-v0.1/records/",
+        "../../../contracts/checker-runtime-payloads/v0.1/records/",
         "checker-go0.1-dev-darwin-arm64-current-registered-inactive.json"
     ));
     const AX_B01_CORRECT_RESULT: &[u8] = include_bytes!(concat!(
-        "../../../contracts/keyed-finite-table-checker-bundles-v0.1/s/",
+        "../../../contracts/keyed-finite-table-checker-bundles/v0.1/s/",
         "ax-b01-correct/expected-result.jcs"
     ));
     const CHK_DIGEST_RESULT: &[u8] = include_bytes!(concat!(
-        "../../../contracts/keyed-finite-table-checker-bundles-v0.1/s/",
+        "../../../contracts/keyed-finite-table-checker-bundles/v0.1/s/",
         "chk-digest-01/expected-result.jcs"
     ));
     const CHK_RESOURCE_RESULT: &[u8] = include_bytes!(concat!(
-        "../../../contracts/keyed-finite-table-checker-bundles-v0.1/s/",
+        "../../../contracts/keyed-finite-table-checker-bundles/v0.1/s/",
         "chk-resource-01/expected-result.jcs"
     ));
     const REGISTRATION_DOMAIN: &str = "radishaxiom.checker-runtime-payload-registration.v0.1";

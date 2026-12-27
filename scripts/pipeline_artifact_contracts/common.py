@@ -10,7 +10,7 @@ from typing import Any
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-CONTRACT_ROOT = REPO_ROOT / "contracts/pipeline-artifacts-v0.1"
+CONTRACT_ROOT = REPO_ROOT / "contracts/pipeline-artifacts/v0.1"
 FORMAT_VERSION = "0.1"
 PIPELINE_PROFILE = "raxc-keyed-finite-table-pipeline-v0.1"
 CVC5_PROFILE = "cvc5-1.3.4-qf-uflia-v0.1"

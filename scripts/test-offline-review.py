@@ -17,7 +17,7 @@ if not __debug__:
 ROOT = Path(__file__).resolve().parents[1]
 CRATE = ROOT / "crates/axiom-ir"
 IR = CRATE / "tests/fixtures/v0.2/migrated"
-SETS = ROOT / "contracts/ir-derived-obligations-v0.2/sets"
+SETS = ROOT / "contracts/ir-derived-obligations/v0.2/sets"
 WORLDS = CRATE / "examples/offline_review"
 FULL = WORLDS / "orders.world.jcs"
 ONLY_B = WORLDS / "orders-b.world.jcs"

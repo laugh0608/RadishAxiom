@@ -100,7 +100,7 @@ fn check_limits(
 
 fn check_scan() {
     for feature in ["exists_rows", "count_where", "sum_where", "huge-input"] {
-        let path = format!("contracts/map-filter-query-v0.2/resource-inputs/{feature}.jcs");
+        let path = format!("contracts/map-filter-query/v0.2/resource-inputs/{feature}.jcs");
         let document =
             check_canonical_document(&fs::read(root().join(path)).unwrap(), json_limits()).unwrap();
         let obligations = set(&document);

@@ -93,7 +93,7 @@ fn orders_match_frozen_ir_and_complete_p2() {
         let file = format!("ax-b01-{candidate}.jcs");
         let ir = std::fs::read(root.join("tests/fixtures/v0.2/migrated").join(&file)).unwrap();
         let p2 = std::fs::read(
-            root.join("../../contracts/ir-derived-obligations-v0.2/sets")
+            root.join("../../contracts/ir-derived-obligations/v0.2/sets")
                 .join(file),
         )
         .unwrap();

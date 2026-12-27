@@ -81,7 +81,7 @@ fn response(req: &SolverRequest, stdout: &[u8]) -> SolverResponse {
 }
 #[test]
 fn model_candidate_source_is_checked_and_distinct_from_provided_world() {
-    let (d, s) = setup("contracts/map-filter-query-v0.1/inputs/identity.jcs");
+    let (d, s) = setup("contracts/map-filter-query/v0.1/inputs/identity.jcs");
     let req = request(&d, &s);
     let mut lines = Vec::new();
     for symbol in req.query().symbols() {

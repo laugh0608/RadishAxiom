@@ -90,8 +90,10 @@
 - **主线 PR 与回灌**：`master` 为稳定主线，只通过 PR 合并（允许 merge / rebase，禁 squash），合并后须立即将最新主线快进回流至 `dev`；详见[仓库治理](docs/governance/repository-governance.md)与 [ADR 0001](docs/adr/0001-branch-and-pr-governance.md)。
 - **机械兜底与交接**。启用 `.githooks` 后，`commit-msg` 检查 Conventional Commits 标题与 AI 署名，范围与 [PR 检查](docs/governance/repository-governance.md#提交检查范围)有差异。运行 `./scripts/check-repo.sh` 检查文本、路径、体量、链接与架构图，交接前复核 `git diff`、`git status` 和未跟踪文件。
 - **单文件体量门禁**：单文件源码与文档体量由 `.radish-size/check.sh`（`.radish-size/policy.tsv`）在 Git 钩子与 CI 强制约束（行数、UTF-8 字节数、最长单行与非空行平均字节数四维硬上限；存量超标文件只许缩小或持平，禁止压成长行规避）。
+- **目录门禁**见[仓库治理](docs/governance/repository-governance.md#目录与契约路径)。新增机器契约使用 `contracts/<domain>/vX.Y/`，不得改写已绑定的旧路径和生成器来迁就目录变更。
 
 ```sh
+bash .radish-layout/check.sh --audit
 ./scripts/check-repo.sh
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --all-features --locked --offline -- -D warnings

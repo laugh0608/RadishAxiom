@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn every_supported_profile_plans_real_queries_and_keeps_old_bindings_distinct() {
     let l = limits();
-    let (d, set, _) = setup("contracts/map-filter-query-v0.1/inputs/int-add.jcs", l);
+    let (d, set, _) = setup("contracts/map-filter-query/v0.1/inputs/int-add.jcs", l);
     let mut profiles = std::collections::BTreeSet::new();
     let mut kinds = std::collections::BTreeSet::new();
     for profile in [
@@ -64,7 +64,7 @@ fn every_supported_profile_plans_real_queries_and_keeps_old_bindings_distinct() 
 #[test]
 fn identities_profiles_and_model_requests_cannot_be_silently_rebound() {
     let l = limits();
-    let (d, set, q) = setup("contracts/map-filter-query-v0.1/inputs/identity.jcs", l);
+    let (d, set, q) = setup("contracts/map-filter-query/v0.1/inputs/identity.jcs", l);
     let req = plan(&d, &set, &q, l).unwrap();
     let identity = GeneratorIdentity::new(&format!("sha256:{}", "d".repeat(64))).unwrap();
     let bad = plan_solver_request(
@@ -81,7 +81,7 @@ fn identities_profiles_and_model_requests_cannot_be_silently_rebound() {
         l,
     );
     assert!(matches!(bad, Err(SolverError::BindingMismatch)));
-    let (d2, set2, _) = setup("contracts/map-filter-query-v0.1/inputs/pre-false.jcs", l);
+    let (d2, set2, _) = setup("contracts/map-filter-query/v0.1/inputs/pre-false.jcs", l);
     assert!(plan(&d2, &set2, &q, l).is_err());
     for invalid in [
         "cvc5-1.3.4-qf-uflia-v0.1",
@@ -142,7 +142,7 @@ fn ax_b01_inventory_preserves_four_profiles_and_refuses_oversize_stdin() {
     let mut oversized = 0;
     let mut kinds = std::collections::BTreeSet::new();
     for line in
-        include_str!("../../../../../contracts/ir-derived-obligations-v0.2/cases.tsv").lines()
+        include_str!("../../../../../contracts/ir-derived-obligations/v0.2/cases.tsv").lines()
     {
         let columns: Vec<_> = line.split('\t').collect();
         if !columns[0].starts_with("ax-b01") {
@@ -226,7 +226,7 @@ fn ax_b01_inventory_preserves_four_profiles_and_refuses_oversize_stdin() {
 #[test]
 fn fresh_text_collisions_skip_literal_names_and_hidden_classes_are_not_exported() {
     let l = limits();
-    let (d, set, q) = setup("contracts/solver-model-v0.1/inputs/composite.jcs", l);
+    let (d, set, q) = setup("contracts/solver-model/v0.1/inputs/composite.jcs", l);
     let req = plan(&d, &set, &q, l).unwrap();
     let mut source = synthetic(&req, false);
     let active=req.query.symbols().iter().find(|s|matches!(s.origin(),crate::query::SymbolOrigin::Input{interface,slot:0,component:None} if interface.as_ref()=="in")).unwrap().name();

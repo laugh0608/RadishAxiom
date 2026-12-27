@@ -25,7 +25,7 @@ const COMPACT_RULES: &[u8] =
     include_bytes!("../../../docs/query/p4-request-response-model-v0.2.md");
 const RULES: &[u8] = include_bytes!("../../../docs/query/p4-request-response-model-v0.1.md");
 const BASE: &[u8] = include_bytes!(
-    "../../../contracts/execution-profiles-v0.1/fixtures/positive/cvc5-1.3.4-qf-uflia-v0.1.jcs"
+    "../../../contracts/execution-profiles/v0.1/fixtures/positive/cvc5-1.3.4-qf-uflia-v0.1.jcs"
 );
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

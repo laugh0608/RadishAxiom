@@ -6,7 +6,7 @@
 
 项目所有者接受 [P3-B 精确审阅](../query/p3-node-totality-review.md)后，在原 Rust 查询入口增加显式 QueryProfile 与 totality。目标使用指定节点 ok，保留依赖故障而不混入无关节点 / guarantee；v0.1 支持与原查询字节保持。
 
-P2 definition、ID、生成位置和集合保持原样，旧规则、v0.1 语义材料及其摘要绑定的 Python 源码没有改写。新来源与数据由 [v0.2 材料](../../contracts/map-filter-query-v0.2/README.md)记录。无新增依赖或 lockfile 变化。
+P2 definition、ID、生成位置和集合保持原样，旧规则、v0.1 语义材料及其摘要绑定的 Python 源码没有改写。新来源与数据由 [v0.2 材料](../../contracts/map-filter-query/v0.2/README.md)记录。无新增依赖或 lockfile 变化。
 
 ## 实际验证
 

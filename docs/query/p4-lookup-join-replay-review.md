@@ -36,7 +36,7 @@ AX-B02 三份已迁移的 IR v0.2 原件（[`ax-b02-correct.jcs`](../../crates/a
 | `ax-b02-wrong-region-join` | `c8d2f8f5` | `cbc60732` | `80e6e33e` | `6f8efbda` |
 | `ax-b02-wrong-constant-tier` | `fa856a22` | `adf93a95` | `30c01775` | `3387a67c` |
 
-完整义务定义与摘要见 [`contracts/ir-derived-obligations-v0.2/sets/`](../../contracts/ir-derived-obligations-v0.2/README.md)。AX-B02 三候选不含算术表达式，但一般 `lookup_join` 节点的 `fields` 允许出现算术，因此本审阅同时覆盖 `numeric-range`。
+完整义务定义与摘要见 [`contracts/ir-derived-obligations/v0.2/sets/`](../../contracts/ir-derived-obligations/v0.2/README.md)。AX-B02 三候选不含算术表达式，但一般 `lookup_join` 节点的 `fields` 允许出现算术，因此本审阅同时覆盖 `numeric-range`。
 
 ## 2. 拟议显式 Profile 与兼容边界
 

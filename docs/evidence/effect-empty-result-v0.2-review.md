@@ -31,7 +31,7 @@
 4. 最后生成唯一的 `program.empty`，anchor 是该完整文档，path 为空。有序前提为 `effects.empty`、按 ID 的全部节点、按名称的全部输出、按 ID 的全部契约。根与节点构造顺序不同，不能用只从输出可达的节点子图代替全集。
 5. 重算规范字节、根索引、步骤、前提和用量，与实际产物完整比较。拒绝遗漏、多余、重复、错序、前向引用和未知成员，即使重新散列后的外层引用一致。重演只能使用 checker 自己的规则实现。 [ADR 0008 独立实现边界](../adr/0008-independent-checker-isolation-and-artifact-exchange.md#允许共享与禁止共享)
 
-AX-B01 correct 的实际内部推导为 54 步、60 条前提边、1,699 path bytes、10,838 output bytes。目标 ID 为 `sha256:64bd44f0489b89d0912ce46e659f393de494341a5c960cf23f9efb7698308a70`，记录 raw SHA-256 为 `21d5fc31759bfaea4ad44c9144d281922beb82d3f510b904f9def4403f9bdcc1`。程序根为 `53`，前提 `[52,5,13,0,14,22,51]` 依次对应空声明、filter、map、input、命名输出、assume 和 guarantee。两个 wrong 候选也各有匹配的完整空效果推导，它们的业务义务仍分别判定。 [记录原字节](../../contracts/core-empty-effects-v0.1/records/ax-b01-correct.jcs) · [三候选及预算索引](../../contracts/core-empty-effects-v0.1/cases.tsv)
+AX-B01 correct 的实际内部推导为 54 步、60 条前提边、1,699 path bytes、10,838 output bytes。目标 ID 为 `sha256:64bd44f0489b89d0912ce46e659f393de494341a5c960cf23f9efb7698308a70`，记录 raw SHA-256 为 `21d5fc31759bfaea4ad44c9144d281922beb82d3f510b904f9def4403f9bdcc1`。程序根为 `53`，前提 `[52,5,13,0,14,22,51]` 依次对应空声明、filter、map、input、命名输出、assume 和 guarantee。两个 wrong 候选也各有匹配的完整空效果推导，它们的业务义务仍分别判定。 [记录原字节](../../contracts/core-empty-effects/v0.1/records/ax-b01-correct.jcs) · [三候选及预算索引](../../contracts/core-empty-effects/v0.1/cases.tsv)
 
 ## 结果与验收用例
 
@@ -51,7 +51,7 @@ AX-B01 correct 的实际内部推导为 54 步、60 条前提边、1,699 path by
 | S2-BUDGET | 四项累计上限分别等于用量及差一，保留检查器预算与执行预算的区别 | 精确边界通过，生产差一保留中止，独立预算不足为 `incomplete`。若提交的完成产物已超所绑定执行预算，则拒绝支持 |
 | S2-ABSENT | 分别测试缺少推导原件、缺少已声明的规则实现、同一摘要下返回错误原字节 | 前两种不完整，错误原字节触发身份拒绝 |
 
-本轮运行了既有五项 P3-E 定向测试，其中包含 88 份内部记录、28 类记录变异和 7 类坏树核对。另用 AX-B01 核对了根替换、删除 guarantee 前提、跨候选记录替换和已重绑的类型变异。后者分别执行了 Python 有条件重建与本机 Rust P1 严格检查。临时探测产物已清理。测试分母和规则复现入口见[内部材料说明](../../contracts/core-empty-effects-v0.1/README.md)。
+本轮运行了既有五项 P3-E 定向测试，其中包含 88 份内部记录、28 类记录变异和 7 类坏树核对。另用 AX-B01 核对了根替换、删除 guarantee 前提、跨候选记录替换和已重绑的类型变异。后者分别执行了 Python 有条件重建与本机 Rust P1 严格检查。临时探测产物已清理。测试分母和规则复现入口见[内部材料说明](../../contracts/core-empty-effects/v0.1/README.md)。
 
 ## 审阅出口
 

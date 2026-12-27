@@ -70,11 +70,12 @@ cargo test --workspace --all-targets --locked --offline
 
 先核对实际工具链是否为 `rust-toolchain.toml` 的精确版本；环境 override 会影响选择。当前 macOS arm64 主机的显式命令见[验证入口](docs/status/current.md#验证入口)。命令不授权自动安装工具链或依赖。
 
-仓库级契约与文本门禁：
+仓库级检查要求 Git 保留[冻结契约的相对符号链接](docs/governance/repository-governance.md#目录与契约路径)。新引用直接使用 `contracts/<domain>/vX.Y/`。
 
 macOS、Linux 或 Git Bash：
 
 ```bash
+bash .radish-layout/check.sh --audit
 ./scripts/check-repo.sh
 ```
 
@@ -84,7 +85,7 @@ Windows PowerShell：
 pwsh ./scripts/check-repo.ps1
 ```
 
-`Candidate Quality` 聚合仓库检查、Rust 格式与 Clippy、Rust 测试，三个组件必须全部通过。PR 的仓库检查另含[资产范围检查](docs/governance/repository-governance.md#提交检查范围)。[PR 工作流](.github/workflows/pr-check.yml)使用 `ubuntu-24.04` 的 Linux amd64 环境。Darwin 原生存储与恢复另在本机验证。普通 `dev` push 不自动触发 CI。详见[仓库治理](docs/governance/repository-governance.md#rust-工程门禁)和[验证入口](docs/status/current.md#验证入口)。
+`Candidate Quality` 聚合仓库检查、Rust 格式与 Clippy、Rust 测试，三个组件必须全部通过。PR 还检查[资产、体量与目录](docs/governance/repository-governance.md#提交检查范围)。[PR 工作流](.github/workflows/pr-check.yml)使用 `ubuntu-24.04` 的 Linux amd64 环境。Darwin 原生存储与恢复另在本机验证。普通 `dev` push 不自动触发 CI。详见[仓库治理](docs/governance/repository-governance.md#rust-工程门禁)和[验证入口](docs/status/current.md#验证入口)。
 
 ## 许可证
 

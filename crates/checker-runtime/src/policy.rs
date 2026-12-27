@@ -768,7 +768,7 @@ mod tests {
     use crate::canonical::{Value, canonical_bytes, domain_digest, parse};
 
     const POLICY: &[u8] =
-        include_bytes!("../../../contracts/checker-runtime-payloads-v0.1/launcher-policy.jcs");
+        include_bytes!("../../../contracts/checker-runtime-payloads/v0.1/launcher-policy.jcs");
 
     fn set_root_string(value: &mut Value, key: &str, replacement: &str) {
         let Value::Object(object) = value else {

@@ -53,7 +53,7 @@ fn existing_p2_inventory_is_preserved_and_supported_queries_are_generated() {
         let mut documents = 0;
         let mut checks = 0;
         let mut resources = 0;
-        for line in include_str!("../../../contracts/ir-derived-obligations-v0.2/cases.tsv").lines()
+        for line in include_str!("../../../contracts/ir-derived-obligations/v0.2/cases.tsv").lines()
         {
             let columns: Vec<_> = line.split('\t').collect();
             let bytes = std::fs::read(root().join(columns[1])).unwrap();

@@ -12,7 +12,7 @@ fn false_pre_bundle() -> Bundle {
     )
     .unwrap();
     let pre = strict(
-        &std::fs::read(root().join("contracts/map-filter-query-v0.1/inputs/pre-false.jcs"))
+        &std::fs::read(root().join("contracts/map-filter-query/v0.1/inputs/pre-false.jcs"))
             .unwrap(),
         json_limits(),
         "IR",
@@ -48,7 +48,7 @@ fn five_target_kinds_and_counterexample_attribution_match_independent_finite_sem
         ),
         (
             "pre-false",
-            "contracts/map-filter-query-v0.1/inputs/pre-false.jcs",
+            "contracts/map-filter-query/v0.1/inputs/pre-false.jcs",
         ),
     ] {
         let mut bundle = if name == "pre-false" {

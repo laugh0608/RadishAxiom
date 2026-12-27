@@ -469,10 +469,10 @@ fn compact_candidates_preserve_full_capacity_pre_and_wrong_replay_distinctions()
 #[test]
 fn compact_composite_models_keep_text_order_and_all_origins() {
     let l = limits();
-    let (d, s, q) = setup("contracts/solver-model-v0.1/inputs/composite.jcs", l);
+    let (d, s, q) = setup("contracts/solver-model/v0.1/inputs/composite.jcs", l);
     let old = plan(&d, &s, &q, l).unwrap();
     let new = request_for(&d, &s, q.binding().obligation());
-    let child=std::process::Command::new("python3").arg("-c").arg("import json,sys; d=json.load(open(sys.argv[1])); syms=json.load(sys.stdin)['symbols']; out=['sat','('];\nfor s in syms:\n o=s['origin']; v=d['literal_atoms'][o['value']] if o['kind']=='text-literal' else (str(d['slots'][o['interface']][int(o['slot'])]['active']).lower() if o['component']=='active' else d['slots'][o['interface']][int(o['slot'])]['values'][int(o['component'])]); out.append('(define-fun '+s['name']+' () '+s['sort']+' '+v+')')\nout.append(')'); print('\\n'.join(out))").arg(root().join("contracts/solver-model-v0.1/hand-cases.json")).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).spawn().and_then(|mut child|{use std::io::Write;child.stdin.take().unwrap().write_all(old.symbol_bytes())?;child.wait_with_output()}).unwrap();
+    let child=std::process::Command::new("python3").arg("-c").arg("import json,sys; d=json.load(open(sys.argv[1])); syms=json.load(sys.stdin)['symbols']; out=['sat','('];\nfor s in syms:\n o=s['origin']; v=d['literal_atoms'][o['value']] if o['kind']=='text-literal' else (str(d['slots'][o['interface']][int(o['slot'])]['active']).lower() if o['component']=='active' else d['slots'][o['interface']][int(o['slot'])]['values'][int(o['component'])]); out.append('(define-fun '+s['name']+' () '+s['sort']+' '+v+')')\nout.append(')'); print('\\n'.join(out))").arg(root().join("contracts/solver-model/v0.1/hand-cases.json")).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).spawn().and_then(|mut child|{use std::io::Write;child.stdin.take().unwrap().write_all(old.symbol_bytes())?;child.wait_with_output()}).unwrap();
     assert!(child.status.success());
     let old_stdout = String::from_utf8(child.stdout).unwrap();
     let mut new_lines = Vec::new();

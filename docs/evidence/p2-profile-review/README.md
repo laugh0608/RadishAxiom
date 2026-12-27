@@ -1,6 +1,6 @@
 # P2 profile 审阅配套材料
 
-状态：审阅范围已按 [ADR 0018](../../adr/0018-ir-derived-obligation-profile.md) 接受；[审阅正文](../p2-obligation-profile-review.md)保留决策过程。本目录为审阅与兼容预览，生产组件使用的正负例另见[版本化材料](../../../contracts/ir-derived-obligations-v0.2/README.md)。本目录不是 Evidence、完整迁移结果或独立 checker 观察。
+状态：审阅范围已按 [ADR 0018](../../adr/0018-ir-derived-obligation-profile.md) 接受；[审阅正文](../p2-obligation-profile-review.md)保留决策过程。本目录为审阅与兼容预览，生产组件使用的正负例另见[版本化材料](../../../contracts/ir-derived-obligations/v0.2/README.md)。本目录不是 Evidence、完整迁移结果或独立 checker 观察。
 
 ## 文件与来源
 

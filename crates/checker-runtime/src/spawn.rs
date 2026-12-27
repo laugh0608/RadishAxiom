@@ -980,15 +980,15 @@ mod tests {
     use crate::{parse_launcher_policy, parse_registration_record};
 
     const POLICY: &[u8] =
-        include_bytes!("../../../contracts/checker-runtime-payloads-v0.1/launcher-policy.jcs");
+        include_bytes!("../../../contracts/checker-runtime-payloads/v0.1/launcher-policy.jcs");
     const PROFILE_MANIFEST: &[u8] =
-        include_bytes!("../../../contracts/execution-profiles-v0.1/manifest.jcs");
+        include_bytes!("../../../contracts/execution-profiles/v0.1/manifest.jcs");
     const RECORD: &[u8] = include_bytes!(concat!(
-        "../../../contracts/checker-runtime-payloads-v0.1/records/",
+        "../../../contracts/checker-runtime-payloads/v0.1/records/",
         "checker-go0.1-dev-darwin-arm64-current-registered-inactive.json"
     ));
     const RESULT: &[u8] = include_bytes!(concat!(
-        "../../../contracts/independent-check-v0.1/fixtures/",
+        "../../../contracts/independent-check/v0.1/fixtures/",
         "strict-evidence-rejection/expected-result.jcs"
     ));
 

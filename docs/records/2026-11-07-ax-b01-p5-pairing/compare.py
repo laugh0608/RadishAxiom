@@ -19,7 +19,7 @@ from pipeline_artifact_contracts.validation import (  # noqa: E402
 
 
 CORPUS = ROOT / "benchmarks/keyed-finite-table-v0.1"
-OLD = ROOT / "contracts/pipeline-artifacts-v0.1/fixtures/minimal"
+OLD = ROOT / "contracts/pipeline-artifacts/v0.1/fixtures/minimal"
 LEGACY_IR = CORPUS / "ax-b01/candidates/correct.ir.jcs"
 MIGRATED_IR = ROOT / "crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b01-correct.jcs"
 TASK = CORPUS / "ax-b01/task.json"

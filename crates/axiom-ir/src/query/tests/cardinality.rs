@@ -114,7 +114,7 @@ fn cardinality_profiles_binding_and_target_tampering_are_checked() {
 
 #[test]
 fn cardinality_budgets_are_exact_and_use_inherited_extent_and_all_keys() {
-    let document = load("contracts/map-filter-query-v0.3/inputs/composite-unicode.jcs");
+    let document = load("contracts/map-filter-query/v0.3/inputs/composite-unicode.jcs");
     let set = set(&document);
     for obligation in set
         .obligations()
@@ -185,35 +185,35 @@ fn cardinality_budgets_are_exact_and_use_inherited_extent_and_all_keys() {
 fn cardinality_retains_resource_feature_version_and_no_guarantee_boundaries() {
     for (path, expected) in [
         (
-            "contracts/map-filter-query-v0.1/resource-inputs/nested-expansion.jcs",
+            "contracts/map-filter-query/v0.1/resource-inputs/nested-expansion.jcs",
             "instances",
         ),
         (
-            "contracts/map-filter-query-v0.1/resource-inputs/deep-type-and-graph.jcs",
+            "contracts/map-filter-query/v0.1/resource-inputs/deep-type-and-graph.jcs",
             "deep",
         ),
         (
-            "contracts/map-filter-query-v0.2/inputs/no-guarantee.jcs",
+            "contracts/map-filter-query/v0.2/inputs/no-guarantee.jcs",
             "ok",
         ),
         (
-            "contracts/map-filter-query-v0.1/inputs/zero-capacity.jcs",
+            "contracts/map-filter-query/v0.1/inputs/zero-capacity.jcs",
             "zero",
         ),
         (
-            "contracts/map-filter-query-v0.2/resource-inputs/huge-input.jcs",
+            "contracts/map-filter-query/v0.2/resource-inputs/huge-input.jcs",
             "huge",
         ),
         (
-            "contracts/map-filter-query-v0.2/resource-inputs/exists_rows.jcs",
+            "contracts/map-filter-query/v0.2/resource-inputs/exists_rows.jcs",
             "exists_rows",
         ),
         (
-            "contracts/map-filter-query-v0.2/resource-inputs/count_where.jcs",
+            "contracts/map-filter-query/v0.2/resource-inputs/count_where.jcs",
             "count_where",
         ),
         (
-            "contracts/map-filter-query-v0.2/resource-inputs/sum_where.jcs",
+            "contracts/map-filter-query/v0.2/resource-inputs/sum_where.jcs",
             "sum_where",
         ),
     ] {
@@ -284,7 +284,7 @@ fn output_unique_predicate_is_independently_checked_with_synthetic_collisions() 
         layout::Layouts,
         smt::{Arena, Sort},
     };
-    let document = load("contracts/map-filter-query-v0.3/inputs/composite-unicode.jcs");
+    let document = load("contracts/map-filter-query/v0.3/inputs/composite-unicode.jcs");
     let set = set(&document);
     let mut budget = Budget {
         limits: limits(),
@@ -362,7 +362,7 @@ fn output_unique_predicate_is_independently_checked_with_synthetic_collisions() 
 #[test]
 fn target_comparison_preflight_checks_zero_pairs_cumulative_cost_and_overflow() {
     // 仅规划器算术测试：大表示规模不分配任何槽位，也不是合法程序反例。
-    let document = load("contracts/map-filter-query-v0.3/inputs/composite-unicode.jcs");
+    let document = load("contracts/map-filter-query/v0.3/inputs/composite-unicode.jcs");
     let root = json::parse(document.canonical_bytes(), json_limits()).unwrap();
     let set = set(&document);
     let mut budget = Budget {

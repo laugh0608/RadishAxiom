@@ -18,7 +18,7 @@ from capture_case_candidate import (  # noqa: E402
 
 TARGET = "aarch64-apple-darwin"
 EXAMPLE = Path("target") / TARGET / "release/examples/record_p5_fixture"
-STD = ROOT / ("contracts/toolchain-payload-acceptance-v0.1/records/"
+STD = ROOT / ("contracts/toolchain-payload-acceptance/v0.1/records/"
               "rust-std-1.97.1-aarch64-apple-darwin.acceptance.json")
 RECIPE = [
     "rustc", "--package", "radishaxiom-ir", "--example", EXAMPLE.name,

@@ -74,7 +74,7 @@ fn pair(path: &str) -> (CanonicalDocument, ObligationSet, EncodedQuery, EncodedQ
 }
 #[test]
 fn compact_profiles_rules_and_closed_request_members_are_bound() {
-    let (d, s, old, q) = pair("contracts/map-filter-query-v0.1/inputs/identity.jcs");
+    let (d, s, old, q) = pair("contracts/map-filter-query/v0.1/inputs/identity.jcs");
     let l = limits();
     let g = generator();
     let t = tool();
@@ -230,7 +230,7 @@ fn usage(u: CompactQueryUsage, r: C) -> usize {
 }
 #[test]
 fn compact_request_rebuild_charges_all_seven_budgets_without_fallback() {
-    let (d, s, _, q) = pair("contracts/map-filter-query-v0.1/inputs/int-add.jcs");
+    let (d, s, _, q) = pair("contracts/map-filter-query/v0.1/inputs/int-add.jcs");
     let g = generator();
     let t = tool();
     let l = limits();
@@ -267,9 +267,9 @@ fn compact_request_rebuild_charges_all_seven_budgets_without_fallback() {
 #[test]
 fn complete_new_models_match_old_worlds_and_enforce_exact_free_and_derived_symbols() {
     for path in [
-        "contracts/map-filter-query-v0.1/inputs/identity.jcs",
-        "contracts/map-filter-query-v0.1/inputs/unicode-literals.jcs",
-        "contracts/solver-model-v0.1/inputs/composite.jcs",
+        "contracts/map-filter-query/v0.1/inputs/identity.jcs",
+        "contracts/map-filter-query/v0.1/inputs/unicode-literals.jcs",
+        "contracts/solver-model/v0.1/inputs/composite.jcs",
     ] {
         let (d, s, old, q) = pair(path);
         let old = plan(&d, &s, &old, limits()).unwrap();
@@ -409,7 +409,7 @@ fn compact_ax_b01_original_capacity_all_supported_targets_fit_stdin() {
     let mut kinds = std::collections::BTreeSet::new();
     let read = |path: String| std::fs::read(root().join(path)).unwrap();
     for line in
-        include_str!("../../../../../contracts/ir-derived-obligations-v0.2/cases.tsv").lines()
+        include_str!("../../../../../contracts/ir-derived-obligations/v0.2/cases.tsv").lines()
     {
         let cols: Vec<_> = line.split('\t').collect();
         let name = cols[0];
@@ -424,7 +424,7 @@ fn compact_ax_b01_original_capacity_all_supported_targets_fit_stdin() {
         assert_eq!(
             plan.obligations().canonical_bytes(),
             read(format!(
-                "contracts/ir-derived-obligations-v0.2/sets/{name}.jcs"
+                "contracts/ir-derived-obligations/v0.2/sets/{name}.jcs"
             ))
         );
         assert_eq!(plan.steps().len(), 13);
@@ -440,13 +440,13 @@ fn compact_ax_b01_original_capacity_all_supported_targets_fit_stdin() {
                     assert_eq!(target.kind(), ObligationKind::EffectEmpty);
                     (
                         record.canonical_bytes(),
-                        format!("contracts/core-empty-effects-v0.1/records/{name}.jcs"),
+                        format!("contracts/core-empty-effects/v0.1/records/{name}.jcs"),
                     )
                 }
                 VerificationStep::FieldOrigin(record) => {
                     assert_eq!(target.kind(), ObligationKind::FieldOrigin);
                     let path =
-                        format!("contracts/core-field-origin-v0.1/records/{name}-{origins:03}.jcs");
+                        format!("contracts/core-field-origin/v0.1/records/{name}-{origins:03}.jcs");
                     origins += 1;
                     (record.canonical_bytes(), path)
                 }
@@ -496,7 +496,7 @@ fn m1_prepares_exact_source_migration_and_nine_backend_requests() {
 
     let root = root();
     let source_blobs = root.join(
-        "contracts/keyed-finite-table-checker-bundles-v0.1/s/chk-proof-02/bundle/blobs/sha256",
+        "contracts/keyed-finite-table-checker-bundles/v0.1/s/chk-proof-02/bundle/blobs/sha256",
     );
     let evidence_pin = "b519aef5b208d8ef93d7559a000c56ab78eb59f99dca95ae6a7f58264c964e4d";
     let ir_pin = "8d6ec839cf3cf795539e121c488b3bc4be84a33f24ac8c349d5ceebb29e559e7";
@@ -526,7 +526,7 @@ fn m1_prepares_exact_source_migration_and_nine_backend_requests() {
     assert_eq!(
         s.canonical_bytes(),
         include_bytes!(
-            "../../../../../contracts/ir-derived-obligations-v0.2/sets/ax-b01-correct.jcs"
+            "../../../../../contracts/ir-derived-obligations/v0.2/sets/ax-b01-correct.jcs"
         )
     );
     assert_eq!(s.obligations().len(), 13);
@@ -551,15 +551,15 @@ fn m1_prepares_exact_source_migration_and_nine_backend_requests() {
     for (kind, path) in [
         (
             ObligationKind::EffectEmpty,
-            "contracts/core-empty-effects-v0.1/records/ax-b01-correct.jcs",
+            "contracts/core-empty-effects/v0.1/records/ax-b01-correct.jcs",
         ),
         (
             ObligationKind::FieldOrigin,
-            "contracts/core-field-origin-v0.1/records/ax-b01-correct-000.jcs",
+            "contracts/core-field-origin/v0.1/records/ax-b01-correct-000.jcs",
         ),
         (
             ObligationKind::FieldOrigin,
-            "contracts/core-field-origin-v0.1/records/ax-b01-correct-001.jcs",
+            "contracts/core-field-origin/v0.1/records/ax-b01-correct-001.jcs",
         ),
     ] {
         let bytes = std::fs::read(root.join(path)).unwrap();
@@ -612,7 +612,7 @@ fn m1_prepares_exact_source_migration_and_nine_backend_requests() {
 
 #[test]
 fn compact_models_keep_protocol_faults_masked_payloads_and_transport_precedence() {
-    let (d, s, _, q) = pair("contracts/map-filter-query-v0.1/inputs/identity.jcs");
+    let (d, s, _, q) = pair("contracts/map-filter-query/v0.1/inputs/identity.jcs");
     let req = plan_compact(&d, &s, &q, limits());
     let source = synthetic(&req, false);
     let a = input_symbol(&req, 0, None);
@@ -685,7 +685,7 @@ fn compact_models_keep_protocol_faults_masked_payloads_and_transport_precedence(
     assert!(
         matches!(parse_solver_response(&req,truncated),Err(SolverError::Transport(v)) if v.primary_reason()==Some(TransportReason::IncompleteStreams))
     );
-    let (d, s, _, q) = pair("contracts/map-filter-query-v0.1/inputs/unicode-literals.jcs");
+    let (d, s, _, q) = pair("contracts/map-filter-query/v0.1/inputs/unicode-literals.jcs");
     let req = plan_compact(&d, &s, &q, limits());
     let source = synthetic(&req, false);
     let literals = req

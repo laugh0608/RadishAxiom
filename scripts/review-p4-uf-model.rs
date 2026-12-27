@@ -21,7 +21,7 @@ fn main() {
         max_nesting: 128,
     };
     let doc = check_canonical_document(
-        include_bytes!("../contracts/map-filter-query-v0.1/inputs/identity.jcs"),
+        include_bytes!("../contracts/map-filter-query/v0.1/inputs/identity.jcs"),
         ir_json,
     )
     .unwrap();

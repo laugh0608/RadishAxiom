@@ -18,7 +18,7 @@ from typing import Any
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-CONTRACT_ROOT = REPO_ROOT / "contracts/toolchain-adapters-v0.1"
+CONTRACT_ROOT = REPO_ROOT / "contracts/toolchain-adapters/v0.1"
 FORMAT = "radishaxiom-toolchain-adapter-identities"
 FORMAT_VERSION = "0.1"
 DIGEST_DOMAIN = "radishaxiom.toolchain-adapter-identities.v0.1"

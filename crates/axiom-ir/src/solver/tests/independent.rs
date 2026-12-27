@@ -30,7 +30,7 @@ fn check_independent(
     }
     if hand {
         std::fs::copy(
-            root().join("contracts/solver-model-v0.1/hand-cases.json"),
+            root().join("contracts/solver-model/v0.1/hand-cases.json"),
             dir.join("hand-cases.json"),
         )
         .unwrap();
@@ -52,12 +52,12 @@ fn check_independent(
 #[test]
 fn composite_sparse_model_matches_independent_layout_and_hand_values() {
     let l = limits();
-    let (d, set, q) = setup("contracts/solver-model-v0.1/inputs/composite.jcs", l);
+    let (d, set, q) = setup("contracts/solver-model/v0.1/inputs/composite.jcs", l);
     let req = plan(&d, &set, &q, l).unwrap();
     // Fixture 使用 number/null，仅由已安装 Python 转为供测试读取的字符串模型。
     let result=std::process::Command::new("python3").arg("-c").arg(
         "import json,sys; d=json.load(open(sys.argv[1])); syms=json.load(sys.stdin)['symbols']; out=['sat','('];\nfor s in syms:\n o=s['origin']; v=d['literal_atoms'][o['value']] if o['kind']=='text-literal' else (str(d['slots'][o['interface']][int(o['slot'])]['active']).lower() if o['component']=='active' else d['slots'][o['interface']][int(o['slot'])]['values'][int(o['component'])]); out.append('(define-fun '+s['name']+' () '+s['sort']+' '+v+')')\nout.append(')'); print('\\n'.join(out))"
-    ).arg(root().join("contracts/solver-model-v0.1/hand-cases.json")).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).spawn().and_then(|mut child|{use std::io::Write;child.stdin.take().unwrap().write_all(req.symbol_bytes())?;child.wait_with_output()}).unwrap();
+    ).arg(root().join("contracts/solver-model/v0.1/hand-cases.json")).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).spawn().and_then(|mut child|{use std::io::Write;child.stdin.take().unwrap().write_all(req.symbol_bytes())?;child.wait_with_output()}).unwrap();
     assert!(result.status.success());
     let stdout = String::from_utf8(result.stdout).unwrap();
     check_independent(&req, &d, &set, &stdout, true);
@@ -82,7 +82,7 @@ fn all_existing_synthetic_inputs_have_independently_reconstructed_empty_worlds()
     let l = limits();
     let mut count = 0;
     for version in ["v0.1", "v0.2", "v0.3"] {
-        let paths = root().join(format!("contracts/map-filter-query-{version}/inputs"));
+        let paths = root().join(format!("contracts/map-filter-query/{version}/inputs"));
         for path in std::fs::read_dir(paths).unwrap() {
             let path = path.unwrap().path();
             if path.extension().is_none_or(|v| v != "jcs") {
@@ -129,7 +129,7 @@ fn all_existing_synthetic_inputs_have_independently_reconstructed_empty_worlds()
 #[test]
 fn request_rebuild_preserves_existing_query_bytes() {
     let l = limits();
-    let (d, s, q) = setup("contracts/map-filter-query-v0.1/inputs/identity.jcs", l);
+    let (d, s, q) = setup("contracts/map-filter-query/v0.1/inputs/identity.jcs", l);
     let req = plan(&d, &s, &q, l).unwrap();
     assert_eq!(req.stdin_bytes(), q.bytes());
     assert_eq!(req.query.symbols(), q.symbols());

@@ -4,7 +4,7 @@
 
 ## 精确义务与现有材料
 
-下表以 [AX-B01 correct 的规范 IR v0.2](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b01-correct.jcs)和[冻结的 P2 集合](../../contracts/ir-derived-obligations-v0.2/sets/ax-b01-correct.jcs)为准。IR 文档 ID 为 `sha256:90d876b9fdd533944e09f4274ba4aaa313d179454427e60eca81575707054f0b`，集合原始摘要为 `sha256:5edf309363ddb36f219a317e2cb714ba0673669c26f1b376368f22c9d327356f`。表中的义务 ID 省略统一前缀 `sha256:`。filter、map、guarantee 分别指该 IR 的唯一对应节点或契约。所有路径从对应规范 definition 根起算。
+下表以 [AX-B01 correct 的规范 IR v0.2](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b01-correct.jcs)和[冻结的 P2 集合](../../contracts/ir-derived-obligations/v0.2/sets/ax-b01-correct.jcs)为准。IR 文档 ID 为 `sha256:90d876b9fdd533944e09f4274ba4aaa313d179454427e60eca81575707054f0b`，集合原始摘要为 `sha256:5edf309363ddb36f219a317e2cb714ba0673669c26f1b376368f22c9d327356f`。表中的义务 ID 省略统一前缀 `sha256:`。filter、map、guarantee 分别指该 IR 的唯一对应节点或契约。所有路径从对应规范 definition 根起算。
 
 | 义务 | 精确位置 | 义务 ID | 现有材料 | 待审接入与可声明结果 |
 | --- | --- | --- | --- | --- |
@@ -22,7 +22,7 @@
 | `numeric-range` | guarantee 的 `["expression","body","then","some","right"]`，比较右侧的减法 | `4b054af797c1b1120822d43785d28047b9983cbde862d3cbcea13580ac7ffaba` | 逐目标查询与重放入口 | 后端目标路径 |
 | `contract-guarantee` | 唯一 guarantee，约束结算订单的输出存在性和净额及未结算订单的输出缺失 | `b4ad73cf180f6a36803686d8b04f1449131f8650314d0d8fb23f0362cb94c759` | 逐目标查询与重放入口 | 后端目标路径 |
 
-两个 wrong 候选各有 13 项和相同的 kind 计数，必须使用各自 IR 和全集绑定。AX-B01 没有 group 节点，group 的兼容验收另用 AX-B03。13 项只覆盖 `ir-derived`，完整 verification 还要纳入实际依赖的 `trust-boundary`，benchmark 再纳入具体 input、host、output conformance。P5 的受保护回执和夹具检查器身份可供具体检查契约审阅。 [两份 wrong 的集合与摘要](../../contracts/ir-derived-obligations-v0.2/cases.tsv) · [P2 完整集合规则](ir-derived-obligations-v0.2.md#完整-evidence-后续必须补齐的内容) · [P5 接受范围](../records/2026-11-07-ax-b01-p5-darwin-release-review.md#本机生产接受)
+两个 wrong 候选各有 13 项和相同的 kind 计数，必须使用各自 IR 和全集绑定。AX-B01 没有 group 节点，group 的兼容验收另用 AX-B03。13 项只覆盖 `ir-derived`，完整 verification 还要纳入实际依赖的 `trust-boundary`，benchmark 再纳入具体 input、host、output conformance。P5 的受保护回执和夹具检查器身份可供具体检查契约审阅。 [两份 wrong 的集合与摘要](../../contracts/ir-derived-obligations/v0.2/cases.tsv) · [P2 完整集合规则](ir-derived-obligations-v0.2.md#完整-evidence-后续必须补齐的内容) · [P5 接受范围](../records/2026-11-07-ax-b01-p5-darwin-release-review.md#本机生产接受)
 
 ### 后端目标路径
 
@@ -42,9 +42,9 @@
 
 **S1 · ir-structure。** 生产已有 `check_canonical_document`。它验证结构、类型、绑定和原始规范字节，产出不可变 CanonicalDocument。对合法 subject，建议在 v0.2 明确允许 `normalize` / `ir-normalizer` 以严格模式支撑 `checked`，执行绑定原始输入、精确语义、规则 / 工具、预算、规范产物及文档域 ID。独立路径重读实际字节并重算身份。旧 v0.1 的 `checked` 支持列表未列 `normalize`，锁定合成生成器用 `check-fixture` 记录这项检查。建议只在新版本声明新的支持关系。对真正拒绝的候选，另行固定 `rejected-ir` 分支及 `structure-path` 的实际复核规则，复现确定性拒绝后才能给 `failed`。资源或工具故障只有实际 attempt 才可支撑 `unknown`。严格模式必须检查原始输入并拒绝非规范字节，即使 normalize 能从该输入生成另一份合法制品。 [P1 入口](../../crates/axiom-ir/src/document.rs) · [旧合成执行生成](../../scripts/checker_bundle_contracts/evidence.py) · [v0.1 subject 与结果](axiom-evidence-v0.md)
 
-**S2 · effect-empty。** `derive_empty_effects` 与 `check_empty_effects` 已支持 IR、P2 全集、目标、语义及生成器身份绑定。correct 记录有 54 步，最终程序根为索引 53，两个 wrong 各有同目标类型的记录。建议 `prove` / `prover` 在完成实际推导后关联记录原字节、规则身份和预算。待独立规则直接从 IR 重演程序根、全部必需前提和空效果声明，并明确 P1 完整类型 / 结构等信任前提，才接入 `proved` 的 `kernel-replay`。纯核心空效果的范围止于程序语义，运行器、系统调用与工具进程的效果分别列入各自边界。 [推导规则](../query/core-empty-effects-v0.1.md) · [正确候选的内部记录](../../contracts/core-empty-effects-v0.1/records/ax-b01-correct.jcs)
+**S2 · effect-empty。** `derive_empty_effects` 与 `check_empty_effects` 已支持 IR、P2 全集、目标、语义及生成器身份绑定。correct 记录有 54 步，最终程序根为索引 53，两个 wrong 各有同目标类型的记录。建议 `prove` / `prover` 在完成实际推导后关联记录原字节、规则身份和预算。待独立规则直接从 IR 重演程序根、全部必需前提和空效果声明，并明确 P1 完整类型 / 结构等信任前提，才接入 `proved` 的 `kernel-replay`。纯核心空效果的范围止于程序语义，运行器、系统调用与工具进程的效果分别列入各自边界。 [推导规则](../query/core-empty-effects-v0.1.md) · [正确候选的内部记录](../../contracts/core-empty-effects/v0.1/records/ax-b01-correct.jcs)
 
-**S3 · field-origin。** 两份 correct 记录各有 38 个导出步骤，保留各自 `value` 根和 `control`、`evaluation` 根，`gaps=[]`。两字段的值来源不同，行选择都经由对 `orders.state` 的筛选。两个 wrong 候选的对应记录也无缺口。建议将 `prove` / `prover` 的结构重演作为候选路线。先明确原 P2 目标的可判定充分条件，再要求独立实现按实际输出接口、字段、三根、带角色的依赖边和标签重建闭包。空缺口只能作为该充分条件的候选材料。它无法区分加法与减法的业务错误，也无法证明动态无故障或双世界非干扰。发现 gap 时保留静态判断，`failed` 仍须可重放的精确见证。 [字段来源规则](../query/core-field-origin-v0.1.md) · [order_id 记录](../../contracts/core-field-origin-v0.1/records/ax-b01-correct-000.jcs) · [net_cents 记录](../../contracts/core-field-origin-v0.1/records/ax-b01-correct-001.jcs) · [三候选记录索引](../../contracts/core-field-origin-v0.1/cases.tsv)
+**S3 · field-origin。** 两份 correct 记录各有 38 个导出步骤，保留各自 `value` 根和 `control`、`evaluation` 根，`gaps=[]`。两字段的值来源不同，行选择都经由对 `orders.state` 的筛选。两个 wrong 候选的对应记录也无缺口。建议将 `prove` / `prover` 的结构重演作为候选路线。先明确原 P2 目标的可判定充分条件，再要求独立实现按实际输出接口、字段、三根、带角色的依赖边和标签重建闭包。空缺口只能作为该充分条件的候选材料。它无法区分加法与减法的业务错误，也无法证明动态无故障或双世界非干扰。发现 gap 时保留静态判断，`failed` 仍须可重放的精确见证。 [字段来源规则](../query/core-field-origin-v0.1.md) · [order_id 记录](../../contracts/core-field-origin/v0.1/records/ax-b01-correct-000.jcs) · [net_cents 记录](../../contracts/core-field-origin/v0.1/records/ax-b01-correct-001.jcs) · [三候选记录索引](../../contracts/core-field-origin/v0.1/cases.tsv)
 
 S1–S3 都需要明示 execution 的输入、输出、规则、实际工具身份和预算。内部生成器字段只标记所提供的源码摘要。生产 strict 重建与 Python 有限核对属于现有组件材料。四项目标当前均无公共 v0.2 结果可填。空效果和字段来源三项的 `failed` 需要各自可复核的见证，现有 P4-B 不支持这些目标。实际证明尝试若未得出结论，只能在有目标绑定和可核对原因时给 `unknown`。若证明接入要求修改已接受的 P2 目标或身份，按既有规则另作版本决定。 [P2 身份约束](ir-derived-obligations-v0.2.md#版本与身份)
 

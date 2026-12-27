@@ -40,10 +40,10 @@ from .ustar import ArchiveMemberExpectation, ArchiveValidationError, validate_us
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-POLICY_PATH = REPO_ROOT / "contracts/checker-runtime-payloads-v0.1/launcher-policy.jcs"
+POLICY_PATH = REPO_ROOT / "contracts/checker-runtime-payloads/v0.1/launcher-policy.jcs"
 RECORD_PATH = (
     REPO_ROOT
-    / "contracts/checker-runtime-payloads-v0.1/records"
+    / "contracts/checker-runtime-payloads/v0.1/records"
     / "checker-go0.1-dev-darwin-arm64-current-registered-inactive.json"
 )
 VERIFIER = {

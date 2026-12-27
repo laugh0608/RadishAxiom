@@ -93,7 +93,7 @@ fn nested_lookup_and_two_projection_scopes_preserve_row_order() {
     assert_eq!(
         c.obligations().canonical_bytes(),
         include_bytes!(
-            "../../../../../contracts/ir-derived-obligations-v0.2/sets/ax-b02-correct.jcs"
+            "../../../../../contracts/ir-derived-obligations/v0.2/sets/ax-b02-correct.jcs"
         )
     );
     // 换成一个同类型、来自右行的键仍须拒绝。

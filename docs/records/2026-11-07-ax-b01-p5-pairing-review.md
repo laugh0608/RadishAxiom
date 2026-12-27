@@ -7,7 +7,7 @@
 ## 现行读取器的实测
 
 - [旧封套结构验证器](../../scripts/pipeline_artifact_contracts/validation.py)接受原最小样本。用同一封套 v0.1 形状写入已迁移 IR 的文档 ID 后也通过结构验证。这里检查的是摘要词法，没有取得实际 IR 以确认域和版本。
-- 将拟议封套的 `format_version` 设为 `0.2` 后，旧封套读取器报 `unsupported-version`。将[原 receipt](../../contracts/pipeline-artifacts-v0.1/fixtures/minimal/receipt.jcs)的 `ir_version` 改为 `0.2` 并重新规范化，旧 receipt 验证器同样拒绝。
+- 将拟议封套的 `format_version` 设为 `0.2` 后，旧封套读取器报 `unsupported-version`。将[原 receipt](../../contracts/pipeline-artifacts/v0.1/fixtures/minimal/receipt.jcs)的 `ir_version` 改为 `0.2` 并重新规范化，旧 receipt 验证器同样拒绝。
 - [旧 receipt 样本生成器](../../scripts/pipeline_artifact_contracts/builders.py)的 P5 输入已是 `host-input` / `golden-output`，输出为空。它没有覆盖原始夹具转宿主封套的配对。下一版需从实际夹具与工具输出建立这条关系。
 
 ## 可复算的参考封套

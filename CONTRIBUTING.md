@@ -62,9 +62,11 @@ chore(repo): 完善仓库治理基线
 
 ## 本地验证
 
-当前无第三方依赖的仓库级入口为：
+请保留[机器契约的仓内相对符号链接](docs/governance/repository-governance.md#目录与契约路径)。在仓库根目录运行：
 
 ```bash
+bash .radish-layout/check.sh --audit
+python3 -B scripts/test-contract-layout.py
 ./scripts/check-repo.sh
 ```
 

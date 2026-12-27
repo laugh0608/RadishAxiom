@@ -177,13 +177,13 @@ C 只替换 `steps/0/1/3`。
 
 在 [`wrong-drop-zero`](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b01-wrong-drop-zero.jcs) 中，`predicate/values/1/value` 是两个金额字段的相等比较，外层 `not` 把零净额订单排除。`map.source` 随筛选节点改变，`map` 和输出引用也须重新定位。只留 `a`，保证仍按输入状态进入 `then/none`，两处减法都未执行。只留 `b`，两处各算一次，都得到 15。两次的行覆盖只检查各自实际选中的键。见[逐目标观察](../../crates/axiom-ir/README.md#同一程序换输入后的逐目标观察)。
 
-另一个 [`wrong-add`](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b01-wrong-add.jcs) 保留原筛选，只把 `map` 的净额表达式换成 `int_add`。三份原件的保证契约 ID 均以 `91ff1d1c` 开头。下表为各自 13 项义务中的三个目标，分别绑定整份 IR。八位前缀只供找行，完整身份见各集合和[清单](../../contracts/ir-derived-obligations-v0.2/cases.tsv)。
+另一个 [`wrong-add`](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b01-wrong-add.jcs) 保留原筛选，只把 `map` 的净额表达式换成 `int_add`。三份原件的保证契约 ID 均以 `91ff1d1c` 开头。下表为各自 13 项义务中的三个目标，分别绑定整份 IR。八位前缀只供找行，完整身份见各集合和[清单](../../contracts/ir-derived-obligations/v0.2/cases.tsv)。
 
 | P2 集合 | 整条保证 | 保证内 `expression/body/then/some/right` 的范围 | 映射内 `fields/0/expression` 的范围 |
 | --- | --- | --- | --- |
-| [`correct`](../../contracts/ir-derived-obligations-v0.2/sets/ax-b01-correct.jcs) | `b4ad73cf` | `4b054af7` | `34666d2d` |
-| [`wrong-add`](../../contracts/ir-derived-obligations-v0.2/sets/ax-b01-wrong-add.jcs) | `4916b2ef` | `64c36594` | `ec715795` |
-| [`wrong-drop-zero`](../../contracts/ir-derived-obligations-v0.2/sets/ax-b01-wrong-drop-zero.jcs) | `45a27925` | `2cde7cc5` | `cc4ad579` |
+| [`correct`](../../contracts/ir-derived-obligations/v0.2/sets/ax-b01-correct.jcs) | `b4ad73cf` | `4b054af7` | `34666d2d` |
+| [`wrong-add`](../../contracts/ir-derived-obligations/v0.2/sets/ax-b01-wrong-add.jcs) | `4916b2ef` | `64c36594` | `ec715795` |
+| [`wrong-drop-zero`](../../contracts/ir-derived-obligations/v0.2/sets/ax-b01-wrong-drop-zero.jcs) | `45a27925` | `2cde7cc5` | `cc4ad579` |
 
 #### 哪些读法会改变判断？
 
@@ -312,13 +312,13 @@ order_tiers = lookup_join orders as o with customers as c
 | [同地区连接](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b02-wrong-region-join.jcs) | 只将连接条件改成 `o.region == c.region` | `steps/0/1/5/0` 改为 `["o.region", "c.region"]` | `pairs/0` 两端都变成 `region`。字段同为文本，可以表达，仍须对每笔订单[恰好匹配一次](../semantics/keyed-finite-table-semantics-v0.2.md#恰好一次等值连接) |
 | [固定等级](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b02-wrong-constant-tier.jcs) | 只将输出投影的 `c.tier` 改成 `CustomerTier.silver` | `steps/0/1/6/tier` 改为 `["enum", "CustomerTier", "silver"]` | `fields/1/expression` 改为 `literal_enum`。保证中的 `c.tier` 不变，仍须与按编号找到的客户比较 |
 
-两个变体都保持原输入、输出类型与接口、前提、保证和空效果。连接节点和输出引用改变。三份原件的前提 ID 前缀均为 `79085e46`，保证均为 `9e901693`。下表列出每份 8 项义务中的 4 项，按本侧的节点与契约定位，完整身份见[清单](../../contracts/ir-derived-obligations-v0.2/cases.tsv)。
+两个变体都保持原输入、输出类型与接口、前提、保证和空效果。连接节点和输出引用改变。三份原件的前提 ID 前缀均为 `79085e46`，保证均为 `9e901693`。下表列出每份 8 项义务中的 4 项，按本侧的节点与契约定位，完整身份见[清单](../../contracts/ir-derived-obligations/v0.2/cases.tsv)。
 
 | P2 集合 | 连接总性 | 键与容量 | 行覆盖 | 业务保证 |
 | --- | --- | --- | --- | --- |
-| [`correct`](../../contracts/ir-derived-obligations-v0.2/sets/ax-b02-correct.jcs) | `5970af13` | `b0820761` | `a26aa9f0` | `ad668830` |
-| [`wrong-region-join`](../../contracts/ir-derived-obligations-v0.2/sets/ax-b02-wrong-region-join.jcs) | `c8d2f8f5` | `cbc60732` | `80e6e33e` | `6f8efbda` |
-| [`wrong-constant-tier`](../../contracts/ir-derived-obligations-v0.2/sets/ax-b02-wrong-constant-tier.jcs) | `fa856a22` | `adf93a95` | `30c01775` | `3387a67c` |
+| [`correct`](../../contracts/ir-derived-obligations/v0.2/sets/ax-b02-correct.jcs) | `5970af13` | `b0820761` | `a26aa9f0` | `ad668830` |
+| [`wrong-region-join`](../../contracts/ir-derived-obligations/v0.2/sets/ax-b02-wrong-region-join.jcs) | `c8d2f8f5` | `cbc60732` | `80e6e33e` | `6f8efbda` |
+| [`wrong-constant-tier`](../../contracts/ir-derived-obligations/v0.2/sets/ax-b02-wrong-constant-tier.jcs) | `fa856a22` | `adf93a95` | `30c01775` | `3387a67c` |
 
 其余四项为结构、空效果和两个输出字段的来源。[P2 v0.2](../evidence/ir-derived-obligations-v0.2.md#精确生成位置与目标)按左键检查连接覆盖，按 `contract-guarantee` 检查等级等式。旧基准对[错误连接](../../benchmarks/keyed-finite-table-v0.1/ax-b02/expected/wrong-region-join.json)和[固定等级](../../benchmarks/keyed-finite-table-v0.1/ax-b02/expected/wrong-constant-tier.json)分别有 `key-cardinality` 和 `field-origin` 的预期失败。它们只描述旧验收场景，不给上表任何目标填结果。
 
@@ -461,9 +461,9 @@ A 的 `sum_where` 有两个局部参数，都代表同一轮遍历的当前事�
 
 | P2 集合 | 业务保证 | 保证内计数 / 求和范围 | 分组计数 / 求和范围 | 分组覆盖 / 守恒 |
 | --- | --- | --- | --- | --- |
-| [`correct`](../../contracts/ir-derived-obligations-v0.2/sets/ax-b03-correct.jcs) | `ff7a2353` | `1843b340` / `f3fa67fc` | `5d3edd0e` / `3a5cf79d` | `6c331b23` / `42b663a0` |
-| [`wrong-single-group`](../../contracts/ir-derived-obligations-v0.2/sets/ax-b03-wrong-single-group.jcs) | `0def59e4` | `0bb841b7` / `5c816716` | `295c073e` / `ddce9c6a` | `eac61213` / `fddc387a` |
-| [`wrong-unit-sum`](../../contracts/ir-derived-obligations-v0.2/sets/ax-b03-wrong-unit-sum.jcs) | `68eaf44c` | `21b2384f` / `adc2c14c` | `33e2ff19` / `d7ed61b4` | `63817ef5` / `db6c286b` |
+| [`correct`](../../contracts/ir-derived-obligations/v0.2/sets/ax-b03-correct.jcs) | `ff7a2353` | `1843b340` / `f3fa67fc` | `5d3edd0e` / `3a5cf79d` | `6c331b23` / `42b663a0` |
+| [`wrong-single-group`](../../contracts/ir-derived-obligations/v0.2/sets/ax-b03-wrong-single-group.jcs) | `0def59e4` | `0bb841b7` / `5c816716` | `295c073e` / `ddce9c6a` | `eac61213` / `fddc387a` |
+| [`wrong-unit-sum`](../../contracts/ir-derived-obligations/v0.2/sets/ax-b03-wrong-unit-sum.jcs) | `68eaf44c` | `21b2384f` / `adc2c14c` | `33e2ff19` / `d7ed61b4` | `63817ef5` / `db6c286b` |
 
 定位时用本集合的完整 ID。四个 `numeric-range` 分别绑定保证的两个 `right` 和分组的两个 `aggregates` 位置。错误候选还有上游映射的 `row-coverage`，不能只按同名义务找分组覆盖。
 
@@ -591,7 +591,7 @@ export = map tickets as t
 | `noninterference(…)` | `noninterference …` | `noninterference/0` | `/contracts/0/definition` 单独列输入与输出，不在逐行量词中 |
 | `tickets.map` | `map tickets as t` | `steps/0/1/3` | 正确实现从绑定 0 读取三个公开字段。错误筛选改变直接来源，错误优先级改变 `fields/1/expression` |
 
-下表按[完整 P2 集合](../../contracts/ir-derived-obligations-v0.2/sets/)中的前八位定位。草案到表达式的路径由人工核对。含非公开声明时，定位工具不展开字段或字面量。
+下表按[完整 P2 集合](../../contracts/ir-derived-obligations/v0.2/sets/)中的前八位定位。草案到表达式的路径由人工核对。含非公开声明时，定位工具不展开字段或字面量。
 
 | 候选 | 关键数据流 | 义务数 | 非干扰 / 逐行保证 |
 | --- | --- | ---: | --- |
@@ -607,7 +607,7 @@ export = map tickets as t
 
 ## 错误对照与核对顺序
 
-对每种写法，先保留上面的声明和契约，逐一替换实现。对照[四题语料](../benchmarks/keyed-finite-table-corpus-v0.md)、[迁移清单](../../crates/axiom-ir/tests/fixtures/v0.2/migrations.tsv)和[义务清单](../../contracts/ir-derived-obligations-v0.2/cases.tsv)。下表数字为已有 v0.2 原件的义务数，只用于快速排查。它们不表示证明通过数。仅 A 类订单已从源码重新生成并逐字节核对。
+对每种写法，先保留上面的声明和契约，逐一替换实现。对照[四题语料](../benchmarks/keyed-finite-table-corpus-v0.md)、[迁移清单](../../crates/axiom-ir/tests/fixtures/v0.2/migrations.tsv)和[义务清单](../../contracts/ir-derived-obligations/v0.2/cases.tsv)。下表数字为已有 v0.2 原件的义务数，只用于快速排查。它们不表示证明通过数。仅 A 类订单已从源码重新生成并逐字节核对。
 
 | 题目 | 原实现 | 错误实现一 | 错误实现二 | 输入拒绝对照 |
 | --- | ---: | --- | --- | --- |

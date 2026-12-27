@@ -14,7 +14,7 @@ maintenance: living
 
 [P4-A v0.2](../../../docs/query/p4-request-response-model-v0.2.md)新增 `Cvc5Query0_3ModelV0_1`，只接受 v0.5 / query0.3；原 `Cvc5Query0_2ModelV0_1` 只接受旧四版。请求新版本绑定 query 规则与显式 compact 预算，混配拒绝；模型文法、世界候选格式、十二项参数及进程限值保持。新内部 adapter 为 `planned-not-calibrated`，旧 query 字节和 registry 保留。unknown 附带模型仍不能成为 SatModel；模型缺项、冲突、别名环、未知语法、活动范围 / Enum / 键错误与资源不足均拒绝。Text 只保持本域精确相等语义，None / inactive 载荷不外部化。类型 DAG、深字段路径、物化值与编码工作栈均显式有界；候选可能包含超过 IR 文档 JSON 深度的记录嵌套，严格候选复核通过重建字节，不将现有文档 parser 当作通用 world parser。
 
-[合成材料与独立有限核对](../../../contracts/solver-model-v0.1/README.md)区分手算值、协议解析、世界候选和真实反例。AX-B01 原容量旧四版查询仍受既有 1 MiB stdin 上限拒绝，新 v0.5 请求已通过字节门槛，不缩小容量或增限。运行 `cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir solver --lib --locked --offline` 可复核本组件；合成模型已接续下文 P4-B，真实执行与完整 Evidence 仍待验收。
+[合成材料与独立有限核对](../../../contracts/solver-model/v0.1/README.md)区分手算值、协议解析、世界候选和真实反例。AX-B01 原容量旧四版查询仍受既有 1 MiB stdin 上限拒绝，新 v0.5 请求已通过字节门槛，不缩小容量或增限。运行 `cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir solver --lib --locked --offline` 可复核本组件；合成模型已接续下文 P4-B，真实执行与完整 Evidence 仍待验收。
 
 [只读尺寸诊断](../examples/inspect_ax_b01_queries.rs)实际生成 AX-B01 三候选 / 四 profile 的 72 份原查询，输出尺寸、DAG 可达项与相同项共享的字节估算；它不输出改写 SMT，不规划请求或运行工具。运行 / 复现与结果见[尺寸审阅](../../../docs/query/ax-b01-query-size-review.md)。P4-B 的已接受范围见[规则](../../../docs/query/p4-concrete-target-replay-v0.1.md)。
 

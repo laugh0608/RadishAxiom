@@ -199,8 +199,8 @@ def main():
         names.append(name)
     # Reuse separately hand-written P4-A semantic values, retaining 100-digit Int,
     # Fixed coefficients, nested Option/Record, Enum declaration order and Unicode.
-    doc = json.loads((ROOT / "contracts/solver-model-v0.1/inputs/composite.jcs").read_bytes())
-    hand = json.loads((ROOT / "contracts/solver-model-v0.1/hand-cases.json").read_bytes())
+    doc = json.loads((ROOT / "contracts/solver-model/v0.1/inputs/composite.jcs").read_bytes())
+    hand = json.loads((ROOT / "contracts/solver-model/v0.1/hand-cases.json").read_bytes())
     interp = Interpreter(doc, {})
     def native(ty, v):
         kind = ty["kind"]
@@ -222,7 +222,7 @@ def main():
     write_case(dest, "composite-values", doc, world)
     names.append("composite-values")
     # Deep Record reading / destruction uses the existing 5,002 type DAG.
-    doc = json.loads((ROOT / "contracts/solver-model-v0.1/inputs/deep-type.jcs").read_bytes())
+    doc = json.loads((ROOT / "contracts/solver-model/v0.1/inputs/deep-type.jcs").read_bytes())
     (dest / "deep-record.ir.jcs").write_bytes(canonical(doc))
     (dest / "deep-record.world.jcs").write_bytes(deep_world(doc))
     # 1,500 dependent maps propagate a single range fault with a flat cause chain.

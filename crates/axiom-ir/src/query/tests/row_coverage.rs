@@ -3,7 +3,7 @@ use super::*;
 const PROFILE: QueryProfile = QueryProfile::MapFilterV0_4;
 
 pub(super) fn legacy_baseline() -> std::collections::BTreeMap<String, (String, QueryUsage)> {
-    include_str!("../../../../../contracts/map-filter-query-v0.4/v0.3-baseline.tsv")
+    include_str!("../../../../../contracts/map-filter-query/v0.4/v0.3-baseline.tsv")
         .lines()
         .map(|line| {
             let c: Vec<_> = line.split('\t').collect();
@@ -204,7 +204,7 @@ fn coverage_profiles_binding_order_and_tampering_are_checked() {
 
 #[test]
 fn coverage_exact_budgets_include_cartesian_cost_before_allocation() {
-    let document = load("contracts/map-filter-query-v0.3/inputs/composite-unicode.jcs");
+    let document = load("contracts/map-filter-query/v0.3/inputs/composite-unicode.jcs");
     let obligations = set(&document);
     for o in obligations
         .obligations()
@@ -279,35 +279,35 @@ fn coverage_exact_budgets_include_cartesian_cost_before_allocation() {
 fn coverage_resource_feature_and_old_ir_boundaries_remain_explicit() {
     for (path, expected) in [
         (
-            "contracts/map-filter-query-v0.1/resource-inputs/nested-expansion.jcs",
+            "contracts/map-filter-query/v0.1/resource-inputs/nested-expansion.jcs",
             "instances",
         ),
         (
-            "contracts/map-filter-query-v0.1/resource-inputs/deep-type-and-graph.jcs",
+            "contracts/map-filter-query/v0.1/resource-inputs/deep-type-and-graph.jcs",
             "deep",
         ),
         (
-            "contracts/map-filter-query-v0.1/inputs/zero-capacity.jcs",
+            "contracts/map-filter-query/v0.1/inputs/zero-capacity.jcs",
             "zero",
         ),
         (
-            "contracts/map-filter-query-v0.2/inputs/no-guarantee.jcs",
+            "contracts/map-filter-query/v0.2/inputs/no-guarantee.jcs",
             "ok",
         ),
         (
-            "contracts/map-filter-query-v0.2/resource-inputs/huge-input.jcs",
+            "contracts/map-filter-query/v0.2/resource-inputs/huge-input.jcs",
             "huge",
         ),
         (
-            "contracts/map-filter-query-v0.2/resource-inputs/exists_rows.jcs",
+            "contracts/map-filter-query/v0.2/resource-inputs/exists_rows.jcs",
             "exists_rows",
         ),
         (
-            "contracts/map-filter-query-v0.2/resource-inputs/count_where.jcs",
+            "contracts/map-filter-query/v0.2/resource-inputs/count_where.jcs",
             "count_where",
         ),
         (
-            "contracts/map-filter-query-v0.2/resource-inputs/sum_where.jcs",
+            "contracts/map-filter-query/v0.2/resource-inputs/sum_where.jcs",
             "sum_where",
         ),
     ] {
@@ -369,7 +369,7 @@ fn coverage_resource_feature_and_old_ir_boundaries_remain_explicit() {
 
 #[test]
 fn coverage_preflight_checks_square_key_factor_and_cumulative_overflow() {
-    let document = load("contracts/map-filter-query-v0.3/inputs/composite-unicode.jcs");
+    let document = load("contracts/map-filter-query/v0.3/inputs/composite-unicode.jcs");
     let root = json::parse(document.canonical_bytes(), json_limits()).unwrap();
     let set = set(&document);
     let mut budget = Budget {
@@ -423,7 +423,7 @@ fn coverage_relation_and_guards_reject_independent_synthetic_mutations() {
         layout::Layouts,
         smt::{Arena, Sort},
     };
-    let document = load("contracts/map-filter-query-v0.3/inputs/composite-unicode.jcs");
+    let document = load("contracts/map-filter-query/v0.3/inputs/composite-unicode.jcs");
     let set = set(&document);
     let mut budget = Budget {
         limits: limits(),

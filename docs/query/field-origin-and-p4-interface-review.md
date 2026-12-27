@@ -103,7 +103,7 @@ P4 的单目标尝试没有依赖全部 field-origin 目标完成的技术理由
 
 ### 优先保留查询字节
 
-旧 [cvc5 profile](../../contracts/execution-profiles-v0.1/fixtures/positive/cvc5-1.3.4-qf-uflia-v0.1.jcs)已经声明 `--produce-models`、`--dump-models`、`--check-models`、`--produce-proofs`、`--check-proofs`，stdin 为单份 query 后 EOF，stdout 为状态及相应模型帧。本仓没有实际模型输出材料；这是已登记的预期协议，不是本机运行证明。
+旧 [cvc5 profile](../../contracts/execution-profiles/v0.1/fixtures/positive/cvc5-1.3.4-qf-uflia-v0.1.jcs)已经声明 `--produce-models`、`--dump-models`、`--check-models`、`--produce-proofs`、`--check-proofs`，stdin 为单份 query 后 EOF，stdout 为状态及相应模型帧。本仓没有实际模型输出材料；这是已登记的预期协议，不是本机运行证明。
 
 因此 query 只有 check-sat 并不直接推出必须追加 get-model。建议先审阅以该选项路径消费完整模型的 query0.2 新 adapter 对应关系，保留 P3 四版字节。不因名称相近就放行旧 adapter；正式闭合的模型文法、输出顺序、工具 / profile 身份与真实样例仍须另行验收。若实际固定工具不能满足该路径，再单独提出命令会话方案，并为完整发送字节建立新身份；不能偷偷追加命令而复用原摘要。
 

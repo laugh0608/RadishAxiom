@@ -220,7 +220,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         "candidate\tir_path\tir_raw\tp2_raw\tprofile\tkind\ttarget\tquery_raw\tquery_bytes\tfree_symbols\tterms\tname_occurrences\tlive_definitions\tshort_names_bytes\tlive_bytes\tlive_short_names_bytes\tshared_terms\tshared_short_names_bytes\tshared_live_short_names_bytes"
     )?;
     let mut total = 0;
-    for line in include_str!("../../../contracts/ir-derived-obligations-v0.2/cases.tsv").lines() {
+    for line in include_str!("../../../contracts/ir-derived-obligations/v0.2/cases.tsv").lines() {
         let columns: Vec<_> = line.split('\t').collect();
         if !columns[0].starts_with("ax-b01-") {
             continue;

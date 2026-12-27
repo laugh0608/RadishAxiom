@@ -895,15 +895,15 @@ mod tests {
     use crate::parse_registration_record;
 
     const RECORD: &[u8] = include_bytes!(concat!(
-        "../../../contracts/checker-runtime-payloads-v0.1/records/",
+        "../../../contracts/checker-runtime-payloads/v0.1/records/",
         "checker-go0.1-dev-darwin-arm64-current-registered-inactive.json"
     ));
     const STRICT_RESULT: &[u8] = include_bytes!(concat!(
-        "../../../contracts/independent-check-v0.1/fixtures/",
+        "../../../contracts/independent-check/v0.1/fixtures/",
         "strict-evidence-rejection/expected-result.jcs"
     ));
     const PROCESS_FAILURE: &[u8] = include_bytes!(concat!(
-        "../../../contracts/keyed-finite-table-checker-bundles-v0.1/s/",
+        "../../../contracts/keyed-finite-table-checker-bundles/v0.1/s/",
         "chk-process-01/expected-process-failure.jcs"
     ));
 
@@ -1060,9 +1060,9 @@ mod tests {
     fn every_public_canonical_result_is_consumed_after_synthetic_identity_binding() {
         let record = parse_registration_record(RECORD).unwrap();
         let mut paths = Vec::new();
-        result_paths(&contract_root().join("independent-check-v0.1"), &mut paths);
+        result_paths(&contract_root().join("independent-check/v0.1"), &mut paths);
         result_paths(
-            &contract_root().join("keyed-finite-table-checker-bundles-v0.1"),
+            &contract_root().join("keyed-finite-table-checker-bundles/v0.1"),
             &mut paths,
         );
         paths.sort();
@@ -1087,7 +1087,7 @@ mod tests {
 
     #[test]
     fn every_public_result_negative_is_rejected_with_locked_code() {
-        let root = contract_root().join("independent-check-v0.1/fixtures/negative");
+        let root = contract_root().join("independent-check/v0.1/fixtures/negative");
         let cases = [
             (
                 "result-accepted-unavailable-document.invalid.jcs",

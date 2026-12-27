@@ -231,7 +231,7 @@ def main(executable, schema_path, exercise_acceptance, *, invoke=observe, approv
           "boundary", "boundary", 65536, accepted=False)
     check(canonical_bytes({**boundary, "verification_gate": {"decision": "opened", "reason": "p5-completed"}}),
           "boundary", "boundary", 65536, accepted=False)
-    old = ROOT / "contracts/pipeline-artifacts-v0.1/fixtures/minimal/receipt.jcs"
+    old = ROOT / "contracts/pipeline-artifacts/v0.1/fixtures/minimal/receipt.jcs"
     check(old.read_bytes(), "boundary", "boundary", 65536, accepted=False)
     validate_receipt_bytes(old.read_bytes())
     try:

@@ -30,4 +30,4 @@ git diff --check
 
 未安装依赖、启动服务、调用 solver / Node / 跨仓 checker、触发 CI、修改远程状态或执行其他平台。验收结束时 P3-D 已提交为 `a008520`，本批及此前接续审阅未提交，`dev` 保留三个既有未推送提交；随后项目所有者要求先提交工作区更改再继续，本批据此提交。没有 push 授权。
 
-日志保留于 `/private/tmp/radishaxiom-p3e-precision.log`、`/private/tmp/radishaxiom-p3e-precision-2.log`、`/private/tmp/radishaxiom-p3e-workspace.log`。独立材料生成入口与复现方式见[材料说明](../../contracts/core-empty-effects-v0.1/README.md)。旧规范、锁定材料、query 与依赖字节不改。
+日志保留于 `/private/tmp/radishaxiom-p3e-precision.log`、`/private/tmp/radishaxiom-p3e-precision-2.log`、`/private/tmp/radishaxiom-p3e-workspace.log`。独立材料生成入口与复现方式见[材料说明](../../contracts/core-empty-effects/v0.1/README.md)。旧规范、锁定材料、query 与依赖字节不改。

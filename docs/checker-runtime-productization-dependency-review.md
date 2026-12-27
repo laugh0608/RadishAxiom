@@ -19,7 +19,7 @@
 
 ## 输入与证据等级
 
-仓库审阅基点为 `a195232`。只读核对 [开发计划](development-plan.md)、ADR 0007 / 0008 / 0011–0014、[Execution Profiles](../contracts/execution-profiles-v0.1/README.md)、[readiness](../contracts/implementation-readiness-v0.1/README.md)、Rust spawn / result / store 边界及已有合成观察；没有重跑 Hypervisor 或读取兄弟仓库本机 checkout。
+仓库审阅基点为 `a195232`。只读核对 [开发计划](development-plan.md)、ADR 0007 / 0008 / 0011–0014、[Execution Profiles](../contracts/execution-profiles/v0.1/README.md)、[readiness](../contracts/implementation-readiness/v0.1/README.md)、Rust spawn / result / store 边界及已有合成观察；没有重跑 Hypervisor 或读取兄弟仓库本机 checkout。
 
 | 材料 | 可用于本次判断 | 不可外推 |
 | --- | --- | --- |
@@ -81,7 +81,7 @@ Linux builder 尚无已接受环境：候选是无运行时联网的独立 Linux
 
 ## 128 MiB 与 cold deadline 的兼容结论
 
-现有唯一数值来源是 [Execution Profile manifest](../contracts/execution-profiles-v0.1/manifest.jcs)：
+现有唯一数值来源是 [Execution Profile manifest](../contracts/execution-profiles/v0.1/manifest.jcs)：
 
 | 域 | 当前数值与性质 | 虚拟执行不能偷换的含义 |
 | --- | --- | --- |

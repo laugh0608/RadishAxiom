@@ -16,7 +16,7 @@ CRATE = ROOT / "crates/axiom-ir"
 EXAMPLES = CRATE / "examples/rax"
 WORLD = CRATE / "examples/offline_review/orders.world.jcs"
 IR = CRATE / "tests/fixtures/v0.2/migrated"
-SETS = ROOT / "contracts/ir-derived-obligations-v0.2/sets"
+SETS = ROOT / "contracts/ir-derived-obligations/v0.2/sets"
 
 
 def digest(raw):

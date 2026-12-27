@@ -7,6 +7,8 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
+from contract_layout import ALIASES, check_contract_layout
+
 ROOT = Path(__file__).resolve().parents[1]
 TOOLCHAIN = "1.97.1-aarch64-apple-darwin"
 
@@ -15,15 +17,22 @@ TOOLCHAIN = "1.97.1-aarch64-apple-darwin"
 def workspace():
     """Use current tracked sources, never an existing target or test export."""
     inputs = ("Cargo.toml", "Cargo.lock", "crates", "docs", "contracts", "benchmarks", "scripts")
+    check_contract_layout(ROOT)
     paths = subprocess.check_output(["git", "ls-files", "-z", "--", *inputs], cwd=ROOT)
     with tempfile.TemporaryDirectory(prefix="axiom-p3-review-") as name:
         tmp = Path(name).resolve()
         for path in filter(None, paths.decode().split("\0")):
+            if path in ALIASES:
+                continue
             src = ROOT / path
-            if src.is_symlink() or not src.is_file() or not src.resolve().is_relative_to(ROOT):
+            if src.is_symlink() or not src.is_file() or src.resolve() != src:
                 raise ValueError(path)
             (tmp / path).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, tmp / path)
+        # Only recreate the fixed relative links, never copy or follow source links.
+        for path, target in ALIASES.items():
+            (tmp / path).symlink_to(target, target_is_directory=True)
+        check_contract_layout(tmp)
         yield tmp
 
 

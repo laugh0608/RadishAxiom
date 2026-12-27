@@ -238,7 +238,7 @@ python3 -B scripts/test-offline-review.py "$review" --stock-only
 
 `--help` 列出[显式预算](../examples/offline_review/limits.rs)和编译时[入口文件](../examples/offline_review/main.rs)的 SHA-256，不认证构建或依赖。每文件与报告各限 1 MiB，双世界输入合计限 1 MiB。每侧 IR 至多 100,000 个 JSON 值、128 层，P2 至多 256 项、2 MiB。每份计划、预览或双世界报告各计 16 MiB 材料。每次重放与诊断共用预算。缩减共限 128 次、8 MiB 候选，含左右两侧、被拒的删除和最后一轮。超限无部分报告。
 
-[进程回归](../../../scripts/test-offline-review.py)在临时目录运行[手算向量生成器](../../../scripts/generate-p4b-hand-vectors.py)。三行文件取自 `ax-b01-correct.world.jcs`，同时核对另两个候选的世界原件。单行文件只保留第二行 `b`，保留接口及类型身份，按原规范编码。脚本逐字节复核这两份输入，并按[冻结集合](../../../contracts/ir-derived-obligations-v0.2/sets/)检查四题清单。
+[进程回归](../../../scripts/test-offline-review.py)在临时目录运行[手算向量生成器](../../../scripts/generate-p4b-hand-vectors.py)。三行文件取自 `ax-b01-correct.world.jcs`，同时核对另两个候选的世界原件。单行文件只保留第二行 `b`，保留接口及类型身份，按原规范编码。脚本逐字节复核这两份输入，并按[冻结集合](../../../contracts/ir-derived-obligations/v0.2/sets/)检查四题清单。
 
 ```sh
 python3 -B scripts/test-offline-review.py target/debug/examples/offline_review

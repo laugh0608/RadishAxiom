@@ -28,7 +28,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 | [运行交付](../runtime/README.md) | 无 Poly 的 C1 限定输入接受，旧 L3 构建与 L4 离线验收 | 真实执行资格未取得，runtime policy 0.3 为 `specified-not-implemented`，active 为 0 |
 | [实验评估](../experiments/README.md) | 2 × 3 × 4 × 3 共 72 个预注册 trial，48 组 P0/P1 离线装配核对 | 未形成 `execution-lock.json`，未启动真实 adapter 或正式模型调用 |
 
-工具锁定 Rust `1.97.1` / 2024、Go `go1.26.7`、cvc5 `1.3.4`、Node.js `24.19.0`。见[工具登记](../../contracts/toolchain-adapters-v0.1/README.md)、[载荷验收](../../contracts/toolchain-payload-acceptance-v0.1/README.md)和[制品登记](../../contracts/checker-runtime-payloads-v0.1/README.md)。
+工具锁定 Rust `1.97.1` / 2024、Go `go1.26.7`、cvc5 `1.3.4`、Node.js `24.19.0`。见[工具登记](../../contracts/toolchain-adapters/v0.1/README.md)、[载荷验收](../../contracts/toolchain-payload-acceptance/v0.1/README.md)和[制品登记](../../contracts/checker-runtime-payloads/v0.1/README.md)。
 
 <a id="下一步"></a>
 <a id="近期顺位与恢复条件"></a>
@@ -85,9 +85,10 @@ Checker 用干净树交接。v0.2 后端仅限 `simulation`，单件 1 MiB、合
 
 ## 验证入口
 
-提交范围、资产和体量检查见[仓库治理](../governance/repository-governance.md#提交检查范围)。
+[资产、体量与目录](../governance/repository-governance.md#提交检查范围)
 
 ```bash
+bash .radish-layout/check.sh --audit
 ./scripts/check-repo.sh
 python3 -B scripts/test-doc-checks.py
 ```

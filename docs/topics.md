@@ -15,7 +15,7 @@ maintenance: living
 | 子专题 | 输入、输出与拒绝条件 | 核对依据 |
 | --- | --- | --- |
 | [首域语义](semantics/keyed-finite-table-semantics-v0.2.md)与 [P1](ir/axiom-ir-v0.2.md) | 候选字节 → 规范 IR 与身份。类型、图、Unicode、预算和版本失败分别定位 | [支持矩阵](ir/p1-support-boundary-review.md) · [显式迁移](ir/ir-v0.1-to-v0.2-migration.md) |
-| [P2 派生义务](evidence/ir-derived-obligations-v0.2.md) | IR 与 profile → 全集及稳定 ID。拒绝遗漏、额外、错绑及混用分组覆盖和守恒 | [独立材料](../contracts/ir-derived-obligations-v0.2/README.md) · [十二候选回归](records/2026-12-20-four-benchmark-obligation-family-regression.md) |
+| [P2 派生义务](evidence/ir-derived-obligations-v0.2.md) | IR 与 profile → 全集及稳定 ID。拒绝遗漏、额外、错绑及混用分组覆盖和守恒 | [独立材料](../contracts/ir-derived-obligations/v0.2/README.md) · [十二候选回归](records/2026-12-20-four-benchmark-obligation-family-regression.md) |
 | [规范质量](development-plan.md#规范质量与资源可行性) | 原要求、契约与区分输入 → 差异与见证。排除见证或削弱保证不能算修复 | [库存用例](semantics/stock-review-acceptance.md) · [本机指南](../crates/axiom-ir/guides/stock-review.md) · [班次缺行与冲突](records/2026-12-27-reference-consistency.md) · [冲突复核试验](records/2026-12-27-reference-conflict.md) · [指定行对与预算](records/2026-12-27-reference-pair.md) · [三类要求来源](records/2026-12-27-reference-requirements.md) · [首对选择](records/2026-12-27-reference-first.md) · [双方源码定位](records/2026-12-27-reference-locations.md) · [同次预览](records/2026-12-27-reference-preview.md) · [受限实现](records/2026-12-27-reference-internal.md) · [终端对照](records/2026-12-27-reference-terminal.md) · [显式提示](records/2026-12-27-rax-show-conflict.md) · [修改前后对照](records/2026-12-27-reference-changes.md) |
 | [表面语法](research/surface-syntax.md) | [A 类原型](../crates/axiom-ir/guides/rax.md)从表源码生成 IR 与义务，订单、连接与汇总可反查源码。工单与其余写法人工核对。误译、静默补值、漏契约时停止比较 | [四题对照](research/surface-syntax-examples.md) · [定位与原型用例](research/obligation-location.md) · [简写评审](research/concise-rax.md) · [研究退出条件](research/research-plan.md#surface-syntax) |
 | [纯文本函数与投影](semantics/pure-functions.md) | [无参入口](semantics/pure-text-entry-design.md)可调用辅助函数。求值、对照和可读投影共用同一绑定。拒绝表输入与核心 IO，不进入表 IR 或 P2 | [机器输入与绑定路线](research/agent-program-representation.md#route) · [实参反馈对照](records/2026-12-26-argument-feedback.md) · [转运签修复与复核](records/2026-12-26-transfer-repair.md) · [三组编辑对照](records/2026-12-26-reference-edits.md) · [位置引用基线](records/2026-12-26-machine-entry.md) · [同值换绑与投影](records/2026-12-26-greet-bindings.md) · [注释示例](../crates/axiom-ir/examples/rax/greet.rax) · [程序对照](../scripts/test-rax-compare.py) · [投影回译](../scripts/test-rax-functions.py) |
@@ -36,7 +36,7 @@ maintenance: living
 | [反例与诊断](semantics/keyed-finite-table-semantics-v0.2.md#反例要求) | 具体失败 → 行、键、原因和缩减见证。不得换目标或把缩减写成全局最小 | [首域诊断反馈](research/table-diagnostic-feedback.md) · [保证输出查找与合取边界](research/table-diagnostic-feedback.md#output-lookup) · [四题文件重放](query/verification-coverage.md#files) · [逐行诊断](../crates/axiom-ir/guides/order-diagnosis.md) · [双输出验收](query/ax-b01-diagnostic-acceptance.md#dual-output-reduction) |
 | [预览与解释](query/ax-b01-diagnostic-acceptance.md#claim-review) | 结构材料、观察与缺项 → 按命题核对修正，不能把未触发误报为全称成立 | [订单对照](../crates/axiom-ir/guides/order-results.md) · [双世界预览](../crates/axiom-ir/guides/verification.md#双世界非干扰与预览) |
 | [实际后端结果](query/solver-execution-implementation-plan.md#e6-scope) | 接收 E 轨道的认证观察。首题按 `correct` 逐项绑定九个真实结果，校准与错误候选尝试均不补项 | [M1 阻断](records/2026-11-07-ax-b01-evidence-m1-preflight.md#阻断与恢复顺序) |
-| [P5 夹具与回执](../contracts/pipeline-artifacts-v0.2/README.md) | 夹具 → 同案宿主封套与回执。invalid、前提拒绝与实现错误分列 | [七案受限接受](records/2026-11-07-ax-b01-p5-darwin-release-review.md#本机生产接受) |
+| [P5 夹具与回执](../contracts/pipeline-artifacts/v0.2/README.md) | 夹具 → 同案宿主封套与回执。invalid、前提拒绝与实现错误分列 | [七案受限接受](records/2026-11-07-ax-b01-p5-darwin-release-review.md#本机生产接受) |
 | [P6–P9 与恢复](adr/0007-first-verification-first-compilation-pipeline.md) | P4/P5 满足门控后才发射，P7 按输入隔离，P8 对照独立黄金，P9 装配真实制品、失败及恢复历史。unknown 不放行 | [执行一致性](development-plan.md#target-comparison) · [独立交接](#independent-checker) |
 
 <a id="independent-checker"></a>
@@ -68,7 +68,7 @@ maintenance: living
 | [L1–L5 管理通道](query/solver-linux-channel-build-and-delivery-plan.md) | 采集和传输 → 固定来源的目标制品 → 真实负载。修订版须重做 L3 / L4 和 Mac 绑定回归 | [L5 裁决](records/2026-12-08-linux-channel-l5-path-review.md) |
 | [P7 运行资格](records/2026-12-08-ax-b01-p7-preflight.md) | Node 来源与外层硬限分验。V8 参数不替代进程硬限制 | [恢复条件](status/current.md#实际验证恢复条件) |
 | [Checker 产品化](checker-runtime-productization-dependency-review.md) | 来源、逐次隔离、真实负载和维护预算分别验收。native 旁路与特权 broker 不列入执行计划 | [ADR 0013](adr/0013-darwin-checker-hard-isolation.md) |
-| [安装与持久化](checker-runtime-linux-install-slice-review.md) | 登记 → 安装、启动、结果持久化与授权激活。不得从登记推定可用 | [制品](../contracts/checker-runtime-payloads-v0.1/README.md) · [Evidence 存储](checker-runtime-evidence-store-slice-review.md) |
+| [安装与持久化](checker-runtime-linux-install-slice-review.md) | 登记 → 安装、启动、结果持久化与授权激活。不得从登记推定可用 | [制品](../contracts/checker-runtime-payloads/v0.1/README.md) · [Evidence 存储](checker-runtime-evidence-store-slice-review.md) |
 
 <a id="evaluation"></a>
 

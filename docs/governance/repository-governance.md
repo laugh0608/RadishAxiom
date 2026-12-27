@@ -32,7 +32,7 @@ maintenance: normative
 | `SECURITY.md` | 私下漏洞报告与安全问题范围 |
 | `.editorconfig` / `.gitattributes` / `.gitignore` | 编码、换行、生成物和本地状态边界 |
 | `scripts/check-repo.*` | 无第三方依赖的本地与 CI 仓库基线 |
-| [本地钩子](../../.githooks/)、[资产检查](../../.radish-assets/check.sh)与[体量检查](../../.radish-size/check.sh) | 按事件检查提交消息、二进制资产和源文件与文档体量。PR 另按提交范围检查 |
+| [本地钩子](../../.githooks/)、[资产](../../.radish-assets/check.sh)、[体量](../../.radish-size/check.sh)与[目录](../../.radish-layout/check.sh) | 按事件检查提交消息、二进制资产、源文件与文档体量和目录结构 |
 | `.github/PULL_REQUEST_TEMPLATE.md` | PR 影响面、证据、风险和回流记录 |
 | `.github/ISSUE_TEMPLATE/` | 缺陷复现、语义提案与安全报告分流 |
 | `.github/workflows/pr-check.yml` | PR 自动检查和稳定聚合 context |
@@ -52,13 +52,23 @@ maintenance: normative
 
 | 入口 | 实际检查 |
 | --- | --- |
-| `core.hooksPath` 指向 `.githooks` 时 | [pre-commit](../../.githooks/pre-commit) 按 `--staged` 检查资产和体量，[commit-msg](../../.githooks/commit-msg) 检查标题及署名模式，[pre-push](../../.githooks/pre-push) 按拟推送引用检查资产和体量 |
+| `core.hooksPath` 指向 `.githooks` 时 | [pre-commit](../../.githooks/pre-commit) 按 `--staged` 检查资产、体量和目录，[commit-msg](../../.githooks/commit-msg) 检查标题及署名模式，[pre-push](../../.githooks/pre-push) 将同一组拟推送引用交给三项检查 |
 | [仓库检查](../../scripts/check-repo.py) | 指定 `--base-ref` 时检查提交范围内的标题和 PR 差异。不带该参数时检查工作树及暂存区差异，不检查提交历史 |
-| [PR 工作流](../../.github/workflows/pr-check.yml) | `Repo Hygiene` 先用 PR 的 base 和 head 依次运行资产和体量脚本的 `--range <base> <head>`，再执行带基线的仓库检查。手工调度跳过这两项范围检查，仓库检查不传基线。独立文档回归另跑 |
+| [PR 工作流](../../.github/workflows/pr-check.yml) | `Repo Hygiene` 对 PR 运行资产和体量的 `--range <base> <head>`，仓库检查传入基线。手工调度跳过这两项范围检查，仓库检查不传基线。两种入口都执行目录全量审计和契约布局回归。独立文档回归另跑 |
 
 [体量策略](../../.radish-size/policy.tsv)固定采用基线。范围检查排除该基线及其祖先，逐次核对其余提交。脚本按文件类别限制行数、总字节数和最长行字节数，非空行达到 20 行时另核对非空行平均字节数。已有超限维度不得增长。仅运行 `./scripts/check-repo.sh` 不能覆盖这项检查。
 
 本地钩子与提交范围检查的标题规则存在差异。`research` 符合贡献指南和范围检查，本地钩子仍会拒绝。`style` 和带大写 scope 的标题可通过本地钩子，但会被范围检查拒绝。范围检查只读标题，不扫描正文署名。现行提交约定不变，钩子实现待单独对齐。
+
+### 目录与契约路径
+
+[目录策略](../../.radish-layout/policy.tsv)采用家族 [layout-policy/v1](https://github.com/RadishIntelligence/.github/tree/main/layout-policy/v1)。检查器随仓保存，无需相邻仓库。运行 `bash .radish-layout/check.sh --audit` 检查索引中的全部路径和工作区顶层嵌套仓库。新增文件暂存后再跑 `bash .radish-layout/check.sh --staged`。策略升级时复核中央脚本摘要与版本，例外须限定规则、路径、理由和退出条件。
+
+新引用使用 [`contracts/<domain>/vX.Y/`](../../contracts/README.md)。旧版清单中的路径、生成器源码以及部分规范和 ADR 的原文已参与摘要计算。例如 AX-B02、AX-B04 的试验清单还绑定了生成脚本的字节。为复现原结果，Git 须检出[固定清单](../../scripts/contract_layout.py)中的仓内相对符号链接。将链接检出为普通文本的工作区无法复核这些材料。
+
+仓库检查在调用生成器前验证旧入口及其目标。隔离实验只复制普通文件，再在临时副本内重建清单中的相对链接。运行 `python3 -B scripts/test-contract-layout.py` 核对错指、缺失、转接目录及新增平铺版本等拒绝路径。新版本不添加别名。仅在原绑定已按版本迁移或退役、历史复现入口可用，且生成器、Rust、隔离副本和跨仓对照均通过后，才逐项移除旧入口。
+
+示例脚本使用 [`./scripts/rax`](../../scripts/rax)。cvc5 的[无盘首启](../../scripts/cvc5-build-support/bootstrap/)和[块存储](../../scripts/cvc5-build-support/block-storage/)按功能归档。历史回执中的路径、启动器名称、签名标识和协议值沿用当时的记录。仅本机合成夹具使用当前 macOS SDK，正式构建的工具链锁定和[暂停范围](../status/current.md#暂停轨道与恢复依据)不变。
 
 ## PR 审查重点
 
@@ -136,7 +146,7 @@ maintenance: normative
 平台与工具准备由仓库内的 [Rust setup composite action](../../.github/actions/setup-rust/action.yml) 复用：
 
 - 使用 GitHub-hosted `ubuntu-24.04`，执行前核对 `Linux` / `x86_64`，记录内核、runner image 和 rustup 版本。每个 Rust job 上限 20 分钟。标签固定 Ubuntu 发行版，实际镜像版本以运行日志为准。 [GitHub runner 平台表](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
-- 使用 image 已有 rustup，在 `RUNNER_TEMP` 新建独立 `RUSTUP_HOME`。从 Rust 官方 HTTPS dist 读取精确 channel manifest，与现有登记摘要核对后安装 `1.97.1-x86_64-unknown-linux-gnu` 的 `minimal`、`rustfmt`、`clippy`，并禁止 rustup 自更新。这是 CI 用途的工具身份核对。产品工具接受按[制品验收登记](../../contracts/toolchain-payload-acceptance-v0.1/README.md)处理。
+- 使用 image 已有 rustup，在 `RUNNER_TEMP` 新建独立 `RUSTUP_HOME`。从 Rust 官方 HTTPS dist 读取精确 channel manifest，与现有登记摘要核对后安装 `1.97.1-x86_64-unknown-linux-gnu` 的 `minimal`、`rustfmt`、`clippy`，并禁止 rustup 自更新。这是 CI 用途的工具身份核对。产品工具接受按[制品验收登记](../../contracts/toolchain-payload-acceptance/v0.1/README.md)处理。
 - Cargo / rustc 命令显式指定完整 toolchain，避免环境中的 `RUSTUP_TOOLCHAIN` 覆盖 pin；核对实际 rustc release / host 与 Cargo version，并记录 quality component 身份。channel 摘要检查与 rustup 的下载校验仍信任 runner image、rustup 和官方分发服务，不构成工具源码可复现构建或产品供应链 qualification。
 - 准备阶段以 `cargo fetch --locked --target x86_64-unknown-linux-gnu` 获取现有 lockfile 对应目标的依赖，后续 Clippy 和测试使用 `--locked --offline`。临时 toolchain 和 Cargo 缓存随 hosted job 销毁。
 - 仓库基线检查固定 job、平台、命令、聚合依赖与结果绑定，防止接入后静默退回仅文本检查。修改门禁时应复验一个真实 Rust 故障能阻断聚合，同时核对取消 / 跳过结果；本地执行聚合 shell 不能替代 GitHub 的实际调度和失败传播验收。

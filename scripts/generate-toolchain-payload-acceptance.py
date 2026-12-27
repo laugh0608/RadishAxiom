@@ -14,8 +14,8 @@ from typing import Any
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-CONTRACT_ROOT = REPO_ROOT / "contracts/toolchain-payload-acceptance-v0.1"
-REGISTRY_PATH = REPO_ROOT / "contracts/toolchain-adapters-v0.1/registry.json"
+CONTRACT_ROOT = REPO_ROOT / "contracts/toolchain-payload-acceptance/v0.1"
+REGISTRY_PATH = REPO_ROOT / "contracts/toolchain-adapters/v0.1/registry.json"
 INSPECTOR_PATH = REPO_ROOT / "scripts/inspect-toolchain-tar.py"
 FORMAT = "radishaxiom-toolchain-payload-acceptance-record"
 FORMAT_VERSION = "0.1"

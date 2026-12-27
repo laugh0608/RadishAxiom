@@ -6,7 +6,7 @@
 
 ## 实际回执和独立对照
 
-[Rust 入口](../../crates/axiom-ir/src/host_data/execution/receipt.rs)在同一次 P5 执行中组装公开回执。回执绑定实际 IR、任务、规则、工具、夹具、输出、预算及已执行的两个槽位或阻断状态。黄金未执行时没有黄金 attempt。新版 tool、attempt 和 cache key 使用独立域，工具接受、Evidence 与 P6 门控均按[当前公开契约](../../contracts/pipeline-artifacts-v0.2/README.md)编码。
+[Rust 入口](../../crates/axiom-ir/src/host_data/execution/receipt.rs)在同一次 P5 执行中组装公开回执。回执绑定实际 IR、任务、规则、工具、夹具、输出、预算及已执行的两个槽位或阻断状态。黄金未执行时没有黄金 attempt。新版 tool、attempt 和 cache key 使用独立域，工具接受、Evidence 与 P6 门控均按[当前公开契约](../../contracts/pipeline-artifacts/v0.2/README.md)编码。
 
 [外部核对脚本](2026-11-07-ax-b01-p5-pairing/verify_receipt.py)通过实际本机示例生成 `base`、`boundary`、`invalid`、预算不足、缺少黄金、错案黄金和恰好满足预算的七份回执。Python 路径用固定 AX-B01 原始材料独立重建规范字节及各版本域 ID，逐字节核对并检查 JSON Schema。Rust 读回入口用原始材料验证七份回执，拒绝重算摘要及 ID 的跨案黄金替换、工具角色替换、工具接受升级、门控篡改和旧版输入。既有公开 v0.1 契约与回归入口保持原字节。Python 路径只覆盖指定样本，Rust 自身重建提供记录一致性检查。
 
@@ -15,7 +15,7 @@ cargo +1.97.1-aarch64-apple-darwin build --package radishaxiom-ir --example reco
 python3.14 -I -B docs/records/2026-11-07-ax-b01-p5-pairing/verify_receipt.py target/debug/examples/record_p5_fixture
 ```
 
-可在已有 JSON Schema 验证器的环境中加 `--schema contracts/pipeline-artifacts-v0.2/schemas/axiom-pipeline-receipt.schema.json`。本批使用本机已有的验证器执行了这一步。
+可在已有 JSON Schema 验证器的环境中加 `--schema contracts/pipeline-artifacts/v0.2/schemas/axiom-pipeline-receipt.schema.json`。本批使用本机已有的验证器执行了这一步。
 
 ## fixture-checker 接受条件
 

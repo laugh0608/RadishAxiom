@@ -39,11 +39,17 @@ jobs:
           RADISH_SIZE_BASE: ${{ github.event.pull_request.base.sha }}
           RADISH_SIZE_HEAD: ${{ github.event.pull_request.head.sha }}
         run: bash .radish-size/check.sh --range "$RADISH_SIZE_BASE" "$RADISH_SIZE_HEAD"
+      - name: Check repository layout
+        shell: bash
+        run: bash .radish-layout/check.sh --audit
 
       - name: Setup Python
         uses: actions/setup-python@v6
         with:
           python-version: "3.13"
+
+      - name: Test contract layout
+        run: python3 -B scripts/test-contract-layout.py
 
       - name: Check repository baseline
         shell: bash

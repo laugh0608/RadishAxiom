@@ -24,7 +24,7 @@ maintenance: living
 
 `GenerationError` 分开报告 UnsupportedIrVersion、JSON 错误、带义务生成序号的 ResourceLimit、DuplicateDefinition 与内部不变量错误；不会返回部分集合。`SetError` 保留生成 / JSON 原因，并定位 header、条目、身份、顺序、遗漏 / 多余或首个非规范字节差异。generation 序号是内部生成顺序，不是最终按 ID 排序的集合位置；这些均不是公共 pipeline status。
 
-[独立材料](../../../contracts/ir-derived-obligations-v0.2/README.md)有 26 份 IR、482 项定义及完整集合 / 摘要、29 份导出负例。12 项 Rust 回归实际消费材料，另覆盖表示变换、Pre / Unicode 身份、group 分离、同源输出、累计预算的精确边界与差一拒绝、严格 JSON、5,000 层图和 257 字段 × 16 输出。Python 独立期望不调用生产 P2；旧 pipeline 的拒绝另由旧验证入口重跑。有限 group 区分例只说明目标的区别，不是真实求解或反例重放。
+[独立材料](../../../contracts/ir-derived-obligations/v0.2/README.md)有 26 份 IR、482 项定义及完整集合 / 摘要、29 份导出负例。12 项 Rust 回归实际消费材料，另覆盖表示变换、Pre / Unicode 身份、group 分离、同源输出、累计预算的精确边界与差一拒绝、严格 JSON、5,000 层图和 257 字段 × 16 输出。Python 独立期望不调用生产 P2；旧 pipeline 的拒绝另由旧验证入口重跑。有限 group 区分例只说明目标的区别，不是真实求解或反例重放。
 
 本机组件只核对义务集合。完整 P2 生产阶段还涉及实际 trust / benchmark checks。完整查询范围、实际 Evidence v0.2、迁移演练、独立 Go Checker 对实际结果的复核和跨平台验收分别跟踪。旧 Evidence 结果不能随新 ID 沿用。[合成材料读回](receipts-and-evidence.md#evidence-v02-候选读回)另有独立入口。
 
@@ -38,13 +38,13 @@ maintenance: living
 
 产物 `EncodedQuery` 只读保留 SMT 字节、raw 摘要、IR / 集合 / 目标 / 语义 / profile / 方言 / 显式生成器摘要绑定、符号映射和六类累计用量。`query::check_query` 从相同输入重建并严格比较，不修复差异。六类预算及 JSON 预算必须显式给出；每项上限包含等号，超限不返回部分查询。生成器摘要是调用方来源声明，不能由 crate 版本或本函数替代工具验收。
 
-[独立材料](../../../contracts/map-filter-query-v0.1/README.md)覆盖 40 个文档、全部 26 个支持 op、68 条实际查询 / 2,394 个赋值，使用独立 Python 具体 IR 与 SMT 文本解释路径比对；另有手算字节、语义篡改、绑定 / 确定性、六种预算精确边界、嵌套展开拒绝及 5,000 层类型 / 图回归。既有 482 项 P2 清单在测试预算下生成 115 条查询，另 1 项静态候选因容量超限拒绝，其余保持明确未支持 / check。
+[独立材料](../../../contracts/map-filter-query/v0.1/README.md)覆盖 40 个文档、全部 26 个支持 op、68 条实际查询 / 2,394 个赋值，使用独立 Python 具体 IR 与 SMT 文本解释路径比对；另有手算字节、语义篡改、绑定 / 确定性、六种预算精确边界、嵌套展开拒绝及 5,000 层类型 / 图回归。既有 482 项 P2 清单在测试预算下生成 115 条查询，另 1 项静态候选因容量超限拒绝，其余保持明确未支持 / check。
 
-P3-B 的节点目标为 `WF ∧ Pre ∧ ¬OK(target)`，包含来源、活动表达式与容量故障；无关节点、下游及 guarantee 自身故障不归入目标。[v0.2 独立材料](../../../contracts/map-filter-query-v0.2/README.md)包含 50 个文档、143 个查询目标 / 5,185 个赋值和 8 类语义变异。v0.1 保持原支持 / 拒绝，原 68 查询在两个 profile 对照改动前字节摘要；新旧 profile 的原目标 SMT 相同、绑定不同。
+P3-B 的节点目标为 `WF ∧ Pre ∧ ¬OK(target)`，包含来源、活动表达式与容量故障；无关节点、下游及 guarantee 自身故障不归入目标。[v0.2 独立材料](../../../contracts/map-filter-query/v0.2/README.md)包含 50 个文档、143 个查询目标 / 5,185 个赋值和 8 类语义变异。v0.1 保持原支持 / 拒绝，原 68 查询在两个 profile 对照改动前字节摘要；新旧 profile 的原目标 SMT 相同、绑定不同。
 
-P3-C 使用 `WF ∧ Pre ∧ Ready ∧ (¬Unique ∨ ¬Capacity)`，Ready 包含来源及活动局部表达式成功、排除自身容量。只对目标增加完整继承槽位的全键比较，提前累计 N(N−1)/2 × K 比较预算；旧三类字节、符号和用量保持。合法 map / filter 不能从 WF 输入制造重复键，合成 O* 的唯一键谓词注入与完整程序有限比较分别验收，见 [v0.3 材料](../../../contracts/map-filter-query-v0.3/README.md)。
+P3-C 使用 `WF ∧ Pre ∧ Ready ∧ (¬Unique ∨ ¬Capacity)`，Ready 包含来源及活动局部表达式成功、排除自身容量。只对目标增加完整继承槽位的全键比较，提前累计 N(N−1)/2 × K 比较预算；旧三类字节、符号和用量保持。合法 map / filter 不能从 WF 输入制造重复键，合成 O* 的唯一键谓词注入与完整程序有限比较分别验收，见 [v0.3 材料](../../../contracts/map-filter-query/v0.3/README.md)。
 
-P3-D 使用 `WF ∧ Pre ∧ Ready ∧ ¬Coverage`，对所选直接来源与实际容量前候选作双向恰好一次全键匹配，允许重命名、键序变化与输出行换序。只为目标预收 Ns × No × K 比较成本，流式累计两方向计数；原四类查询字节、符号和预算保持。测试额外导出已有 term 引用核对选择、期望键与完整活动输出；该诊断不进入生产 API 或制品。局部关系 / 守卫变异与完整程序有限观察分别报告，见 [v0.4 材料](../../../contracts/map-filter-query-v0.4/README.md)。
+P3-D 使用 `WF ∧ Pre ∧ Ready ∧ ¬Coverage`，对所选直接来源与实际容量前候选作双向恰好一次全键匹配，允许重命名、键序变化与输出行换序。只为目标预收 Ns × No × K 比较成本，流式累计两方向计数；原四类查询字节、符号和预算保持。测试额外导出已有 term 引用核对选择、期望键与完整活动输出；该诊断不进入生产 API 或制品。局部关系 / 守卫变异与完整程序有限观察分别报告，见 [v0.4 材料](../../../contracts/map-filter-query/v0.4/README.md)。
 
 [ADR 0027 / v0.5](../../../docs/query/map-filter-query-v0.5.md)保持 v0.4 的五类支持集合，以有类型恒等化简、共享、保序短名称和有界代入生成 query0.3，并绑定查询规则摘要。v0.5 的 `QueryBudgets` 必须显式提供七项 `CompactQueryLimits`；旧 profile 携带 compact 预算或 v0.5 缺失该预算均拒绝。原六项账本保留，其中输出字节按新表示实际计入；新增 compact 开销另计，失败不自动切换表示。旧四版的字节与预算行为不变。
 
@@ -69,7 +69,7 @@ P3-E 的决策见 [ADR 0023](../../../docs/adr/0023-core-empty-effect-derivation
 
 [正式规则](../../../docs/query/core-empty-effects-v0.1.md)逐构造记录规范路径与前提，覆盖全部 P1 v0.2 节点和表达式，包括 join / group / 契约量化。输出为独立版本化的 `axiom-core-effect-derivation` / `0.1`，绑定完整 IR / P2 / 目标 / 语义 / 规则 / 生成器。Steps、PremiseEdges、PathBytes、OutputBytes 与 IR JSON 预算显式提供；不展开容量或输入世界。
 
-只读记录提供 `canonical_bytes()`、`artifact_digest()` 与 `usage()`。完整 P1 类型与身份正确性是明确输入前提；独立 Python 重建 88 份完整记录、46 个规则 ID，并与生产路径分别拒绝 28 类记录篡改和七类合成效果坏树，见[材料](../../../contracts/core-empty-effects-v0.1/README.md)。没有五态或公共 kernel support，不能从纯性推断业务正确、总性、非干扰或外围进程无副作用。
+只读记录提供 `canonical_bytes()`、`artifact_digest()` 与 `usage()`。完整 P1 类型与身份正确性是明确输入前提；独立 Python 重建 88 份完整记录、46 个规则 ID，并与生产路径分别拒绝 28 类记录篡改和七类合成效果坏树，见[材料](../../../contracts/core-empty-effects/v0.1/README.md)。没有五态或公共 kernel support，不能从纯性推断业务正确、总性、非干扰或外围进程无副作用。
 
 ## P3-F：字段来源与保守标签内部组件
 
@@ -79,4 +79,4 @@ P3-F 的决策见 [ADR 0024](../../../docs/adr/0024-core-field-origin-derivation
 
 [正式规则](../../../docs/query/core-field-origin-v0.1.md)区分 value、selection、evaluation、declaration 前提；来源、声明 / 推导 / 传播标签和复合类型摘要可重建，保留目标值 / 行控制 / 求值上下文三根的闭包。全部五种节点和逐行表达式支持，复合字段不增加叶义务；Steps、PremiseEdges、Descriptors、PathBytes、OutputBytes 与 IR JSON 均有显式预算。图与类型共享，不展开表容量或所有来源路径。
 
-[独立材料](../../../contracts/core-field-origin-v0.1/README.md)包含 130 份 IR、758 个目标记录、46 个规则、42 个手算区分例与 43 类篡改。82 份记录包含静态缺口；记录核对通过不等于标签规则满足，无缺口也不等于非干扰证明。P1 完整类型 / 身份仍是前提，P1 标签比较只作兼容性回归；独立期望直接从 IR / P2 重建。旧 IR / P2 / query / effect / Evidence 保持，P4 与公共 support 另行审阅。
+[独立材料](../../../contracts/core-field-origin/v0.1/README.md)包含 130 份 IR、758 个目标记录、46 个规则、42 个手算区分例与 43 类篡改。82 份记录包含静态缺口；记录核对通过不等于标签规则满足，无缺口也不等于非干扰证明。P1 完整类型 / 身份仍是前提，P1 标签比较只作兼容性回归；独立期望直接从 IR / P2 重建。旧 IR / P2 / query / effect / Evidence 保持，P4 与公共 support 另行审阅。

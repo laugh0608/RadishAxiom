@@ -30,7 +30,7 @@ def build_limited(tmp):
     for name in ("Cargo.lock", "Cargo.toml", "rust-toolchain.toml"):
         shutil.copyfile(ROOT / name, tmp / name)
     for name in ("crates", "docs/adr", "docs/evidence", "docs/ir", "docs/query",
-                 "contracts/execution-profiles-v0.1"):
+                 "contracts/execution-profiles/v0.1"):
         shutil.copytree(ROOT / name, tmp / name)
     # 仅替换限额表达式。分派、附加诊断和输出均使用正式实现，身份仍取各自的入口源码。
     main = tmp / IR / "examples/rax/main.rs"

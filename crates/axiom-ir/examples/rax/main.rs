@@ -465,7 +465,7 @@ mod tests {
                         c.document().canonical_bytes(),
                     ),
                     (
-                        "../../contracts/ir-derived-obligations-v0.2/sets",
+                        "../../contracts/ir-derived-obligations/v0.2/sets",
                         c.obligations().canonical_bytes(),
                     ),
                 ] {

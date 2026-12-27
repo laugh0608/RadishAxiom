@@ -31,7 +31,7 @@ runs:
         import pathlib
         import sys
 
-        registry = json.loads(pathlib.Path("contracts/toolchain-adapters-v0.1/registry.json").read_text())
+        registry = json.loads(pathlib.Path("contracts/toolchain-adapters/v0.1/registry.json").read_text())
         rust = next(tool for tool in registry["tools"] if tool["id"] == "rust-toolchain")
         expected = rust["rustup_distribution"]["manifest"]["raw_sha256"]
         actual = "sha256:" + hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest()

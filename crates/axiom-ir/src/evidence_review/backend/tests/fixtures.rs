@@ -14,7 +14,7 @@ use crate::{
 use std::{path::PathBuf, process::Command};
 mod replay_fixture;
 
-pub const MINIMAL: &str = "contracts/map-filter-query-v0.1/inputs/minimal.jcs";
+pub const MINIMAL: &str = "contracts/map-filter-query/v0.1/inputs/minimal.jcs";
 pub const CORRECT: &str = "crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b01-correct.jcs";
 pub const WRONG: &str = "crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b01-wrong-add.jcs";
 pub const ALLOWED: &[&str] = &["host-runtime", "production-generator", "proof-backend"];
@@ -489,7 +489,7 @@ impl Bundle {
         );
         self.add(
             &std::fs::read(root().join(
-                "contracts/execution-profiles-v0.1/fixtures/positive/cvc5-1.3.4-qf-uflia-v0.1.jcs",
+                "contracts/execution-profiles/v0.1/fixtures/positive/cvc5-1.3.4-qf-uflia-v0.1.jcs",
             ))
             .unwrap(),
             "execution-profile",

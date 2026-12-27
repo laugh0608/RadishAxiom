@@ -54,11 +54,11 @@
 
 | 轨道 | 固定源及目标 | 验收出口 |
 | --- | --- | --- |
-| M1 完整 verification 演练 | 提议从 `CHK-PROOF-02` 的 v0.1 verification bundle 开始。源 Evidence raw 为 `sha256:b519aef5b208d8ef93d7559a000c56ab78eb59f99dca95ae6a7f58264c964e4d`，源策略为 `attestation-allowed`。subject 是 AX-B01 correct。目标为同任务的 v0.2 verification，重建全部 13 项核心义务及实际信任项。 | 源按原策略严格验收，目标用新材料形成完整规范 Evidence，并取得绑定新摘要的独立结果。四项支持闭合只代表完成 S1–S3；九项缺真实可用结果时迁移报告未完成。 [源请求](../../contracts/keyed-finite-table-checker-bundles-v0.1/s/chk-proof-02/bundle/request.jcs) · [目标 P2](../../contracts/ir-derived-obligations-v0.2/sets/ax-b01-correct.jcs) |
-| M2 group 完整性与归因 | `AX-B03-CORRECT` 的锁定 v0.1 benchmark bundle 与目标 AX-B03 correct IR / P2。源 Evidence raw 为 `sha256:0af2358d01a5a710c7d94721d78b0635e0038df8a4442b0223a88e9673ee9900`。保留具名旧实现 profile 的 group 覆盖行为。 | 目标全集含 14 项核心义务，group 的 `row-coverage` 和 `group-conservation` 分别重建、分别删改测试。用已有有限区分例验收归因。该轨道先验收义务与拒绝边界，完整 benchmark 装配须有相应真实材料。 [旧 bundle](../../contracts/keyed-finite-table-checker-bundles-v0.1/s/ax-b03-correct/bundle/manifest.jcs) · [目标 P2](../../contracts/ir-derived-obligations-v0.2/sets/ax-b03-correct.jcs) · [group 区分例](p2-profile-review/group-separation.json) |
-| M3 历史状态与角色 | 以 `AX-B01-BACKEND-TIMEOUT` 与 `AX-B01-WRONG-ADD` 检查历史 `unknown`、`failed` 和 replay role。 | 源历史逐项留存，目标结果只由新材料决定。旧结果、attempt 和反例引用被移植时拒绝。 [超时源](../../contracts/keyed-finite-table-checker-bundles-v0.1/s/ax-b01-backend-timeout/bundle/manifest.jcs) · [错误候选源](../../contracts/keyed-finite-table-checker-bundles-v0.1/s/ax-b01-wrong-add/bundle/manifest.jcs) |
+| M1 完整 verification 演练 | 提议从 `CHK-PROOF-02` 的 v0.1 verification bundle 开始。源 Evidence raw 为 `sha256:b519aef5b208d8ef93d7559a000c56ab78eb59f99dca95ae6a7f58264c964e4d`，源策略为 `attestation-allowed`。subject 是 AX-B01 correct。目标为同任务的 v0.2 verification，重建全部 13 项核心义务及实际信任项。 | 源按原策略严格验收，目标用新材料形成完整规范 Evidence，并取得绑定新摘要的独立结果。四项支持闭合只代表完成 S1–S3；九项缺真实可用结果时迁移报告未完成。 [源请求](../../contracts/keyed-finite-table-checker-bundles/v0.1/s/chk-proof-02/bundle/request.jcs) · [目标 P2](../../contracts/ir-derived-obligations/v0.2/sets/ax-b01-correct.jcs) |
+| M2 group 完整性与归因 | `AX-B03-CORRECT` 的锁定 v0.1 benchmark bundle 与目标 AX-B03 correct IR / P2。源 Evidence raw 为 `sha256:0af2358d01a5a710c7d94721d78b0635e0038df8a4442b0223a88e9673ee9900`。保留具名旧实现 profile 的 group 覆盖行为。 | 目标全集含 14 项核心义务，group 的 `row-coverage` 和 `group-conservation` 分别重建、分别删改测试。用已有有限区分例验收归因。该轨道先验收义务与拒绝边界，完整 benchmark 装配须有相应真实材料。 [旧 bundle](../../contracts/keyed-finite-table-checker-bundles/v0.1/s/ax-b03-correct/bundle/manifest.jcs) · [目标 P2](../../contracts/ir-derived-obligations/v0.2/sets/ax-b03-correct.jcs) · [group 区分例](p2-profile-review/group-separation.json) |
+| M3 历史状态与角色 | 以 `AX-B01-BACKEND-TIMEOUT` 与 `AX-B01-WRONG-ADD` 检查历史 `unknown`、`failed` 和 replay role。 | 源历史逐项留存，目标结果只由新材料决定。旧结果、attempt 和反例引用被移植时拒绝。 [超时源](../../contracts/keyed-finite-table-checker-bundles/v0.1/s/ax-b01-backend-timeout/bundle/manifest.jcs) · [错误候选源](../../contracts/keyed-finite-table-checker-bundles/v0.1/s/ax-b01-wrong-add/bundle/manifest.jcs) |
 
-三个轨道的旧 bundle 都是锁定的指定态材料。须先通过源契约的严格检查，再用作演练输入。旧指定结果不充当观察。兼容预览中 AX-B01 / AX-B03 correct 的核心清单取自各自 backend-timeout bundle。每个 timeout bundle 与同题 correct bundle 使用同一主体 IR，Evidence 与 profile 身份仍须按选定输入核对。M1 保持源 verification profile，按目标版本重建完整义务。 [旧 bundle 范围](../../contracts/keyed-finite-table-checker-bundles-v0.1/README.md) · [兼容预览](p2-profile-review/compatibility.json)
+三个轨道的旧 bundle 都是锁定的指定态材料。须先通过源契约的严格检查，再用作演练输入。旧指定结果不充当观察。兼容预览中 AX-B01 / AX-B03 correct 的核心清单取自各自 backend-timeout bundle。每个 timeout bundle 与同题 correct bundle 使用同一主体 IR，Evidence 与 profile 身份仍须按选定输入核对。M1 保持源 verification profile，按目标版本重建完整义务。 [旧 bundle 范围](../../contracts/keyed-finite-table-checker-bundles/v0.1/README.md) · [兼容预览](p2-profile-review/compatibility.json)
 
 ### 执行顺序与留存
 
@@ -78,7 +78,7 @@ M2 的两个 group 目标须绑定同一目标节点，却有不同 ID。以直�
 | M-VERSION | 旧 reader 读取 v0.2。或只改版本号、混用旧域、新旧 IR / profile、复制旧义务 ID 或排序前的规范路径。按版本或目标身份拒绝。 |
 | M-RESULT | 把源 `proved`、`checked`、`trusted` 重挂到新的目标。另测挪用旧失败见证、超时 attempt 或独立结果。拒绝支持和新文档绑定。 |
 | M-ROLE | 在源与目标分别以只有 `fixture-checker` 的工具提交 `replay-counterexample`，以只有 `evidence-producer` 的工具提交 `prove`。按角色拒绝，角色错配预期抵达 `invalid-state-support`。 |
-| M-GROUP | 从具有两项目标的正例分别删除覆盖、守恒，或把其中一项替换成另一项。拒绝全集不符。已有 P2 负例作为独立期望。 [P2 负例索引](../../contracts/ir-derived-obligations-v0.2/negative.tsv) |
+| M-GROUP | 从具有两项目标的正例分别删除覆盖、守恒，或把其中一项替换成另一项。拒绝全集不符。已有 P2 负例作为独立期望。 [P2 负例索引](../../contracts/ir-derived-obligations/v0.2/negative.tsv) |
 | M-STRUCTURE | 用修复后的 IR 替换 S1 原件。另测错误首差偏移、证据仅含 P5 回执、预算耗尽冒充结构拒绝。拒绝具体支持。 |
 | M-EFFECT | S2 用空声明替换程序根、删 guarantee 前提、绑定另一候选或省略独立 P1 / P2。篡改拒绝，真实核验前提缺失为不完整。 |
 | M-ORIGIN | S3 跨字段重绑、删除控制 / 求值边、清空 gap 或用公开值标签遮掉敏感行控制。拒绝重演不一致或不成立的支持。 |
