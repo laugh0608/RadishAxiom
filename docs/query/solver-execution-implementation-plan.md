@@ -54,7 +54,7 @@ G0 通过后，接线、负向资格和独立复核合计约 4–8 人日，投�
 
 ### 单台 Mac 的失联终止审阅
 
-**2026-12-24 纸面结论。G0 继续后置，C3 仍受阻。** [旧串口](../../scripts/cvc5-build-support/g0-storage/host/storage_config.m)在创建与读回时均禁止 Mac 向来宾发送数据。[旧首启](../records/2026-11-29-ax-b01-g0-first-boot-result.md)的 cgroup2 为只读。现有材料既不能确认来宾能及时识别控制端失联，也不能确认来宾能独立回收工作树。此次未重建实例、组装 SDK 或运行探针。E4 运行资格另验。
+**2026-12-24 纸面结论。G0 继续后置，C3 仍受阻。** [旧串口](../../scripts/cvc5-build-support/block-storage/host/storage_config.m)在创建与读回时均禁止 Mac 向来宾发送数据。[旧首启](../records/2026-11-29-ax-b01-g0-first-boot-result.md)的 cgroup2 为只读。现有材料既不能确认来宾能及时识别控制端失联，也不能确认来宾能独立回收工作树。此次未重建实例、组装 SDK 或运行探针。E4 运行资格另验。
 
 | 故障 | 仍缺什么证据 |
 | --- | --- |

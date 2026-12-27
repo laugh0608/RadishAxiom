@@ -21,31 +21,31 @@
 | `staging/work.raw` → `sealed/work.pending` → `sealed/work.raw` | 独占新建原件，整盘写零后授予专用组写权。制备子进程退出后收为 `root:_raxcg0 0440`。先以固定检查工具验证原件与制备帧，再独占创建单独 inode，复制、同步并重读整盘摘要。关闭副本的写句柄并核对权限，检查工具再次匹配制备帧后，同目录独占发布。 |
 | `records/` | 每个角色的 `.attempt` 独占创建并同步。子进程的 `.out` 保存原始输出，`.log` 保存诊断和实例终态，两者各限 8 KiB。`.exit` 记录实际等待的 PID、退出码和错误。成功才发布 `prepare.ok` 或 `read.ok`。失败保留登记、已有输出及部分文件。读回拒绝仍持锁、缺少成功交接或已登记失败的制备批次。 |
 
-两份 VM 程序与原配置核对程序共用设备构造与校验。成功需启动回调通过、该 VM 对象收到主动停止回调、读到该对象的 `Stopped` 与串行 EOF，且未超时或请求强停。宿主进程退出 0 后，专用身份的检查工具再逐字节匹配来宾帧、整盘摘要与布局。读回前后均重读已封盘的设备号、inode、实际分配、长度和摘要。读回帧还须对应不同来宾 boot ID。 [设备配置](../../scripts/cvc5-build-support/g0-storage/host/storage_config.m) · [实例与串行回执](../../scripts/cvc5-build-support/g0-storage/host/storage_run.h) · [一次性调度](../../scripts/cvc5-build-support/g0-storage/host/entry/main_darwin.go)
+两份 VM 程序与原配置核对程序共用设备构造与校验。成功需启动回调通过、该 VM 对象收到主动停止回调、读到该对象的 `Stopped` 与串行 EOF，且未超时或请求强停。宿主进程退出 0 后，专用身份的检查工具再逐字节匹配来宾帧、整盘摘要与布局。读回前后均重读已封盘的设备号、inode、实际分配、长度和摘要。读回帧还须对应不同来宾 boot ID。 [设备配置](../../scripts/cvc5-build-support/block-storage/host/storage_config.m) · [实例与串行回执](../../scripts/cvc5-build-support/block-storage/host/storage_run.h) · [一次性调度](../../scripts/cvc5-build-support/block-storage/host/entry/main_darwin.go)
 
 每个角色最多启动一个 VM，固定 1 vCPU、512 MiB。实例工作窗口 65 秒，90 秒外层闹钟到期退出。调度方对 VM 子进程限 95 秒，每次磁盘检查限 30 秒。登记后每角色的操作上下文为 210 秒，211 秒外层退出兜底保留现场。失联后的独立终止、块与 inode 耗尽后的留证，以及生产级冻结仍按 G0 负向矩阵单独验收。 [G0 资格矩阵](../query/solver-local-cvc5-control-plane-plan.md#a3--a4--a7--a8-真实负向矩阵)
 
 ## 离线验证与接续
 
-- 使用 Xcode `27B52` 和 Go `1.26.7`，从两份已核对的启动包分别冷构建。最终 `.tmp/g0-storage-entry-20261129-f/` 与 `.tmp/g0-storage-entry-20261129-g/` 中三个签名制品和清单逐字节相同。清单 SHA-256 为 `368f093e1501a9bd36bb1458cf938d24787660d79924f9dad1918c201fc72451`。核过签名、entitlement 和实际参数拒绝。原有两个仅校验配置的可执行文件重新构建后也与上批逐字节相同。 [离线构建入口](../../scripts/cvc5-build-support/g0-storage/host/build_entry.py)
-- 普通用户的五项 Go 用例覆盖并发及重复领取、进行中或失败的交接、实际文件分配与长度、链接拒绝、另建 inode、原件旧写句柄、原子发布冲突、输出上限与继承 FD。一次测试发现 Darwin 的 `/dev/fd` 枚举会包含无效描述符，现按名称枚举并将打开的额外描述符标记为 exec 时关闭。 [宿主文件测试](../../scripts/cvc5-build-support/g0-storage/host/entry/files_darwin_test.go)
-- 同一采集循环在五个模拟场景下分别验证正常关机、其他对象的停止回调、框架错误、取消强停和超长串行帧，逐案检查返回值和原始输出。样盘布局与来宾回执回归通过，旧无盘入口的 13 项测试也通过。新增 Go 模块通过静态分析和竞态检测。早期调度制品虽通过签名检查，因缺少 Mach-O 的 `LC_UUID` 被 dyld 拒绝加载。最终构建保留 UUID，并要求实际返回预期的参数错误。 [生命周期测试](../../scripts/cvc5-build-support/g0-storage/host/test_storage_vm.py)
+- 使用 Xcode `27B52` 和 Go `1.26.7`，从两份已核对的启动包分别冷构建。最终 `.tmp/g0-storage-entry-20261129-f/` 与 `.tmp/g0-storage-entry-20261129-g/` 中三个签名制品和清单逐字节相同。清单 SHA-256 为 `368f093e1501a9bd36bb1458cf938d24787660d79924f9dad1918c201fc72451`。核过签名、entitlement 和实际参数拒绝。原有两个仅校验配置的可执行文件重新构建后也与上批逐字节相同。 [离线构建入口](../../scripts/cvc5-build-support/block-storage/host/build_entry.py)
+- 普通用户的五项 Go 用例覆盖并发及重复领取、进行中或失败的交接、实际文件分配与长度、链接拒绝、另建 inode、原件旧写句柄、原子发布冲突、输出上限与继承 FD。一次测试发现 Darwin 的 `/dev/fd` 枚举会包含无效描述符，现按名称枚举并将打开的额外描述符标记为 exec 时关闭。 [宿主文件测试](../../scripts/cvc5-build-support/block-storage/host/entry/files_darwin_test.go)
+- 同一采集循环在五个模拟场景下分别验证正常关机、其他对象的停止回调、框架错误、取消强停和超长串行帧，逐案检查返回值和原始输出。样盘布局与来宾回执回归通过，旧无盘入口的 13 项测试也通过。新增 Go 模块通过静态分析和竞态检测。早期调度制品虽通过签名检查，因缺少 Mach-O 的 `LC_UUID` 被 dyld 拒绝加载。最终构建保留 UUID，并要求实际返回预期的参数错误。 [生命周期测试](../../scripts/cvc5-build-support/block-storage/host/test_storage_vm.py)
 - 本批三个调度源文件合计 655 行，新增的实例循环文件 117 行，分别负责文件与身份检查、进程调度与封盘、实例判定。磁盘检查工具与来宾输入复用上批。没有可核准的人日账。离线评审提出先由所有者确认向新目录交付七个固定文件，核对摘要、权限、签名及空的运行目录。预计占用约 48.3 MB，耗时数十秒。交付撤销范围为本批七个具名文件和空目录。交付时，真实制备及随后带盘读回各待单独授权，实际运行失败保留现场。
 
 复核首批制品时，使用提交 `c3f83ba` 的源码树，并对照首批构建清单中的九个源文件摘要。以下命令从该版本的仓库根运行，构建目标须为其 `.tmp/` 下的新目录。自 `b0700f2` 起，同名构建脚本生成的是 `storage-02` 入口。 [首批构建清单](2026-11-29-ax-b01-g0-storage-entry.json) · [第二批入口](2026-11-29-ax-b01-g0-storage-02-entry.md)
 
 ```sh
-python3 -B scripts/cvc5-build-support/g0-storage/host/build_entry.py \
+python3 -B scripts/cvc5-build-support/block-storage/host/build_entry.py \
   .tmp/g0-storage-inputs-20261129-f .tmp/g0-storage-entry-rebuild
-python3 -B -m unittest discover -s scripts/cvc5-build-support/g0-storage/host -p test_storage_vm.py
+python3 -B -m unittest discover -s scripts/cvc5-build-support/block-storage/host -p test_storage_vm.py
 env GOROOT=/Users/luobo/.local/share/mise/installs/go/1.26.7 GO111MODULE=off \
   GOENV=off GOTOOLCHAIN=local GOPROXY=off CGO_ENABLED=1 \
-  /Users/luobo/.local/share/mise/installs/go/1.26.7/bin/go test -race ./scripts/cvc5-build-support/g0-storage/host/entry
+  /Users/luobo/.local/share/mise/installs/go/1.26.7/bin/go test -race ./scripts/cvc5-build-support/block-storage/host/entry
 ```
 
 ## 本机受保护交付结果
 
-2026-11-29，代码基线 `c3f83ba`。所有者确认本批只交付和核对。一次 macOS 系统认证后，交付进程在 `/private/var/db/radishaxiom/ax-b01-g0/storage-01/` 独占创建批次目录，退出码为 0。七个文件共 **48,297,150 bytes**。首批交付脚本可用 `git show bc60f0e:scripts/cvc5-build-support/g0-storage/host/deliver_storage.sh` 读取，摘要见下文。 [交付回执](2026-11-29-ax-b01-g0-storage-delivery.txt)
+2026-11-29，代码基线 `c3f83ba`。所有者确认本批只交付和核对。一次 macOS 系统认证后，交付进程在 `/private/var/db/radishaxiom/ax-b01-g0/storage-01/` 独占创建批次目录，退出码为 0。七个文件共 **48,297,150 bytes**。首批交付脚本可用 `git show bc60f0e:scripts/cvc5-build-support/block-storage/host/deliver_storage.sh` 读取，摘要见下文。 [交付回执](2026-11-29-ax-b01-g0-storage-delivery.txt)
 
 | 核对范围 | 实际观察 |
 | --- | --- |

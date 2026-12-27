@@ -4,7 +4,7 @@
 
 ## 同一份内容的三个文件
 
-合成原件长 256 KiB，填充 `0xa5`，其中偏移 64 至 128 KiB 的半开区间全为零。写满并同步后，用 Darwin 的 `F_PUNCHHOLE` 释放已知为零的 64 KiB。另建两个文件，分别作为分配不足的负例和逐字节复制的待封盘副本。下表按 `st_blocks × 512` 计量，三个文件的逻辑长度均为 262,144 bytes。 [显式启用的合成测试](../../scripts/cvc5-build-support/g0-storage/host/entry/allocation_review_darwin_test.go) · [现有分配与散列判定](../../scripts/cvc5-build-support/g0-storage/host/entry/files_darwin.go)
+合成原件长 256 KiB，填充 `0xa5`，其中偏移 64 至 128 KiB 的半开区间全为零。写满并同步后，用 Darwin 的 `F_PUNCHHOLE` 释放已知为零的 64 KiB。另建两个文件，分别作为分配不足的负例和逐字节复制的待封盘副本。下表按 `st_blocks × 512` 计量，三个文件的逻辑长度均为 262,144 bytes。 [显式启用的合成测试](../../scripts/cvc5-build-support/block-storage/host/entry/allocation_review_darwin_test.go) · [现有分配与散列判定](../../scripts/cvc5-build-support/block-storage/host/entry/files_darwin.go)
 
 | 对象与时点 | 宿主分配（bytes） | 实际判定 |
 | --- | ---: | --- |
@@ -18,12 +18,12 @@
 ```sh
 mkdir -p .tmp
 env TMPDIR="$PWD/.tmp" GO111MODULE=off GOENV=off GOWORK=off GOTOOLCHAIN=local GOPROXY=off CGO_ENABLED=1 \
-  go test -tags g0allocationreview -count=1 -v -run '^TestG0AllocationAcrossSeal$' ./scripts/cvc5-build-support/g0-storage/host/entry
+  go test -tags g0allocationreview -count=1 -v -run '^TestG0AllocationAcrossSeal$' ./scripts/cvc5-build-support/block-storage/host/entry
 ```
 
 ## 待确认的分阶段验收条件
 
-首批 `storage-01` 入口在启动前和复制时均要求原件满分配。建议仅调整**制备实例退出后、复制原件时**的验收条件。各阶段拟按下表核对。现有 `storage-01` 登记已使用，这项建议仅适用于独立新批。 [制备、封盘及读回入口](../../scripts/cvc5-build-support/g0-storage/host/entry/main_darwin.go)
+首批 `storage-01` 入口在启动前和复制时均要求原件满分配。建议仅调整**制备实例退出后、复制原件时**的验收条件。各阶段拟按下表核对。现有 `storage-01` 登记已使用，这项建议仅适用于独立新批。 [制备、封盘及读回入口](../../scripts/cvc5-build-support/block-storage/host/entry/main_darwin.go)
 
 | 阶段 | 建议的成功条件 |
 | --- | --- |

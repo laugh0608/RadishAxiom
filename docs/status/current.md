@@ -6,7 +6,7 @@ maintenance: living
 
 更新日期：2026-12-27
 
-**[.rax 原型](../../crates/axiom-ir/guides/rax.md) 可运行 `./rax demo greet`。** [三题九份 IR 与完整 P2](../records/2026-12-25-rax-examples.md)匹配基线，111 项可定位源码。四题 IR 可定位 144 项，仅订单支持离线批次。
+**[.rax 原型](../../crates/axiom-ir/guides/rax.md) 可运行 `./scripts/rax demo greet`。** [三题九份 IR 与完整 P2](../records/2026-12-25-rax-examples.md)匹配基线，111 项可定位源码。四题 IR 可定位 144 项，仅订单支持离线批次。
 
 表转换可用 [`--show-conflict`](../records/2026-12-27-rax-show-conflict.md)，默认关闭。[修改对照](../records/2026-12-27-reference-changes.md)仅限测试。
 

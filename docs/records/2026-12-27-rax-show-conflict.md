@@ -10,8 +10,8 @@ maintenance: frozen
 
 ```sh
 trips=crates/axiom-ir/tests/fixtures/trips
-./rax run "$trips/repair.rax" --rows "$trips/conflict.json"
-./rax run "$trips/repair.rax" --show-conflict --rows "$trips/conflict.json"
+./scripts/rax run "$trips/repair.rax" --rows "$trips/conflict.json"
+./scripts/rax run "$trips/repair.rax" --show-conflict --rows "$trips/conflict.json"
 ```
 
 以上两条均已从仓库根目录运行，退出 1，标准输出为空。首错是 [第 19 行检票等式](../../crates/axiom-ir/tests/fixtures/trips/repair.rax)要求 67、实际 65。显式运行保留默认标准错误的全部 814 字节，再追加 388 字节。[输入](../../crates/axiom-ir/tests/fixtures/trips/conflict.json)中 A、B 对 C 的提醒时刻分别要求 67、65。两侧同指第 20 行，通过行键和规范子句分别识别。

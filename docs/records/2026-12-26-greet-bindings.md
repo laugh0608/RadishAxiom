@@ -41,10 +41,10 @@ maintenance: frozen
 set -eu
 rust=+1.97.1-aarch64-apple-darwin
 s=crates/axiom-ir/examples/rax
-./rax check "$s/greet.rax"
-./rax view "$s/greet.rax"
-./rax run "$s/greet.rax"
-./rax compare "$s/hello-main.rax" "$s/greet.rax"
+./scripts/rax check "$s/greet.rax"
+./scripts/rax view "$s/greet.rax"
+./scripts/rax run "$s/greet.rax"
+./scripts/rax compare "$s/hello-main.rax" "$s/greet.rax"
 cargo "$rust" test -p radishaxiom-ir --lib --locked --offline -- surface::pure_text::
 cargo "$rust" build -p radishaxiom-ir --example rax --locked --offline
 exe="${CARGO_TARGET_DIR:-target}/debug/examples/rax"

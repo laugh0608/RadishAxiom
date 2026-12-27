@@ -15,7 +15,7 @@ maintenance: frozen
 ```sh
 src=crates/axiom-ir/examples/rax
 printf '%s\n' '{"orders":[{"order_id":"O1","customer_id":"C1","region":"north"}],"customers":[]}' |
-  ./rax run "$src/tiers.rax" --rows -
+  ./scripts/rax run "$src/tiers.rax" --rows -
 ```
 
 退出 2，标准输出为空。`前提 23:5` 标出整条公式，`前提查找 25:15` 标出 `customers.lookup(o.customer_id)`。报告 `关联记录缺失 · 行键 "O1" · 查找键 "C1"`。没有执行 `some`，因而没有失败等式和两侧值。

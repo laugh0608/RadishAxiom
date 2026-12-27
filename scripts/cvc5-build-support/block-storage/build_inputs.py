@@ -15,7 +15,7 @@ import tarfile
 import tempfile
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "g0-first-boot"))
+sys.path.insert(0, str(HERE.parent / "bootstrap"))
 import build as first_boot
 
 SOURCE = first_boot.REPO / ".tmp/ax-b01-g0-host-review-20261122"

@@ -59,8 +59,8 @@ status: done
 [解析与绑定回归](../../crates/axiom-ir/src/surface/parser/tests_short.rs)还在客户等级连接的内层查找使用简写，投影分别读取左右行，核对原件与全部位置。拒绝同名重复投影、枚举冒充行名、右表主键替换左键、缺少比较、直接连接第二个条件与超深表达式。可在仓根复跑。
 
 ```sh
-./rax demo hello-short
-./rax demo orders-short
+./scripts/rax demo hello-short
+./scripts/rax demo orders-short
 rustup run 1.97.1 cargo test --locked --offline -p radishaxiom-ir --lib surface::parser::tests_short -- --nocapture
 python3 -B scripts/test-rax-example.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"
 ```
@@ -71,7 +71,7 @@ python3 -B scripts/test-rax-example.py "${CARGO_TARGET_DIR:-target}/debug/exampl
 
 ## P2 普通函数、标量入口与 IO 评审
 
-**仓内入口只返回文本，显示由驱动负责。** 运行 `./rax demo hello-main` 无需种子表。下面的[程序](../../crates/axiom-ir/examples/rax/hello-main.rax)已能运行，既有表转换和完整契约仍保留。
+**仓内入口只返回文本，显示由驱动负责。** 运行 `./scripts/rax demo hello-main` 无需种子表。下面的[程序](../../crates/axiom-ir/examples/rax/hello-main.rax)已能运行，既有表转换和完整契约仍保留。
 
 ```text
 // 无参数，显式返回一份公开文本。函数内部不访问终端。

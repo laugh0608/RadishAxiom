@@ -84,11 +84,11 @@ maintenance: frozen
 ```bash
 set -euo pipefail
 d=crates/axiom-ir/tests/fixtures/transfer
-./rax check "$d/original.rax"
-if ./rax run "$d/original.rax"; then exit 1; else test "$?" = 1; fi
-./rax view "$d/original.rax" | cmp - "$d/original.rax"
-./rax compare "$d/original.rax" "$d/repaired.rax"
-./rax run "$d/repaired.rax"
+./scripts/rax check "$d/original.rax"
+if ./scripts/rax run "$d/original.rax"; then exit 1; else test "$?" = 1; fi
+./scripts/rax view "$d/original.rax" | cmp - "$d/original.rax"
+./scripts/rax compare "$d/original.rax" "$d/repaired.rax"
+./scripts/rax run "$d/repaired.rax"
 cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offline -- \
   surface::pure_text::tests::transfer:: --nocapture
 ```

@@ -5,7 +5,7 @@ status: done
 
 # 无参纯文本入口的候选语义
 
-**仓内原型已可运行。** 在仓库根目录执行 `./rax demo hello-main`，或参考[带注释的源码](../../crates/axiom-ir/examples/rax/hello-main.rax)和[入门指南](../../crates/axiom-ir/guides/rax.md)。下文只描述最早的单函数字面量子集。加入辅助函数、局部绑定、文本拼接、比较与可读投影后的规则见[纯函数专题](pure-functions.md)。函数的计算不依赖终端，写出由驱动负责。本文没有分配正式语义摘要或公共格式版本。
+**仓内原型已可运行。** 在仓库根目录执行 `./scripts/rax demo hello-main`，或参考[带注释的源码](../../crates/axiom-ir/examples/rax/hello-main.rax)和[入门指南](../../crates/axiom-ir/guides/rax.md)。下文只描述最早的单函数字面量子集。加入辅助函数、局部绑定、文本拼接、比较与可读投影后的规则见[纯函数专题](pure-functions.md)。函数的计算不依赖终端，写出由驱动负责。本文没有分配正式语义摘要或公共格式版本。
 
 ```text
 // fn 定义函数。main 是入口，() 表示无参数，-> Text 声明返回公开文本。

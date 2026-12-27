@@ -8,7 +8,7 @@ maintenance: frozen
 
 ## 对照原始调用
 
-在[等级示例](../../crates/axiom-ir/examples/rax/tiers.rax)的副本中，依次用下表各行替换 `requires` 内的整条 `match`。用[原输入](../../crates/axiom-ir/examples/rax/tiers.json)运行 `./rax run 副本.rax --rows crates/axiom-ir/examples/rax/tiers.json`。O1 引用金级客户 C1，O2 引用银级客户 C2。
+在[等级示例](../../crates/axiom-ir/examples/rax/tiers.rax)的副本中，依次用下表各行替换 `requires` 内的整条 `match`。用[原输入](../../crates/axiom-ir/examples/rax/tiers.json)运行 `./scripts/rax run 副本.rax --rows crates/axiom-ir/examples/rax/tiers.json`。O1 引用金级客户 C1，O2 引用银级客户 C2。
 
 | 前提中的断言 | 首次拒绝 | 实际失败的比较 |
 | --- | --- | --- |

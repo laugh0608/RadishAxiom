@@ -20,7 +20,8 @@ class IdentityRunTests(unittest.TestCase):
         cls.scratch = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.scratch.cleanup)
         cls.fixture = Path(cls.scratch.name) / "identity-run-fixture"
-        subprocess.run(["/usr/bin/xcrun", "--sdk", "macosx27.2", "clang", "-std=c17",
+        # Only the unprivileged fixture uses the selected SDK. build.py pins the boot inputs.
+        subprocess.run(["/usr/bin/xcrun", "--sdk", "macosx", "clang", "-std=c17",
                         "-target", "arm64-apple-macos27.0", "-Wall", "-Wextra", "-Werror", "-O2",
                         HERE / "test_identity_run.c", "-Wl,-e,_fixture_main", "-o", cls.fixture], check=True)
 

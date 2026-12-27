@@ -4,12 +4,12 @@ maintenance: living
 
 # 用 .rax 写出第一个 Hello World
 
-在仓库根目录运行。已在 macOS arm64 使用 rustup 和仓内锁定的 Rust 1.97.1 验证。[快捷脚本](../../../rax)用已安装的工具链离线构建并启动 [Rust 示例](../examples/rax/main.rs)。没有求解器或虚拟机依赖。所有示例仅使用公开合成材料。
+在仓库根目录运行。已在 macOS arm64 使用 rustup 和仓内锁定的 Rust 1.97.1 验证。[快捷脚本](../../../scripts/rax)用已安装的工具链离线构建并启动 [Rust 示例](../examples/rax/main.rs)。没有求解器或虚拟机依赖。所有示例仅使用公开合成材料。
 
 ## 先看见结果
 
 ```sh
-./rax demo hello-main
+./scripts/rax demo hello-main
 ```
 
 标准输出为一行 `Hello World`。打开[带注释的程序](../examples/rax/hello-main.rax)，它只做两件事，写明要求，给出实际值。
@@ -27,8 +27,8 @@ ensures result == "Hello World"
 
 ```sh
 src=crates/axiom-ir/examples/rax/hello-main.rax
-./rax check "$src"
-./rax run "$src"
+./scripts/rax check "$src"
+./scripts/rax run "$src"
 ```
 
 `check` 列出入口与绑定、效果为空、唯一返回与来源、后置条件四个目标和行列。它不执行等式比较。复制一份源码，只把 `return` 中的问候改成 `"Hello"`。静态检查仍通过，`run` 退出 1，标准输出为空，标准错误指出保证和实现两处位置。两处一起改会换掉原要求。
@@ -37,16 +37,16 @@ src=crates/axiom-ir/examples/rax/hello-main.rax
 
 ## 用纯函数生成问候
 
-这里的 `.rax` 是人可以直接读写的源码。教学示例带有手写的中文注释，`view` 从内部结构重新生成同一种语法并去掉注释。Agent 也可以写这种源码。[Agent 结构化输入](../../../docs/research/agent-program-representation.md)只在仓内 Rust 测试中验证，`./rax` 不接受该输入。
+这里的 `.rax` 是人可以直接读写的源码。教学示例带有手写的中文注释，`view` 从内部结构重新生成同一种语法并去掉注释。Agent 也可以写这种源码。[Agent 结构化输入](../../../docs/research/agent-program-representation.md)只在仓内 Rust 测试中验证，`./scripts/rax` 不接受该输入。
 
 打开[带注释的 greet.rax](../examples/rax/greet.rax)。`greet(name: Text)` 接收文本参数，`let prefix` 保存前缀，`+` 按顺序拼接。`main` 调用 `greet(who)`。保证仍是独立写出的 `"Hello World"`，驱动负责终端显示。
 
 ```sh
 samples=crates/axiom-ir/examples/rax
-./rax demo greet
-./rax check "$samples/greet.rax"
-./rax compare "$samples/hello-main.rax" "$samples/greet.rax"
-./rax view "$samples/greet.rax"
+./scripts/rax demo greet
+./scripts/rax check "$samples/greet.rax"
+./scripts/rax compare "$samples/hello-main.rax" "$samples/greet.rax"
+./scripts/rax view "$samples/greet.rax"
 ```
 
 - `check` 为这份程序列出 11 项目标。沿“参数与调用”找到实参和函数定义。所有参数、局部值与结果都是公开文本，函数只能调用先前定义的辅助函数。禁止递归、非空效果和核心打印。
@@ -58,7 +58,7 @@ samples=crates/axiom-ir/examples/rax
 ## 再看表转换的问候
 
 ```sh
-./rax demo hello-short
+./scripts/rax demo hello-short
 ```
 
 标准输出为一行 `Hello World`。标准错误另列本次保证的源码位置、完整义务 ID 和重放结果。先读[短版问候](../examples/rax/hello-short.rax)中的两句。
@@ -71,7 +71,7 @@ forall s in seeds { greetings.must_find(s.id).message == "Hello World" }
 return seeds.map(s => { s.id, message: "Hello World" })
 ```
 
-上面是两个片段。完整程序仍需要表声明、转换签名、效果与契约。如果想知道没查到会怎样，运行 `./rax demo hello` 并打开[完整写法](../examples/rax/hello.rax)。两种写法的规范 IR 与义务相同。
+上面是两个片段。完整程序仍需要表声明、转换签名、效果与契约。如果想知道没查到会怎样，运行 `./scripts/rax demo hello` 并打开[完整写法](../examples/rax/hello.rax)。两种写法的规范 IR 与义务相同。
 
 1. `table` 声明输入和输出的形状。`key(id)` 表示同一张表中每个 id 只能出现一次。`capacity(1)` 限制最多一行。[输入](../examples/rax/hello.json)里有一行，id 为 `one`。
 2. `transform` 接收 `seeds`，产生 `greetings`。`effects []` 表示转换没有副作用。终端显示由驱动负责。
@@ -82,8 +82,8 @@ return seeds.map(s => { s.id, message: "Hello World" })
 
 ```sh
 src=crates/axiom-ir/examples/rax
-./rax run "$src/hello-short.rax" --rows "$src/hello.json"
-printf '%s\n' '{"seeds":[{"id":"你好，世界"}]}' | ./rax run "$src/echo.rax" --rows -
+./scripts/rax run "$src/hello-short.rax" --rows "$src/hello.json"
+printf '%s\n' '{"seeds":[{"id":"你好，世界"}]}' | ./scripts/rax run "$src/echo.rax" --rows -
 ```
 
 先试[回显](../examples/rax/echo.rax)。把输入中的文字换成自己的合成文本，输出随输入变化。再复制一份问候源码，将 `run` 的第一个路径换成副本。
@@ -92,7 +92,7 @@ printf '%s\n' '{"seeds":[{"id":"你好，世界"}]}' | ./rax run "$src/echo.rax"
 - 把保证也改成相同的中文。现在输出 `你好，世界`。这一步改变了规范，无法据此宣布原英文任务已修好。
 - 把 `s.id` 写成 `s.missing`。翻译失败，退出码为 2。终端用 `^` 标出不存在的字段。
 
-`--rows` 接受以输入端口名为键的 JSON 对象，每个值是一组行。每个端口和字段都必须恰好出现一次。文本、枚举成员名、规范十进制整数用双引号，布尔值写 `true` 或 `false`。按主键升序提供各表行，不能重复。工具根据本次翻译的表和记录类型生成世界，不补字段，不重新排列行。保留原有的规范世界入口，例如 `./rax run "$src/hello.rax" "$src/hello.world.jcs"`。
+`--rows` 接受以输入端口名为键的 JSON 对象，每个值是一组行。每个端口和字段都必须恰好出现一次。文本、枚举成员名、规范十进制整数用双引号，布尔值写 `true` 或 `false`。按主键升序提供各表行，不能重复。工具根据本次翻译的表和记录类型生成世界，不补字段，不重新排列行。保留原有的规范世界入口，例如 `./scripts/rax run "$src/hello.rax" "$src/hello.world.jcs"`。
 
 ## 再读五个有注释的小程序
 
@@ -100,15 +100,15 @@ printf '%s\n' '{"seeds":[{"id":"你好，世界"}]}' | ./rax run "$src/echo.rax"
 
 | 命令 | 源码与输入 | 观察重点 |
 | --- | --- | --- |
-| `./rax demo echo` | [回显](../examples/rax/echo.rax) · [种子](../examples/rax/hello.json) | `s.id` 的值是 `one` |
-| `./rax demo pending` | [待结算](../examples/rax/pending.rax) · [订单](../examples/rax/orders.json) | `filter` 留下订单 c，`map` 改名并算出 `fully_discounted=false` |
-| `./rax demo orders` | [结算](../examples/rax/orders.rax) · [订单](../examples/rax/orders.json) | `requires` 限制折扣。a 净额为 0 仍保留，b 为 15 分，c 未结算 |
-| `./rax demo tiers` | [客户等级](../examples/rax/tiers.rax) · [两张输入表](../examples/rax/tiers.json) | `lookup_join` 按客户号找到唯一客户。O1 是 gold，O2 是 silver |
-| `./rax demo usage` | [用量汇总](../examples/rax/usage.rax) · [事件](../examples/rax/usage.json) | `group` 按账户分组。A1 两笔合计 10，A2 一笔合计 3。保证从原事件独立计数和求和 |
+| `./scripts/rax demo echo` | [回显](../examples/rax/echo.rax) · [种子](../examples/rax/hello.json) | `s.id` 的值是 `one` |
+| `./scripts/rax demo pending` | [待结算](../examples/rax/pending.rax) · [订单](../examples/rax/orders.json) | `filter` 留下订单 c，`map` 改名并算出 `fully_discounted=false` |
+| `./scripts/rax demo orders` | [结算](../examples/rax/orders.rax) · [订单](../examples/rax/orders.json) | `requires` 限制折扣。a 净额为 0 仍保留，b 为 15 分，c 未结算 |
+| `./scripts/rax demo tiers` | [客户等级](../examples/rax/tiers.rax) · [两张输入表](../examples/rax/tiers.json) | `lookup_join` 按客户号找到唯一客户。O1 是 gold，O2 是 silver |
+| `./scripts/rax demo usage` | [用量汇总](../examples/rax/usage.rax) · [事件](../examples/rax/usage.json) | `group` 按账户分组。A1 两笔合计 10，A2 一笔合计 3。保证从原事件独立计数和求和 |
 
 ## 用订单理解必须存在和必须缺席
 
-执行 `./rax demo orders-short`。对照[简写](../examples/rax/orders-short.rax)和[完整订单](../examples/rax/orders.rax)，找出保证中的两条分支。
+执行 `./scripts/rax demo orders-short`。对照[简写](../examples/rax/orders-short.rax)和[完整订单](../examples/rax/orders.rax)，找出保证中的两条分支。
 
 - 已结算时，`net_orders.must_find(o.order_id).net_cents == o.subtotal_cents - o.discount_cents` 先要求同键行存在，再比较净额。a 的净额为 0，缺行仍会失败。
 - 待结算时，`net_orders.must_miss(o.order_id)` 要求同键行缺席。即使填入 0，保留 c 也会失败。
@@ -117,9 +117,9 @@ printf '%s\n' '{"seeds":[{"id":"你好，世界"}]}' | ./rax run "$src/echo.rax"
 
 ## 看懂失败
 
-执行 `./rax demo orders-wrong-add`。先看失败键和实际差值，再看标出的实现。保证要求减法，实际映射用了加法。下表六个示例在自带输入上均退出 1，无标准输出。
+执行 `./scripts/rax demo orders-wrong-add`。先看失败键和实际差值，再看标出的实现。保证要求减法，实际映射用了加法。下表六个示例在自带输入上均退出 1，无标准输出。
 
-| 在 `./rax demo` 后填写 | 终端线索 |
+| 在 `./scripts/rax demo` 后填写 | 终端线索 |
 | --- | --- |
 | [orders-wrong-add](../examples/rax/orders-wrong-add.rax) | a 应为 0，实际为 20。检查 `net_cents` 赋值 |
 | [orders-wrong-drop-zero](../examples/rax/orders-wrong-drop-zero.rax) | a 缺行。筛选条件排除了零净额订单 |
@@ -132,7 +132,7 @@ printf '%s\n' '{"seeds":[{"id":"你好，世界"}]}' | ./rax run "$src/echo.rax"
 
 ```sh
 lit=crates/axiom-ir/tests/fixtures/lighting
-./rax run "$lit/original.rax" --rows "$lit/mixed.json"
+./scripts/rax run "$lit/original.rax" --rows "$lit/mixed.json"
 ```
 
 命令退出 1，标准错误显示键 `L2` 的 `fall` 应为 3，实际为 4。先看 `失败等式 16:21` 的 `f.fall == c.last - c.peak`，再看 `相关实现 24:15` 的 `c.last - c.first`。保证要求减去峰值时刻，实现却减去了起始时刻。这类合取命中后的行详情限公开输入输出、同名单文本主键、按本行主键查直接保键 `map` 的输出。每项须比较输出整数字段与当前行两个整数字段之差。报告列出期望和实际值，不单列操作数和原文左右值。
@@ -175,7 +175,7 @@ match bills.lookup(o.ref) {
 
 ```sh
 trips=crates/axiom-ir/tests/fixtures/trips
-./rax run "$trips/repair.rax" --show-conflict --rows "$trips/conflict.json"
+./scripts/rax run "$trips/repair.rax" --show-conflict --rows "$trips/conflict.json"
 ```
 
 [班次保证](../tests/fixtures/trips/repair.rax)要求每一行按 `service` 查输出。[这组三行](../tests/fixtures/trips/conflict.json)都查 C。命令退出 1，标准输出为空。按顺序读标准错误。
@@ -196,7 +196,7 @@ trips=crates/axiom-ir/tests/fixtures/trips
 ```sh
 lit=crates/axiom-ir/tests/fixtures/lighting
 printf '%s\n' '{"cues":[{"cue_id":"A","first":"1","peak":"4","last":"3"}]}' |
-  ./rax run "$lit/original.rax" --rows -
+  ./scripts/rax run "$lit/original.rax" --rows -
 ```
 
 命令退出 2，标准输出为空。先看 `前提 10:12`，再看 `失败条件 10:53` 的 `c.peak <= c.last`。键 A 的左值 4、右值 3 都来自本次输入。整份输入被排除，转换没有执行，保证也没有检查。不能据此判断实现有误或已经修好。
@@ -214,10 +214,10 @@ printf '%s\n' '{"cues":[{"cue_id":"A","first":"1","peak":"4","last":"3"}]}' |
 
 ```sh
 src=crates/axiom-ir/examples/rax
-./rax check "$src/orders.rax"
-./rax check "$src/orders.rax" --target sha256:b4ad73cf180f6a36803686d8b04f1449131f8650314d0d8fb23f0362cb94c759
-./rax ir "$src/orders.rax" | cmp - crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b01-correct.jcs
-./rax obligations "$src/orders.rax" | cmp - contracts/ir-derived-obligations-v0.2/sets/ax-b01-correct.jcs
+./scripts/rax check "$src/orders.rax"
+./scripts/rax check "$src/orders.rax" --target sha256:b4ad73cf180f6a36803686d8b04f1449131f8650314d0d8fb23f0362cb94c759
+./scripts/rax ir "$src/orders.rax" | cmp - crates/axiom-ir/tests/fixtures/v0.2/migrated/ax-b01-correct.jcs
+./scripts/rax obligations "$src/orders.rax" | cmp - contracts/ir-derived-obligations-v0.2/sets/ax-b01-correct.jcs
 python3 -B scripts/test-rax-example.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"
 python3 -B scripts/test-reference-terminal.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"
 python3 -B scripts/test-pure-text-design.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"

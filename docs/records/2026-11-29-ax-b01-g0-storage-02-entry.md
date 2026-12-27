@@ -11,7 +11,7 @@
 | 复制与发布 | 原件检查程序核对 GPT、两个 ext4 分区及来宾制备帧。调度进程从固定句柄复制完整逻辑内容，前后核对长度、分配量、身份和 ctime。同步并关闭待发布文件的写句柄，从只读句柄重读并核对满分配、同卷不同 inode 和相同 SHA-256。原件和副本还须分别与检查程序报告的设备、inode、长度、分配量和摘要一致，才独占发布并登记 `prepare.ok` |
 | 读回 | 成功交接中的两份记录分别按本阶段的长度和分配条件验收。读回实例前后均重读封盘副本并核对身份、满分配和摘要，读回检查程序还须匹配两次来宾回执。缺少交接、制备仍持锁或有失败登记时继续拒绝读回 |
 
-调度程序与两个 VM 程序编译时共用固定目录 `/private/var/db/radishaxiom/ax-b01-g0/storage-02/`。制备和读回各有独占登记。旧 `storage-01` 保留失败现场，原交付脚本可从提交 `bc60f0e` 读取。 [文件检查](../../scripts/cvc5-build-support/g0-storage/host/entry/files_darwin.go) · [制备与读回顺序](../../scripts/cvc5-build-support/g0-storage/host/entry/main_darwin.go) · [旧批次回执](2026-11-29-ax-b01-g0-storage-prepare-receipt.json)
+调度程序与两个 VM 程序编译时共用固定目录 `/private/var/db/radishaxiom/ax-b01-g0/storage-02/`。制备和读回各有独占登记。旧 `storage-01` 保留失败现场，原交付脚本可从提交 `bc60f0e` 读取。 [文件检查](../../scripts/cvc5-build-support/block-storage/host/entry/files_darwin.go) · [制备与读回顺序](../../scripts/cvc5-build-support/block-storage/host/entry/main_darwin.go) · [旧批次回执](2026-11-29-ax-b01-g0-storage-prepare-receipt.json)
 
 ## 制品和离线验证
 
@@ -21,18 +21,18 @@
 | `boot/vm-prepare` | 78,800 | `8bb670eb6c6aaccbd50cb52129fe18c318ea9bd9e628e0aba690b41f87c13fd6` |
 | `boot/vm-read` | 78,752 | `a4f9ac3f7a2aebcb2bff6d83132d96ab704fc496da20a18c0fe2f698ea7f013b` |
 
-两次构建分别使用 `.tmp/g0-storage-02-entry-a/` 和 `.tmp/g0-storage-02-entry-b/`，均使用 Go 1.26.7 和 Xcode `27B52`。三个制品逐字节一致，并在错误参数下返回各自的预期拒绝。另四个启动输入沿用原摘要。七个文件的长度、摘要和预定权限已与交付脚本逐项比对。四个可执行文件通过严格签名检查，只有两个 VM 程序带虚拟化 entitlement。构建清单的 SHA-256 为 `6f0da1e78b1a258142300fe2311a2a2b5291bbf974c063eb258685b528bf549a`。 [构建入口](../../scripts/cvc5-build-support/g0-storage/host/build_entry.py) · [交付脚本](../../scripts/cvc5-build-support/g0-storage/host/deliver_storage.sh)
+两次构建分别使用 `.tmp/g0-storage-02-entry-a/` 和 `.tmp/g0-storage-02-entry-b/`，均使用 Go 1.26.7 和 Xcode `27B52`。三个制品逐字节一致，并在错误参数下返回各自的预期拒绝。另四个启动输入沿用原摘要。七个文件的长度、摘要和预定权限已与交付脚本逐项比对。四个可执行文件通过严格签名检查，只有两个 VM 程序带虚拟化 entitlement。构建清单的 SHA-256 为 `6f0da1e78b1a258142300fe2311a2a2b5291bbf974c063eb258685b528bf549a`。 [构建入口](../../scripts/cvc5-build-support/block-storage/host/build_entry.py) · [交付脚本](../../scripts/cvc5-build-support/block-storage/host/deliver_storage.sh)
 
-九项入口测试带竞态检查连续三轮通过，`go vet` 通过。256 KiB 合成原件释放全零区后只分配 192 KiB，实际封盘复制函数产生 256 KiB 满分配副本，重读摘要与预期相同。同内容的稀疏副本、复制期间被改写的原件、短写、模拟空间不足、交接字段及检查回执不符均按预期被拒绝。实例循环的五种模拟情形通过。真实制备和读回实例的结果见末节。块与 inode 写入硬限、耗尽后留证及失联时的独立终止仍待验收。 [分配对照](../../scripts/cvc5-build-support/g0-storage/host/entry/allocation_review_darwin_test.go) · [入口负例](../../scripts/cvc5-build-support/g0-storage/host/entry/files_darwin_test.go)
+九项入口测试带竞态检查连续三轮通过，`go vet` 通过。256 KiB 合成原件释放全零区后只分配 192 KiB，实际封盘复制函数产生 256 KiB 满分配副本，重读摘要与预期相同。同内容的稀疏副本、复制期间被改写的原件、短写、模拟空间不足、交接字段及检查回执不符均按预期被拒绝。实例循环的五种模拟情形通过。真实制备和读回实例的结果见末节。块与 inode 写入硬限、耗尽后留证及失联时的独立终止仍待验收。 [分配对照](../../scripts/cvc5-build-support/block-storage/host/entry/allocation_review_darwin_test.go) · [入口负例](../../scripts/cvc5-build-support/block-storage/host/entry/files_darwin_test.go)
 
 在仓库根目录，以已核对的本机构建工具运行以下命令。构建输出须为 `.tmp/` 下尚不存在的目录。
 
 ```sh
-python3 -B scripts/cvc5-build-support/g0-storage/host/build_entry.py \
+python3 -B scripts/cvc5-build-support/block-storage/host/build_entry.py \
   .tmp/g0-storage-inputs-20261129-f .tmp/g0-storage-02-rebuild
 env TMPDIR="$PWD/.tmp" GO111MODULE=off GOENV=off GOWORK=off GOTOOLCHAIN=local GOPROXY=off CGO_ENABLED=1 \
-  go test -tags g0allocationreview -race -count=3 ./scripts/cvc5-build-support/g0-storage/host/entry
-python3 -B -m unittest discover -s scripts/cvc5-build-support/g0-storage/host -p test_storage_vm.py
+  go test -tags g0allocationreview -race -count=3 ./scripts/cvc5-build-support/block-storage/host/entry
+python3 -B -m unittest discover -s scripts/cvc5-build-support/block-storage/host -p test_storage_vm.py
 ```
 
 ## 新旧批次并存预算与交付范围

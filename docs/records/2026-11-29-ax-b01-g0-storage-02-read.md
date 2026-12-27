@@ -4,7 +4,7 @@
 
 ## 来宾看到的空间
 
-读回来宾报告 `read_only=true`，两份 ext4 挂载均报告 `mount_read_only=true`。分区 UUID、扇区边界、超级块计数与宿主检查程序及制备回执逐项一致，两个文件系统均为 clean。下表的可用块与空闲 inode 来自来宾挂载后的 `statfs`，每块 4,096 字节。 [来宾挂载与空间判据](../../scripts/cvc5-build-support/g0-storage/read_linux.go) · [宿主回执核对](../../scripts/cvc5-build-support/g0-storage/inspect_darwin.go)
+读回来宾报告 `read_only=true`，两份 ext4 挂载均报告 `mount_read_only=true`。分区 UUID、扇区边界、超级块计数与宿主检查程序及制备回执逐项一致，两个文件系统均为 clean。下表的可用块与空闲 inode 来自来宾挂载后的 `statfs`，每块 4,096 字节。 [来宾挂载与空间判据](../../scripts/cvc5-build-support/block-storage/read_linux.go) · [宿主回执核对](../../scripts/cvc5-build-support/block-storage/inspect_darwin.go)
 
 | 分区 | 超级块空闲块 | 挂载后可用块 | 可用空间 | 空闲 inode / 总数 |
 | --- | ---: | ---: | ---: | ---: |

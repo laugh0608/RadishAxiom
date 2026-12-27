@@ -4,7 +4,7 @@
 
 ## 来宾与宿主读到了什么
 
-调用基线为 `bc60f0e`。本批经所有者单独授权。调用前重读了六个公开 boot 文件的长度与 SHA-256，并在管理员上下文中核对调度入口的固定摘要、严格签名、受保护路径及三个空的运行目录。制备 VM 程序通过固定身份与登记守卫后工作，来宾报告的 boot ID 为 `ab1edbd2-193d-43c8-acf8-d0daf4e5fbba`。宿主从该实例取得一帧 672 bytes 的制备回执，记录主动关机、同一实例的停止状态和串行 EOF，未请求强停。制备进程 PID 83717 退出 0，原件检查进程 PID 83753 退出 0。 [实例停止判定](../../scripts/cvc5-build-support/g0-storage/host/storage_run.h) · [来宾帧与整盘检查](../../scripts/cvc5-build-support/g0-storage/inspect_darwin.go)
+调用基线为 `bc60f0e`。本批经所有者单独授权。调用前重读了六个公开 boot 文件的长度与 SHA-256，并在管理员上下文中核对调度入口的固定摘要、严格签名、受保护路径及三个空的运行目录。制备 VM 程序通过固定身份与登记守卫后工作，来宾报告的 boot ID 为 `ab1edbd2-193d-43c8-acf8-d0daf4e5fbba`。宿主从该实例取得一帧 672 bytes 的制备回执，记录主动关机、同一实例的停止状态和串行 EOF，未请求强停。制备进程 PID 83717 退出 0，原件检查进程 PID 83753 退出 0。 [实例停止判定](../../scripts/cvc5-build-support/block-storage/host/storage_run.h) · [来宾帧与整盘检查](../../scripts/cvc5-build-support/block-storage/inspect_darwin.go)
 
 | 分区 | 起始扇区 / 扇区数 | 4 KiB 块总数 / 空闲 | inode 总数 / 空闲 | ext4 状态 |
 | --- | --- | --- | --- | --- |
@@ -15,7 +15,7 @@
 
 ## 封盘拒绝与现场
 
-入口在启动前完整写零并通过满分配检查。来宾退出后，宿主检查工具读到原件逻辑长度 **268,435,456 bytes**，实际分配 **243,187,712 bytes**，相差 **25,247,744 bytes**。原件仍为单链接普通文件。封盘函数重新检查原件时要求 `st_blocks * 512 == st_size`，此处拒绝，尚未写入副本数据。现有回执能定位失败条件，不能判定是哪一层在运行期间释放了分配。 [原件与副本的长度及分配检查](../../scripts/cvc5-build-support/g0-storage/host/entry/files_darwin.go) · [制备与发布顺序](../../scripts/cvc5-build-support/g0-storage/host/entry/main_darwin.go)
+入口在启动前完整写零并通过满分配检查。来宾退出后，宿主检查工具读到原件逻辑长度 **268,435,456 bytes**，实际分配 **243,187,712 bytes**，相差 **25,247,744 bytes**。原件仍为单链接普通文件。封盘函数重新检查原件时要求 `st_blocks * 512 == st_size`，此处拒绝，尚未写入副本数据。现有回执能定位失败条件，不能判定是哪一层在运行期间释放了分配。 [原件与副本的长度及分配检查](../../scripts/cvc5-build-support/block-storage/host/entry/files_darwin.go) · [制备与发布顺序](../../scripts/cvc5-build-support/block-storage/host/entry/main_darwin.go)
 
 | 受保护现场 | 调用结束后的状态 |
 | --- | --- |

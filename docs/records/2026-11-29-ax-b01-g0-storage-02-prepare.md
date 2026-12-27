@@ -13,7 +13,7 @@
 | `work` | 2,048 / 131,072 | 16,384 / 15,055 | 4,096 / 4,084 |
 | `records` | 133,120 / 389,120 | 48,640 / 43,692 | 12,160 / 12,148 |
 
-来宾、原件检查与封盘检查报告的分区 UUID、边界和超级块计数逐项一致。两分区均为 clean，保留块均为 0。只读挂载后的可用块与可用 inode 要在读回实例中测量。 [磁盘布局与超级块检查](../../scripts/cvc5-build-support/g0-storage/layout.go) · [读回判据](../../scripts/cvc5-build-support/g0-storage/read_linux.go)
+来宾、原件检查与封盘检查报告的分区 UUID、边界和超级块计数逐项一致。两分区均为 clean，保留块均为 0。只读挂载后的可用块与可用 inode 要在读回实例中测量。 [磁盘布局与超级块检查](../../scripts/cvc5-build-support/block-storage/layout.go) · [读回判据](../../scripts/cvc5-build-support/block-storage/read_linux.go)
 
 ## 封盘交接
 

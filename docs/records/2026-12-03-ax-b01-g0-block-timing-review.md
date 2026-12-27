@@ -6,7 +6,7 @@
 
 工作分区的净可用量在本轮 60 秒工作期限内从 14,728 块降至 7,345 块，按该期限计算为 123.05 块/秒。若从同一可用量起步并在同一窗口看到归零，净可用量平均每秒需减少 245.47 块，约为首案的 1.995 倍。这是分区计数的预算比较。来宾文件系统及日志的分配可能同时影响净变化，成功写入步数和每步平均耗时仍无记录。
 
-记录器在启动子进程前建立 60 秒上下文，工作进程在身份及访问探测之后才建立自己的 60 秒上下文。首案记录器上下文先到期，工作进程被终止。现有工作进程把最终观察存在进程内，退出写入循环后再一次性发送。因而失败帧只有工作进程回收、时间错误及分区前后计数，未返回具体完成步数、首错操作或延迟分布。 [记录器计时与子进程捕获](../../scripts/cvc5-build-support/g0-storage/write_block_linux.go) · [工作进程最终回执](../../scripts/cvc5-build-support/g0-storage/block_worker_linux.go)
+记录器在启动子进程前建立 60 秒上下文，工作进程在身份及访问探测之后才建立自己的 60 秒上下文。首案记录器上下文先到期，工作进程被终止。现有工作进程把最终观察存在进程内，退出写入循环后再一次性发送。因而失败帧只有工作进程回收、时间错误及分区前后计数，未返回具体完成步数、首错操作或延迟分布。 [记录器计时与子进程捕获](../../scripts/cvc5-build-support/block-storage/write_block_linux.go) · [工作进程最终回执](../../scripts/cvc5-build-support/block-storage/block_worker_linux.go)
 
 ## 宿主分项计时
 
@@ -17,21 +17,21 @@
 | `fsync` | 124.736–183.205 ms | 144.846 µs | 10.168 µs | 130.801 µs | 0.676 µs |
 | `F_FULLFSYNC` | 4,084.854–4,112.744 ms | 3,998.968 µs | 58.774 µs | 3,931.263 µs | 6.086 µs |
 
-三轮 `F_FULLFSYNC` 调用占所在轮总时间的 98.31%–98.64%。这给出优先测量来宾同步链路的依据。此处计时涵盖宿主临时文件操作，首案实际路径还包括 Linux ext4、virtio 和虚拟磁盘后备文件。Apple 将虚拟磁盘的 `full` 模式定义为把数据同步至持久介质。实际来宾一次 `fsync` 引发的宿主同步次数、各层延迟及整个路径的持久性仍需各自的证据。 [宿主磁盘配置](../../scripts/cvc5-build-support/g0-storage/host/storage_config.m) · [Apple 虚拟磁盘同步模式](https://developer.apple.com/documentation/virtualization/vzdiskimagesynchronizationmode/full)
+三轮 `F_FULLFSYNC` 调用占所在轮总时间的 98.31%–98.64%。这给出优先测量来宾同步链路的依据。此处计时涵盖宿主临时文件操作，首案实际路径还包括 Linux ext4、virtio 和虚拟磁盘后备文件。Apple 将虚拟磁盘的 `full` 模式定义为把数据同步至持久介质。实际来宾一次 `fsync` 引发的宿主同步次数、各层延迟及整个路径的持久性仍需各自的证据。 [宿主磁盘配置](../../scripts/cvc5-build-support/block-storage/host/storage_config.m) · [Apple 虚拟磁盘同步模式](https://developer.apple.com/documentation/virtualization/vzdiskimagesynchronizationmode/full)
 
-原始计时输出留在 `.tmp/g0-block-01-timing-review/run.txt`，SHA-256 为 `08a8ca4f9ffda8f2aac2062549299d0d0a09522f78f52fb0363fa4c0c5d19575`。测量入口仅在专用测试标签下启用。 [宿主计时代码](../../scripts/cvc5-build-support/g0-storage/block_work_timing_darwin_test.go)
+原始计时输出留在 `.tmp/g0-block-01-timing-review/run.txt`，SHA-256 为 `08a8ca4f9ffda8f2aac2062549299d0d0a09522f78f52fb0363fa4c0c5d19575`。测量入口仅在专用测试标签下启用。 [宿主计时代码](../../scripts/cvc5-build-support/block-storage/block_work_timing_darwin_test.go)
 
 ```sh
 env TMPDIR="$PWD/.tmp" GO111MODULE=off GOTOOLCHAIN=local GOPROXY=off \
   go test -count=1 -v -timeout 45s -tags g0worktimingreview \
-  -run '^TestBlockWorkTimingReview$' ./scripts/cvc5-build-support/g0-storage
+  -run '^TestBlockWorkTimingReview$' ./scripts/cvc5-build-support/block-storage
 ```
 
 ## 下一批只验证耗时归因
 
 将下一批限定为一次分项计时诊断。继续使用固定 256 MiB 双分区几何、64 MiB 工作区、60 秒期限、独立 128 MiB 留证余量和原宿主 `Uncached / Full` 配置。诊断包复用现有三步写入循环及一次性登记。单独登记诊断制品和全新格式化样盘，先核定精确摘要、目标卷峰值和留存范围。
 
-计时记录复用工作进程已有的 stderr 管道。在进入写循环时记录一次，此后每 1,024 个成功步记录一行，最多 17 行。每行以定宽十进制字段记录累计成功步数和四个微秒计数，分别为 `pwrite`、同步、分配检查和工作进程经过时间。每行 53 bytes，最大 901 bytes，可由现有 1,024 bytes 捕获保留。期限触发后读取最后一个完整检查点，记录可能缺失的尾段。该诊断制品的出口仅为耗时归因记录，现有验收回执继续要求工作进程 stderr 为空。制作后先在合成路径复核尺寸、制品身份、异常退出与截断拒绝。实际交付、样盘和诊断 VM 启动分别授权。 [stderr 捕获与期限](../../scripts/cvc5-build-support/g0-storage/write_block_linux.go) · [验收回执门禁](../../scripts/cvc5-build-support/g0-storage/block_write_evidence.go)
+计时记录复用工作进程已有的 stderr 管道。在进入写循环时记录一次，此后每 1,024 个成功步记录一行，最多 17 行。每行以定宽十进制字段记录累计成功步数和四个微秒计数，分别为 `pwrite`、同步、分配检查和工作进程经过时间。每行 53 bytes，最大 901 bytes，可由现有 1,024 bytes 捕获保留。期限触发后读取最后一个完整检查点，记录可能缺失的尾段。该诊断制品的出口仅为耗时归因记录，现有验收回执继续要求工作进程 stderr 为空。制作后先在合成路径复核尺寸、制品身份、异常退出与截断拒绝。实际交付、样盘和诊断 VM 启动分别授权。 [stderr 捕获与期限](../../scripts/cvc5-build-support/block-storage/write_block_linux.go) · [验收回执门禁](../../scripts/cvc5-build-support/block-storage/block_write_evidence.go)
 
 实际执行范围包括新样盘的一次制备、暂存副本交接和一次计时诊断 VM。卷预算按新制品、现有保留现场、目标卷可用量及额外文件系统开销刷新。 [首案制备预算](2026-12-03-ax-b01-g0-block-preparation-preflight.md#容量与时限) · [首案签后预算](2026-12-03-ax-b01-g0-block-01-prepare.md#实际批次本地签名)
 
@@ -39,9 +39,9 @@ env TMPDIR="$PWD/.tmp" GO111MODULE=off GOTOOLCHAIN=local GOPROXY=off \
 
 ## 隔离探针离线实现与验证
 
-为 `g0-block-timing-01` 实现单独的计时构建。工作进程在身份及访问探测后、写入循环前提交第 0 行，此后只在本步写入、同步、分配量检查均成功时累计检查点。首次检查点写入失败则在进入写入循环前停止。计时程序沿用工作描述符和 stderr，无新增文件句柄或写权限。父进程沿用 60 秒期限和 1,024 bytes stderr 捕获限制。普通 Linux arm64 worker 已经交叉编译核对，沿用原工作路径。 [来宾计时插桩](../../scripts/cvc5-build-support/g0-storage/block_work_timing.go) · [现有工作进程入口](../../scripts/cvc5-build-support/g0-storage/block_worker_linux.go)
+为 `g0-block-timing-01` 实现单独的计时构建。工作进程在身份及访问探测后、写入循环前提交第 0 行，此后只在本步写入、同步、分配量检查均成功时累计检查点。首次检查点写入失败则在进入写入循环前停止。计时程序沿用工作描述符和 stderr，无新增文件句柄或写权限。父进程沿用 60 秒期限和 1,024 bytes stderr 捕获限制。普通 Linux arm64 worker 已经交叉编译核对，沿用原工作路径。 [来宾计时插桩](../../scripts/cvc5-build-support/block-storage/block_work_timing.go) · [现有工作进程入口](../../scripts/cvc5-build-support/block-storage/block_worker_linux.go)
 
-Mac 监督器仅接受该批次的写入角色。它确认写入 VM worker 退出后，以诊断终态保留原始帧，跳过封盘复制和成功交接。普通验收构建仍从原来的首错、回执发布与封盘门禁推进。离线读取器要求诊断帧属于写入角色并携带失败结果，只输出完整、顺序正确、计时单调且与总经过时间相容的检查点。 [宿主门禁](../../scripts/cvc5-build-support/g0-storage/host/entry/block_darwin.go) · [计时帧读取器](../../scripts/cvc5-build-support/g0-storage/check_block_timing.py)
+Mac 监督器仅接受该批次的写入角色。它确认写入 VM worker 退出后，以诊断终态保留原始帧，跳过封盘复制和成功交接。普通验收构建仍从原来的首错、回执发布与封盘门禁推进。离线读取器要求诊断帧属于写入角色并携带失败结果，只输出完整、顺序正确、计时单调且与总经过时间相容的检查点。 [宿主门禁](../../scripts/cvc5-build-support/block-storage/host/entry/block_darwin.go) · [计时帧读取器](../../scripts/cvc5-build-support/block-storage/check_block_timing.py)
 
 Go 合成测试确认满步数输出 17 行、共 901 bytes。发生 `ENOSPC` 的本步不增加成功计数，首行短写在实际工作前停止。以 `exec.CommandContext` 终止合成子进程后，管道仍保留已写出的两行。Python 的 16 项测试包含异常退出后读回检查点、截断和非诊断结果拒绝。四角色宿主循环模拟通过，普通范围和计时标签下的 Go 测试及 `go vet` 均通过。
 
@@ -57,13 +57,13 @@ Go 合成测试确认满步数输出 17 行、共 901 bytes。发生 `ENOSPC` �
 在 `.tmp/g0-block-timing-01-host-synthetic/` 验证两个未签名 arm64 制品绑定独立写入根、精确启动包和固定 `block-write` 登记。普通清单的作用域不能用于预留诊断批次。在 `.tmp/g0-block-timing-01-prepare-unsigned/` 验证两个未签名 arm64 制备制品绑定独立的 `g0-block-timing-01-prepare` 根，复用后备文件制备包和宿主检查器。两套本地制品按文件实际分配共 89,788,416 bytes。计入制备根两份满分配样盘、诊断根一份满分配样盘及两份 1 MiB 回执预算，新批次当前工作估算为 897,191,936 bytes，签后以精确制品与目标卷重新核定。
 
 ```sh
-python3 -B scripts/cvc5-build-support/g0-storage/build_inputs.py .tmp/g0-block-timing-01-guest-rebuild \
+python3 -B scripts/cvc5-build-support/block-storage/build_inputs.py .tmp/g0-block-timing-01-guest-rebuild \
   --block-batch g0-block-timing-01 --block-timing-review \
   --input-disk-sha256 36e4bdd8e2777c1a4a07ee15865f62a67752769a9752591ebe543b2065a48b06
-python3 -B scripts/cvc5-build-support/g0-storage/host/build_entry.py \
+python3 -B scripts/cvc5-build-support/block-storage/host/build_entry.py \
   .tmp/g0-block-timing-01-guest-synthetic .tmp/g0-block-timing-01-host-rebuild \
   --block-inputs-sha256 db77cacdb89c91f325b69cabf42aa9543eb86dfc7e88063333e731257f6432a5
-python3 -B scripts/cvc5-build-support/g0-storage/host/build_entry.py \
+python3 -B scripts/cvc5-build-support/block-storage/host/build_entry.py \
   .tmp/g0-storage-inputs-20261129-f .tmp/g0-block-timing-01-prepare-rebuild --prepare-block-timing
 ```
 
@@ -176,7 +176,7 @@ python3 -B scripts/cvc5-build-support/g0-storage/host/build_entry.py \
 
 ```sh
 /Users/luobo/.local/share/mise/installs/python/3.14.5/bin/python3.14 -B \
-  scripts/cvc5-build-support/g0-storage/check_block_timing.py \
+  scripts/cvc5-build-support/block-storage/check_block_timing.py \
   .tmp/g0-block-timing-01-write-observed/block-write.out
 ```
 
@@ -188,7 +188,7 @@ python3 -B scripts/cvc5-build-support/g0-storage/host/build_entry.py \
 
 重新核对[计时回执](2026-12-05-ax-b01-g0-block-timing-01-write-receipt.json)中 `block-write.out` 的长度和 SHA-256，从 8 个检查点复算。最后一个检查点的每步均耗为 `59.247709 s / 7,168 ≈ 8.266 ms`。假设每写 4 KiB 净消耗一块，初始 14,728 块需要约 121.736 秒。即使把 60 秒全给成功步，每步仍需节省约 4.192 ms。
 
-现有[挂载调用](../../scripts/cvc5-build-support/g0-storage/write_block_linux.go)沿用 ext4 默认批处理设置。上游 Linux 6.18 的 [ext4 选项](https://docs.kernel.org/6.18/admin-guide/ext4.html#options)给出的 15 ms 是批处理等待上限。[JBD2](https://github.com/torvalds/linux/blob/v6.18/fs/jbd2/transaction.c#L1766-L1796) 按同步写入任务等条件决定是否等待，[ext4 同步路径](https://github.com/torvalds/linux/blob/v6.18/fs/ext4/fsync.c#L120-L166)还包含数据写回和日志提交。没有该来宾逐次等待的观测，无法据此给 `max_batch_time=0` 计入所需的节省量。
+现有[挂载调用](../../scripts/cvc5-build-support/block-storage/write_block_linux.go)沿用 ext4 默认批处理设置。上游 Linux 6.18 的 [ext4 选项](https://docs.kernel.org/6.18/admin-guide/ext4.html#options)给出的 15 ms 是批处理等待上限。[JBD2](https://github.com/torvalds/linux/blob/v6.18/fs/jbd2/transaction.c#L1766-L1796) 按同步写入任务等条件决定是否等待，[ext4 同步路径](https://github.com/torvalds/linux/blob/v6.18/fs/ext4/fsync.c#L120-L166)还包含数据写回和日志提交。没有该来宾逐次等待的观测，无法据此给 `max_batch_time=0` 计入所需的节省量。
 
 ### 唯一候选与停止条件
 
@@ -211,13 +211,13 @@ python3 -B scripts/cvc5-build-support/g0-storage/host/build_entry.py \
 
 ### 离线复核入口
 
-macOS arm64，Go 1.26.7、Python 3.14.5。[分段模型](../../scripts/cvc5-build-support/g0-storage/block_work_segmented_test.go)只接受内存夹具，未加入来宾构建。四项测试覆盖切换前后首错、短写与中断、分配缺失、全部偏移与容量上界、v1 反例和期限。两个包的常规测试分别通过 19 项和 15 项，计时回归通过 4 项，`go vet` 通过，Python 测试通过 17 项。
+macOS arm64，Go 1.26.7、Python 3.14.5。[分段模型](../../scripts/cvc5-build-support/block-storage/block_work_segmented_test.go)只接受内存夹具，未加入来宾构建。四项测试覆盖切换前后首错、短写与中断、分配缺失、全部偏移与容量上界、v1 反例和期限。两个包的常规测试分别通过 19 项和 15 项，计时回归通过 4 项，`go vet` 通过，Python 测试通过 17 项。
 
 ```sh
 (
   set -e
   export GO111MODULE=off GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off
-  cd scripts/cvc5-build-support/g0-storage
+  cd scripts/cvc5-build-support/block-storage
   go test -count=1 -timeout=60s . ./host/entry
   go test -count=1 -timeout=60s -tags g0blocktiming -run '^TestBlockTiming' .
   go vet . ./host/entry

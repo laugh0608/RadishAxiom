@@ -18,7 +18,7 @@
 | 控制器 | cgroup v2 报告 `cpu`、`cpuset`、`dmem`、`hugetlb`、`io`、`memory`、`pids`。本次仅观测控制器可见性 |
 | 宿主终态 | `boot-report-confirmed`，`vm_stopped=true`，`transport_eof=true`，`forced_stop_requested=false`，`execution_ready=false` |
 
-同一实例的依据来自已核定的启动器。它对一个 `VZVirtualMachine` 发起一次启动，接收该实例的来宾关机回调，读回该对象的 `Stopped` 状态，并在串行管道读到 EOF。有效报告、启动回调成功及全程未请求强停也是写出上述成功终态的必要条件。退出后以普通身份单独运行原启动器的 `--check-report` 复核已留存的来宾帧，退出 0。 [宿主判定实现](../../scripts/cvc5-build-support/g0-first-boot/host.m) · [来宾采集与关机实现](../../scripts/cvc5-build-support/g0-first-boot/guest.go)
+同一实例的依据来自已核定的启动器。它对一个 `VZVirtualMachine` 发起一次启动，接收该实例的来宾关机回调，读回该对象的 `Stopped` 状态，并在串行管道读到 EOF。有效报告、启动回调成功及全程未请求强停也是写出上述成功终态的必要条件。退出后以普通身份单独运行原启动器的 `--check-report` 复核已留存的来宾帧，退出 0。 [宿主判定实现](../../scripts/cvc5-build-support/bootstrap/host.m) · [来宾采集与关机实现](../../scripts/cvc5-build-support/bootstrap/guest.go)
 
 ## 现场与接续
 

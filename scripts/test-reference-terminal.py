@@ -44,7 +44,7 @@ def build_limited(tmp):
 """.encode()
     main.write_bytes(source.replace(anchor, inject + anchor.replace(b"LIMITS", b"limits")))
     target = tmp / "build"
-    # 与仓库根目录的 rax 一样，只选择已安装的锁定工具链。
+    # 与 scripts/rax 一样，只选择已安装的锁定工具链。
     version = tomllib.loads((tmp / "rust-toolchain.toml").read_text(encoding="utf-8"))["toolchain"]["channel"]
     subprocess.run(["rustup", "run", version, "cargo", "build", "--locked", "--offline",
                     "-p", "radishaxiom-ir", "--example", "rax",

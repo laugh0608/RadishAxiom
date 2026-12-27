@@ -17,7 +17,7 @@
 
 ## 两种组列表的区别
 
-用 `/usr/bin/nm -um` 检查已部署 Mach-O，启动器导入 `_getgroups`，在身份守卫中调用 `getgroups(2, supplementary)`。旧原生探针导入 `_getgroups$DARWIN_EXTSN`。本机 SDK 的 `unistd.h` 和 `getgroups(2)` 手册说明，扩展接口读取账户默认组列表，进程调用 `setgroups` 后该列表仍可包含原有组。普通接口也有 `initgroups` 特例，仅观察到主组不足以解释资源的全部访问权限。[固定守卫源码](../../scripts/cvc5-build-support/g0-first-boot/host.m) · [Apple 的接口说明](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/man/man2/getgroups.2)
+用 `/usr/bin/nm -um` 检查已部署 Mach-O，启动器导入 `_getgroups`，在身份守卫中调用 `getgroups(2, supplementary)`。旧原生探针导入 `_getgroups$DARWIN_EXTSN`。本机 SDK 的 `unistd.h` 和 `getgroups(2)` 手册说明，扩展接口读取账户默认组列表，进程调用 `setgroups` 后该列表仍可包含原有组。普通接口也有 `initgroups` 特例，仅观察到主组不足以解释资源的全部访问权限。[固定守卫源码](../../scripts/cvc5-build-support/bootstrap/host.m) · [Apple 的接口说明](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/man/man2/getgroups.2)
 
 因此，旧原生探针报告的五个组说明了账户默认组列表。它没有取得显式降权后固定启动器所读的进程组列表，也没有取得该次启动器的退出码。原有拒绝与部署事实分别保留。[11 月 22 日原生探针回执身份](2026-11-22-ax-b01-g0-diskless-host-deployment.md#回执与恢复条件)
 
@@ -31,7 +31,7 @@
 
 ## 同一进程的逐项诊断
 
-承接主仓 `3412a6a`。本批增加[专用身份只读观察程序](../../scripts/cvc5-build-support/g0-first-boot/credential_review.py)，记录组查询的 ABI、容量、返回值和错误码。它只在真实及有效 UID 均为 850 时观察凭据，以固定参数 `execve` 进入已部署的签名制品。观察程序和启动器使用同一进程；第一帧观测发生在切换可执行映像之前。
+承接主仓 `3412a6a`。本批增加[专用身份只读观察程序](../../scripts/cvc5-build-support/bootstrap/credential_review.py)，记录组查询的 ABI、容量、返回值和错误码。它只在真实及有效 UID 均为 850 时观察凭据，以固定参数 `execve` 进入已部署的签名制品。观察程序和启动器使用同一进程；第一帧观测发生在切换可执行映像之前。
 
 | 在本次 sudo 执行身份上的检查 | 实际读回 |
 | --- | --- |
@@ -55,7 +55,7 @@ import hashlib
 import os
 from pathlib import Path
 
-source = Path("scripts/cvc5-build-support/g0-first-boot/credential_review.py").read_bytes()
+source = Path("scripts/cvc5-build-support/bootstrap/credential_review.py").read_bytes()
 if hashlib.sha256(source).hexdigest() != "7a717ef64c80664a2d55e59e6a788422699645e131872029dd78f08024b23b48":
     raise SystemExit("review source identity changed")
 python = "/Applications/Xcode.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/bin/python3.9"
@@ -66,7 +66,7 @@ os.execv("/usr/bin/sudo", ["sudo", "-u", "_raxcg0", "-g", "_raxcg0", "--", "/usr
 
 原始回执位于本机忽略目录 `.tmp/ax-b01-g0-credential-review-20261129.5ror5C/diagnostic.txt`，588 bytes，SHA-256 为 `dd5c4ad7a83ae73ef2af9f0ad1141ef51111c64f9de0460597d3eae1a641690c`。已独立解析两帧、原启动器错误和退出码，并将启动器摘要与已部署文件交叉核对。早先采集脚本的一次引号错误停在 AppleScript 编译期；修正后经 `osacompile` 校验才进行本次认证，首错留在同目录。
 
-本次 sudo 实测恰好返回两份相同的五项列表。[合成回归](../../scripts/cvc5-build-support/g0-first-boot/test_credential_review.py)分别给普通接口和扩展接口提供不同值，核对空组、单一主组、错误单组、两个组及缓冲不足的处理。两项测试均通过，可用 `/usr/bin/python3 -I -S -B -m unittest discover -s scripts/cvc5-build-support/g0-first-boot -p test_credential_review.py` 重跑。
+本次 sudo 实测恰好返回两份相同的五项列表。[合成回归](../../scripts/cvc5-build-support/bootstrap/test_credential_review.py)分别给普通接口和扩展接口提供不同值，核对空组、单一主组、错误单组、两个组及缓冲不足的处理。两项测试均通过，可用 `/usr/bin/python3 -I -S -B -m unittest discover -s scripts/cvc5-build-support/bootstrap -p test_credential_review.py` 重跑。
 
 ### 执行身份候选的评审结论
 
@@ -80,9 +80,9 @@ os.execv("/usr/bin/sudo", ["sudo", "-u", "_raxcg0", "-g", "_raxcg0", "--", "/usr
 
 | 审阅项 | 范围与判定 |
 | --- | --- |
-| 特权入口 | [73 行 C 源码](../../scripts/cvc5-build-support/g0-first-boot/identity_preflight.c)。仅接受无参数、真实和有效 root 的调用，核对固定账户和组后切换到 850，读回四个 ID。解释器在降权完成后执行。Darwin 的 `POSIX_SPAWN_SETEXEC` 保持 PID，`CLOEXEC_DEFAULT` 配合文件动作将 stdin 接到 `/dev/null`，只继承两个写端回执管道。程序、参数和环境固定。 |
+| 特权入口 | [73 行 C 源码](../../scripts/cvc5-build-support/bootstrap/identity_preflight.c)。仅接受无参数、真实和有效 root 的调用，核对固定账户和组后切换到 850，读回四个 ID。解释器在降权完成后执行。Darwin 的 `POSIX_SPAWN_SETEXEC` 保持 PID，`CLOEXEC_DEFAULT` 配合文件动作将 stdin 接到 `/dev/null`，只继承两个写端回执管道。程序、参数和环境固定。 |
 | 可信交付 | 所有者按本批摘要批准一次执行。仅在受保护的 G0 根内独占新建 `identity-review/`，先限 root 访问，核对三份交付字节、原制品及解释器的摘要、签名适用范围、逐级所有权、模式与 ACL，再开放样本的目录遍历。入口为 root:wheel 0500，无 setuid 位。管理员认证、受保护落盘、校验与清理同属本批可信操作；开发工作区里的候选仅供离线检查。 |
-| 降权后观察 | [实际访问检查](../../scripts/cvc5-build-support/g0-first-boot/group_access_review.py)用现有 Xcode Python 的 `-I -S -B` 模式运行，沿用原诊断的两个组接口。五个空的单链接普通文件均由 root 持有，模式为 0040，无额外 ACL；所属组分别为 850、12、61、701、100。对照进程须能打开全部五个文件。候选进程须能打开主组样本，另外四个须实际返回 `EACCES`。两帧逐项核对设备号和 inode；缺文件、路径错误、对照失败或额外组仍可读均停止。 |
+| 降权后观察 | [实际访问检查](../../scripts/cvc5-build-support/bootstrap/group_access_review.py)用现有 Xcode Python 的 `-I -S -B` 模式运行，沿用原诊断的两个组接口。五个空的单链接普通文件均由 root 持有，模式为 0040，无额外 ACL；所属组分别为 850、12、61、701、100。对照进程须能打开全部五个文件。候选进程须能打开主组样本，另外四个须实际返回 `EACCES`。两帧逐项核对设备号和 inode；缺文件、路径错误、对照失败或额外组仍可读均停止。 |
 | 原制品出口 | 候选进程对三个 boot 文件依次作无截断、无写入的写打开，三次均须返回 `EACCES`。随后复用原诊断核对非 admin、路径和启动器摘要，并以同一 PID 进入原签名制品的 `--preflight-paths`。以外层取得的实际退出 0 为路径预检出口。 |
 | 单批成本与维护 | 仓内新增特权入口 73 行、非特权观察 84 行，另含定向回归。建议仅投入一次受保护交付，对照和候选各运行一次。结束时逐名清理本批八个文件，再移除空目录。机器执行预计约 1 分钟，人工审核和认证另计。后续复用须有维护人承接，宿主 build、工具、源码、交付摘要、账户或 ACL 变化时重新核定。历史工时不完整，仍以 G0 原投入上限决定是否续做。 |
 
@@ -90,11 +90,11 @@ os.execv("/usr/bin/sudo", ["sudo", "-u", "_raxcg0", "-g", "_raxcg0", "--", "/usr
 
 ```sh
 xcrun --sdk macosx27.2 clang -target arm64-apple-macos27.0 -std=c17 -Wall -Wextra -Werror -O2 \
-  scripts/cvc5-build-support/g0-first-boot/identity_preflight.c -o "$out/identity-preflight"
+  scripts/cvc5-build-support/bootstrap/identity_preflight.c -o "$out/identity-preflight"
 /usr/bin/codesign --force --sign - --timestamp=none --options runtime \
   --identifier org.radishaxiom.g0.identity-preflight "$out/identity-preflight"
 /usr/bin/codesign --verify --strict "$out/identity-preflight"
-/usr/bin/python3 -I -S -B -m unittest discover -s scripts/cvc5-build-support/g0-first-boot -p 'test_*.py'
+/usr/bin/python3 -I -S -B -m unittest discover -s scripts/cvc5-build-support/bootstrap -p 'test_*.py'
 ```
 
 | 材料 | SHA-256 |
@@ -107,7 +107,7 @@ Clang 静态分析退出 0，九项组接口与访问判定的合成测试通过
 
 ### 宿主验收结果
 
-所有者授权一次宿主验收和清理。普通开发进程读入并核对三份候选制品，将字节作为数据传入一次 macOS 系统认证。受保护交付批次使用精简环境和系统工具，核对宿主、路径、摘要与签名，独占建立 `identity-review/`，只在核定的受保护副本上执行候选。脚本 SHA-256 为 `75698846e257ac9f121537084efc2d4a31a9a54e7f54055ff2f7d4281b020c08`。[交付、对照与清理脚本](../../scripts/cvc5-build-support/g0-first-boot/review_identity_host.sh)
+所有者授权一次宿主验收和清理。普通开发进程读入并核对三份候选制品，将字节作为数据传入一次 macOS 系统认证。受保护交付批次使用精简环境和系统工具，核对宿主、路径、摘要与签名，独占建立 `identity-review/`，只在核定的受保护副本上执行候选。脚本 SHA-256 为 `75698846e257ac9f121537084efc2d4a31a9a54e7f54055ff2f7d4281b020c08`。[交付、对照与清理脚本](../../scripts/cvc5-build-support/bootstrap/review_identity_host.sh)
 
 | 同一宿主上的实测 | sudo 对照 | 一次性降权入口 |
 | --- | --- | --- |

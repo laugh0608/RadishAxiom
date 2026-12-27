@@ -8,11 +8,11 @@
 
 | 环节 | v2 绑定与拒绝条件 |
 | --- | --- |
-| [来宾构建](../../scripts/cvc5-build-support/g0-storage/build_inputs.py) | `--block-segmented-v2` 必须与专用批次名 `g0-block-segmented-01` 同用，与计时选项互斥。构建时把批次写入工作进程，随后把批次、输入盘摘要和工作进程成品摘要写入记录器。只读包不含工作进程。 |
-| [受限工作进程](../../scripts/cvc5-build-support/g0-storage/block_worker_linux.go) | `radishaxiom-private-g0-block-worker-v2` 增加批次与 `observation.completed_steps`。[写入循环](../../scripts/cvc5-build-support/g0-storage/block_work_unix.go)只在写足、同步成功、长度和分配扇区核对通过后累计相应步数。短写、前段耗尽或其他首错立即停止，不补写。 |
-| [来宾记录器](../../scripts/cvc5-build-support/g0-storage/block_write_evidence.go) | 按固定批次核对工作报告版本、批次、步数、完成块数、分配量、首错位置及[既有判据](2026-12-02-ax-b01-g0-storage-exhaustion-review.md#失败回执与独立读回)。`radishaxiom-private-g0-block-exhaustion-v2` 增加 `worker_sha256` 和 `completed_steps`。摘要取自[挂载前实际核对的制品绑定](../../scripts/cvc5-build-support/g0-storage/write_block_linux.go)，工作进程无权自行声明摘要。 |
-| [宿主构建](../../scripts/cvc5-build-support/g0-storage/host/build_entry.py)与[交接](../../scripts/cvc5-build-support/g0-storage/host/entry/block_darwin.go) | 从摘要固定的来宾清单核对写入包成员与工作进程绑定，单独固定 Linux 工作进程摘要。交接、外部预期和采集记录均保留该摘要。发布检查比对绑定和两段计数，拒绝重复的顶层字段及混入 v1 的 v2 字段。宿主在申请一次性登记之前拒绝此批次的制备、写入和读回。 |
-| [Python 离线读回](../../scripts/cvc5-build-support/g0-storage/check_block_exhaustion.py) | 以外部预期批次选择唯一版本，交叉核对预期、采集和发布中的工作进程摘要。严格核对字段、整数类型、计数、首错、分区与读回字节。原始回执和只读串行帧使用同一判定。 |
+| [来宾构建](../../scripts/cvc5-build-support/block-storage/build_inputs.py) | `--block-segmented-v2` 必须与专用批次名 `g0-block-segmented-01` 同用，与计时选项互斥。构建时把批次写入工作进程，随后把批次、输入盘摘要和工作进程成品摘要写入记录器。只读包不含工作进程。 |
+| [受限工作进程](../../scripts/cvc5-build-support/block-storage/block_worker_linux.go) | `radishaxiom-private-g0-block-worker-v2` 增加批次与 `observation.completed_steps`。[写入循环](../../scripts/cvc5-build-support/block-storage/block_work_unix.go)只在写足、同步成功、长度和分配扇区核对通过后累计相应步数。短写、前段耗尽或其他首错立即停止，不补写。 |
+| [来宾记录器](../../scripts/cvc5-build-support/block-storage/block_write_evidence.go) | 按固定批次核对工作报告版本、批次、步数、完成块数、分配量、首错位置及[既有判据](2026-12-02-ax-b01-g0-storage-exhaustion-review.md#失败回执与独立读回)。`radishaxiom-private-g0-block-exhaustion-v2` 增加 `worker_sha256` 和 `completed_steps`。摘要取自[挂载前实际核对的制品绑定](../../scripts/cvc5-build-support/block-storage/write_block_linux.go)，工作进程无权自行声明摘要。 |
+| [宿主构建](../../scripts/cvc5-build-support/block-storage/host/build_entry.py)与[交接](../../scripts/cvc5-build-support/block-storage/host/entry/block_darwin.go) | 从摘要固定的来宾清单核对写入包成员与工作进程绑定，单独固定 Linux 工作进程摘要。交接、外部预期和采集记录均保留该摘要。发布检查比对绑定和两段计数，拒绝重复的顶层字段及混入 v1 的 v2 字段。宿主在申请一次性登记之前拒绝此批次的制备、写入和读回。 |
+| [Python 离线读回](../../scripts/cvc5-build-support/block-storage/check_block_exhaustion.py) | 以外部预期批次选择唯一版本，交叉核对预期、采集和发布中的工作进程摘要。严格核对字段、整数类型、计数、首错、分区与读回字节。原始回执和只读串行帧使用同一判定。 |
 
 允许继续核对的 `completed_steps.prefix_16k` 必须恰为 3,072，`tail_4k` 为 0 至 4,095。首错偏移必须等于 `16384 × prefix_16k + 4096 × tail_4k`。即使本步写足后 `fsync` 返回 `ENOSPC`，也不把失败步计入成功步。两段计数来自工作进程，读回可核对其内部一致性，仍信任经审阅的制品、记录器和外部预期来源。单靠这些计数无法独立观测每次系统调用。
 
@@ -22,8 +22,8 @@
 
 macOS arm64、Go 1.26.7、Python 3.14.5。按[离线复核入口](2026-12-03-ax-b01-g0-block-timing-review.md#离线复核入口)运行，两个 Go 包分别通过 20 和 17 项，计时回归通过 4 项，`go vet` 通过，Python 通过 22 项。普通工作进程、计时工作进程、写入、读回、原制备和原读取六个目标均通过 Linux arm64 交叉编译。
 
-- [写入测试](../../scripts/cvc5-build-support/g0-storage/block_work_segmented_test.go)用内存夹具驱动同一写入循环。第 5,513 次请求写足后注入同步 `ENOSPC`，成功步分别为 3,072 和 2,440，首错偏移 60,325,888。Go 记录器输出与[共享合成回执](../../scripts/cvc5-build-support/g0-storage/testdata/segmented-v2.json)逐字节相同。该文件长 1,146 字节，SHA-256 为 `88c6bfe8a74e420f26c8d2b6c631aed73e31d4acf650215ddd7f916e9f46e308`。其中输入和工作进程使用合成摘要，与下节实际编译的制品分开。
-- [宿主回归](../../scripts/cvc5-build-support/g0-storage/host/entry/block_darwin_test.go)先复现 v1 接受空值摘要和 v2 接受重复版本的问题，修正后均拒绝。[离线测试](../../scripts/cvc5-build-support/g0-storage/test_block_exhaustion.py)遍历尾段全部 4,096 个位置，覆盖 `write` 和 `fsync` 两类首错，8,192 个匹配样例通过，8,192 个偏移错一块的样例被拒绝。
+- [写入测试](../../scripts/cvc5-build-support/block-storage/block_work_segmented_test.go)用内存夹具驱动同一写入循环。第 5,513 次请求写足后注入同步 `ENOSPC`，成功步分别为 3,072 和 2,440，首错偏移 60,325,888。Go 记录器输出与[共享合成回执](../../scripts/cvc5-build-support/block-storage/testdata/segmented-v2.json)逐字节相同。该文件长 1,146 字节，SHA-256 为 `88c6bfe8a74e420f26c8d2b6c631aed73e31d4acf650215ddd7f916e9f46e308`。其中输入和工作进程使用合成摘要，与下节实际编译的制品分开。
+- [宿主回归](../../scripts/cvc5-build-support/block-storage/host/entry/block_darwin_test.go)先复现 v1 接受空值摘要和 v2 接受重复版本的问题，修正后均拒绝。[离线测试](../../scripts/cvc5-build-support/block-storage/test_block_exhaustion.py)遍历尾段全部 4,096 个位置，覆盖 `write` 和 `fsync` 两类首错，8,192 个匹配样例通过，8,192 个偏移错一块的样例被拒绝。
 - 另用命令行分别核对原始回执和合成只读串行帧。两条路径均返回上述摘要。改错版本、同时替换采集与发布的摘要、保留总字节数但重分配步数、改错偏移，各自重算回执摘要并同步读回后，两条路径合计 8 个反例均退出 1。
 
 ## 离线构建复核
@@ -41,10 +41,10 @@ macOS arm64、Go 1.26.7、Python 3.14.5。按[离线复核入口](2026-12-03-ax-
 末次宿主清单 SHA-256 为 `e3529bda441d1b6d5616771c01738c0afeab82863bada76beb3add457c564cc8`。三件 Mach-O 均无代码签名加载命令，监督器中可找到七项固定值。未执行制品，临时目录已清理。以下命令在仓库根目录使用新的临时输出目录，仅进行离线构建。
 
 ```sh
-python3 -I -B scripts/cvc5-build-support/g0-storage/build_inputs.py .tmp/g0-v2-offline-guest \
+python3 -I -B scripts/cvc5-build-support/block-storage/build_inputs.py .tmp/g0-v2-offline-guest \
   --block-batch g0-block-segmented-01 --block-segmented-v2 \
   --input-disk-sha256 a485d1bfec615a7cb73498c4f8e91102b2d1eabc3170a2e5fbf9ed1e8a397f38
-python3 -I -B scripts/cvc5-build-support/g0-storage/host/build_entry.py \
+python3 -I -B scripts/cvc5-build-support/block-storage/host/build_entry.py \
   .tmp/g0-v2-offline-guest .tmp/g0-v2-offline-host \
   --block-inputs-sha256 c8b2919499718708ae76002c409b206455f9be3dff0fa9b4aa32a9a1a0b3bbad
 ```
@@ -67,13 +67,13 @@ python3 -I -B scripts/cvc5-build-support/g0-storage/host/build_entry.py \
 
 | 写入路径 | 期限如何生效 |
 | --- | --- |
-| [来宾记录器](../../scripts/cvc5-build-support/g0-storage/write_block_linux.go)和[受限工作进程](../../scripts/cvc5-build-support/g0-storage/block_worker_linux.go) | 记录器在启动子进程前设 60 秒期限，包含启动、访问探测、写入、报告和回收。子进程在探测后才开始自己的 60 秒协作计时。两者重叠，子进程不能延长父进程的期限。 |
-| [来宾 PID 1](../../scripts/cvc5-build-support/g0-storage/init_linux.go) | 写入角色从入口起有 90 秒上下文，子进程受剩余时间约束。还须给设备准备、挂载、计数、发布和读盘留时。上下文检查无法强制中断阻塞中的系统调用。 |
-| [Mac 实例循环](../../scripts/cvc5-build-support/g0-storage/host/storage_run.h)和[监督器](../../scripts/cvc5-build-support/g0-storage/host/entry/main_darwin.go) | 写入实例从创建前起须在 100 秒内确认同一实例主动停止及串行 EOF。125 秒闹钟、[130 秒子进程等待](../../scripts/cvc5-build-support/g0-storage/host/entry/block_darwin.go)和登记后的 210 / 211 秒外层限制均不延长成功窗口。 |
+| [来宾记录器](../../scripts/cvc5-build-support/block-storage/write_block_linux.go)和[受限工作进程](../../scripts/cvc5-build-support/block-storage/block_worker_linux.go) | 记录器在启动子进程前设 60 秒期限，包含启动、访问探测、写入、报告和回收。子进程在探测后才开始自己的 60 秒协作计时。两者重叠，子进程不能延长父进程的期限。 |
+| [来宾 PID 1](../../scripts/cvc5-build-support/block-storage/init_linux.go) | 写入角色从入口起有 90 秒上下文，子进程受剩余时间约束。还须给设备准备、挂载、计数、发布和读盘留时。上下文检查无法强制中断阻塞中的系统调用。 |
+| [Mac 实例循环](../../scripts/cvc5-build-support/block-storage/host/storage_run.h)和[监督器](../../scripts/cvc5-build-support/block-storage/host/entry/main_darwin.go) | 写入实例从创建前起须在 100 秒内确认同一实例主动停止及串行 EOF。125 秒闹钟、[130 秒子进程等待](../../scripts/cvc5-build-support/block-storage/host/entry/block_darwin.go)和登记后的 210 / 211 秒外层限制均不延长成功窗口。 |
 
 ### 现有计时能支持的判断
 
-重算[首案](2026-12-03-ax-b01-g0-block-01-write-receipt.json)和[计时批次](2026-12-05-ax-b01-g0-block-timing-01-write-receipt.json)各五份内嵌记录的长度与 SHA-256。两次工作进程超时后均被回收，无发布回执。用[计时读取器](../../scripts/cvc5-build-support/g0-storage/check_block_timing.py)读取后者的 `block-write.out` 原字节。相邻检查点的 `elapsed_us` 差值中最大为 8,688,032 µs，对应第 5,121–6,144 步，每步均耗 8.48440625 ms。这只覆盖早期 4 KiB 写入。
+重算[首案](2026-12-03-ax-b01-g0-block-01-write-receipt.json)和[计时批次](2026-12-05-ax-b01-g0-block-timing-01-write-receipt.json)各五份内嵌记录的长度与 SHA-256。两次工作进程超时后均被回收，无发布回执。用[计时读取器](../../scripts/cvc5-build-support/block-storage/check_block_timing.py)读取后者的 `block-write.out` 原字节。相邻检查点的 `elapsed_us` 差值中最大为 8,688,032 µs，对应第 5,121–6,144 步，每步均耗 8.48440625 ms。这只覆盖早期 4 KiB 写入。
 
 沿用[首错位置假设](2026-12-03-ax-b01-g0-block-timing-review.md#合成预算与反例)，以该区间均耗估算全部 2,441 次尾段尝试。设前段单步均耗为 `p` 毫秒，记录器窗口内未计入两段的耗时为 `h` 秒，须满足 `3,072 × p / 1,000 + 20.71043565625 + h < 60`。等于截止也拒绝。
 
@@ -88,9 +88,9 @@ python3 -I -B scripts/cvc5-build-support/g0-storage/host/build_entry.py \
 
 ### 截止边界修正与离线验证
 
-原[写入循环](../../scripts/cvc5-build-support/g0-storage/block_work_unix.go)只在每步写前检查取消。内存夹具复现了首个尾段 `write` 或 `fsync` 恰在截止或晚 1 ns 返回 `ENOSPC` 时，循环保留首错但未报告超时。记录器原有独立检查，未观察到实际误发布。修正后在写入、同步和分配检查返回时同时核对取消状态与原截止时间。逾期不推进计数或发起下一操作，已返回的原始首错仍随失败报告保留。记录器在启动前及回收后独立核对期限。此项不提供失联终止资格。
+原[写入循环](../../scripts/cvc5-build-support/block-storage/block_work_unix.go)只在每步写前检查取消。内存夹具复现了首个尾段 `write` 或 `fsync` 恰在截止或晚 1 ns 返回 `ENOSPC` 时，循环保留首错但未报告超时。记录器原有独立检查，未观察到实际误发布。修正后在写入、同步和分配检查返回时同时核对取消状态与原截止时间。逾期不推进计数或发起下一操作，已返回的原始首错仍随失败报告保留。记录器在启动前及回收后独立核对期限。此项不提供失联终止资格。
 
-用 `go test -overlay` 仅将 `block_work_unix.go` 映射到 `20617b5` 版本，运行[两项新增测试](../../scripts/cvc5-build-support/g0-storage/block_work_unix_test.go)。旧循环在操作中取消的五个用例和到期首错的四个用例上失败，退出 1。同一命令去掉映射后退出 0。虚拟时钟覆盖截止前 1 ns、恰好截止和晚 1 ns，模拟截止通知尚未送达。即使退出码为 2，[携带超时错误的 v1 / v2](../../scripts/cvc5-build-support/g0-storage/block_write_evidence_test.go)也拒绝发布。
+用 `go test -overlay` 仅将 `block_work_unix.go` 映射到 `20617b5` 版本，运行[两项新增测试](../../scripts/cvc5-build-support/block-storage/block_work_unix_test.go)。旧循环在操作中取消的五个用例和到期首错的四个用例上失败，退出 1。同一命令去掉映射后退出 0。虚拟时钟覆盖截止前 1 ns、恰好截止和晚 1 ns，模拟截止通知尚未送达。即使退出码为 2，[携带超时错误的 v1 / v2](../../scripts/cvc5-build-support/block-storage/block_write_evidence_test.go)也拒绝发布。
 
 沿用[离线复核入口](2026-12-03-ax-b01-g0-block-timing-review.md#离线复核入口)，Python 3.14.5。临时复现时先排除了 Go 1.26.7 混用 1.26.3 编译器和旧式计时器通道不支持虚拟时钟的问题。Go 与 GOROOT 统一为 1.26.7，仅在虚拟时钟测试内启用同步计时器通道。两个 Go 包分别通过 22 和 17 项，计时回归 4 项，相关竞态检查三轮。六个 Linux arm64 构建及 `go vet` 通过。Python 22 项和宿主模拟循环 4 项通过。可选宿主计时测试改在成功计步后取消，仅编译和静态检查，未重跑磁盘计时。
 
@@ -108,11 +108,11 @@ python3 -I -B scripts/cvc5-build-support/g0-storage/host/build_entry.py \
 
 2026-12-13，复核上述计算所用的既有材料。只改两个 Python 读取器及其回归测试。来宾、宿主、批次登记、制品和原始回执均未改变。
 
-- **批次角色。** [宿主](../../scripts/cvc5-build-support/g0-storage/host/entry/block_darwin.go)只给 `g0-block-timing-01` 计时写入角色，`storage-01` 和 `storage-02` 也没有块耗尽回查角色。旧读取器把三个批次都按普通 v1 处理。将合成预期、采集和发布的批次一起替换并重算摘要，原始字节和串行帧共六案均误接受。[耗尽读取器](../../scripts/cvc5-build-support/g0-storage/check_block_exhaustion.py)现从外部预期拒绝这三个批次。
-- **留证空间。** [来宾写入入口](../../scripts/cvc5-build-support/g0-storage/write_block_linux.go)在启动前为最长 8,192 字节的回执另留两个 4 KiB 块。v1 和 v2 的开始、首错两次计数须相同，且留证区至少有 32,770 个可用块。旧读取器误用了发布后的下限。现已拒绝 32,768 和 32,769 块，恰好 32,770 块可继续核对。[只读挂载](../../scripts/cvc5-build-support/g0-storage/read_linux.go)后仍按 32,768 块核对。原字节路径只比对已有材料，挂载时的实测计数来自串行帧。
-- **诊断结果。** [记录器](../../scripts/cvc5-build-support/g0-storage/block_write_evidence.go)收到非空计时输出就不能发布耗尽回执。[计时读取器](../../scripts/cvc5-build-support/g0-storage/check_block_timing.py)要求已回收进程的退出观察为整数 `-1` 至 `255`，文件和目录同步标志均显式为假，无发布正文或发布后计数。退出码 2 也只保留计时诊断。
-- **区间耗时。** 原读取器只比较累计值。在[原始帧](2026-12-05-ax-b01-g0-block-timing-01-write-receipt.json)的内存副本中，仅将第 5,120 步的 `elapsed_us` 从 42,158,753 改为 42,150,742。前一检查点至此三项调用共增加 8,521,266 µs，经过时间却只增加 8,515,025 µs。旧入口仍给出计时结果。现按[来宾累计计时方式](../../scripts/cvc5-build-support/g0-storage/block_work_timing.go)检查任意两个检查点间的耗时，最多 136 对。每个累计值按微秒截断。分项增量的下界按纳秒取 `max(0, 差值 × 1000 − 999)`，起点为第零步时三项精确为零，无需减 999。三个下界之和不得超过 `经过时间差 × 1000 + 999`。检查非相邻点可以识别多个区间重复使用同一份取整余量。
+- **批次角色。** [宿主](../../scripts/cvc5-build-support/block-storage/host/entry/block_darwin.go)只给 `g0-block-timing-01` 计时写入角色，`storage-01` 和 `storage-02` 也没有块耗尽回查角色。旧读取器把三个批次都按普通 v1 处理。将合成预期、采集和发布的批次一起替换并重算摘要，原始字节和串行帧共六案均误接受。[耗尽读取器](../../scripts/cvc5-build-support/block-storage/check_block_exhaustion.py)现从外部预期拒绝这三个批次。
+- **留证空间。** [来宾写入入口](../../scripts/cvc5-build-support/block-storage/write_block_linux.go)在启动前为最长 8,192 字节的回执另留两个 4 KiB 块。v1 和 v2 的开始、首错两次计数须相同，且留证区至少有 32,770 个可用块。旧读取器误用了发布后的下限。现已拒绝 32,768 和 32,769 块，恰好 32,770 块可继续核对。[只读挂载](../../scripts/cvc5-build-support/block-storage/read_linux.go)后仍按 32,768 块核对。原字节路径只比对已有材料，挂载时的实测计数来自串行帧。
+- **诊断结果。** [记录器](../../scripts/cvc5-build-support/block-storage/block_write_evidence.go)收到非空计时输出就不能发布耗尽回执。[计时读取器](../../scripts/cvc5-build-support/block-storage/check_block_timing.py)要求已回收进程的退出观察为整数 `-1` 至 `255`，文件和目录同步标志均显式为假，无发布正文或发布后计数。退出码 2 也只保留计时诊断。
+- **区间耗时。** 原读取器只比较累计值。在[原始帧](2026-12-05-ax-b01-g0-block-timing-01-write-receipt.json)的内存副本中，仅将第 5,120 步的 `elapsed_us` 从 42,158,753 改为 42,150,742。前一检查点至此三项调用共增加 8,521,266 µs，经过时间却只增加 8,515,025 µs。旧入口仍给出计时结果。现按[来宾累计计时方式](../../scripts/cvc5-build-support/block-storage/block_work_timing.go)检查任意两个检查点间的耗时，最多 136 对。每个累计值按微秒截断。分项增量的下界按纳秒取 `max(0, 差值 × 1000 − 999)`，起点为第零步时三项精确为零，无需减 999。三个下界之和不得超过 `经过时间差 × 1000 + 999`。检查非相邻点可以识别多个区间重复使用同一份取整余量。
 
-沿用[离线复核入口](2026-12-03-ax-b01-g0-block-timing-review.md#离线复核入口)。将[计时测试](../../scripts/cvc5-build-support/g0-storage/test_block_timing.py)、[耗尽测试](../../scripts/cvc5-build-support/g0-storage/test_block_exhaustion.py)和共享 v2 样例分别配对 `20617b5` 与当前读取器，执行 `python3.14 -I -B -m unittest discover -s . -p 'test_block_*.py'`。旧版 30 个反例未拒绝，当前 22 项测试通过。含构建测试共 27 项通过。Go 两包与计时回归分别通过 22、17 和 4 项。
+沿用[离线复核入口](2026-12-03-ax-b01-g0-block-timing-review.md#离线复核入口)。将[计时测试](../../scripts/cvc5-build-support/block-storage/test_block_timing.py)、[耗尽测试](../../scripts/cvc5-build-support/block-storage/test_block_exhaustion.py)和共享 v2 样例分别配对 `20617b5` 与当前读取器，执行 `python3.14 -I -B -m unittest discover -s . -p 'test_block_*.py'`。旧版 30 个反例未拒绝，当前 22 项测试通过。含构建测试共 27 项通过。Go 两包与计时回归分别通过 22、17 和 4 项。
 
 两版命令行读取留存的 1,460 字节原帧，输出逐字节一致。八个检查点与最慢区间结论不变。没有新增 16 KiB、近耗尽或成功收尾耗时观测，G0 维持暂停。

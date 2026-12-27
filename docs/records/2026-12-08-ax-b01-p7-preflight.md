@@ -42,7 +42,7 @@
 | 路径 | 当前证据与裁决 |
 | --- | --- |
 | macOS arm64 原生启动器 | 当前的 `setrlimit` 路径无法配置所需限额。既有 `task_set_phys_footprint_limit` 普通进程探针返回 `KERN_NO_ACCESS`。工作内存强制和进程树收束还缺可用机制。 |
-| 本机 `Virtualization.framework` 的现有 G0 入口 | 当前 SDK 把 `memorySize` 定义为 guest 可见物理内存。G0 入口固定为 512 MiB，并专用于其现有角色。此前 128 MiB 的 VZ 配置探针只建立配置对象。P7 没有精确启动器、执行字节绑定或同批回收证据。 [G0 配置](../../scripts/cvc5-build-support/g0-storage/host/storage_config.m) · [VZ 配置探针](../checker-runtime-darwin-hard-isolation-review.md#virtualization-配置表达力) |
+| 本机 `Virtualization.framework` 的现有 G0 入口 | 当前 SDK 把 `memorySize` 定义为 guest 可见物理内存。G0 入口固定为 512 MiB，并专用于其现有角色。此前 128 MiB 的 VZ 配置探针只建立配置对象。P7 没有精确启动器、执行字节绑定或同批回收证据。 [G0 配置](../../scripts/cvc5-build-support/block-storage/host/storage_config.m) · [VZ 配置探针](../checker-runtime-darwin-hard-isolation-review.md#virtualization-配置表达力) |
 | 本机 `Hypervisor.framework` 的逐次 Linux AArch64 guest | 旧合成实验记录了固定 128 MiB guest 映射、三次约 120–130 ms 的 cold 正常结束，以及一次从 spawn 到强制结束和回收的 5,956.120 ms 观察。guest 当时报告可用 RAM 为 94,769,152 bytes。原实验源码及完整输入未持久留存，且没有 Node 负载或宿主总量硬限证据。ADR 0015 对计量域的限定只适用于 Checker。此路径可供单独评审 Node 隔离方案时参考。 [历史 microguest 观察](../checker-runtime-darwin-hard-isolation-review.md#synthetic-linux-microguest-feasibility) · [既有资源决定](../adr/0015-virtualized-checker-resource-profile.md#决策及替代范围) |
 | Linux AArch64 的 cgroup v2 路径 | `memory.max` 提供 cgroup 硬限制，内核文档明确存在短时超额条件。当前缺固定宿主、P7 启动器、工作内存计量与整组回收的验收证据。Solver 的隔离设计和 L5 模拟记录适用各自的执行范围。 [内核内存控制器](https://www.kernel.org/doc/html/latest/admin-guide/cgroup-v2.html#memory-interface-files) · [Solver Linux 监督决定](../adr/0029-solver-linux-supervision-and-capabilities.md) |
 

@@ -12,10 +12,10 @@
 | `vm-prepare`（未签名） | 77,880 | `4cbca641576454d6232200d86b4c7fd232ac5deac81402a8f1a98431db952f89` |
 | `storage-once`（未签名） | 2,683,872 | `f5cca0951eab64e4df6de9fcd578bfe70e4ebdfe6a2d3733ce1681fb3995d919` |
 
-使用 Go `1.26.7`、Xcode `27B52` 和 Python `3.14.5` 对既有输入清单及三件输入重核摘要。两个新 Mach-O 均为 arm64，静态读回确认了新根目录、制备角色登记路径和 worker 摘要，均无 `LC_CODE_SIGNATURE`。两次构建的机器码和清单逐字节一致，本机构建清单 `.tmp/g0-block-01-prepare-unsigned/build.json` 的 SHA-256 为 `a865d0e524438118455f222d97407479ffa254b5a3a8e3eecbe2b8f358ba3883`。Go 两包各 15 项测试通过，`go vet` 通过。登记测试覆盖制备专用入口对其他角色、旧批次、实际写入根和缺失摘要的拒绝。原块耗尽合成入口复编通过，Python 12 项测试、Objective-C 四角色模拟及仓库级检查通过。 [制备构建入口](../../scripts/cvc5-build-support/g0-storage/host/build_entry.py) · [登记与复制](../../scripts/cvc5-build-support/g0-storage/host/entry/main_darwin.go)
+使用 Go `1.26.7`、Xcode `27B52` 和 Python `3.14.5` 对既有输入清单及三件输入重核摘要。两个新 Mach-O 均为 arm64，静态读回确认了新根目录、制备角色登记路径和 worker 摘要，均无 `LC_CODE_SIGNATURE`。两次构建的机器码和清单逐字节一致，本机构建清单 `.tmp/g0-block-01-prepare-unsigned/build.json` 的 SHA-256 为 `a865d0e524438118455f222d97407479ffa254b5a3a8e3eecbe2b8f358ba3883`。Go 两包各 15 项测试通过，`go vet` 通过。登记测试覆盖制备专用入口对其他角色、旧批次、实际写入根和缺失摘要的拒绝。原块耗尽合成入口复编通过，Python 12 项测试、Objective-C 四角色模拟及仓库级检查通过。 [制备构建入口](../../scripts/cvc5-build-support/block-storage/host/build_entry.py) · [登记与复制](../../scripts/cvc5-build-support/block-storage/host/entry/main_darwin.go)
 
 ```sh
-python3 -B scripts/cvc5-build-support/g0-storage/host/build_entry.py \
+python3 -B scripts/cvc5-build-support/block-storage/host/build_entry.py \
   .tmp/g0-storage-inputs-20261129-f .tmp/g0-block-01-prepare-rebuild --prepare-block
 ```
 
@@ -49,7 +49,7 @@ python3 -B scripts/cvc5-build-support/g0-storage/host/build_entry.py \
 | 两个新根并存 | 1,168,261,120 | 1,114.14 |
 | 计入旧两批保守留存 877,772,800 bytes | 2,046,033,920 | 1,951.25 |
 
-实际目标目录、可用空间、文件分配量和留存须在每次授权执行前重新核对。峰值预算还须计入额外工作区副本、文件系统开销、快照和同卷并发写入。制备和回查沿用 65 / 90 / 95 秒的工作截止、worker 硬截止和宿主等待。首案以 4 KiB 为步长，最多 16,384 步，最多覆盖 64 MiB。来宾工作进程协作期限 60 秒、写入角色 90 秒，写入宿主候选截止 100 / 125 / 130 秒，监督器外层 210 / 211 秒。系统调用阻塞及失联终止资格仍待实测。 [样盘与空间历史](2026-12-02-ax-b01-g0-storage-exhaustion-review.md#两层预算) · [工作进程](../../scripts/cvc5-build-support/g0-storage/block_work_unix.go) · [宿主串行和截止](../../scripts/cvc5-build-support/g0-storage/host/storage_run.h)
+实际目标目录、可用空间、文件分配量和留存须在每次授权执行前重新核对。峰值预算还须计入额外工作区副本、文件系统开销、快照和同卷并发写入。制备和回查沿用 65 / 90 / 95 秒的工作截止、worker 硬截止和宿主等待。首案以 4 KiB 为步长，最多 16,384 步，最多覆盖 64 MiB。来宾工作进程协作期限 60 秒、写入角色 90 秒，写入宿主候选截止 100 / 125 / 130 秒，监督器外层 210 / 211 秒。系统调用阻塞及失联终止资格仍待实测。 [样盘与空间历史](2026-12-02-ax-b01-g0-storage-exhaustion-review.md#两层预算) · [工作进程](../../scripts/cvc5-build-support/block-storage/block_work_unix.go) · [宿主串行和截止](../../scripts/cvc5-build-support/block-storage/host/storage_run.h)
 
 ## 分段准入与留存
 

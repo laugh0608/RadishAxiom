@@ -4,14 +4,14 @@
 
 ## 已复核的基线
 
-第二批封盘副本为 256 MiB。读回前后宿主文件身份与 SHA-256 一致，同一读回实例主动停止。仓内读回回执绑定制备回执的 SHA-256。本次离线重算了制备的 11 项和读回的 8 项内嵌记录的长度与摘要，并复算下表。数据来自只读挂载的 `statfs`，块长和计量单位均为 4,096 bytes。 [制备回执](2026-11-29-ax-b01-g0-storage-02-prepare-receipt.json) · [读回回执](2026-11-29-ax-b01-g0-storage-02-read-receipt.json) · [来宾读回实现](../../scripts/cvc5-build-support/g0-storage/read_linux.go)
+第二批封盘副本为 256 MiB。读回前后宿主文件身份与 SHA-256 一致，同一读回实例主动停止。仓内读回回执绑定制备回执的 SHA-256。本次离线重算了制备的 11 项和读回的 8 项内嵌记录的长度与摘要，并复算下表。数据来自只读挂载的 `statfs`，块长和计量单位均为 4,096 bytes。 [制备回执](2026-11-29-ax-b01-g0-storage-02-prepare-receipt.json) · [读回回执](2026-11-29-ax-b01-g0-storage-02-read-receipt.json) · [来宾读回实现](../../scripts/cvc5-build-support/block-storage/read_linux.go)
 
 | 分区 | 挂载后可用块 | 可用空间 | 空闲 inode |
 | --- | ---: | ---: | ---: |
 | `work` | 14,728 | 57.53125 MiB | 4,084 |
 | `records` | 42,720 | 166.875 MiB | 12,148 |
 
-`storage-02` 的两个一次性角色登记均已使用。现有来宾角色分别制备预定布局与只读采样，尚无受限工作负载和独立留证角色。既有封盘副本用作只读对照，新用例各自使用一份同几何的全新合成样盘。 [现有角色入口](../../scripts/cvc5-build-support/g0-storage/host/entry/main_darwin.go) · [第二批制备与读回条件](2026-11-29-ax-b01-g0-storage-02-entry.md#制备与读回)
+`storage-02` 的两个一次性角色登记均已使用。现有来宾角色分别制备预定布局与只读采样，尚无受限工作负载和独立留证角色。既有封盘副本用作只读对照，新用例各自使用一份同几何的全新合成样盘。 [现有角色入口](../../scripts/cvc5-build-support/block-storage/host/entry/main_darwin.go) · [第二批制备与读回条件](2026-11-29-ax-b01-g0-storage-02-entry.md#制备与读回)
 
 ## 角色、边界与共同判据
 
@@ -37,58 +37,58 @@
 
 ### 块耗尽首案离线核对
 
-私有核对脚本读取四份有界文件。事前绑定由控制面提供批次、样盘初始摘要和工作的 UID / GID。外围采集记录提供进程回收、同步、退出、只读挂载和封盘身份。已发布回执与独立读回提供各自取得的原始字节。脚本只读取调用方提供的文件，要求同一批次、不同来宾 boot、封盘身份及摘要稳定，以及回执字节完全一致。 [核对脚本](../../scripts/cvc5-build-support/g0-storage/check_block_exhaustion.py)
+私有核对脚本读取四份有界文件。事前绑定由控制面提供批次、样盘初始摘要和工作的 UID / GID。外围采集记录提供进程回收、同步、退出、只读挂载和封盘身份。已发布回执与独立读回提供各自取得的原始字节。脚本只读取调用方提供的文件，要求同一批次、不同来宾 boot、封盘身份及摘要稳定，以及回执字节完全一致。 [核对脚本](../../scripts/cvc5-build-support/block-storage/check_block_exhaustion.py)
 
 候选回执沿用固定样盘的分区身份和 4 KiB 块。一次请求写 4 KiB，核对首次 `write` 或该步 `fsync` 返回的 `ENOSPC`、当时 `work` 的可用块归零和空闲 inode 未变、独立 `records` 的预留以及已知对象的写入拒绝。留证分区的准备计数在私有目录创建后采集。合成测试覆盖成功的核对路径，以及其他限额、inode 同时耗尽、错误身份、同步缺失和读回字节不同等拒绝路径。命令从仓库根目录运行。
 
 ```sh
-python3 -B -m unittest discover -s scripts/cvc5-build-support/g0-storage -p test_block_exhaustion.py
-python3 -B scripts/cvc5-build-support/g0-storage/check_block_exhaustion.py expected.json collector.json published.json readback.json
+python3 -B -m unittest discover -s scripts/cvc5-build-support/block-storage -p test_block_exhaustion.py
+python3 -B scripts/cvc5-build-support/block-storage/check_block_exhaustion.py expected.json collector.json published.json readback.json
 ```
 
-首次离线核对通过 7 项测试，包含从合成文件调用第二条命令。真实的文件分配进展、过程计数、权限拒绝、持久写入和封盘采集仍需由专用角色观察，再把原始材料交给脚本核对。 [合成测试](../../scripts/cvc5-build-support/g0-storage/test_block_exhaustion.py)
+首次离线核对通过 7 项测试，包含从合成文件调用第二条命令。真实的文件分配进展、过程计数、权限拒绝、持久写入和封盘采集仍需由专用角色观察，再把原始材料交给脚本核对。 [合成测试](../../scripts/cvc5-build-support/block-storage/test_block_exhaustion.py)
 
 ### 只读回查来宾角色
 
-`g0blockread` 构建角色复用既有 GPT、ext4 和只读 `noload` 挂载检查。在 `records` 分区读取 `/g0-block/receipt.json`，核对目录与文件属于同一分区、UID / GID 为 0、目录为 `0700`、回执为单链接 `0600` 普通文件。目录与文件拒绝符号链接，仍有 `receipt.pending` 时回查失败。原回执限 8,192 bytes，读取时保留末尾换行及其余原始字节。 [来宾读回](../../scripts/cvc5-build-support/g0-storage/read_linux.go) · [读取与身份检查](../../scripts/cvc5-build-support/g0-storage/block_receipt_unix.go)
+`g0blockread` 构建角色复用既有 GPT、ext4 和只读 `noload` 挂载检查。在 `records` 分区读取 `/g0-block/receipt.json`，核对目录与文件属于同一分区、UID / GID 为 0、目录为 `0700`、回执为单链接 `0600` 普通文件。目录与文件拒绝符号链接，仍有 `receipt.pending` 时回查失败。原回执限 8,192 bytes，读取时保留末尾换行及其余原始字节。 [来宾读回](../../scripts/cvc5-build-support/block-storage/read_linux.go) · [读取与身份检查](../../scripts/cvc5-build-support/block-storage/block_receipt_unix.go)
 
-新的 `block-read` 串行帧单独使用 16,384 bytes 上限，容纳原回执的 Base64 字节、分区计数、回执 SHA-256、来宾 boot ID 和整盘 SHA-256。现行 `prepare` 和 `read` 帧继续使用 8,192 bytes 上限。回查同时沿用现有只读角色的 128 MiB 可用空间要求，因此实测卷预算须覆盖回执发布后的开销。离线核对可直接接收该帧，先与宿主采集记录核对 boot、样盘摘要和留证分区，再解码并逐字节比较。 [离线核对脚本](../../scripts/cvc5-build-support/g0-storage/check_block_exhaustion.py)
+新的 `block-read` 串行帧单独使用 16,384 bytes 上限，容纳原回执的 Base64 字节、分区计数、回执 SHA-256、来宾 boot ID 和整盘 SHA-256。现行 `prepare` 和 `read` 帧继续使用 8,192 bytes 上限。回查同时沿用现有只读角色的 128 MiB 可用空间要求，因此实测卷预算须覆盖回执发布后的开销。离线核对可直接接收该帧，先与宿主采集记录核对 boot、样盘摘要和留证分区，再解码并逐字节比较。 [离线核对脚本](../../scripts/cvc5-build-support/block-storage/check_block_exhaustion.py)
 
 ```sh
-python3 -B scripts/cvc5-build-support/g0-storage/check_block_exhaustion.py --readback-frame expected.json collector.json published.json guest-serial.json
+python3 -B scripts/cvc5-build-support/block-storage/check_block_exhaustion.py --readback-frame expected.json collector.json published.json guest-serial.json
 ```
 
-Go 1.26.7 的宿主测试覆盖合成文件读取、8,192 bytes 原文往返、残留待发布文件和链接拒绝。`g0prepare`、`g0read` 和 `g0blockread` 均完成 Linux arm64 交叉编译。Python 离线测试共 9 项，包含最大回执和错误 boot、样盘、挂载、余量、摘要及读回字节。临时目录中的 8,192 bytes 合成回执经 Go 读取并生成串行帧，由 Python 命令逐字节核对通过。实际受限写入、独立发布留证、新宿主角色登记和回查帧的实际采集仍待接入。 [Go 测试](../../scripts/cvc5-build-support/g0-storage/block_receipt_unix_test.go) · [Python 测试](../../scripts/cvc5-build-support/g0-storage/test_block_exhaustion.py)
+Go 1.26.7 的宿主测试覆盖合成文件读取、8,192 bytes 原文往返、残留待发布文件和链接拒绝。`g0prepare`、`g0read` 和 `g0blockread` 均完成 Linux arm64 交叉编译。Python 离线测试共 9 项，包含最大回执和错误 boot、样盘、挂载、余量、摘要及读回字节。临时目录中的 8,192 bytes 合成回执经 Go 读取并生成串行帧，由 Python 命令逐字节核对通过。实际受限写入、独立发布留证、新宿主角色登记和回查帧的实际采集仍待接入。 [Go 测试](../../scripts/cvc5-build-support/block-storage/block_receipt_unix_test.go) · [Python 测试](../../scripts/cvc5-build-support/block-storage/test_block_exhaustion.py)
 
 ### 受限写入工作进程
 
-`g0blockworker` 是供来宾 PID 1 启动的候选子进程。该候选固定 UID / GID `1000`，检查无补充组、无有效或可继承的能力且 `NoNewPrivs=1`。只在标准输出与错误输出均为管道时报告。写入目标来自继承的 fd `3`，子进程核对父进程传入的设备号与 inode、由 root 持有的空 `0600` 单链接普通文件、描述符访问标志及可写 ext4 几何。由来宾 PID 1 在后续接入时负责把描述符绑定到固定样盘和工作分区，证明记录器目录及设备的写入拒绝，并核对继承句柄和可达别名。 [工作进程入口](../../scripts/cvc5-build-support/g0-storage/block_worker_linux.go)
+`g0blockworker` 是供来宾 PID 1 启动的候选子进程。该候选固定 UID / GID `1000`，检查无补充组、无有效或可继承的能力且 `NoNewPrivs=1`。只在标准输出与错误输出均为管道时报告。写入目标来自继承的 fd `3`，子进程核对父进程传入的设备号与 inode、由 root 持有的空 `0600` 单链接普通文件、描述符访问标志及可写 ext4 几何。由来宾 PID 1 在后续接入时负责把描述符绑定到固定样盘和工作分区，证明记录器目录及设备的写入拒绝，并核对继承句柄和可达别名。 [工作进程入口](../../scripts/cvc5-build-support/block-storage/block_worker_linux.go)
 
-每步从新偏移发起一次 4 KiB `pwrite`，写足后执行 `fsync`，同步返回成功后核对文件长度与实际分配扇区。最多 16,384 步，偏移与长度合计受 `work` 的 64 MiB 几何约束。工作进程在每次写前检查 60 秒协作期限。系统调用阻塞时仍需由外围独立终止。首次短写或系统调用失败保留原始返回值、`errno`、偏移、请求和实际写入字节，随后停止发起写入。 [分配观察](../../scripts/cvc5-build-support/g0-storage/block_work_unix.go)
+每步从新偏移发起一次 4 KiB `pwrite`，写足后执行 `fsync`，同步返回成功后核对文件长度与实际分配扇区。最多 16,384 步，偏移与长度合计受 `work` 的 64 MiB 几何约束。工作进程在每次写前检查 60 秒协作期限。系统调用阻塞时仍需由外围独立终止。首次短写或系统调用失败保留原始返回值、`errno`、偏移、请求和实际写入字节，随后停止发起写入。 [分配观察](../../scripts/cvc5-build-support/block-storage/block_work_unix.go)
 
 退出 `2` 表示管道已写出首个未完成操作的观察，覆盖 `ENOSPC`、短写及其他错误。越过文件分配条件、触及步数或期限、描述符关闭失败等情况保留错误并退出 `1`。下一步由独立记录器核对子进程退出、两分区计数及权限拒绝，再通过独占待发布文件、文件同步、独占发布和目录同步保存完整回执。 [留证流程](#失败回执与独立读回)
 
-Go 1.26.7 宿主测试覆盖 `write` / `fsync` 的合成 `ENOSPC`、短写、`EINTR`、其他同步错误、实际分配缺失、步数及期限、权限状态和一份 4 KiB 临时文件的写入读回。`g0blockworker` 与既有三个来宾角色均完成 Linux arm64 交叉编译。本批没有启动工作进程所在来宾，也没有触碰验收样盘。 [工作进程测试](../../scripts/cvc5-build-support/g0-storage/block_work_unix_test.go)
+Go 1.26.7 宿主测试覆盖 `write` / `fsync` 的合成 `ENOSPC`、短写、`EINTR`、其他同步错误、实际分配缺失、步数及期限、权限状态和一份 4 KiB 临时文件的写入读回。`g0blockworker` 与既有三个来宾角色均完成 Linux arm64 交叉编译。本批没有启动工作进程所在来宾，也没有触碰验收样盘。 [工作进程测试](../../scripts/cvc5-build-support/block-storage/block_work_unix_test.go)
 
 ### 工作进程退出码复核
 
-2026-12-13，合成回归确认离线核对脚本曾把 `1` 至 `255` 都当作可继续核对的退出码。保持其他字段有效时，`1`、`3`、`125`、`255` 分别经原始字节和串行帧读回，修复前共复现 8 个误接受子例。现已与来宾记录器和宿主发布检查对齐，只有整数 `2` 可继续核对。仍须独立检查首错、分区计数、访问拒绝和持久读回。计时诊断可以读取被终止的工作进程留下的检查点，不能据此确认耗尽。 [离线回归](../../scripts/cvc5-build-support/g0-storage/test_block_exhaustion.py) · [来宾记录器回归](../../scripts/cvc5-build-support/g0-storage/block_write_evidence_test.go) · [宿主发布回归](../../scripts/cvc5-build-support/g0-storage/host/entry/block_darwin_test.go)
+2026-12-13，合成回归确认离线核对脚本曾把 `1` 至 `255` 都当作可继续核对的退出码。保持其他字段有效时，`1`、`3`、`125`、`255` 分别经原始字节和串行帧读回，修复前共复现 8 个误接受子例。现已与来宾记录器和宿主发布检查对齐，只有整数 `2` 可继续核对。仍须独立检查首错、分区计数、访问拒绝和持久读回。计时诊断可以读取被终止的工作进程留下的检查点，不能据此确认耗尽。 [离线回归](../../scripts/cvc5-build-support/block-storage/test_block_exhaustion.py) · [来宾记录器回归](../../scripts/cvc5-build-support/block-storage/block_write_evidence_test.go) · [宿主发布回归](../../scripts/cvc5-build-support/block-storage/host/entry/block_darwin_test.go)
 
 ### 来宾启动与独立发布
 
-`g0blockwrite` 构建角色由来宾 PID 1 运行。编译时须固定 `blockWriteBatch`、`blockWriteInputSHA` 和 `blockWriteWorkerSHA`。写挂载前检查整盘摘要、GPT 和两份 clean ext4 超级块，并核对 `/block-worker` 的摘要与权限。未提供完整绑定时，在写挂载前停止。来宾内操作期限候选为 90 秒，工作进程最长等待 60 秒。实际宿主时限及系统调用阻塞时的独立终止仍需核定。 [写入角色](../../scripts/cvc5-build-support/g0-storage/write_block_linux.go) · [来宾启动入口](../../scripts/cvc5-build-support/g0-storage/init_linux.go)
+`g0blockwrite` 构建角色由来宾 PID 1 运行。编译时须固定 `blockWriteBatch`、`blockWriteInputSHA` 和 `blockWriteWorkerSHA`。写挂载前检查整盘摘要、GPT 和两份 clean ext4 超级块，并核对 `/block-worker` 的摘要与权限。未提供完整绑定时，在写挂载前停止。来宾内操作期限候选为 90 秒，工作进程最长等待 60 秒。实际宿主时限及系统调用阻塞时的独立终止仍需核定。 [写入角色](../../scripts/cvc5-build-support/block-storage/write_block_linux.go) · [来宾启动入口](../../scripts/cvc5-build-support/block-storage/init_linux.go)
 
-PID 1 独占创建空工作文件和留证待发布文件，核对两个分区的各自挂载及写别名后，只把工作文件交给固定身份的子进程。待发布文件同时充当已存在的留证拒绝对照，工作开始前的留证计数在其创建后采集。子进程核对继承句柄，探测留证文件、块设备的写打开及重挂载是否被拒绝。PID 1 有界捕获原始管道并独立观察回收与退出，再采集两分区的计数。只有首错、权限、句柄和计数同时符合条件时才生成诊断回执。 [工作进程探测](../../scripts/cvc5-build-support/g0-storage/block_worker_linux.go) · [独立判定](../../scripts/cvc5-build-support/g0-storage/block_write_evidence.go)
+PID 1 独占创建空工作文件和留证待发布文件，核对两个分区的各自挂载及写别名后，只把工作文件交给固定身份的子进程。待发布文件同时充当已存在的留证拒绝对照，工作开始前的留证计数在其创建后采集。子进程核对继承句柄，探测留证文件、块设备的写打开及重挂载是否被拒绝。PID 1 有界捕获原始管道并独立观察回收与退出，再采集两分区的计数。只有首错、权限、句柄和计数同时符合条件时才生成诊断回执。 [工作进程探测](../../scripts/cvc5-build-support/block-storage/block_worker_linux.go) · [独立判定](../../scripts/cvc5-build-support/block-storage/block_write_evidence.go)
 
 独立记录器同步待发布文件，经 `renameat2(RENAME_NOREPLACE)` 独占发布并同步目录，随后复查留证余量与 inode，卸载后清理整盘读缓存再散列。发布前核对至少还有 128 MiB 加两块回执数据预算，发布后仍需实测确认 128 MiB 留存。`block-write` 串行帧的上限为 16,384 bytes，包含有界子进程观察、回收结果、分区计数、发布回执和同步观察。归因或发布失败保留可取得的诊断与当时文件；实际宿主退出、封盘和独立读回仍由外围另行确认。
 
-Go 1.26.7 本机测试覆盖拒绝错误退出、错绑工作文件、错误归因和挂载别名，并在临时文件上核对先同步再发布、命名冲突保留原件与待发布文件的顺序。五个来宾目标均完成 Linux arm64 交叉编译。Go 生成的合成回执已送入现有 Python 核对入口，与合成只读帧逐字节匹配。Linux 实际权限探测、独占重命名、存储耗尽和持久读回尚待来宾验收。 [合成判定与发布测试](../../scripts/cvc5-build-support/g0-storage/block_write_evidence_test.go)
+Go 1.26.7 本机测试覆盖拒绝错误退出、错绑工作文件、错误归因和挂载别名，并在临时文件上核对先同步再发布、命名冲突保留原件与待发布文件的顺序。五个来宾目标均完成 Linux arm64 交叉编译。Go 生成的合成回执已送入现有 Python 核对入口，与合成只读帧逐字节匹配。Linux 实际权限探测、独占重命名、存储耗尽和持久读回尚待来宾验收。 [合成判定与发布测试](../../scripts/cvc5-build-support/block-storage/block_write_evidence_test.go)
 
 ## 两层预算
 
 ### 来宾留证分区
 
-128 MiB 预留对应 32,768 个 4 KiB 块。按只读基线，留证分区在该预留之外尚有 9,952 块，即 38.875 MiB。单份诊断回执暂按 8,192 bytes（含结束换行）核算，取自现有串行帧的容量作为规划量级，正文最多占 2 个数据块。这会在账面上留下 9,950 块的预留以上余量，目录与文件系统元数据另计。每案从空样盘准备时至少计 2 个新增 inode，即私有目录与一份待发布文件。若最终方案另存原始日志或增加文件，则按清单补算取整的数据块、目录增长和 inode。在新批次制备及首次失败时核对实际可用计数，并用完整合成回执量定所需空间。 [串行帧上限](../../scripts/cvc5-build-support/g0-storage/init_linux.go)
+128 MiB 预留对应 32,768 个 4 KiB 块。按只读基线，留证分区在该预留之外尚有 9,952 块，即 38.875 MiB。单份诊断回执暂按 8,192 bytes（含结束换行）核算，取自现有串行帧的容量作为规划量级，正文最多占 2 个数据块。这会在账面上留下 9,950 块的预留以上余量，目录与文件系统元数据另计。每案从空样盘准备时至少计 2 个新增 inode，即私有目录与一份待发布文件。若最终方案另存原始日志或增加文件，则按清单补算取整的数据块、目录增长和 inode。在新批次制备及首次失败时核对实际可用计数，并用完整合成回执量定所需空间。 [串行帧上限](../../scripts/cvc5-build-support/block-storage/init_linux.go)
 
 ### 宿主同卷并存
 

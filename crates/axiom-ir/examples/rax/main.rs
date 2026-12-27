@@ -29,7 +29,7 @@ const HELP: &str = "仓内 .rax 原型 · 仅使用公开合成输入
   rax run SOURCE [--show-conflict] WORLD        在规范世界文件上重放保证
   rax run SOURCE [--show-conflict] --rows FILE  从 JSON 行构造输入，传 - 从标准输入读取
   --show-conflict  仅表转换可用，默认关闭。在原诊断后追加本次输入的规范冲突（若有）
-  仓库根目录执行 ./rax demo hello-main 运行纯文本问候，./rax demo hello 运行表问候
+  仓库根目录执行 ./scripts/rax demo hello-main 运行纯文本问候，./scripts/rax demo hello 运行表问候
 不执行求解器，不生成 Evidence，不给出全域证明。";
 const FILE: usize = 1 << 20;
 const LIMITS: ReplayLimits = ReplayLimits {
@@ -333,7 +333,7 @@ fn dispatch(args: &[OsString]) -> Result<ExitCode> {
     };
     if op == "compare" {
         let [new] = rest else {
-            return Err("用法 ./rax compare OLD NEW".into());
+            return Err("用法 ./scripts/rax compare OLD NEW".into());
         };
         return scalar::compare(path, new);
     }

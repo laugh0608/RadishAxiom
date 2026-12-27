@@ -10,7 +10,8 @@ class StorageVMTests(unittest.TestCase):
         source = Path(__file__).resolve().with_suffix(".m")
         with tempfile.TemporaryDirectory() as tmp:
             fixture = Path(tmp) / "storage-vm-fixture"
-            subprocess.run(["/usr/bin/xcrun", "--sdk", "macosx27.2", "clang", "-fobjc-arc", "-O2",
+            # Compile the simulated instance with the selected SDK, independently of build_entry.py.
+            subprocess.run(["/usr/bin/xcrun", "--sdk", "macosx", "clang", "-fobjc-arc", "-O2",
                             "-Wall", "-Wextra", "-Werror", "-Wno-unused-function", f'-DSTORAGE_ROLE="{role}"',
                             f"-DSTORAGE_RO={int(role in ('read', 'block-read'))}", f"-DSTORAGE_FRAME_BYTES={limit}",
                             f"-DSTORAGE_BLOCK_WRITE={int(role == 'block-write')}", "-framework", "Foundation",

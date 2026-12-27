@@ -14,7 +14,7 @@ maintenance: frozen
 
 ```sh
 lit=crates/axiom-ir/tests/fixtures/lighting
-./rax run "$lit/original.rax" --rows "$lit/mixed.json"
+./scripts/rax run "$lit/original.rax" --rows "$lit/mixed.json"
 ```
 
 命令退出 1，标准输出为空。标准错误先报保证 `12:5`，再报 L2 的 fall 应为 3、实际为 4。失败等式 `16:21` 是 `f.fall == c.last - c.peak`，相关实现 `24:15` 是 `c.last - c.first`。静态 `check` 的范围义务 `16:31` 只覆盖减法。换边后减法与等式起点可能相同，故回归同时核对区间终点。

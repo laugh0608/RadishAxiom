@@ -36,10 +36,10 @@
 使用该来宾清单编译 `g0-block-01` 专用的两个未签名 arm64 VM worker 和监督器。静态读回已核对实际批次路径、写入和只读侧各自的后备文件、一次性登记路径以及监督器的启动包和 worker 摘要。三个 Mach-O 均无 `LC_CODE_SIGNATURE`。来宾包和宿主制品分别留在 `.tmp/g0-block-01-guest/` 与 `.tmp/g0-block-01-host-unsigned/`。宿主清单 SHA-256 为 `481b13dc8c28c0d97df47feb64ac17737fec3f58c82a915a51adb754b88253a8`。六件制品在工作区的逐文件分配合计 46,428,160 bytes，后续准入须使用签后分配量及目标卷实测值。Python 12 项构建与回执测试通过。
 
 ```sh
-python3 -B scripts/cvc5-build-support/g0-storage/build_inputs.py .tmp/g0-block-01-guest-rebuild \
+python3 -B scripts/cvc5-build-support/block-storage/build_inputs.py .tmp/g0-block-01-guest-rebuild \
   --block-batch g0-block-01 \
   --input-disk-sha256 1ed03e771c031a66179cdf45099c88cdc9b240b1f7de551b0610ea04d10621fc
-python3 -B scripts/cvc5-build-support/g0-storage/host/build_entry.py \
+python3 -B scripts/cvc5-build-support/block-storage/host/build_entry.py \
   .tmp/g0-block-01-guest .tmp/g0-block-01-host-rebuild \
   --block-inputs-sha256 235159665e6b6bf26c185ccf4085003b617f1b5e5862294e3cd9651ce01cb39a
 ```

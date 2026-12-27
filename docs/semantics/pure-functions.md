@@ -61,10 +61,10 @@ ensures result == "Hello World"
 
 ```sh
 samples=crates/axiom-ir/examples/rax
-./rax demo greet
-./rax check "$samples/greet.rax"
-./rax compare "$samples/hello-main.rax" "$samples/greet.rax"
-./rax view "$samples/greet.rax"
+./scripts/rax demo greet
+./scripts/rax check "$samples/greet.rax"
+./scripts/rax compare "$samples/hello-main.rax" "$samples/greet.rax"
+./scripts/rax view "$samples/greet.rax"
 exe="${CARGO_TARGET_DIR:-target}/debug/examples/rax"
 python3 -B scripts/test-rax-compare.py "$exe"
 python3 -B scripts/test-rax-functions.py "$exe"

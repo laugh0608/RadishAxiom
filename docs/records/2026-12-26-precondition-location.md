@@ -14,7 +14,7 @@ maintenance: frozen
 
 ```sh
 lit=crates/axiom-ir/tests/fixtures/lighting
-./rax run "$lit/original.rax" --rows - <<'JSON'
+./scripts/rax run "$lit/original.rax" --rows - <<'JSON'
 {"cues":[
   {"cue_id":"A","first":"1","peak":"2","last":"5"},
   {"cue_id":"B","first":"1","peak":"4","last":"3"}
