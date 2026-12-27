@@ -411,9 +411,29 @@ fn run(
     let preview_binding = if let Trace::Preview(_, Some(src)) = &trace
         && (precondition.is_some() || matches!(diagnosis, RowDiagnosis::Explained(_)))
     {
+        // 诊断字段可由调用方换入。保留引用合取的完整首错，避免同一子句
+        // 换到另一行。额外副本按规范观察完成后诊断已用的值与文本量计费。
+        let reference_clause = if let Some(row) = diagnosis.reference_clause() {
+            b.charge(
+                ReplayResource::ValueCells,
+                b.usage.value_cells - observation.usage.value_cells,
+            )?;
+            b.charge(
+                ReplayResource::TextBytes,
+                b.usage.text_bytes - observation.usage.text_bytes,
+            )?;
+            b.charge(
+                ReplayResource::ValueCells,
+                input.generator.source_digest().len(),
+            )?;
+            Some((Box::new(row.clone()), input.generator.clone()))
+        } else {
+            None
+        };
         Some(Box::new(preview::Binding {
             source_digest: b.copy(src.digest)?,
             observation_digest: b.copy(observation.artifact_digest())?,
+            reference_clause,
         }))
     } else {
         None

@@ -31,3 +31,17 @@ authority: reference
 **首轮发现。** [验证库](https://github.com/anomalyco/blood/blob/ace65a3d88fa65017cdff9783bb3189b9ce610e8/pkg/verify/README.md)记录生成输入时所做的选择，支持重放，并在预算内寻找能复现同一错误的更小输入。[测试缓存分类](https://github.com/anomalyco/blood/blob/ace65a3d88fa65017cdff9783bb3189b9ce610e8/compiler/query/close/test_schema.blood#L9-L39)还区分依赖目标平台、宿主环境或本次运行的测试。后续重点核对怎样识别同一错误，以及哪些检查需要从头执行。
 
 **决定。** 纳入长期对标。先对照[双输入订单缩减](../../crates/axiom-ir/guides/order-rows.md#双输入下的反例缩减)与[工单双世界重放](../records/2026-12-23-pair-replay.md#同一输入对上的两个问题)。抽样通过、缓存命中和模型内结论均不能补齐 AX-B01 的实际后端结果或独立复核。后续按[开发计划](../development-plan.md#blood-plan)判断是否值得另做试验。
+
+<a id="review-20261227"></a>
+
+### 2026-12-27 · 缩减时换了失败位置
+
+因重放和缩减器变动提前复核。按北京时间，[v0.0.23](https://github.com/anomalyco/blood/releases/tag/v0.0.23) 于 12 月 25 日发布，[v0.0.24](https://github.com/anomalyco/blood/releases/tag/v0.0.24) 于 27 日发布。前者修正部分代码生成问题并引入单文件改写，后者加严所有权检查并提供版本迁移规则，仍标注早期预览和兼容性限制。[开发分支对照](https://github.com/anomalyco/blood/compare/ace65a3d88fa65017cdff9783bb3189b9ce610e8...ea3c51cfc9bccaf2517a46a07a4054b7f9b7eb93)固定在 `ea3c51cf`。以下只据所列版本的源码和发布材料，未运行上游工具。
+
+| 上游变化 | 对本仓的检验 |
+| --- | --- |
+| [v0.0.23 的通用缩减器](https://github.com/anomalyco/blood/blob/v0.0.23/std/tape/shrink.blood#L67-L113)已移到 `std.tape`。[验证库](https://github.com/anomalyco/blood/blob/v0.0.24/pkg/verify/shrink.blood#L122-L142)仍负责拒绝另一 `FailureId` | 删行只生成候选，是否接受取决于重新诊断。区分不适用、预算耗尽与试过但不能再删 |
+| [两个位置调用同一断言](https://github.com/anomalyco/blood/pull/6591)时，缩减曾换到另一处失败。[v0.0.24 的 VM 测试执行器](https://github.com/anomalyco/blood/blob/v0.0.24/compiler/runner/selected_test_exec.blood#L1690-L1719)比对调用位置，[回归](https://github.com/anomalyco/blood/blob/v0.0.24/compiler/runner/selected_test_exec_tests.blood#L2433-L2455)也核对引导重放 | [三行订单](../records/2026-12-26-closeout.md#multi)中 A 引用 B，两式金额相同。即使仍报 A 的金额错误，换了规范子句也要拒绝 |
+| [旧见证被跳过时](https://github.com/anomalyco/blood/blob/v0.0.24/compiler/drive/test_run/exec/run.blood#L319-L335)，符合条件的可写缓存会撤销旧判定并保留见证 | 用收紧前提和换源码分别检查执行资格与来源绑定。未执行的保证不能继承上次结论 |
+
+**取舍。** 复用本仓完整诊断与原件核对路径。调用位置、源码区间、规范子句各自回答不同问题。暂不引入通用缩减器、判定缓存或上游重放格式，保持 AX-B01 的验收口径。

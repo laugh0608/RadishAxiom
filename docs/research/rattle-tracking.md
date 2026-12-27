@@ -1,3 +1,8 @@
+---
+maintenance: living
+authority: reference
+---
+
 # Rattle 进展追踪
 
 用途：定期记录 Anthropic Rattle 的公开变化，判断哪些内容值得进入 RadishAxiom 的研究输入，避免把上游快速迭代直接当作成熟度或本项目决策依据。
@@ -53,3 +58,13 @@
 - 对 RadishAxiom 的借鉴：继续研究分层信任、契约邻近程序、参考规范与目标模型，并将每层的来源映射、假设和未覆盖范围写入既有 IR / Evidence 计划。
 - 需要避免：因迭代速度或示例成功而提前冻结 `.rax`，引入上游依赖，或把模型测试、有限样例和生产证明混成同一证据等级。
 - 决定：纳入长期追踪，保持 AX-B01 顺位和现有停止线不变。
+
+<a id="review-20261227"></a>
+
+### 2026-12-27 · 前端翻译与实际命题
+
+复核 [`main` 提交](https://github.com/anthropics/rattle/commit/3237c1496bb7566637d2bacf51c67d8c984d4e56)与[发布页](https://github.com/anthropics/rattle/releases)。与首次对照的 `3237c149` 相同，未见新标签或 Release。范围限 Anthropic 主仓，未构建工具或复现上游证明。
+
+[威胁模型](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md#what-is-trusted)仍把前端列入可信范围。即使后端保持了 MIR 行为，误译的契约也可能让验证针对另一条命题。上游还单列资源耗尽与程序进展的限制。
+
+本仓用[三行订单](../records/2026-12-26-closeout.md#multi)检查源码回指。调换比较左右两侧、重排或重复子句后，规范目标可以相同，源码区间和原文左值却可能改变。先核对规范首错，再用原源码及其摘要核对出处。若出处不唯一，只标保证。此举不能证明前端翻译正确，继续保留独立复核和资源限制。

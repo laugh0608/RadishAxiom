@@ -1,0 +1,30 @@
+type Minute = Int<0..=120>
+table Trips key(id) capacity(3) {
+    id: public Text, service: public Text, depart: public Minute,
+    gap: public Minute, lead: public Minute, buffer: public Minute
+}
+table Times key(id) capacity(3) {
+    id: public Text, gate: public Minute, warn: public Minute
+}
+transform schedule(trips: Trips) -> times: Times effects []
+requires {
+    forall t in trips {
+        t.gap <= t.depart and t.lead <= t.depart and t.buffer <= t.depart
+    }
+}
+ensures {
+    forall t in trips {
+        match times.lookup(t.service) {
+            none => false,
+            some(s) => s.gate == t.depart - t.gap
+                and t.depart - t.lead == s.warn
+        }
+    }
+}
+{
+    return trips.map(t => {
+        t.id,
+        gate: t.depart - t.gap,
+        warn: t.depart - t.lead
+    })
+}

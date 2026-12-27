@@ -12,6 +12,8 @@
 
 | 日期 | 范围 | 本机记录 |
 | --- | --- | --- |
+| 12-27 | 规范审阅 | [行键、规范子句与三类冲突来源](2026-12-27-reference-requirements.md) |
+| 12-27 | 引用与修正 | [跨行减法合取、来源绑定与班次修正对照](2026-12-27-reference-repair.md) · [同一输出的多行要求与冲突见证](2026-12-27-reference-consistency.md) · [逐次删行与冲突复核](2026-12-27-reference-conflict.md) · [指定行对与编码前预算](2026-12-27-reference-pair.md) |
 | 12-26 | 诊断反馈 | [越界与适用性](2026-12-26-replay-feedback.md) · [连接投影](2026-12-26-join-projection.md) · [分组与预算](2026-12-26-group-sources.md) · [前提拒绝定位](2026-12-26-precondition-location.md) · [查找前提](2026-12-26-lookup-precondition.md) · [查找简写与显式分支](2026-12-26-short-precondition.md) · [保证输出查找](2026-12-26-output-lookup.md) · [非主键引用](2026-12-26-output-reference.md) |
 | 12-26 | 首域审阅 | [三题诊断与返回路径](2026-12-26-table-diagnostics.md) |
 | 12-26 | 实参反馈 | [转运签绑定差异与试读](2026-12-26-argument-feedback.md) |

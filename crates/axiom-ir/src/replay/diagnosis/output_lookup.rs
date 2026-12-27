@@ -103,11 +103,12 @@ impl Engine<'_> {
                 } else if !ptr::eq(e, some) {
                     return Ok(RowDiagnosis::Unavailable);
                 }
-                // 单式只接受直接减法。合取仍要求所有子句均为减法且直接映射输入。
+                // 合取逐项检查直接减法。按其他字段查找时还核对实际命中键，
+                // 外层行自己可以被筛掉。同键合取仍限直接 map。
                 let issue = if all_differences || (index.is_none() && direct_difference(e)) {
                     if !keyed_map
                         || !boolean(none, false)
-                        || (all_differences && !(direct_map && same_key))
+                        || (all_differences && same_key && !direct_map)
                     {
                         return Ok(RowDiagnosis::Unavailable);
                     }

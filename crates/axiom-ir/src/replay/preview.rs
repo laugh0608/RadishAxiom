@@ -20,6 +20,8 @@ pub(crate) struct Source<'a> {
 pub(crate) struct Binding {
     pub source_digest: String,
     pub observation_digest: String,
+    /// 引用行合取的规范首错及原生成器。仅供本机源码回指和缩减末轮重新预览。
+    pub reference_clause: Option<(Box<super::RowViolation>, super::GeneratorIdentity)>,
 }
 
 pub(crate) fn evaluate(

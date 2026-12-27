@@ -4,9 +4,11 @@ maintenance: living
 
 # RadishAxiom 当前状态
 
-更新日期：2026-12-26
+更新日期：2026-12-27
 
-**[仓内 .rax 原型](../../crates/axiom-ir/guides/rax.md)可运行 `./rax demo greet`。** [订单、连接与分组](../records/2026-12-25-rax-examples.md)九份 IR 与完整 P2 一致，111 项可定位源码。四题 IR 可定位 144 项，仅订单支持离线批次。
+**[.rax 原型](../../crates/axiom-ir/guides/rax.md) 可运行 `./rax demo greet`。** [三题九份 IR 与完整 P2](../records/2026-12-25-rax-examples.md)匹配基线，111 项可定位源码。四题 IR 可定位 144 项，仅订单支持离线批次。
+
+[跨行首错](../records/2026-12-27-reference-repair.md)已验删行。[三类冲突来源](../records/2026-12-27-reference-requirements.md)限测试。
 
 AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readback)，[55 组跨仓对照](../records/2026-12-25-ax-b01-launch.md)通过。尚缺合格制品、运行宿主、实际结果与完整 Evidence 的同摘要复核。
 
@@ -35,7 +37,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-**建议接入[非主键查找命中后的减法合取](../records/2026-12-26-closeout.md#multi)**。每次试删保留规范首错及完整比较现场，末轮用原源码复核。歧义时只标保证，多式未命中维持现状。
+**下一步在测试内对照[按规范顺序选一对冲突](../research/table-diagnostic-feedback.md#consistency)**与全量枚举。
 
 **已确认保留[无 Poly 的 Linux 自建路线](../query/solver-execution-implementation-plan.md#first-exit-review)，G0 继续后置。** 复审 G0 前，须取得具体宿主的资料，明确维护人、时间与空间预算及单批投入上限。建议最多用 0.5 人日核定可行性。若无法确认输入受写保护，或无法确认失联后能独立回收进程树，C3 仍受阻。未批准探测、重建、构建、改限或执行。
 
@@ -43,7 +45,7 @@ E0 先限本地诊断。实际归档、CLI 和接受记录尚无法计量。[真
 
 Checker 用干净树交接。v0.2 后端仅限 `simulation`，单件 1 MiB、合计 8 MiB。[完整 4 MiB 前缀样本](../records/2026-12-24-ax-b01-stdout.md#budget)超总额 1,542,863 字节。[两仓件数准入差异](../evidence/ax-b01-delivery-plan.md#receipt)留待真实入口版本审阅。
 
-[独立库存](../records/2026-12-23-stock-files.md)已从干净副本复跑，修正、前提收窄与保证削弱可自动区分。[真人首次定位](../development-plan.md#agent-装置与人类反馈)另验。
+[库存对照](../records/2026-12-23-stock-files.md)已在干净副本复跑。[真人首次定位](../development-plan.md#agent-装置与人类反馈)另验。
 
 ### 近期边界与恢复条件
 

@@ -1,4 +1,7 @@
 //! 被引用键、外层行键和实际映射结果必须来自同一次重放。
+mod conflict;
+mod conjunction;
+mod requirements;
 use crate::{
     obligations::{ObligationProfile, generate_obligations},
     query::GeneratorIdentity,
@@ -323,7 +326,8 @@ fn nonpublic_or_unsupported_references_never_enable_deletion() {
         assert_eq!((run.attempts, run.candidate_bytes), (0, 0));
         assert!(run.original.excluded_by_filter.is_none() && run.reduced.is_none());
     };
-    for body in [FIND, MISS] {
+    let both = MATCH.replace("r.amount }", "r.amount and r.amount == o.price - o.price }");
+    for body in [FIND, MISS, &both] {
         let mut p = compile(&BASE.replace("QUERY", body)).unwrap();
         p.document = with_sensitive_declaration(p.document());
         p.obligations = generate_obligations(
@@ -333,12 +337,22 @@ fn nonpublic_or_unsupported_references_never_enable_deletion() {
         )
         .unwrap();
         no_delete(&p, true);
-        if body == FIND {
+        if body != MISS {
             no_delete(&p, false);
         }
     }
-    let both = MATCH.replace("r.amount }", "r.amount and r.amount == o.price - o.price }");
-    for body in [both, MATCH.replace("o.price - o.discount", "o.price")] {
+    // 命中后两式均可诊断，未命中仍不可。混合比较不能跳过不支持的兄弟子句。
+    no_delete(&compile(&BASE.replace("QUERY", &both)).unwrap(), false);
+    let optional = both.replace("none => false", "none => true");
+    no_delete(&compile(&BASE.replace("QUERY", &optional)).unwrap(), true);
+    for body in [
+        both.replace("o.price - o.price", "o.price"),
+        both.replace(
+            "r.amount == o.price - o.price",
+            "o.keep == (match bills.lookup(o.id) { none => false, some(z) => true })",
+        ),
+        MATCH.replace("o.price - o.discount", "o.price"),
+    ] {
         let p = compile(&BASE.replace("QUERY", &body)).unwrap();
         for keep in [true, false] {
             no_delete(&p, keep);

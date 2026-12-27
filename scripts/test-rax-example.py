@@ -727,6 +727,24 @@ ensures {
     for rows in [(requester,), (requester, filtered), (requester, target)]:
         check(execute(by_ref(outer), *rows))
 
+    # 规范顺序先减 discount。重复另一式不影响首错，重复首错或整个查询则只能标保证。
+    other = "r.amount == o.price - o.price"
+    multi = by_ref(found(f"{other} and {eq}"))
+    reversed_multi = by_ref(found(f"{flip} and {other} and {other}"))
+    ambiguous = by_ref(found(f"{eq} and {other} and {flip}"))
+    duplicate = f"{multi} and {reversed_multi}"
+    equivalent(run, program, multi, reversed_multi, ambiguous, duplicate)
+    for direct in (True, False):
+        for body, expr, sides in [(multi, eq, (13, 5)), (reversed_multi, flip, (5, 13))]:
+            check(execute(body, requester, target, direct=direct), mismatch, call=query,
+                  equality=expr, implementation="o.price + o.discount", values=sides)
+        for body in (ambiguous, duplicate):
+            check(execute(body, requester, target, direct=direct))
+    check(execute(multi, requester))
+    check(execute(multi, requester, filtered))
+    check(execute(by_ref(found(f"{eq} and r.amount == o.price")), requester, target))
+    check(execute(found(f"{eq} and {other}"), b))  # 同键的筛选再映射不在合取扩展内。
+
     # 只有把缺行归因于筛选时才依赖谓词来源。
     duplicate_filter = source.replace("o.keep)", "o.keep and o.keep)")
     check(execute(by_ref(short), requester, filtered, template=duplicate_filter))

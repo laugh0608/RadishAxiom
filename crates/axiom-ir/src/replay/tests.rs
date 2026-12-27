@@ -11,6 +11,7 @@ mod model;
 mod noninterference;
 #[path = "tests_reduction.rs"]
 mod reduction;
+mod selected_budget;
 use crate::{
     document::check_canonical_document,
     obligations::{ObligationLimits, ObligationProfile, generate_obligations},

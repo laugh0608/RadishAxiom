@@ -33,6 +33,12 @@ status: open
 
 ### 缩减后，还在检查同一件事吗？
 
+结合 [Blood 的调用位置回归](blood-tracking.md#review-20261227)和 [Rattle 的前端边界](rattle-tracking.md#review-20261227)，分两次提问。先对[三行订单](../records/2026-12-26-closeout.md#multi)逐次删行，核对失败行、被引用行和规范子句。再固定规范 IR，调换等式左右、次序或重复来源，核对当前源码下实际读到的位置与值。无法确认原始出处时，保留规范诊断，收起不确定的源码详情。
+
+[班次冲突试验](../records/2026-12-27-reference-conflict.md#counts)从每份原输入单独试删时，864 次仅剩别的冲突，其中 384 次连被查键、字段和两个要求值都相同。保留两条要求的来源才能识别替换。[指定行对复核](../records/2026-12-27-reference-pair.md)已把配对次数从 10,656 降到 5,472，未测量加速比。
+
+[两式约束同一字段的变体](../records/2026-12-27-reference-requirements.md#counts)中，882 组输入同时出现三类冲突。先在测试内比较[按规范顺序选择与全量枚举](table-diagnostic-feedback.md#consistency)，保持命令行为不变。
+
 [双输入订单](../../crates/axiom-ir/guides/order-inputs.md#同一程序换输入后的逐目标观察)是独立合成扩展示例，另加了从输出查回输入的保证。它有 14 项义务、10 项具体观察，与 AX-B01 原题每候选 13 项义务、9 项观察分开计数。
 
 | 两表总行数 | 输出键 `x` 查回 `orders` | 从 `orders` 查输出 | 可以向维护者解释什么 |
@@ -64,7 +70,7 @@ status: open
 
 [问候对照](../records/2026-12-26-greet-bindings.md)与[位置基线](../records/2026-12-26-machine-entry.md)已验。[三组编辑](../records/2026-12-26-reference-edits.md#results)均有合法错绑仍满足保证的例子，符号未显示相对直接源码的附带改写优势。[转运签复核](../records/2026-12-26-transfer-repair.md#review)发现三份判定相同的修复可按实参来源区分。[实参反馈对照](../records/2026-12-26-argument-feedback.md)观察到看源码前的判断差别，最终结果相同。[返回路径复审](agent-program-representation.md#repair-feedback)停在原测试。[重放反馈](../records/2026-12-26-replay-feedback.md)、[连接投影](../records/2026-12-26-join-projection.md)与[分组来源](table-diagnostic-feedback.md#group)已做限定对照。[灯光排练单](table-diagnostic-feedback.md#lighting)试读能用差异和补测区分候选，直接减法合取已能缩减并回指来源唯一的失败等式。[直接比较](../records/2026-12-26-precondition-location.md)和[单次查找的两种写法](../records/2026-12-26-short-precondition.md)可解释受限前提拒绝。[同键输出查找](../records/2026-12-26-output-lookup.md)已核对三类保证违例的原始调用、值序与缩减身份。[跨行引用](../records/2026-12-26-output-reference.md)另核对被引用行、缺行原因和多轮删行依赖。
 
-[非主键多式](../records/2026-12-26-closeout.md#multi)仅做隔离对照。规范子句能保留比较身份，回指原始左右值还需绑定同一份源码。暂停新增机器语法与机器 CLI。误译、来源错绑或遗漏契约就退回设计，停止评估收益。保留原 IR 入口。
+[非主键命中后的减法合取](../records/2026-12-27-reference-repair.md)已接入本机诊断，末轮用原源码复核。[班次小域对照](../records/2026-12-27-reference-consistency.md#enumeration)中，2,197 个输入有 36 个同时缺键且要求冲突。评估修正前，独立核对合规输出或相互矛盾的两条要求。不能由首错或缩减结果单独归因。暂停新增机器语法与机器 CLI。误译、来源错绑或遗漏契约就退回设计，停止评估收益。保留原 IR 入口。
 
 | 工作 | 交付与判断依据 | 暂停或退回条件 |
 | --- | --- | --- |

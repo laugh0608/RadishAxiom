@@ -89,7 +89,18 @@ pub enum RowDiagnosis {
     Explained(Box<RowViolation>),
 }
 
-#[derive(Debug, Eq, PartialEq)]
+impl RowDiagnosis {
+    pub(crate) fn reference_clause(&self) -> Option<&RowViolation> {
+        match self {
+            Self::Explained(row) if row.reference.is_some() && row.conjunct_index.is_some() => {
+                Some(row)
+            }
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RowViolation {
     pub obligation: String,
     pub contract: String,
@@ -106,14 +117,14 @@ pub struct RowViolation {
 }
 
 /// 外层行的查询字段及本次实际查询值。输入输出共享同名单文本主键。
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct OutputReference {
     pub field: String,
     pub key: String,
     pub state: ReferenceState,
 }
 
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ReferenceState {
     /// 保键路径的源输入中没有该主键。
     Missing,
@@ -123,7 +134,7 @@ pub enum ReferenceState {
     Hit { key: String },
 }
 
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum RowIssue {
     MissingRow,
     /// 从输出行查回指定输入时没有匹配键。键取自输出，不能虚构输入行。
