@@ -11,6 +11,8 @@ status: open
 
 ## 长期对标怎样复核
 
+按[语言设计目标](../architecture/language-design.md#goals)复核 Rattle 和 Blood 时，增加一次维护视角的对照。选一个相同的局部修改，查作者需要读哪些声明、一次修改牵连哪些引用、调用者依赖的约束如何保留、失败怎样回到可编辑位置。分开记录上游主张、从资料可核对的机制和实际测量。缺少复现条件时保留未知。
+
 维护者每四周分别复核 [Rattle](rattle-tracking.md) 与 [Blood](blood-tracking.md) 的公开材料，重大变化提前查，每季度结合两份记录更新[研究备忘](agent-oriented-language-design-evidence.md)。逐次记录所读提交或发布版本、变化、已披露限制、本仓用例及取舍。上游改进若影响公共语义、信任、许可或兼容性，先说明影响，再另提专题或 ADR。
 
 两项研究共用一个问题。维护者拿到一次修正后，能否沿原始材料看清[检查了什么、改变了什么、结论能覆盖什么](../product-definition.md#维护者如何审阅一次修正)？追踪只产生研究记录，不改 AX-B01 顺位、P6 门控、IR / Evidence 版本或实验注册。

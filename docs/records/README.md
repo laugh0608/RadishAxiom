@@ -2,6 +2,8 @@
 
 [文档总览](../README.md) · [当前状态与下一步](../status/current.md) · [构建、Linux 诊断、G0 宿主与原始回执](runtime/README.md) · [日终交接](#closeouts)
 
+**语言设计起点** · [12-28 初心原文](2026-12-28-founding-intent.md) · [真实问题](2026-12-28-founding-intent.md#problems) · [四个目标](2026-12-28-founding-intent.md#goals) · [有限上下文下的可靠软件演化](2026-12-28-founding-intent.md#evolution)
+
 2026 年各批记录只反映当时的计划与验收范围，后续执行须另核权限。
 
 架构与工程 · [12-22 整体架构、能力缺口与暂停范围](2026-12-22-architecture-review.md) · [12-22 PR #10 的 Linux 测试耗时与合并核对](2026-12-22-pr10-ci.md)

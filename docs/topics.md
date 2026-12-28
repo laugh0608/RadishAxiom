@@ -6,6 +6,8 @@ maintenance: living
 
 [产品定义](product-definition.md)说明工作流，[开发计划](development-plan.md)定义两个出口与最终完成条件。[当前状态](status/current.md)决定顺位与恢复，[架构图](architecture/architecture-map.html)展示模块关系。这里按五条主线定位子专题、输入输出、拒绝条件和验收依据。P / E / F / C / G / L 是各自的实施切片。
 
+[初心原文](records/2026-12-28-founding-intent.md)保留问题来源。[八个研究问题](architecture/language-design.md#questions)从 Agent 表达、正确性和维护成本等角度审视下列五条能力主线。跨模块演化的设计由[语言设计纲要](architecture/language-design.md#change)承接，验收归[长期规划](development-plan.md#language-roadmap)。
+
 <a id="semantics-ir"></a>
 
 ## 语义、IR 与义务

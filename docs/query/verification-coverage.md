@@ -18,7 +18,7 @@ maintenance: living
 | [B02 连接与 B03 汇总](../../crates/axiom-ir/guides/offline-review.md#replay) | 按显式版本和目标重放、诊断及缩减。[首轮 84 次连接和 165 次分组观察](../records/2026-12-23-direct-replay.md)，分组现扩至[九组输入共 297 项](../records/2026-12-26-group-sources.md) | 连接的多匹配故障与唯一错连分列。对直接来源守恒仍可能违反原始业务保证 |
 | [B04 工单](../../crates/axiom-ir/guides/offline-review.md#pair) | [35 组输入对](../records/2026-12-23-pair-replay.md)先查良构、前提及公开等价。拒绝时不运行左右单世界目标。非干扰违例可同步删行后复核 | 两侧同时漏行时，公开输出可能一致。另列单世界保证，双世界报告隐藏键和取值 |
 
-[独立库存案例](../../crates/axiom-ir/guides/offline-review.md#stock)复用文件入口，单独核对修正、收窄前提与削弱保证。七份库存候选不计入四题十二候选，也未开展[真人首次定位](../development-plan.md#agent-装置与人类反馈)。
+[独立库存案例](../../crates/axiom-ir/guides/offline-review.md#stock)复用文件入口，单独核对修正、收窄前提与削弱保证。七份库存候选不计入四题十二候选。[真人首读](../development-plan.md#agent-装置与人类反馈)停在任务理解阶段，未完成独立定位。
 
 ## 四题矩阵
 

@@ -6,9 +6,9 @@ maintenance: living
 
 更新日期：2026-12-28
 
-**[.rax 原型](../../crates/axiom-ir/guides/rax.md) 可运行 `./scripts/rax demo greet`。** [三题九份 IR 与完整 P2](../records/2026-12-25-rax-examples.md)匹配基线，111 项可定位源码。四题 IR 可定位 144 项，仅订单支持离线批次。
+[.rax 原型](../../crates/axiom-ir/guides/rax.md)可运行 `./scripts/rax demo greet`。 [三题九份 IR 与完整 P2](../records/2026-12-25-rax-examples.md)匹配基线，111 项可定位源码。四题 IR 可定位 144 项，仅订单支持离线批次。
 
-表转换默认隐藏规范冲突，用 [`--show-conflict`](../records/2026-12-27-rax-show-conflict.md) 查看。
+[`--show-conflict`](../records/2026-12-27-rax-show-conflict.md) 查看默认隐藏的表转换冲突。
 
 AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readback)，[55 组跨仓对照](../records/2026-12-25-ax-b01-launch.md)通过。尚缺合格制品、运行宿主、实际结果与完整 Evidence 的同摘要复核。
 
@@ -16,7 +16,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 当前阶段与能力边界
 
-项目处于设计到受控实现阶段，首域为有键有限表的确定性纯转换。完整 `raxc` 管线、产品 runtime 与 Agent 收益尚未验收。
+设计与受控实现阶段。首域为有键有限表的确定性纯转换。完整 `raxc` 管线、产品 runtime 与 Agent 收益尚未验收。
 
 | 主线 | 已验证范围 | 缺口与限制 |
 | --- | --- | --- |
@@ -37,9 +37,9 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-仓内 `compare` 的[原保证复核](../records/2026-12-28-original-guarantees.md)默认关闭。入口身份已变，旧批次沿用原版本。
+**先做[语言设计复审](../architecture/language-design.md#change)，暂不写代码。** 用转运签推导一次修改中 Agent 需要读什么、工具必须重查什么。回看[初心](../records/2026-12-28-founding-intent.md)。
 
-[库存首读材料](../records/2026-12-28-stock-first-read.md)已核对并经一次 Agent 试读。**下一步按[记录顺序](../../crates/axiom-ir/guides/stock-review.md#first-read)做真人首读**，单发 `01`，记录初判和自主取证。
+[库存首读](../development-plan.md#agent-装置与人类反馈)暂停于 01。`compare` 的[原保证复核](../records/2026-12-28-original-guarantees.md)默认关闭。入口身份已变，旧批次沿用原版本。
 
 **保留[无 Poly 的 Linux 自建路线](../query/solver-execution-implementation-plan.md#first-exit-review)，G0 后置。** 复审前须取得宿主资料，明确维护人、时间与空间预算及单批投入上限。建议用最多 0.5 人日核定可行性。若输入写保护或失联后独立回收进程树无法确认，C3 仍受阻。未批准探测、重建、构建、改限或执行。
 
