@@ -170,6 +170,19 @@ pub struct NodeGraphAnalysis {
 }
 
 impl NodeGraphAnalysis {
+    // 输出节点身份属于实现。只改谓词会改变该身份，但不一定改变输出接口。
+    pub(crate) fn interface_types(&self) -> BTreeSet<(&str, &str, &str)> {
+        let inputs = self
+            .nodes()
+            .iter()
+            .filter_map(|n| Some(("input", n.input_port()?, n.table_type())));
+        let outputs = self
+            .outputs()
+            .iter()
+            .map(|o| ("output", o.name.as_str(), self.nodes()[o.node].table_type()));
+        inputs.chain(outputs).collect()
+    }
+
     pub fn types(&self) -> &NormalizedTypeDeclarations {
         &self.types
     }

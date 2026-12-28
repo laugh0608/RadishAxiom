@@ -24,7 +24,7 @@ world=crates/axiom-ir/examples/offline_review
 
 `inspect` 严格读取 IR v0.2，用 `VerificationV0_2` 派生整个 P2。开头三种身份分别对应文档域、IR 原件与 P2 原件。每行依次列出序号、种类、义务 ID 和位置。数组下标从 0 起，路径相对于本次规范 IR。节点、契约另列内容 ID，字段同时列输出端口和记录字段位置。跨候选要重新找 ID，不按行号配对。生成清单不赋予验证五态。
 
-`compare` 只接受一份直接输入世界。两侧各用自己的 IR 和完整 P2 调用 [`preview_verification`](../src/verification/preview.rs)，复用同一份世界字节和同一生成器声明，不附请求计划。先看[修正对照](../src/verification/explanation/change.rs)中的前提、保证和实现差异，再看具体键、残余违反和覆盖缺口。
+`compare` 只接受一份直接输入世界。两侧各用自己的 IR 和完整 P2 [生成预览](../src/verification/preview.rs)，复用同一份世界字节和同一生成器声明，不附请求计划。先看[修正对照](../src/verification/explanation/change.rs)中的前提、保证和实现差异，再看具体键、残余违反和覆盖缺口。
 
 “转换定义”列出静态节点。对公开输入，若某侧发生前提拒绝，摘要单列该侧首个拒绝前提 ID 和原因。条件为假与前提求值故障都令本次重放停在转换之前。此时“违反 0”不能说明实现已修复。IR 原件没有源码区间，需要定位具体条件时用同一份源码和输入运行 [`rax run`](rax.md#排练单为什么被排除)。
 
@@ -114,7 +114,21 @@ goal=$("$review" inspect "$unit" | awk '$2 == "contract-guarantee" {print $3}')
 
 [班次候选对照](../../../docs/records/2026-12-27-reference-changes.md)中，收紧前提会排除原输入，削弱保证会让错误时刻通过。对照时先核对两份契约和输入是否仍被接受，再用原要求检查新输出。当前 `offline_review compare` 列出两侧结构变化和各自的观察。即使候选没有违反自己的保证，也要看它是否删去了原来的等式。
 
-[复用候选表核对原保证](../../../docs/records/2026-12-27-original-guarantees.md)及其[报告附加段](../../../docs/records/2026-12-27-compare-report.md)仅限 Rust 测试。[对照脚本](../../../scripts/test-reference-changes.py)的 `--check-rust-reports` 用 35 份实际输出逐字节核对主报告，`offline_review compare` 本身不接受此选项。
+<a id="original-guarantees"></a>
+
+### 候选通过自己的保证后，原保证还成立吗？
+
+给 `compare` 加一次 `--check-original-guarantees`，放在文件名前，可与 `--require-sensitive INPUT FIELD` 交错使用。默认关闭。沿用开头的订单文件。
+
+```sh
+"$review" compare --check-original-guarantees "$ir/ax-b01-wrong-add.jcs" "$ir/ax-b01-correct.jcs" "$world/orders.world.jcs"
+```
+
+先看完整主报告。附加段从“用原保证复核本次候选输出”开始，标明取表的候选目标和观察，再按原 P2 顺序列出各项原保证。本次输出可能满足、违反某项原保证，也可能因原公式求值失败而无法判断。候选保证自身的公式故障另列。成立仅限本次输入，不能据此认定契约等价或全域修复。
+
+**没有附加段时，原保证的复核结论不可用。** 例如前提排除了输入、两侧接口或类型不一致、存在非公开字段、缺少完整表或保证目标、身份无法核对或额外预算不足。外部要求发现漏标时仍在读取世界前拒绝。退出 0 仅表示审阅命令完成。
+
+[接入记录](../../../docs/records/2026-12-28-original-guarantees.md)说明跨版本差异。[对照脚本](../../../scripts/test-reference-changes.py)另有 `--check-rust-reports`，只供回归使用。
 
 <a id="pair"></a>
 
@@ -206,14 +220,14 @@ original="$stock/stock-baseline.ir.jcs"
 zero="$stock/stock-baseline.world.jcs"
 for variant in fixed narrow weak
 do
-  "$review" compare "$original" "$stock/stock-$variant.ir.jcs" "$zero"
+  "$review" compare --check-original-guarantees "$original" "$stock/stock-$variant.ir.jcs" "$zero"
 done
 goal=$("$review" inspect "$original" | awk '$2 == "contract-guarantee" {print $3}')
 "$review" inspect "$original" --target "$goal"
 "$review" replay "$original" "$zero" --profile axiom-p4-map-filter-replay-v0.1 --target "$goal" --reduce
 ```
 
-从 `then/none` 回查缺行。保证要求在售键出现，筛选却多查了 `stock > 0`。只有 `fixed` 保留原保证并恢复了 A。`narrow` 在执行前排除了 A，`weak` 仍漏掉 A，却不再要求它出现。每个候选仍缺 4 项实际结果。
+从 `then/none` 回查缺行。保证要求在售键出现，筛选却多查了 `stock > 0`。只有 `fixed` 保留原保证并恢复了 A。`narrow` 在执行前排除了 A，`weak` 仍漏掉 A，却不再要求它出现。看附加段，`fixed` 满足原保证，`weak` 违反原保证并指向缺失的 A，`narrow` 无附加段。每个候选仍缺 4 项实际结果。
 
 库存原值是[另一项要求](stock-review.md#库存值与遗漏的业务约束)。库存可以重放，但用 `"$review" batch "$zero" "$original" --manifest` 应收到“仅限 AX-B01”的拒绝。以下[专项回归](../../../docs/records/2026-12-23-stock-files.md)自动核对两组输入及拒绝路径。
 
@@ -238,7 +252,9 @@ python3 -B scripts/test-offline-review.py "$review" --stock-only
 
 ## 预算与复现
 
-`--help` 列出[显式预算](../examples/offline_review/limits.rs)和编译时[入口文件](../examples/offline_review/main.rs)的 SHA-256，不认证构建或依赖。每文件与报告各限 1 MiB，双世界输入合计限 1 MiB。每侧 IR 至多 100,000 个 JSON 值、128 层，P2 至多 256 项、2 MiB。每份计划、预览或双世界报告各计 16 MiB 材料。每次重放与诊断共用预算。缩减共限 128 次、8 MiB 候选，含左右两侧、被拒的删除和最后一轮。超限无部分报告。
+`--help` 列出[显式预算](../examples/offline_review/limits.rs)和编译时[入口文件](../examples/offline_review/main.rs)的 SHA-256，不认证构建或依赖。每文件与报告各限 1 MiB，双世界输入合计限 1 MiB。每侧 IR 至多 100,000 个 JSON 值、128 层，P2 至多 256 项、2 MiB。每份计划、预览或双世界报告各计 16 MiB 材料。每次重放与诊断共用预算。原保证复核另限 1 MiB 材料，所有原保证共用一份独立的重放预算。主报告优先，报告剩余字节装不下整个附加段时只交付主报告。缩减共限 128 次、8 MiB 候选，含左右两侧、被拒的删除和最后一轮。超限无部分报告。
+
+入口文件的字节变化会改变生成器声明，即使选项关闭也会影响观察与批次材料的摘要。复查历史材料请使用原版本。换用新版本时从相同的 IR 和世界成套重建清单与汇总，不能跨版本拼接。
 
 [进程回归](../../../scripts/test-offline-review.py)在临时目录运行[手算向量生成器](../../../scripts/generate-p4b-hand-vectors.py)。三行文件取自 `ax-b01-correct.world.jcs`，同时核对另两个候选的世界原件。单行文件只保留第二行 `b`，保留接口及类型身份，按原规范编码。脚本逐字节复核这两份输入，并按[冻结集合](../../../contracts/ir-derived-obligations/v0.2/sets/)检查四题清单。
 

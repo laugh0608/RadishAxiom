@@ -43,6 +43,7 @@ EXPECTED = {
     "weak":      "0F 0F 0F 0F 1F",
     "only-gate": "0P 0P 1F 1F 1F",
 }
+HEADING = "\n用原保证复核本次候选输出\n"
 
 
 class Candidate(NamedTuple):
@@ -171,6 +172,61 @@ def compare(review, before, after, path, delta):
                             "--target", before.goal], capture_output=True, timeout=15)
     assert stale.returncode == 1 and not stale.stdout and "目标不属于本候选" in stale.stderr.decode()
     return raw
+
+
+def check_original_section(review, before, after, path, raw, expected):
+    # 同一生成器下逐字节核对，前提排除时连空标题都不应出现。
+    assert HEADING.encode() not in raw
+    full = output(review, "compare", "--check-original-guarantees", before.ir, after.ir, path)
+    assert full.startswith(raw), (after.name, path)
+    tail = full[len(raw):].decode()
+    if expected == "-":
+        assert not tail, (after.name, path, tail)
+        return tail
+    # 以主报告中候选保证自己的观察核对取表身份。自比时同一目标出现两次。
+    step = raw.decode().rsplit(f"\n{after.goal} contract-guarantee  ", 1)[1]
+    observation = step.split("\n  观察 ", 1)[1].splitlines()[0]
+    prefix = (HEADING + "仅限本次输入，保留两侧各自的观察，不能据此认定修复或契约等价。\n"
+              f"取表所用候选目标 {after.goal}，观察 {observation}\n"
+              f"原保证目标 {before.goal}，契约 {before.contract('guarantee')['id']}\n")
+    assert tail.startswith(prefix) and tail.count(HEADING) == tail.count("原保证目标 ") == 1, tail
+    assert "实现修正" not in tail and "公式求值失败" not in tail, tail
+    finding = tail[len(prefix):]
+    if expected == "P":
+        assert finding == "本次输出满足这项原保证。\n", finding
+    else:
+        assert expected == "F" and "满足这项原保证" not in finding, finding
+        assert (finding.startswith("本次输出违反这项原保证。\n") or
+                finding == "本次输出违反这项原保证，缺少可靠的逐行解释。\n"), finding
+    return tail
+
+
+def check_deleted_warning(rax, review, tmp, variants, worlds):
+    # 在错绑版本上只删提醒等式。另一个 only-gate 样例的实现已修正，两者必须分开。
+    before = variants["misbound"]
+    code = before.source.read_text(encoding="utf-8")
+    assert code.count(AND + LEAD) == 1
+    source = tmp / "deleted-warn.rax"
+    source.write_text(code.replace(AND + LEAD, ""), encoding="utf-8")
+    after = Candidate("deleted-warn", source, *TOOLS["compile_source"](rax, source, dynamic_count=7))
+    assert after.doc == {**before.doc, "contracts": variants["only-gate"].doc["contracts"]}
+    for label, expected in (("ABC", "F"), ("AB", "P")):
+        world, path, _ = worlds[label]
+        evaluator = Interpreter(after.doc, world)
+        assert evaluator.wf() and formula(evaluator, after, "assume") is True
+        evaluator.node(evaluator.interfaces["output", "times"])
+        assert formula(evaluator, after, "guarantee") is True
+        assert formula(evaluator, before, "guarantee") is (expected == "P")
+        raw = output(review, "compare", before.ir, after.ir, path)
+        assert "归因未确定" in raw.decode()
+        tail = check_original_section(review, before, after, path, raw, expected)
+        if label == "ABC":
+            for detail in ('规范合取子句 values[1]', '查询字段 "service"，查找键 "C"',
+                           '输出 "times" 命中行 "id" = "C"',
+                           '输入行 "C" 的操作数 "depart" = 90，"lead" = 12',
+                           '输出 "times" 的 "warn" 应为 78，实际为 82'):
+                assert tail.count(detail) == 1, tail
+            assert "values[0]" not in tail
 
 
 def original_pairs(label, rows):
@@ -323,8 +379,9 @@ def check(rax, review, tmp, *, rust_reports=False):
             total += check_observations(review, candidate, world, path, code)
             if name != "original":
                 raw = compare(review, before, candidate, path, delta)
-            elif rust_reports:
+            else:
                 raw = output(review, "compare", before.ir, candidate.ir, path)
+            check_original_section(review, before, candidate, path, raw, old)
             if rust_reports:
                 (tmp / f"{name}-{label}.txt").write_bytes(raw)
             pair = pairs[0] if active and code == 1 and not delta["保证"] else None
@@ -352,6 +409,8 @@ def check(rax, review, tmp, *, rust_reports=False):
     }, transitions
     assert total == 265 and counts == {"1F+": 12, "2-": 5, "0F": 4, "0P": 5, "1F": 9}, counts
     print("班次修改对照通过 · 30 组基础、5 组只保留检票等式、265 项动态观察、30 次跨候选对照")
+    check_deleted_warning(rax, review, tmp, variants, worlds)
+    print("原保证复核通过 · 35 份主报告逐字节保留，5 份成立、25 份违反、5 份前提排除，另验删提醒等式的 ABC 和 AB")
     if rust_reports:
         check_rust_reports(tmp)
 

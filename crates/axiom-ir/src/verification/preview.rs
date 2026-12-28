@@ -82,6 +82,23 @@ pub struct VerificationPreview<'a> {
 }
 
 impl<'a> VerificationPreview<'a> {
+    /// 在同一输入和生成器下预览候选。None 沿用普通预览。
+    /// 显式提供材料上限时，用一份独立的 replay 预算核对全部原保证。
+    pub fn preview_comparison<'b>(
+        &'b self,
+        candidate_ir: &[u8],
+        limits: PreviewLimits,
+        original_material_bytes: Option<usize>,
+    ) -> Result<ComparisonPreview<'b>, PreviewError> {
+        ComparisonPreview::new(
+            self,
+            candidate_ir,
+            &self.generator,
+            limits,
+            original_material_bytes,
+        )
+    }
+
     pub fn document(&self) -> &CanonicalDocument {
         &self.document
     }
@@ -139,7 +156,7 @@ pub fn preview_verification<'a>(
     preview_with(ir, world, generator, plan, limits, diagnose_target)
 }
 
-// 两条路径共用计划核对、逐目标顺序和整批计费。测试可为本次调用传入复核任务。
+// 两条路径共用计划核对、逐目标顺序和整批计费。可为本次调用传入复核任务。
 pub(crate) fn preview_with<'a>(
     ir: &[u8],
     world: &'a [u8],

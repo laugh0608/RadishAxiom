@@ -10,6 +10,7 @@ mod input;
 mod join;
 mod noninterference;
 mod observe;
+pub(crate) mod original_guarantees;
 pub(crate) mod preview;
 mod reduction;
 mod target;
@@ -256,8 +257,7 @@ pub fn diagnose_target(
 enum Trace<'a> {
     Off,
     First,
-    #[cfg(test)]
-    Recheck(&'a mut tests::original_guarantees::Probe),
+    Recheck(&'a mut original_guarantees::Probe),
     Preview(&'a mut String, Option<preview::Source<'a>>),
     Comparison {
         lookup: diagnosis::KeyLookup<'a>,
@@ -357,7 +357,6 @@ fn run(
     let (world_json, root) = Json::parse(world, &mut b)?;
     b.stage = ReplayStage::Input;
     let mut engine = engine::Engine::new(input.document, &ir, &definition, target.kind(), &mut b)?;
-    #[cfg(test)]
     let origin = match &mut trace {
         Trace::Recheck(probe) if target.kind() == ObligationKind::ContractGuarantee => {
             probe.begin(profile, input, &engine)
@@ -509,7 +508,6 @@ fn run(
         diagnosis,
         usage: b.usage,
     };
-    #[cfg(test)]
     if let Some(origin) = origin
         && let Trace::Recheck(probe) = trace
     {

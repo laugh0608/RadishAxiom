@@ -4,7 +4,7 @@ maintenance: living
 
 # RadishAxiom 当前状态
 
-更新日期：2026-12-27
+更新日期：2026-12-28
 
 **[.rax 原型](../../crates/axiom-ir/guides/rax.md) 可运行 `./scripts/rax demo greet`。** [三题九份 IR 与完整 P2](../records/2026-12-25-rax-examples.md)匹配基线，111 项可定位源码。四题 IR 可定位 144 项，仅订单支持离线批次。
 
@@ -24,7 +24,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 | [验证管线](../topics.md#verification-pipeline) | B01 每候选 13 项义务、4 项结构材料、9 份请求，已做[离线批次交接](../records/2026-12-20-offline-verification-batch.md)和限定 P5 本机接受。四题 P4-B 具体重放、诊断与缩减有本机记录 | B01 的 27 份请求均缺真实结果 |
 | [查询与请求](../query/verification-coverage.md#四题矩阵) | B02 的 [J5](../query/verification-coverage.md#j5) 已做小域核对。B04 有 12 项可规划 | P4-A 拒绝 B02 的 join 版本，B04 的 3 项保证超限。B03 分组与 B04 双世界缺对应查询 |
 | [隔离索引试验](../query/high-capacity-index-review.md#完整查询试验) | B02 为 12 / 12，B04 为 7 / 15。19 份试验正文在原容量下均小于 1 MiB | 容量 100 仅验结构和定向样例。[函数模型配对](../query/uf-pairing-review.md)未开放 |
-| [Evidence 与 Checker](../topics.md#independent-checker) | v0.1 受限读取，v0.2 有[合成首题独立复核](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核)及五类归因。分仓候选清单 748 项，干净副本门禁通过 | 独立证明数为 0，真实来源、M1 与公共迁移待验 |
+| [Evidence 与 Checker](../topics.md#independent-checker) | v0.1 受限读取，v0.2 有[合成首题独立复核](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核)及五类归因。分仓 `c988329` 清单 765 项，旧制品不重绑 | 独立证明数为 0，真实来源、M1 与公共迁移待验 |
 | [运行交付](../runtime/README.md) | 无 Poly 的 C1 限定输入接受，旧 L3 构建与 L4 离线验收 | 真实执行资格未取得，runtime policy 0.3 为 `specified-not-implemented`，active 为 0 |
 | [实验评估](../experiments/README.md) | 2 × 3 × 4 × 3 共 72 个预注册 trial，48 组 P0/P1 离线装配核对 | 未形成 `execution-lock.json`，未启动真实 adapter 或正式模型调用 |
 
@@ -37,15 +37,15 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-**下一步审阅 `offline_review compare` 的[原保证复核选项](../records/2026-12-27-closeout.md#compare)。** 目前限测试，建议默认关闭。确认生成器身份变化后，核对读入前的漏标检查、默认输出、退出码和超限降级。
+仓内 `compare` 的[原保证复核](../records/2026-12-28-original-guarantees.md)默认关闭。入口身份已变，旧批次沿用原版本。
+
+**下一步核对[库存无提示首读材料](../development-plan.md#agent-装置与人类反馈)。** 分开记录漏行定位、契约变化判断与附加段的帮助。真人待验。
 
 **保留[无 Poly 的 Linux 自建路线](../query/solver-execution-implementation-plan.md#first-exit-review)，G0 后置。** 复审前须取得宿主资料，明确维护人、时间与空间预算及单批投入上限。建议用最多 0.5 人日核定可行性。若输入写保护或失联后独立回收进程树无法确认，C3 仍受阻。未批准探测、重建、构建、改限或执行。
 
 E0 先限本地诊断。实际归档、CLI 和接受记录尚无法计量。[真实批次](../evidence/ax-b01-delivery-plan.md#tool-budget)另审 C1、E0 用途与来源版本。输出观察量和首因待取证。
 
 Checker 用干净树交接。v0.2 后端仅限 `simulation`，单件 1 MiB、合计 8 MiB。[完整 4 MiB 前缀样本](../records/2026-12-24-ax-b01-stdout.md#budget)超总额 1,542,863 字节。[两仓件数准入差异](../evidence/ax-b01-delivery-plan.md#receipt)留待真实入口版本审阅。
-
-[库存对照](../records/2026-12-23-stock-files.md)已在干净副本复跑。[真人首次定位](../development-plan.md#agent-装置与人类反馈)另验。
 
 ### 近期边界与恢复条件
 

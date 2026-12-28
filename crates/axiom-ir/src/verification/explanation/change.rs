@@ -87,22 +87,6 @@ fn contracts<'a>(p: &'a VerificationPreview<'_>, role: FormulaRole) -> BTreeSet<
         .collect()
 }
 
-// 输出节点身份属于实现。只改谓词会改变该身份，但不一定改变输出接口。
-fn interfaces(graph: &NodeGraphAnalysis) -> BTreeSet<(&str, &str, &str)> {
-    let inputs = graph
-        .nodes()
-        .iter()
-        .filter_map(|n| Some(("input", n.input_port()?, n.table_type())));
-    let outputs = graph.outputs().iter().map(|o| {
-        (
-            "output",
-            o.name.as_str(),
-            graph.nodes()[o.node].table_type(),
-        )
-    });
-    inputs.chain(outputs).collect()
-}
-
 fn outputs(graph: &NodeGraphAnalysis) -> BTreeSet<(&str, &str)> {
     graph
         .outputs()
@@ -141,7 +125,7 @@ impl Changes {
             guarantees: contracts(before, FormulaRole::Guarantee)
                 != contracts(after, FormulaRole::Guarantee),
             implementation: a.nodes() != b.nodes() || outputs(x) != outputs(y),
-            interfaces: interfaces(x) != interfaces(y),
+            interfaces: x.interface_types() != y.interface_types(),
             // 完整记录声明含字段名、值类型和标签，包括未直接输出的字段。
             types: x.types() != y.types(),
         }

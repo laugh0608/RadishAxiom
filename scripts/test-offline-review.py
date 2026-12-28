@@ -11,6 +11,8 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+import offline_review_original as original
+
 if not __debug__:
     raise RuntimeError("assertions must be enabled")
 
@@ -802,6 +804,7 @@ def stock_review(run, tmp):
     assert "仅列结构差异" in run(*require, sensitive, sensitive, hidden)
     run("compare", "--require-sensitive", "items", MARKER, baseline, baseline, tmp / "absent", error="字段")
     run("compare", *(require[1:] * 33), sensitive, sensitive, hidden, error="外部字段要求超限")
+    original.stock(run, tmp, candidate, goals, observations)
 
 
 def contracts_and_privacy(run, tmp, ir):
@@ -820,6 +823,7 @@ def contracts_and_privacy(run, tmp, ir):
     for left, right in ((ADD, restricted), (restricted, ADD)):
         report = run("compare", left, right, masked)
         assert "仅列结构差异" in report and "order_id" not in report and "实现修正" not in report
+        original.protected(run, (left, right, masked), report)
     masked.write_bytes(masked.read_bytes()[:-1])
     message = run("compare", ADD, restricted, masked, error="P4-B")
     first = json.loads((SETS / ADD.name).read_bytes())["obligations"][0]
@@ -905,11 +909,16 @@ def main():
 
         def run(*args, error=None):
             proc = subprocess.run([exe, *args], capture_output=True, cwd=work, timeout=180 if args[0] == "batch" else 15,
-                                  encoding="utf-8", stdin=subprocess.DEVNULL)
+                                  stdin=subprocess.DEVNULL)
+            # 逐字节对照默认报告，保留进程输出的原始换行。
+            proc.stdout, proc.stderr = proc.stdout.decode(), proc.stderr.decode()
             assert MARKER not in proc.stdout + proc.stderr
             assert "panicked" not in proc.stderr
             if error is not None:
                 assert proc.returncode > 0 and not proc.stdout and error in proc.stderr, (error, proc.stderr)
+                assert proc.returncode == 1
+                if args[0] == "compare" and original.FLAG not in args:
+                    assert proc.stderr == run("compare", original.FLAG, *args[1:], error=error)
                 return proc.stderr
             assert proc.returncode == 0 and not proc.stderr and proc.stdout, proc.stderr
             return proc.stdout

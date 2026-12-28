@@ -20,7 +20,7 @@ pub use explanation::{
 };
 #[cfg(test)]
 pub(crate) mod tests;
-#[cfg(test)]
+pub use crate::replay::original_guarantees::ComparisonPreview;
 pub(crate) use preview::preview_with;
 pub use preview::{
     PendingTarget, PreviewError, PreviewLimits, PreviewStep, VerificationPreview,

@@ -35,10 +35,12 @@ use std::{
 
 const USAGE: &str = "用法
   offline_review inspect IR [--target ID]
-  offline_review compare [--require-sensitive INPUT FIELD]... BEFORE AFTER WORLD
+  offline_review compare [--check-original-guarantees] [--require-sensitive INPUT FIELD]... BEFORE AFTER WORLD
   offline_review replay [--require-sensitive INPUT FIELD]... IR WORLD --profile PROFILE --target ID [--reduce]
   offline_review replay [--require-sensitive INPUT FIELD]... IR LEFT RIGHT --profile PAIR_PROFILE --target ID [--reduce]
   offline_review batch [--require-sensitive INPUT FIELD]... WORLD IR [IR ...] [--manifest | --summary | --check SUMMARY MANIFEST ...]
+--check-original-guarantees 仅用于 compare，默认关闭。用原保证核对同次预览的候选输出。
+仅限本次公开输入，材料不全、前提拒绝或额外预算不足时保留原报告。没有附加段不表示通过。
 --target 使用本候选清单中的完整义务 ID。公开字段会展开表达式和字面量。
 --reduce 单世界缩减可解释的公开保证违例并显示缩减输入。双世界同步删行，只显示摘要与固定分类。
 仅用本地合成文件。0 表示审阅完成，输入拒绝、前提未通过和目标违反均须看报告。
@@ -137,6 +139,7 @@ fn compare(
     after: &[u8],
     world_path: &OsStr,
     rules: &[InputLabelRequirement<'_>],
+    check_original: bool,
 ) -> Result<String, String> {
     let mut out = Report::default();
     writeln!(out, "{SCOPE}").map_err(|_| "报告预算超限")?;
@@ -157,21 +160,24 @@ fn compare(
     }
     let world = read_file(world_path, "输入世界")?;
     let generator = generator()?;
-    let preview = |bytes| {
-        preview_verification(bytes, &world, &generator, None, limits::PREVIEW)
-            .map_err(diagnostics::preview)
-    };
-    let left = preview(before).map_err(|e| format!("原始 {e}"))?;
-    let right = preview(after).map_err(|e| format!("候选 {e}"))?;
+    let left = preview_verification(before, &world, &generator, None, limits::PREVIEW)
+        .map_err(|e| format!("原始 {}", diagnostics::preview(e)))?;
+    let comparison = left
+        .preview_comparison(
+            after,
+            limits::PREVIEW,
+            check_original.then_some(limits::ORIGINAL_MATERIAL),
+        )
+        .map_err(|e| format!("候选 {}", diagnostics::preview(e)))?;
     writeln!(
         out,
         "未执行求解器 · 缺少实际结果的目标，原始 {} 项，候选 {} 项。",
         left.pending_targets().count(),
-        right.pending_targets().count()
+        comparison.candidate().pending_targets().count()
     )
     .map_err(|_| "报告预算超限")?;
-    let change = left
-        .explain_change(&right, limits::REPORT - out.0.len())
+    let change = comparison
+        .explain_change(limits::REPORT - out.0.len())
         .map_err(diagnostics::explanation)?;
     out.0.push_str(&change);
     Ok(out.0)
@@ -292,6 +298,7 @@ batch 只接 AX-B01 的一至三个不同原候选，共享一份输入，按参
 生成器声明为 main.rs 摘要 {}
 文件 {} 字节，报告 {} 字节，外部要求至多 {MAX_RULES} 项。每侧预算如下
 {:#?}
+原保证复核材料另限 {} 字节，全部原保证共用一份独立的 replay 预算，附加段限报告剩余空间。
 每候选计划与整批清单预算
 {:#?}
 {:#?}\n",
@@ -301,6 +308,7 @@ batch 只接 AX-B01 的一至三个不同原候选，共享一份输入，按参
             limits::FILE,
             limits::REPORT,
             limits::PREVIEW,
+            limits::ORIGINAL_MATERIAL,
             limits::PLAN,
             limits::BATCH
         )),
@@ -317,10 +325,22 @@ batch 只接 AX-B01 的一至三个不同原候选，共享一份输入，按参
         [cmd, rest @ ..] if cmd == "compare" || cmd == "replay" || cmd == "batch" => {
             let mut rules = Vec::new();
             let mut rest = rest;
-            while let [flag, input, field, tail @ ..] = rest {
+            let mut check_original = false;
+            while let [flag, next @ ..] = rest {
+                if cmd == "compare" && flag == "--check-original-guarantees" {
+                    if check_original {
+                        return Err(USAGE.into());
+                    }
+                    check_original = true;
+                    rest = next;
+                    continue;
+                }
                 if flag != "--require-sensitive" {
                     break;
                 }
+                let [input, field, tail @ ..] = next else {
+                    return Err(USAGE.into());
+                };
                 if rules.len() == MAX_RULES {
                     return Err(format!("外部字段要求超限，最多 {MAX_RULES} 项"));
                 }
@@ -351,6 +371,7 @@ batch 只接 AX-B01 的一至三个不同原候选，共享一份输入，按参
                 &read_file(after, "候选 IR")?,
                 world,
                 &rules,
+                check_original,
             )
         }
         _ => Err(USAGE.into()),

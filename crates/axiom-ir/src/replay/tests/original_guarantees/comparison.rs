@@ -6,87 +6,7 @@ mod precedence;
 use std::{fmt::Write, io::Read};
 
 use crate::offline_review_limits::{PREVIEW, REPORT as LIMIT};
-const HEADING: &str = "\n用原保证复核本次候选输出\n";
-
-// 独立缓冲区。逐次写入前检查 UTF-8 字节，包含行诊断、转义和末尾换行。
-struct Section {
-    text: String,
-    limit: usize,
-}
-
-impl Write for Section {
-    fn write_str(&mut self, part: &str) -> fmt::Result {
-        if part.len() > self.limit - self.text.len() {
-            return Err(fmt::Error);
-        }
-        self.text.push_str(part);
-        Ok(())
-    }
-}
-
-impl Report {
-    fn write(&self, out: &mut Section, right: &VerificationPreview<'_>) -> fmt::Result {
-        out.write_str(HEADING)?;
-        writeln!(
-            out,
-            "仅限本次输入，保留两侧各自的观察，不能据此认定修复或契约等价。"
-        )?;
-        writeln!(
-            out,
-            "取表所用候选目标 {}，观察 {}",
-            self.candidate.goal.target, self.candidate.observation
-        )?;
-        for (goal, pending) in binding::targets(right) {
-            if pending.replay.reason == Some("formula-fault") {
-                writeln!(out, "候选保证 {} 自身公式求值失败。", goal.id())?;
-            }
-        }
-        for entry in &self.entries {
-            let goal = &entry.source.goal;
-            writeln!(out, "原保证目标 {}，契约 {}", goal.target, goal.contract)?;
-            match &entry.finding {
-                Finding::Holds => writeln!(out, "本次输出满足这项原保证。")?,
-                Finding::FormulaFault => writeln!(out, "原保证公式求值失败，无法判定真假。")?,
-                Finding::False(RowDiagnosis::Explained(row)) => {
-                    writeln!(out, "本次输出违反这项原保证。\n{row}")?;
-                }
-                Finding::False(RowDiagnosis::Unavailable) => {
-                    writeln!(out, "本次输出违反这项原保证，缺少可靠的逐行解释。")?;
-                }
-                Finding::False(RowDiagnosis::NotApplicable) => unreachable!("已核对诊断"),
-            }
-        }
-        Ok(())
-    }
-
-    pub(super) fn section(
-        &self,
-        left: &VerificationPreview<'_>,
-        right: &VerificationPreview<'_>,
-        available: usize,
-    ) -> Review<(String, ReplayUsage)> {
-        self.validate(left, right)?;
-        let mut budget = Budget {
-            stage: ReplayStage::Diagnosis,
-            limits: self.limits,
-            usage: self.work.clone(),
-        };
-        let remaining = self.limits.output_bytes - self.work.output_bytes;
-        let mut out = Section {
-            text: String::new(),
-            limit: remaining.min(available),
-        };
-        self.write(&mut out, right).map_err(|_| {
-            if available < remaining {
-                Stop::ReportLimit
-            } else {
-                Stop::Work(R::OutputBytes)
-            }
-        })?;
-        budget.charge(R::OutputBytes, out.text.len())?;
-        Ok((out.text, budget.usage))
-    }
-}
+use section::{HEADING, Section};
 
 fn base(
     left: &VerificationPreview<'_>,
@@ -127,11 +47,7 @@ fn compare(
     limit: usize,
 ) -> std::result::Result<Comparison, ExplanationError> {
     let mut text = base(left, right, limit)?;
-    let extra = result.as_ref().map_err(Clone::clone).and_then(|report| {
-        let (section, usage) = report.section(left, right, limit - text.len())?;
-        text.push_str(&section);
-        Ok(usage)
-    });
+    let extra = section::append(&mut text, limit, left, right, result);
     Ok(Comparison { text, extra })
 }
 
@@ -230,6 +146,58 @@ fn deleted_warning_shows_only_the_original_failed_clause_and_its_operands() {
     }
     assert!(!tail.contains("values[0]"));
     assert!(!tail.contains("实现修正"));
+}
+
+#[test]
+fn comparison_entry_reuses_the_same_runs_and_reserves_the_main_report() {
+    use crate::offline_review_limits::ORIGINAL_MATERIAL;
+
+    let w = world("ABC");
+    let g = cli_generator();
+    let doc = isolation::two_guarantees();
+    let candidate = program("weak");
+    let left = preview_verification(doc.canonical_bytes(), &w, &g, None, PREVIEW).unwrap();
+    let ir = candidate.document().canonical_bytes();
+    let start = EVALUATIONS.get();
+    let control = preview_verification(ir, &w, &g, None, PREVIEW).unwrap();
+    let runs = EVALUATIONS.get() - start;
+    assert!(runs > 0);
+    let main = left.explain_change(&control, LIMIT).unwrap();
+    for material in [None, Some(0), Some(ORIGINAL_MATERIAL)] {
+        let before = EVALUATIONS.get();
+        let comparison = left.preview_comparison(ir, PREVIEW, material).unwrap();
+        assert_eq!(
+            left.explain_change(comparison.candidate(), LIMIT).unwrap(),
+            main
+        );
+        let full = comparison.explain_change(LIMIT).unwrap();
+        let (rendered, extra) = comparison.render(LIMIT).unwrap();
+        assert_eq!(rendered, full);
+        if material == Some(ORIGINAL_MATERIAL) {
+            assert_eq!(
+                extra.unwrap().unwrap().output_bytes,
+                full.len() - main.len()
+            );
+            let extra = full.strip_prefix(&main).unwrap();
+            assert!(extra.starts_with(HEADING));
+            assert_eq!(extra.matches("原保证目标 ").count(), 2);
+            assert_eq!(comparison.explain_change(full.len()).unwrap(), full);
+            assert_eq!(comparison.explain_change(full.len() - 1).unwrap(), main);
+            assert_eq!(
+                comparison.render(full.len() - 1).unwrap().1,
+                Some(Err(Stop::ReportLimit))
+            );
+        } else {
+            assert_eq!(extra, material.map(|_| Err(Stop::MaterialLimit)));
+            assert_eq!(full, main);
+        }
+        assert_eq!(comparison.explain_change(main.len()).unwrap(), main);
+        assert!(matches!(
+            comparison.explain_change(main.len() - 1),
+            Err(ExplanationError::OutputLimit)
+        ));
+        assert_eq!(EVALUATIONS.get() - before, runs);
+    }
 }
 
 #[test]

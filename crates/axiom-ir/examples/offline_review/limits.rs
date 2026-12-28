@@ -14,6 +14,8 @@ use radishaxiom_ir::{
 
 pub const FILE: usize = 1 << 20;
 pub const REPORT: usize = 1 << 20;
+// 两份 IR 与 P2、同一输入、两侧所有保证观察的合计字节。
+pub const ORIGINAL_MATERIAL: usize = 1 << 20;
 pub const JSON: JsonLimits = JsonLimits {
     max_input_bytes: FILE,
     max_values: 100_000,
