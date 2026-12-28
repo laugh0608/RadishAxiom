@@ -39,7 +39,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 仓内 `compare` 的[原保证复核](../records/2026-12-28-original-guarantees.md)默认关闭。入口身份已变，旧批次沿用原版本。
 
-**下一步核对[库存无提示首读材料](../development-plan.md#agent-装置与人类反馈)。** 分开记录漏行定位、契约变化判断与附加段的帮助。真人待验。
+[库存首读材料](../records/2026-12-28-stock-first-read.md)已核对并经一次 Agent 试读。**下一步按[记录顺序](../../crates/axiom-ir/guides/stock-review.md#first-read)做真人首读**，单发 `01`，记录初判和自主取证。
 
 **保留[无 Poly 的 Linux 自建路线](../query/solver-execution-implementation-plan.md#first-exit-review)，G0 后置。** 复审前须取得宿主资料，明确维护人、时间与空间预算及单批投入上限。建议用最多 0.5 人日核定可行性。若输入写保护或失联后独立回收进程树无法确认，C3 仍受阻。未批准探测、重建、构建、改限或执行。
 

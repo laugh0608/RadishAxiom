@@ -6,7 +6,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-fn directory(name: &str) -> io::Result<PathBuf> {
+pub(super) fn directory(name: &str) -> io::Result<PathBuf> {
     if name.is_empty()
         || name.len() > 64
         || !name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
@@ -24,7 +24,7 @@ fn directory(name: &str) -> io::Result<PathBuf> {
     Ok(tmp.join(format!("stock-review-{name}")))
 }
 
-fn require_directory(path: &Path) -> io::Result<()> {
+pub(super) fn require_directory(path: &Path) -> io::Result<()> {
     if !fs::symlink_metadata(path)?.is_dir() {
         return Err(io::Error::other(format!(
             "expected a real directory: {}",
@@ -35,7 +35,7 @@ fn require_directory(path: &Path) -> io::Result<()> {
 }
 
 impl Review {
-    fn export(&self, dir: &Path) -> io::Result<()> {
+    pub(super) fn export(&self, dir: &Path) -> io::Result<()> {
         fs::create_dir(dir)?;
         // 所有原件和逐项说明成功写入后才写入口。部分输出保留供排查，不覆盖或自动重试。
         for (name, bytes) in &self.files {
@@ -47,7 +47,7 @@ impl Review {
         self.check(dir)
     }
 
-    fn check(&self, dir: &Path) -> io::Result<()> {
+    pub(super) fn check(&self, dir: &Path) -> io::Result<()> {
         require_directory(dir)?;
         let mut missing: std::collections::BTreeSet<_> =
             self.files.keys().map(String::as_str).collect();

@@ -107,6 +107,6 @@ status: done
 
 [仓内接入与兼容性复核](../records/2026-12-28-original-guarantees.md)已完成。`offline_review compare --check-original-guarantees` 仅追加本次候选输出对原保证的结果。未启用时沿用普通预览。同一生成器下，35 份主报告逐字节保留。跨版本时，入口身份及依赖它的材料摘要变化，旧清单与汇总不能混用。
 
-[库存对照](../../crates/axiom-ir/guides/offline-review.md#original-guarantees)中，修正候选恢复 A，削弱保证的候选仍漏掉 A，收紧前提的候选没有可供复核的表。两侧任一漏标均在读入世界前拒绝。接下来要核对读者能否区分这些情况，自动对照无法回答这一点。
+[库存对照](../../crates/axiom-ir/guides/offline-review.md#original-guarantees)中，修正候选恢复 A，削弱保证的候选仍漏掉 A，收紧前提的候选没有可供复核的表。两侧任一漏标均在读入世界前拒绝。[一次匿名编号的 Agent 试读](../records/2026-12-28-stock-first-read.md)在没看到归因时已区分三项变化。打开附加段后能指回原保证的逐行失败路径，未改变初判。真人能否独立完成仍待验。
 
 本专题不改变 AX-B01 真实交付条件。自动回归、角色试读、真人验收和独立复核分别记录。

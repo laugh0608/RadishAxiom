@@ -6,7 +6,41 @@ maintenance: living
 
 [组件导航](../README.md) · [当前状态](../../../docs/status/current.md)
 
-用仓内工具从文件对照修正，见[零库存操作步骤](offline-review.md#stock)。核对合成报告见[三份报告](#库存案例离线审阅)和[导出步骤](#导出与复核)。缺行与库存值错误对应不同要求，结论限于各自的合成输入。
+本页供记录者使用。首次试读只交付[单行案例的首份材料](#first-read)。从文件复跑见[零库存操作步骤](offline-review.md#stock)。[三行库存值案例](#库存案例离线审阅)有[独立的导出步骤](#导出与复核)，两组要求不同。
+
+<a id="first-read"></a>
+
+## 单行库存案例的无提示首读
+
+**只把 `01` 目录单独交给读者，从该目录的 `review.md` 开始。** 其中已说明项目用途、店方要求和本轮动作。不要先展示本指南、候选名、其他目录、命令输出或验收记录。此前已看过解答的读者可以复查材料，记录为回看。
+
+### 准备材料
+
+在仓根执行以下命令。沿用测试内的合成生成器和离线示例的生成器声明及预览限额。使用未占用的批次名，仅含英文字母、数字和连字符，最多 64 字符。例中导出至 `.tmp/stock-review-reader1`，目录已存在时拒绝写入。核对原目录只需运行 `check` 一条。
+
+```sh
+mkdir -p .tmp
+test_name=verification::tests::stock::review::first_read::stock_first_read
+RADISHAXIOM_STOCK_FIRST_READ=export:reader1 cargo test -p radishaxiom-ir --lib --locked --offline "$test_name" -- --ignored --exact --nocapture
+RADISHAXIOM_STOCK_FIRST_READ=check:reader1 cargo test -p radishaxiom-ir --lib --locked --offline "$test_name" -- --ignored --exact --nocapture
+```
+
+[导出入口](../src/verification/tests/stock/review/first_read.rs)只使用固定的公开合成表。每份单独预览都能从 `review.md` 打开 `detail.md`，再查规范 IR、完整 P2、输入、结构推导和四项观察。请把记录放在交付目录之外，复核会拒绝额外文件、替换、遗漏和符号链接。
+
+### 记录顺序
+
+1. 先给 `01`，原样记下首次判断和最先使用的依据。不要预告问题所在的字段、行、报告位置或应有的判断。
+2. 分别给 `02`、`03`、`04`，每次只给一份，让读者与 `01` 对照。保留每次初判，暂不告知对错。
+3. 初判全部记录后，再给 `05` 中对应编号的主报告，每次只看一个编号。随后用 `06` 的同编号报告单独记录开启原保证复核后的新依据。两份正文可能相同，没有附加段不代表通过。
+4. 先记录读者主动使用的材料。若随后请读者沿引用找到原件，把这一轮单列为有提示。遇到困难就记录停止位置，分清任务不明、打不开文件、看过仍无法判断。缺背景可补背景，保留补充前的回答。
+
+每轮可在目录外抄录下表。未打开原件时如实填写。报告中的“未违反”仅涉及本次输入，不自动产生新的验证状态。
+
+| 编号与阶段 | 原回答与首次依据 | 首次打开的原件或未打开 | 自述结论范围与未决点 | 停止位置、提示或新增依据 |
+| --- | --- | --- | --- | --- |
+| 01 首读 | | | | |
+
+[本机核对与 Agent 试读记录](../../../docs/records/2026-12-28-stock-first-read.md)包含答案，留给记录者在初判后核对。
 
 ## 零库存见证与契约差异
 

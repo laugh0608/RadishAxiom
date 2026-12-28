@@ -12,6 +12,7 @@
 
 | 日期 | 范围 | 本机记录 |
 | --- | --- | --- |
+| 12-28 | 维护者反馈 | [单行库存的无提示首读材料与分阶段试读](2026-12-28-stock-first-read.md) |
 | 12-28 | 离线审阅 | [原保证复核选项、生成器变化与跨版本对照](2026-12-28-original-guarantees.md) |
 | 12-27 | 规范审阅 | [行键、规范子句与三类冲突来源](2026-12-27-reference-requirements.md) · [首对冲突、删行身份与资源预算](2026-12-27-reference-first.md) · [冲突双方的源码位置与执行首错](2026-12-27-reference-locations.md) · [同次预览中的规范冲突与剩余预算](2026-12-27-reference-preview.md) |
 | 12-27 | 本机预览 | [规范冲突检查、源码位置与内部展示预算](2026-12-27-reference-internal.md) · [终端输出对照与完整提示预算](2026-12-27-reference-terminal.md) · [仓内表转换显式提示](2026-12-27-rax-show-conflict.md) · [六份候选与单式反例](2026-12-27-reference-changes.md) · [同次候选输出与原保证复核](2026-12-27-original-guarantees.md) · [完整对照报告与预算降级](2026-12-27-compare-report.md) |

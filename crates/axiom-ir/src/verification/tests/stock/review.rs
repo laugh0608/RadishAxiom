@@ -5,6 +5,7 @@ use crate::verification::preview::observation_description;
 use std::{collections::BTreeMap, fmt::Write};
 
 mod files;
+mod first_read;
 mod tests;
 
 const INDEX: &str = "review.md";
@@ -42,6 +43,11 @@ fn write_input_table(page: &mut String, bytes: &[u8]) {
     page.push('\n');
 }
 
+fn require_public_preview(p: &VerificationPreview<'_>) {
+    assert!(p.public_fields(), "nonpublic preview");
+    assert!(p.pending_targets().all(|(_, t)| t.request.is_none()));
+}
+
 impl Review {
     // 以原字节摘要命名。文档 ID 和义务 ID 只供定位，不能替代原件摘要。
     fn original(&mut self, digest: &str, bytes: &[u8]) -> String {
@@ -56,12 +62,7 @@ impl Review {
     }
 
     fn case(&mut self, p: &VerificationPreview<'_>, name: &str, title: &str) -> String {
-        assert!(p.public_fields(), "nonpublic preview");
-        assert!(p.pending_targets().all(|(_, t)| t.request.is_none()));
-        let set = p.obligations();
-        let ir = self.original(set.ir_artifact(), p.document().canonical_bytes());
-        let p2 = self.original(set.artifact_digest(), set.canonical_bytes());
-        let world = self.original(p.world_digest(), p.world_bytes());
+        require_public_preview(p);
         let detail = p.explain(REPORT_BYTES).unwrap();
         let focus = observed(p);
         let result = observation_description(focus.observation.outcome());
@@ -124,6 +125,23 @@ impl Review {
             )
             .unwrap();
         }
+        self.materials(p, &mut page, &detail);
+        assert!(
+            self.files
+                .insert(name.to_owned(), page.into_bytes())
+                .is_none()
+        );
+        self.original(
+            focus.observation.artifact_digest(),
+            focus.observation.canonical_bytes(),
+        )
+    }
+
+    fn materials(&mut self, p: &VerificationPreview<'_>, page: &mut String, detail: &str) {
+        let set = p.obligations();
+        let ir = self.original(set.ir_artifact(), p.document().canonical_bytes());
+        let p2 = self.original(set.artifact_digest(), set.canonical_bytes());
+        let world = self.original(p.world_digest(), p.world_bytes());
         writeln!(page, "## 本次使用的原件\n\n以下材料供开发者追溯检查过程。上面的商品清单已按行展开了输入文件。\n").unwrap();
         for (role, digest, path) in [
             ("规范 IR", set.ir_artifact(), &ir),
@@ -169,15 +187,6 @@ impl Review {
             .unwrap();
         }
         writeln!(page, "\n## 完整本机解释\n\n```text\n{detail}```").unwrap();
-        assert!(
-            self.files
-                .insert(name.to_owned(), page.into_bytes())
-                .is_none()
-        );
-        self.original(
-            focus.observation.artifact_digest(),
-            focus.observation.canonical_bytes(),
-        )
     }
 }
 
