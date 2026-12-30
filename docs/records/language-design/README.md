@@ -2,7 +2,7 @@
 
 [初心原文](../2026-12-28-founding-intent.md) · [设计纲要](../../architecture/language-design.md) · [当前状态](../../status/current.md) · [历史记录](../README.md)
 
-## 2026-12-28 至 12-29 · 原理与方向确认记录
+## 逐章推导与方向确认
 
 | 章 | 讨论 | 原理 |
 |---|---|---|
@@ -26,6 +26,16 @@
 | 18 | [错误、因果关系、调试与程序修复](18-repair.md#question) · [八项方向及后续确认](19-representation.md#confirmation) | 89–96 |
 | 19 | [程序表示与编辑模型](19-representation.md#question) · [八项方向及后续确认](20-knowledge.md#confirmation) | 97–104 |
 | 20 | [程序知识、语义查询与上下文管理](20-knowledge.md#question) · [八项方向及后续确认](20-confirmation.md#confirmation) | 105–112 |
+| 21 | [语言内核、编译器、验证器与可信基础](21-kernel.md#question) · [八项方向及后续确认](22-execution.md#confirmation) | 113–120 |
+| 22 | [编译、优化、执行模型与运行时](22-execution.md#question) · [八项方向及后续确认](23-memory.md#confirmation) | 121–128 |
+| 23 | [内存模型、对象表示与存储管理](23-memory.md#question) · [八项方向及后续确认](24-interop.md#confirmation) | 129–136 |
+| 24 | [标准库、外部函数接口与宿主交互](24-interop.md#question) · [八项方向及后续确认](25-packages.md#confirmation) | 137–144 |
+| 25 | [包管理、依赖解析、构建系统与软件供应链](25-packages.md#question) · [八项方向及后续确认](26-deployment.md#confirmation) | 145–152 |
+| 26 | [部署、运行观测与持续验证](26-deployment.md#question) · [八项方向及后续确认](27-testing.md#confirmation) | 153–160 |
+| 27 | [测试、模拟、故障注入与验证方法的相互校验](27-testing.md#question) · [八项方向及后续确认](28-evaluation.md#confirmation) | 161–168 |
+| 28 | [面向 Agent 的基准、对照实验与长期评估](28-evaluation.md#question) · [八项方向及后续确认](29-review.md#confirmation) | 169–176 |
+| 29 | [人类审阅、Agent 协作与变更决策](29-review.md#question) · [八项方向及后续确认](30-workflow.md#confirmation) | 177–184 |
+| 30 | [最小的端到端开发与维护流程](30-workflow.md#question) · [八项方向及后续确认](30-confirmation.md#confirmation) | 185–192 |
 
 ### 第十三章导读
 
@@ -74,3 +84,70 @@
 - [调用与取值对照](20-knowledge.md#experiment) · [知识来源](20-knowledge.md#sources) · [怎样提问](20-knowledge.md#question-kind) · [查询覆盖](20-knowledge.md#coverage)
 - [判断依据是否充分](20-knowledge.md#decision) · [29 处转发与例外](20-knowledge.md#budget) · [复用与失效](20-knowledge.md#validity) · [跨会话交接](20-knowledge.md#handoff)
 - [独立确定验收范围](20-knowledge.md#acceptance) · [复现条件](20-knowledge.md#runs) · [方案对照与下一问](20-knowledge.md#proposal)
+
+### 第二十一章导读
+
+- [第 29 个函数](21-kernel.md#experiment) · [检查范围](21-kernel.md#scope) · [义务充分性](21-kernel.md#sufficiency) · [语义内核](21-kernel.md#kernel)
+- [表示与转换](21-kernel.md#translation) · [可信基础](21-kernel.md#trust) · [复核起点](21-kernel.md#checker) · [剩余假设](21-kernel.md#basis)
+- [现有两仓边界](21-kernel.md#current) · [复现条件](21-kernel.md#runs) · [方案对照与下一问](21-kernel.md#proposal)
+
+### 第二十二章导读
+
+- [计算复用](22-execution.md#repeat) · [业务事件](22-execution.md#events) · [资源计量](22-execution.md#budget) · [执行模型](22-execution.md#refinement)
+- [优化前提](22-execution.md#optimization) · [源码到交付物](22-execution.md#delivery) · [解释与编译](22-execution.md#execution) · [运行时](22-execution.md#runtime)
+- [首域现状](22-execution.md#current) · [Agent 诊断](22-execution.md#agent) · [复现条件](22-execution.md#runs) · [方案对照与下一问](22-execution.md#proposal)
+
+### 第二十三章导读
+
+- [标签与版本](23-memory.md#identity) · [访问与复用](23-memory.md#access) · [Rattle 与 Blood 对照](23-memory.md#references) · [不可变值与共享](23-memory.md#storage)
+- [并发可见性](23-memory.md#concurrency) · [设备借用的八种时序](23-memory.md#device) · [存储上界](23-memory.md#bound) · [回收策略](23-memory.md#management)
+- [Agent 诊断](23-memory.md#agent) · [复现与逐项对照](23-memory.md#runs) · [方案与下一问](23-memory.md#proposal)
+
+### 第二十四章导读
+
+- [保存与后续动作](24-interop.md#save) · [Rattle 与 Blood 对照](24-interop.md#references) · [标准库的责任](24-interop.md#library) · [外部接口](24-interop.md#ffi) · [回调时序](24-interop.md#callback)
+- [授权与约束](24-interop.md#authority) · [独立复核排序](24-interop.md#sort) · [提交与恢复](24-interop.md#host) · [按声明复用](24-interop.md#reuse)
+- [Agent 诊断](24-interop.md#agent) · [本仓回放](24-interop.md#current) · [复现条件](24-interop.md#runs) · [方案与下一问](24-interop.md#proposal)
+
+### 第二十五章导读
+
+- [两份升级的反例](25-packages.md#experiment) · [包与版本](25-packages.md#identity) · [依赖解析](25-packages.md#resolve) · [同一锁文件与两棵依赖树](25-packages.md#targets)
+- [Blood 的依赖与授权](25-packages.md#blood) · [构建与缓存](25-packages.md#build) · [Rattle 自举对照](25-packages.md#rattle) · [来源与撤回](25-packages.md#supply)
+- [旧依据复用](25-packages.md#evidence) · [回执绑定](25-packages.md#receipt) · [新旧交接](25-packages.md#migration) · [Agent 自动维护](25-packages.md#agent)
+- [两站共用配置的选择](25-packages.md#automatic) · [复现条件](25-packages.md#runs) · [方案与下一问](25-packages.md#proposal)
+
+### 第二十六章导读
+
+- [前提变化与实际违反](26-deployment.md#premise) · [部署与准入](26-deployment.md#deployment) · [Rattle 与部署探测](26-deployment.md#references)
+- [相同汇总与不同签发结果](26-deployment.md#observations) · [Blood 的采样与丢弃](26-deployment.md#blood) · [检查位置](26-deployment.md#guard) · [五种策略对照](26-deployment.md#experiment)
+- [持续复核](26-deployment.md#continuous) · [异常与在途工作](26-deployment.md#action) · [恢复资格与历史责任](26-deployment.md#restore) · [Agent 处置](26-deployment.md#agent)
+- [本仓运行观察检查](26-deployment.md#current) · [复现条件](26-deployment.md#runs) · [方案与下一问](26-deployment.md#proposal)
+
+### 第二十七章导读
+
+- [签发的真实效果](27-testing.md#effect) · [规范与变形测试](27-testing.md#spec) · [三笔订单](27-testing.md#orders) · [故障注入](27-testing.md#fault) · [无法区分的两段历史](27-testing.md#pending)
+- [模拟器合并状态](27-testing.md#simulation) · [六种并发交错](27-testing.md#concurrency) · [验证方法互校](27-testing.md#methods) · [Rattle 与 Blood](27-testing.md#references)
+- [有限回放对照](27-testing.md#differential) · [拒绝原因对照](27-testing.md#mutation) · [反例回放](27-testing.md#replay) · [缩减测试](27-testing.md#reduction)
+- [Agent 主动检查](27-testing.md#agent) · [复现条件](27-testing.md#runs) · [方案与下一问](27-testing.md#proposal)
+
+### 第二十八章导读
+
+- [相同成绩与不同历史](28-evaluation.md#history) · [转运签任务族](28-evaluation.md#benchmark) · [局部与长期比较](28-evaluation.md#paths)
+- [拆分收益来源](28-evaluation.md#controls) · [首轮预注册](28-evaluation.md#registered) · [三种编辑方式](28-evaluation.md#repository) · [风险与交付](28-evaluation.md#risk)
+- [成本与上下文](28-evaluation.md#cost) · [公开装配实测](28-evaluation.md#bytes) · [评分器反例](28-evaluation.md#gaming) · [保留集](28-evaluation.md#holdout)
+- [配对与不确定性](28-evaluation.md#statistics) · [阈值边界](28-evaluation.md#rounding) · [长期评估](28-evaluation.md#longterm) · [Rattle 与 Blood](28-evaluation.md#references)
+- [换模型后接手](28-evaluation.md#experiment) · [复现条件](28-evaluation.md#runs) · [方案与下一问](28-evaluation.md#proposal)
+
+### 第二十九章导读
+
+- [维护者要作什么决定](29-review.md#decision) · [五个候选](29-review.md#transfer) · [原保证与输入资格](29-review.md#baseline)
+- [审阅首屏](29-review.md#view) · [转运签示例](29-review.md#example) · [阅读预算](29-review.md#limits) · [Agent 分工](29-review.md#collaboration) · [Rattle 与 Blood](29-review.md#references)
+- [两行改动的组合](29-review.md#merge) · [整合重查](29-review.md#integration) · [同一条报错](29-review.md#authority) · [需要人决定的选择](29-review.md#choice) · [决定效力](29-review.md#binding)
+- [审阅有效性](29-review.md#effectiveness) · [开发者对照](29-review.md#experiment) · [改判与实际后果](29-review.md#impact) · [复现条件](29-review.md#runs) · [方案与下一问](29-review.md#proposal)
+
+### 第三十章导读
+
+- [两次交付](30-workflow.md#unit) · [任务选择](30-workflow.md#scope) · [第一次修订](30-workflow.md#baseline) · [交接依据](30-workflow.md#carry)
+- [返程签](30-workflow.md#change) · [两处错误抵消](30-workflow.md#compensate) · [576 个组合](30-workflow.md#matrix) · [文本关系推导](30-workflow.md#relation) · [调用方复用](30-workflow.md#reuse)
+- [完成与交付](30-workflow.md#completion) · [预算边界](30-workflow.md#budget) · [语言核心与工具](30-workflow.md#core) · [Rattle 与 Blood](30-workflow.md#references) · [首域对照](30-workflow.md#cross-check)
+- [独立接手](30-workflow.md#handoff) · [完整流程](30-workflow.md#workflow) · [一屏审阅](30-workflow.md#review) · [方案取舍](30-workflow.md#controls) · [停止条件](30-workflow.md#threshold) · [复现条件](30-workflow.md#runs) · [方案与下一问](30-workflow.md#proposal)
