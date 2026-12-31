@@ -37,7 +37,10 @@
 | 29 | [人类审阅、Agent 协作与变更决策](29-review.md#question) · [八项方向及后续确认](30-workflow.md#confirmation) | 177–184 |
 | 30 | [最小的端到端开发与维护流程](30-workflow.md#question) · [八项方向及后续确认](30-confirmation.md#confirmation) | 185–192 |
 | 31 | [第一条可复用函数契约](31-contract.md#question) · [八项方向及后续确认](32-elicitation.md#confirmation) | 193–200 |
-| 32 | [怎样提出候选契约，哪一个问题值得问人](32-elicitation.md#question) · [八项方向提案](32-elicitation.md#proposal) | 201–208 |
+| 32 | [怎样提出候选契约，哪一个问题值得问人](32-elicitation.md#question) · [八项方向及后续确认](33-storage.md#confirmation) | 201–208 |
+| 33 | [最小语义单元与物理存储模型](33-storage.md#question) · [八项方向及后续确认](34-index.md#confirmation) | 209–216 |
+| 34 | [增量索引、语义查询与磁盘开销](34-index.md#question) · [八项方向及后续确认](35-incremental.md#confirmation) | 217–224 |
+| 35 | [增量编译、验证与缓存失效](35-incremental.md#question) · [八项方向提案](35-incremental.md#proposal) | 225–232 |
 
 ### 第十三章导读
 
@@ -153,3 +156,14 @@
 - [返程签](30-workflow.md#change) · [两处错误抵消](30-workflow.md#compensate) · [576 个组合](30-workflow.md#matrix) · [文本关系推导](30-workflow.md#relation) · [调用方复用](30-workflow.md#reuse)
 - [完成与交付](30-workflow.md#completion) · [预算边界](30-workflow.md#budget) · [语言核心与工具](30-workflow.md#core) · [Rattle 与 Blood](30-workflow.md#references) · [首域对照](30-workflow.md#cross-check)
 - [独立接手](30-workflow.md#handoff) · [完整流程](30-workflow.md#workflow) · [一屏审阅](30-workflow.md#review) · [方案取舍](30-workflow.md#controls) · [停止条件](30-workflow.md#threshold) · [复现条件](30-workflow.md#runs) · [方案与下一问](30-workflow.md#proposal)
+
+### 第三十一至三十五章导读
+
+<a id="第三十一章导读"></a>
+<a id="第三十二章导读"></a>
+<a id="第三十三章导读"></a>
+<a id="第三十四章导读"></a>
+<a id="第三十五章导读"></a>
+
+- [可复用函数契约](31-35-guide.md#第三十一章导读) · [候选契约与反例](31-35-guide.md#第三十二章导读) · [最小语义单元](31-35-guide.md#第三十三章导读)
+- [增量索引与查询](31-35-guide.md#第三十四章导读) · [增量编译与验证](31-35-guide.md#第三十五章导读)
