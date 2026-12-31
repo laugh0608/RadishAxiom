@@ -40,7 +40,9 @@
 | 32 | [怎样提出候选契约，哪一个问题值得问人](32-elicitation.md#question) · [八项方向及后续确认](33-storage.md#confirmation) | 201–208 |
 | 33 | [最小语义单元与物理存储模型](33-storage.md#question) · [八项方向及后续确认](34-index.md#confirmation) | 209–216 |
 | 34 | [增量索引、语义查询与磁盘开销](34-index.md#question) · [八项方向及后续确认](35-incremental.md#confirmation) | 217–224 |
-| 35 | [增量编译、验证与缓存失效](35-incremental.md#question) · [八项方向提案](35-incremental.md#proposal) | 225–232 |
+| 35 | [增量编译、验证与缓存失效](35-incremental.md#question) · [八项方向及后续确认](36-agent.md#confirmation) | 225–232 |
+| 36 | [Agent 原生的程序阅读和修改方式](36-agent.md#question) · [八项方向及后续确认](37-library.md#confirmation) | 233–240 |
+| 37 | [最小可用标准库与宿主交互](37-library.md#question) · [八项方向提案](37-library.md#proposal) | 241–248 |
 
 ### 第十三章导读
 
@@ -167,3 +169,15 @@
 
 - [可复用函数契约](31-35-guide.md#第三十一章导读) · [候选契约与反例](31-35-guide.md#第三十二章导读) · [最小语义单元](31-35-guide.md#第三十三章导读)
 - [增量索引与查询](31-35-guide.md#第三十四章导读) · [增量编译与验证](31-35-guide.md#第三十五章导读)
+
+### 第三十六章导读
+
+- [修复目标](36-agent.md#task) · [同一症状的两个原因](36-agent.md#read) · [分轮接手](36-agent.md#handoff) · [声明与使用](36-agent.md#objects) · [版本与短名](36-agent.md#handles)
+- [从空白写函数](36-agent.md#create) · [三条编辑路径](36-agent.md#routes) · [有条件的修改](36-agent.md#apply) · [过期提案](36-agent.md#stale) · [旧状态续用](36-agent.md#warm)
+- [修复反馈](36-agent.md#feedback) · [一轮工作与交接](36-agent.md#workflow) · [成本与取舍](36-agent.md#evaluation) · [复现条件](36-agent.md#runs) · [方案与下一问](36-agent.md#proposal)
+
+### 第三十七章导读
+
+- [旧文件去哪了](37-library.md#loss) · [短入口](37-library.md#small) · [能力分工](37-library.md#layers) · [最小清单](37-library.md#minimum)
+- [十进制排版](37-library.md#decimal) · [有序批次](37-library.md#sequence) · [输入完成](37-library.md#input) · [展示和文件](37-library.md#output)
+- [发布与回执](37-library.md#receipt) · [组合检查](37-library.md#compose) · [复现条件](37-library.md#runs) · [方案与下一问](37-library.md#proposal)
