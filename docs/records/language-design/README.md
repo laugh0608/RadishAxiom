@@ -43,7 +43,8 @@
 | 35 | [增量编译、验证与缓存失效](35-incremental.md#question) · [八项方向及后续确认](36-agent.md#confirmation) | 225–232 |
 | 36 | [Agent 原生的程序阅读和修改方式](36-agent.md#question) · [八项方向及后续确认](37-library.md#confirmation) | 233–240 |
 | 37 | [最小可用标准库与宿主交互](37-library.md#question) · [八项方向及后续确认](38-core.md#confirmation) | 241–248 |
-| 38 | [第一版语言核心的能力范围](38-core.md#question) · [八项方向提案](38-core.md#proposal) | 249–256 |
+| 38 | [第一版语言核心的能力范围](38-core.md#question) · [八项方向及后续确认](39-application.md#confirmation) | 249–256 |
+| 39 | [第一个实际应用的选择、需求与验收](39-application.md#question) · [八项方向提案](39-application.md#proposal) | 257–264 |
 
 ### 第十三章导读
 
@@ -178,3 +179,9 @@
 <a id="第三十八章导读"></a>
 
 - [Agent 阅读与修改](36-38-guide.md#第三十六章导读) · [最小标准库与宿主交互](36-38-guide.md#第三十七章导读) · [第一版语言核心](36-38-guide.md#第三十八章导读)
+
+### 第三十九章导读
+
+- [应用选择](39-application.md#choice) · [输入资格](39-application.md#input) · [计数与复核](39-application.md#rule) · [合成查错](39-application.md#rehearsal)
+- [验证与反例](39-application.md#obligations) · [两次交接](39-application.md#handoff) · [日常验收](39-application.md#accept) · [长期维护](39-application.md#maintain)
+- [复现条件](39-application.md#runs) · [两份源码和重放驱动](39-replay.md#programs) · [运行结果](39-replay.md#results) · [方案与下一问](39-application.md#proposal)
