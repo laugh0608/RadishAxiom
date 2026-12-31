@@ -36,6 +36,8 @@
 | 28 | [面向 Agent 的基准、对照实验与长期评估](28-evaluation.md#question) · [八项方向及后续确认](29-review.md#confirmation) | 169–176 |
 | 29 | [人类审阅、Agent 协作与变更决策](29-review.md#question) · [八项方向及后续确认](30-workflow.md#confirmation) | 177–184 |
 | 30 | [最小的端到端开发与维护流程](30-workflow.md#question) · [八项方向及后续确认](30-confirmation.md#confirmation) | 185–192 |
+| 31 | [第一条可复用函数契约](31-contract.md#question) · [八项方向及后续确认](32-elicitation.md#confirmation) | 193–200 |
+| 32 | [怎样提出候选契约，哪一个问题值得问人](32-elicitation.md#question) · [八项方向提案](32-elicitation.md#proposal) | 201–208 |
 
 ### 第十三章导读
 
