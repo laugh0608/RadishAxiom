@@ -1,14 +1,14 @@
 ---
 maintenance: living
-status: partial
-statusNote: 类型化交接、最小核心与一次独立源码修复已合成验收，管线对齐与应用迁移待验
+status: done
+statusNote: 四项工程任务完成，限仓内组件与合成验收。应用迁移、真实试用与两个正式出口均未完成
 ---
 
 # RadishAxiom 第一阶段语言工程开发计划
 
 2027-01-01 · [当前顺位与停止线](status/current.md#下一步) · [首个应用阶段总结](records/2027-01-01-agent-review-retrospective.md) · [开发目标与两个出口](development-plan.md#里程碑与完成标准)
 
-**第一阶段要让维护者能编写和连接两个表程序，改动后能定位错误并复验原要求。** Rust 库测试已验收从 `tally.rax` 到 `select.rax` 的[类型化交接](records/language-engineering/01-typed-handoff.md)，并用账户用量汇总[核对共用能力](records/language-engineering/02-minimal-core.md)。一位无前文维护者在副本中[独立修复了错绑](records/language-engineering/03-source-repair.md)。下一批对齐正式验证管线。普通构建和 Python 应用尚未接入交接。第一轮语言设计到[第四十章](records/language-design/40-demo.md)结束。
+**第一阶段四项任务已完成。** 目标是让维护者能编写和连接两个表程序，改动后能定位错误并复验原要求。Rust 库测试已验收从 `tally.rax` 到 `select.rax` 的[类型化交接](records/language-engineering/01-typed-handoff.md)，并用账户用量汇总[核对共用能力](records/language-engineering/02-minimal-core.md)。一位无前文维护者在副本中[独立修复了错绑](records/language-engineering/03-source-repair.md)。第四批已把[44 项义务与实际观察](records/language-engineering/04-verification-alignment.md#targets)对到正式管线。普通构建和 Python 应用尚未接入交接。第一轮语言设计到[第四十章](records/language-design/40-demo.md)结束。
 
 ## 从已有组件开始
 
@@ -19,7 +19,7 @@ statusNote: 类型化交接、最小核心与一次独立源码修复已合成�
 | 1 · 可靠的类型化结果交接 | 两段程序在同一 Rust 进程内传值的受限实现、正反例与差异报告 | 已按[验收表](#cases)完成[合成对照](records/language-engineering/01-typed-handoff.md#run)。仍须另审如何交付末端结果和保留宿主限制 |
 | 2 · 核对最小语言核心 | 用两段应用源码与[账户用量汇总](../crates/axiom-ir/examples/rax/usage.rax)整理已实现的类型、键、转换、前提、保证及资源限制，逐项连到源码、IR、义务和失败样例 | [三份程序与 44 项义务](records/language-engineering/02-minimal-core.md#core)已核对。同一入口通过手算、改名与改范围对照，拒绝不支持的形状。已保存[百条两类失败的计量与复跑](records/language-engineering/02-minimal-core.md#budget) |
 | 3 · 让工具支持一次源码维护 | [独立接手指南](../crates/axiom-ir/guides/rax-repair.md)、[出题与复验](../crates/axiom-ir/guides/rax.md#repair)、[无前文维护记录](records/language-engineering/03-source-repair.md#process) | 已在合成副本修改一行 `.rax`，用同值和区分输入核对[原保证](records/language-engineering/03-source-repair.md#requirements)与[未改调用方的两段结果](records/language-engineering/03-source-repair.md#handoff)。仍需手算定位具体赋值 |
-| 4 · 对齐正式验证管线 | 把前三批实际使用的 IR、义务、目标与观察逐项对到[四题矩阵](query/verification-coverage.md)，列明可复用组件、缺件与受阻原因 | 每个结论有原件和复跑入口。对照[正式出口](#exits)逐项区分已验、未验和受阻，交付下一次接手清单 |
+| 4 · 对齐正式验证管线 | [四题归属](records/language-engineering/04-verification-alignment.md#benchmarks)、[P0–P9 组件与缺件](records/language-engineering/04-verification-alignment.md#pipeline)、[接手清单](records/language-engineering/04-verification-alignment.md#handoff) | [复跑](records/language-engineering/04-verification-alignment.md#run)已分开核对 15 项结构和 29 项具体观察，已定位逐项查询及完整计划的首个阻塞。[正式出口](#exits)仍受阻 |
 
 批次按能否复验收口。复盘单提供需求与反例，[真实来源审查](agent-review-real-source-feasibility.md)可独立停止。它不阻塞公开样例上的语言工程。遇到新语法、机器表达或优化提议，先留下受阻程序、现有办法的失败和能区分改善的测试，再决定是否另立任务。
 
@@ -95,7 +95,7 @@ cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offli
 
 第三批[合成复验](records/language-engineering/03-source-repair.md#run)区分了修改实现、修改要求和只改展示。错绑时普通数恰好等于总数的 A 仍通过，B 和 W02 能暴露差异。只改保证能通过自身检查，仍违反原保证。一次接手的读写范围、定位和修复轮数仅适用于本题。正式模型实验仍按[预注册](experiments/agent-representation-preregistration-v0.md)另验。
 
-第四批按下列顺序复查。前三批的通过只支持相应工程结论。收口时分别列出已交付组件、应用迁移、真实来源与正式验证状态，不把缺件标为通过。
+第四批按[四题矩阵](query/verification-coverage.md#四题矩阵)复查。三份程序都没有形成完整紧凑验证计划。分组缺查询配对，`select` 能逐项规划 10 份离线请求，保证目标在渲染时超限。Python 应用迁移和真实来源试用分别待审，独立证明数仍为 0。下面两个出口沿用[长期标准](development-plan.md#里程碑与完成标准)。
 
 - **第一出口**要求 AX-B01 `correct` 的 9 项实际后端结果与 4 项结构支持形成完整 Evidence v0.2，按同一摘要独立复核。E0 仍限本地诊断，G0 后置，工具、宿主、预算与实际执行沿用[恢复条件](status/current.md#实际验证恢复条件)。
 - **第二出口**要求实际 P0–P9 覆盖正确、两个错误候选、非法输入、超时及篡改。随后沿同一生产路径覆盖四题。P4-B 具体输入未违反保证不增加独立证明数，不改变五态、P6 门控或运行资格。

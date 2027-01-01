@@ -6,7 +6,7 @@
 
 **语言设计讨论** · [逐章推导、反例与方向确认](language-design/README.md)
 
-**语言工程** · 2027-01-01 [类型化结果交接与两段程序验收](language-engineering/01-typed-handoff.md) · [三份表程序的最小核心与百条资源边界](language-engineering/02-minimal-core.md) · [独立修复错绑与原保证复验](language-engineering/03-source-repair.md)
+**语言工程** · 2027-01-01 [类型化结果交接与两段程序验收](language-engineering/01-typed-handoff.md) · [三份表程序的最小核心与百条资源边界](language-engineering/02-minimal-core.md) · [独立修复错绑与原保证复验](language-engineering/03-source-repair.md) · [正式管线对齐与第一阶段交接](language-engineering/04-verification-alignment.md)
 
 **离线 Agent 查阅复盘单** · 2027-01-01 [合成来源核对](2027-01-01-agent-review-source.md) · [两段表程序与交接](2027-01-01-agent-review-tables.md) · [完整复盘单与 R1–R8](2027-01-01-agent-review-page.md) · [独立接手与 R9](2027-01-01-agent-review-handoff.md) · [阶段总结与语言工程起点](2027-01-01-agent-review-retrospective.md)
 

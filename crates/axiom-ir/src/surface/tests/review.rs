@@ -19,6 +19,7 @@ use std::collections::BTreeMap;
 mod cases;
 mod core;
 mod costs;
+mod pipeline;
 
 const TALLY: &str = include_str!("../../../examples/rax/review/tally.rax");
 const SELECT: &str = include_str!("../../../examples/rax/review/select.rax");

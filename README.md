@@ -28,7 +28,7 @@
 
 ## 当前状态
 
-项目进入[第一阶段语言工程开发](docs/language-engineering-phase-one.md)。Rust 库测试已核对[两段表程序的类型化交接](docs/records/language-engineering/01-typed-handoff.md)和[三份程序的最小核心与资源边界](docs/records/language-engineering/02-minimal-core.md)。无前文维护者已在合成副本中[独立修复一次错绑](docs/records/language-engineering/03-source-repair.md)。
+[第一阶段语言工程](docs/language-engineering-phase-one.md)四项任务已完成。Rust 库测试已核对[两段表程序的类型化交接](docs/records/language-engineering/01-typed-handoff.md)和[三份程序的最小核心与资源边界](docs/records/language-engineering/02-minimal-core.md)。无前文维护者已在合成副本中[独立修复一次错绑](docs/records/language-engineering/03-source-repair.md)。[管线对照](docs/records/language-engineering/04-verification-alignment.md#pipeline)列出可复用组件和两个正式出口仍缺的材料。
 
 首域为有键有限表的确定性纯转换。目前可用[内部组件](crates/axiom-ir/README.md)核对 IR v0.2、生成义务并在具体输入上重放目标。完整 `raxc` 编译运行入口、产品 checker runtime 和 Agent 收益尚未验收。
 

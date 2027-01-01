@@ -22,6 +22,8 @@ maintenance: living
 
 ## 四题矩阵
 
+[语言工程第四项](../records/language-engineering/04-verification-alignment.md#benchmarks)按目标将三份表程序与下表对照。`usage` 与 B03 正确版的 IR、P2 逐字节匹配，`tally` 和 `select` 是基准外程序。`select` 的 10 份逐项离线请求不计入 B01。保证查询超限时整份计划停止，仍可做[指定输入的具体重放](../records/language-engineering/04-verification-alignment.md#targets)。
+
 P2 数量按表中候选顺序，第一项均为 `correct`。见[十二候选测试](../../crates/axiom-ir/tests/obligations.rs)、[义务族记录](../records/2026-12-20-four-benchmark-obligation-family-regression.md)与[映射后的规范输入](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/)。P4-B 可以由具体世界直接进入。得到有限观察不要求已经从 P4-A 获得模型。
 
 | 题目及两个错误候选 | P2 | P3 查询与 P4-A | P4-B 与后续缺口 |
