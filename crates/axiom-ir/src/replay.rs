@@ -382,6 +382,8 @@ fn run(
         )));
     }
     let (result, outcome) = engine.run(&world_json, root, &mut b)?;
+    #[cfg(test)]
+    tests::metering::record(|m| m.target = Some(b.usage.value_cells));
     drop(world_json);
     let mut out = Json::new();
     b.stage = ReplayStage::Output;

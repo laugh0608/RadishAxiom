@@ -275,6 +275,8 @@ impl<'a> Engine<'a> {
         selected: bool,
         b: &mut Budget,
     ) -> Result<Evaluated> {
+        #[cfg(test)]
+        let before = b.usage.value_cells;
         let op = text(e, "op");
         let table = get(e, "table");
         let node = self.interfaces[&(text(table, "kind"), text(table, "name"))];
@@ -330,6 +332,10 @@ impl<'a> Engine<'a> {
         if let Some(trace) = self.trace.as_mut() {
             trace.resume();
         }
+        #[cfg(test)]
+        if op == "sum_where" && scan_result.is_err() {
+            super::tests::metering::record(|m| m.interrupted_sum = Some(matched_rows));
+        }
         let first_fault = scan_result?;
         if let Some(c) = first_fault {
             return Ok(Err(c));
@@ -361,6 +367,15 @@ impl<'a> Engine<'a> {
             }
             return Ok(Err(self.cause(Cause::Range(location), b)?));
         }
+        #[cfg(test)]
+        super::tests::metering::record(|m| {
+            m.aggregate(
+                op,
+                table_rows.len(),
+                matched_rows,
+                b.usage.value_cells - before,
+            )
+        });
         Ok(Ok(val_id))
     }
 

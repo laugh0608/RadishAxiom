@@ -32,7 +32,7 @@ statusNote: 已确认统一语义模型和长期表达方向，有限上下文�
 
 **第一个仓内应用。** [第一轮总结](records/language-design/01-39-review.md)与[第四十章](records/language-design/40-demo.md)把接手问题落到离线 Agent 查阅复盘单。[最小开发计划](agent-review-demo-plan.md)已完成两份公开合成资料的复盘和[一次无前文的独立接手](records/2027-01-01-agent-review-handoff.md)。这次只改了 Python 展示策略，保留完整候选与逐事件复核。
 
-**第一阶段语言工程。** 根据[应用开发与独立维护总结](records/2027-01-01-agent-review-retrospective.md)，[工程计划](language-engineering-phase-one.md)首项已在 Rust 库测试内[核对两段程序的类型化结果交接](records/language-engineering/01-typed-handoff.md)。后续核对最小核心、直接修改 `.rax` 并复查正式出口。应用另按[真实来源可行性审查](agent-review-real-source-feasibility.md)判断是否值得试用。日常收益与正式验证分别验收。
+**第一阶段语言工程。** 从[应用开发与独立维护总结](records/2027-01-01-agent-review-retrospective.md)出发，Rust 库测试已核对[类型化交接](records/language-engineering/01-typed-handoff.md)和[三份程序的最小核心与资源边界](records/language-engineering/02-minimal-core.md)。按[工程计划](language-engineering-phase-one.md)接着直接修改 `.rax` 并复查正式出口。应用另按[真实来源可行性审查](agent-review-real-source-feasibility.md)判断是否值得试用。日常收益与正式验证分别验收。
 
 **工程验收仍沿用同一份义务串起定位、重放与缩减。** [横向开发路线](#horizontal)贯通架构、语言和工具链。生产验收先完成[首题两个出口](#里程碑与完成标准)，再以同一生产路径覆盖四题。语言收益、真实验证交付与运行资格分别验收。
 

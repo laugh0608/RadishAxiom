@@ -17,6 +17,8 @@ use handoff::{
 use lower::{object, text};
 use std::collections::BTreeMap;
 mod cases;
+mod core;
+mod costs;
 
 const TALLY: &str = include_str!("../../../examples/rax/review/tally.rax");
 const SELECT: &str = include_str!("../../../examples/rax/review/select.rax");

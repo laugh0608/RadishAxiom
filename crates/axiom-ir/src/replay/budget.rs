@@ -44,6 +44,10 @@ impl Budget {
     pub fn charge(&mut self, r: R, n: usize) -> Result<()> {
         let (used, max) = self.slot(r);
         let Some(next) = used.checked_add(n).filter(|v| *v <= max) else {
+            #[cfg(test)]
+            if r == R::ValueCells {
+                super::tests::metering::record(|m| m.denied = Some((*used, n)));
+            }
             return Err(self.error(r));
         };
         *used = next;

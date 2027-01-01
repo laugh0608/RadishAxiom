@@ -178,6 +178,19 @@ def negative_cases(run, tmp, old, current):
         assert all(s in diagnostic for s in ("ResourceLimit", "ValueCells", stage))
 
 
+def check_order_cost(run):
+    # 固定总数和普通数，与上面的交错混合组对照。只改变各键对应的标记。
+    for start in (0, 34):
+        rows = [dict(eid=f"E{i:03}", bucket="A", ordinary=str(int(start <= i < start + 66)))
+                for i in range(100)]
+        if start == 0:
+            diagnostic = run("run", DEMO / "tally.rax", data={"events": rows}, status=2)
+            assert all(s in diagnostic for s in ("ResourceLimit", "ValueCells", "Evaluation"))
+        else:
+            assert run("run", DEMO / "tally.rax", data={"events": rows}) == (
+                b'bucket="A"  calls=100  normal=66\n')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("rax", type=Path)
@@ -212,7 +225,8 @@ def main():
         check_windows(run, [(d / "tally.rax", d / "select.rax") for d in (tmp, DEMO)], old_select)
         check_policies(run, old_select)
         negative_cases(run, tmp, old, current)
-    print("两窗口新旧策略与现行空表、四份保证违反、前提拒绝和两类同组百条超限均符合预期。")
+        check_order_cost(run)
+    print("两窗口新旧策略与现行空表、四份保证违反、前提拒绝和同组百条的两类超限与成功对照均符合预期。")
 
 
 if __name__ == "__main__":

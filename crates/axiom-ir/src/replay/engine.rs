@@ -1032,11 +1032,17 @@ impl<'a> Engine<'a> {
         if let Some(rejected) = self.read_inputs(world, root, b)? {
             return Ok((rejected, ReplayOutcome::InputRejected));
         }
+        #[cfg(test)]
+        super::tests::metering::record(|m| m.input = b.usage.value_cells);
         if let Some(result) = self.check_pre(b)? {
             return Ok((result, ReplayOutcome::PreRejected));
         }
+        #[cfg(test)]
+        super::tests::metering::record(|m| m.pre = b.usage.value_cells);
         // Pre 求值可能到达 assume 中的目标位置；Pre 成立后才有有效目标域。
         self.eval_nodes(b)?;
+        #[cfg(test)]
+        super::tests::metering::record(|m| m.nodes = b.usage.value_cells);
         self.target(b)
     }
     pub fn root_location(&self, mut cause: usize) -> usize {

@@ -5,6 +5,7 @@ mod diagnosis;
 mod group;
 #[path = "tests_join.rs"]
 mod join;
+pub(crate) mod metering;
 #[path = "tests_model.rs"]
 mod model;
 #[path = "tests_noninterference.rs"]
