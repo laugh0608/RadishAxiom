@@ -10,6 +10,8 @@ statusNote: 四项完成，限合成诊断和一次独立接手。同槽查找�
 
 **四项已完成，现行查询仍然超限。** [首项](records/language-engineering/phase-two-01-select-rendering.md#stop)定位了 `select.rax` 第 19 行保证的累计输出拒绝，[第二项](records/language-engineering/phase-two-02-source-diagnosis.md)核对了四类失败。[第三项试算](records/language-engineering/phase-two-03-lookup-slots.md)在原容量和预算下渲染出 329,093 字节的保证全文，值得另行评审。[第四项](records/language-engineering/phase-two-04-independent-handoff.md)按原版独立接手，四案最终判断与复验一致。本计划未批准切换编码或执行求解。
 
+[第三阶段计划](language-engineering-phase-three.md)首先安排[同槽查找的新版本设计审查](language-engineering-phase-three.md#review)。
+
 ## 按什么顺序交付
 
 | 顺序 | 交给下一位维护者的材料 | 验收条件 |

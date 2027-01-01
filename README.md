@@ -32,6 +32,8 @@
 
 [第二阶段语言工程](docs/language-engineering-phase-two.md)四项已完成。[独立接手与阶段总结](docs/records/language-engineering/phase-two-04-independent-handoff.md)记录了一位维护者如何区分保证违反、查询超限、分组编码缺件与重放资源不足。现行 [`select.rax` 第 19 行保证](docs/records/language-engineering/phase-two-01-select-rendering.md#stop)仍在生成查询时超限。[同槽查找试算](docs/records/language-engineering/phase-two-03-lookup-slots.md)仅在临时副本中渲染出 329,093 字节的全文。
 
+[第三阶段语言工程计划](docs/language-engineering-phase-three.md)从[同槽查找的新版本设计审查](docs/language-engineering-phase-three.md#review)开始。先核对适用条件、资源开销和新旧请求的兼容边界，现行编码不变。
+
 首域为有键有限表的确定性纯转换。目前可用[内部组件](crates/axiom-ir/README.md)核对 IR v0.2、生成义务并在具体输入上重放目标。完整 `raxc` 编译运行入口、产品 checker runtime 和 Agent 收益尚未验收。
 
 [离线 Agent 查阅复盘单](crates/axiom-ir/examples/rax/review/README.md)用两段 `.rax` 处理公开合成窗口。可查阅[应用开发与独立维护总结](docs/records/2027-01-01-agent-review-retrospective.md)和[真实来源审查范围](docs/agent-review-real-source-feasibility.md)。

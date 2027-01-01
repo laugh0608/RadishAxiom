@@ -4,6 +4,8 @@
 
 ## P3 查询版本与审阅依据
 
+[第三阶段计划 · 同槽查找的新版本设计审查](../language-engineering-phase-three.md#review) · [现行基线与隔离试算](../language-engineering-phase-three.md#baseline)
+
 | 规则 | 设计与验收材料 |
 | --- | --- |
 | [map / filter v0.1 · 范围与保证](map-filter-query-v0.1.md) | [编码审阅](p3-query-encoding-review.md) · [独立样本](p3-query-review/README.md) |
