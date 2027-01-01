@@ -7,6 +7,8 @@ status: done
 
 [开发目标与验收计划](development-plan.md#language-roadmap) · [当前顺位](status/current.md#下一步) · [已有合成重放](records/language-design/40-demo.md#runs)
 
+四步完成后的[阶段总结](records/2027-01-01-agent-review-retrospective.md)将后续工作分为[语言工程中的类型化结果交接](language-engineering-phase-one.md#handoff)和[应用的真实来源可行性审查](agent-review-real-source-feasibility.md)。两项分别验收。
+
 从[第一轮总结](records/language-design/01-39-review.md)和[第四十章的反例](records/language-design/40-demo.md#counterexample)得到下面的最小开发计划。交付物限定在仓内、macOS arm64、公开合成材料。**一条本地命令选一个窗口，生成一页可回查的复盘。换一份资料无需改程序。** 先交付完整候选，再由另一位维护者改一次默认展示。本计划不授予实现、真实采集或正式实验权限。
 
 ## 文件与边界

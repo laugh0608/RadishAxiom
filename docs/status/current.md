@@ -14,7 +14,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 当前阶段与能力边界
 
-设计与受控实现阶段。首域为有键有限表的确定性纯转换。完整 `raxc` 管线、产品 runtime 与 Agent 收益尚未验收。
+第一阶段语言工程开发（受控实现）。首域为有键有限表的确定性纯转换。完整 `raxc` 管线、产品 runtime 与 Agent 收益尚未验收。
 
 | 主线 | 已验证范围 | 缺口与限制 |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-**离线 Agent 查阅复盘单[四步合成验收完成](../records/2027-01-01-agent-review-handoff.md)。** [默认页与 `--all`](../../crates/axiom-ir/examples/rax/review/README.md)。[最小计划](../agent-review-demo-plan.md#accept)到此结束。真实来源与试用另审。
+**首项任务为[可靠的类型化结果交接](../language-engineering-phase-one.md#handoff)。** 先在 Rust 内验证两段程序传值，应用迁移另验。离线查阅复盘单[四步合成验收完成](../records/2027-01-01-agent-review-retrospective.md)。[真实来源审查](../agent-review-real-source-feasibility.md)待授权，未接入或试用。
 
 [库存首读](../development-plan.md#agent-装置与人类反馈)暂停于 01。`compare` 的[原保证复核](../records/2026-12-28-original-guarantees.md)默认关闭。入口身份已变，旧批次沿用原版本。
 
