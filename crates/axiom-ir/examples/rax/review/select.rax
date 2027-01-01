@@ -1,0 +1,39 @@
+// 接收同一窗口的完整汇总。驱动逐组核对 first = 1、minimum = 2。
+type Count = Int<0..=100>
+
+table Summary key(bucket) capacity(100) {
+    bucket: public Text, calls: public Count, normal: public Count,
+    first: public Count, minimum: public Count
+}
+
+table Review key(bucket) capacity(100) {
+    bucket: public Text, revisit: public Count, protected_count: public Count
+}
+
+transform select_review(summary: Summary) -> review: Review effects []
+requires {
+    forall g in summary { g.first <= g.calls and g.normal <= g.calls }
+}
+ensures {
+    // 有重复的普通查阅就要列出，混合组中的必做复核仍单独计数。
+    forall g in summary {
+        if g.minimum <= g.normal and g.first <= g.normal {
+            match review.lookup(g.bucket) {
+                none => false,
+                some(r) =>
+                    r.revisit == g.normal - g.first
+                    and r.protected_count == g.calls - g.normal
+            }
+        } else {
+            review.must_miss(g.bucket)
+        }
+    }
+}
+{
+    let picked = summary.filter(g => g.minimum <= g.normal and g.first <= g.normal)
+    return picked.map(g => {
+        g.bucket,
+        revisit: g.normal - g.first,
+        protected_count: g.calls - g.normal
+    })
+}

@@ -1,0 +1,30 @@
+// 一行代表一次已核对的可比请求。ordinary 为 1 表示普通查阅，0 表示必做复核。
+type Flag = Int<0..=1>
+type Count = Int<0..=100>
+
+table Events key(eid) capacity(100) {
+    eid: public Text, bucket: public Text, ordinary: public Flag
+}
+
+table Summary key(bucket) capacity(100) {
+    bucket: public Text, calls: public Count, normal: public Count
+}
+
+transform tally(events: Events) -> summary: Summary effects []
+ensures {
+    // 对每条原事件，按它所属的组从输入重新计数，核对输出中对应的一行。
+    forall e in events {
+        match summary.lookup(e.bucket) {
+            none => false,
+            some(g) =>
+                g.calls == events.count_where(t => t.bucket == e.bucket)
+                and g.normal == events.sum_where(t => t.bucket == e.bucket, t => t.ordinary)
+        }
+    }
+}
+{
+    // 保留所有组，包括只有必做复核的组。
+    return events.group(by: bucket, aggregates: {
+        calls: count(), normal: sum(ordinary)
+    })
+}

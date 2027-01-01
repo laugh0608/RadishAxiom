@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""通过独立进程复核合成资料的来源。预期手写，不导入驱动或调用 rax。"""
+"""通过独立进程核对来源和两段表转换的实际交接。预期手写，不导入驱动。"""
 import json
 import os
 from pathlib import Path
@@ -40,6 +40,27 @@ E06  K  V01  普通  可比 读取完成
 E07  K  V01  普通  可比 读取完成
 E08  K  V01  必做复核  可比 读取完成
 """
+FIRST_TABLES = """tally.rax · 可比请求汇总
+A  总数 3  普通 3
+B  总数 3  普通 2
+C  总数 2  普通 1
+D  总数 1  普通 1
+E  总数 1  普通 1
+F  总数 1  普通 1
+G  总数 1  普通 0
+select.rax · 普通重复候选
+A  重复 2  必做复核 0
+B  重复 1  必做复核 1
+仅重放给定输入的保证，未求解。
+"""
+SECOND_TABLES = """tally.rax · 可比请求汇总
+J  总数 4  普通 3
+K  总数 4  普通 2
+select.rax · 普通重复候选
+J  重复 2  必做复核 1
+K  重复 1  必做复核 2
+仅重放给定输入的保证，未求解。
+"""
 
 
 def material(name="first"):
@@ -55,7 +76,10 @@ def put(directory, source, received):
         (directory / name).write_bytes(obj if isinstance(obj, bytes) else encode(obj))
 
 
-class Review(unittest.TestCase):
+class WindowCase(unittest.TestCase):
+    options = ()
+    timeout = 10
+
     def setUp(self):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -65,8 +89,8 @@ class Review(unittest.TestCase):
 
     def invoke(self, directory, code=0):
         files = set(self.root.rglob("*"))
-        result = subprocess.run([sys.executable, "-B", DRIVER, directory], cwd=self.root,
-                                capture_output=True, timeout=10)
+        result = subprocess.run([sys.executable, "-B", DRIVER, *self.options, directory], cwd=self.root,
+                                capture_output=True, timeout=self.timeout)
         self.assertEqual(set(self.root.rglob("*")), files)
         self.assertNotIn(MARK.encode(), result.stdout + result.stderr)
         self.assertNotIn(b"Traceback", result.stderr)
@@ -76,6 +100,10 @@ class Review(unittest.TestCase):
             return result.stderr.decode()
         self.assertEqual(result.stderr, b"")
         return result.stdout.decode()
+
+
+class Review(WindowCase):
+    options = ("--source-only",)
 
     def reject(self, source, received, reason):
         put(self.case, source, received)
@@ -353,7 +381,7 @@ class Review(unittest.TestCase):
         self.assertIn("普通文件", self.invoke(pipe, 2))
 
     def test_output_errors(self):
-        cmd = [sys.executable, "-B", DRIVER, DEMO / "first"]
+        cmd = [sys.executable, "-B", DRIVER, "--source-only", DEMO / "first"]
         result = subprocess.run(cmd, env=dict(os.environ, PYTHONIOENCODING="ascii"),
                                 cwd=self.root, capture_output=True, timeout=10)
         self.assertEqual((result.returncode, result.stdout, result.stderr), (0, FIRST.encode(), b""))
@@ -362,6 +390,74 @@ class Review(unittest.TestCase):
         with os.fdopen(writer, "wb") as sink:
             result = subprocess.run(cmd, cwd=self.root, stdout=sink, stderr=subprocess.PIPE, timeout=10)
         self.assertEqual((result.returncode, result.stderr), (2, "来源核对结果写出失败\n".encode()))
+
+
+class Tables(WindowCase):
+    timeout = 25  # 两段程序各有 10 秒期限，另留启动和写出时间。
+
+    def test_two_windows_and_return(self):
+        for name, expected in (("first", FIRST + FIRST_TABLES), ("second", SECOND + SECOND_TABLES),
+                               ("first", FIRST + FIRST_TABLES)):
+            self.assertEqual(self.invoke(DEMO / name), expected)
+            source, received = material(name)
+            received["events"].reverse()
+            put(self.case, source, received)
+            self.assertEqual(self.invoke(self.case), expected)
+        put(self.case, source, material("second")[1])
+        self.assertIn("来源核对受阻", self.invoke(self.case, 2))
+
+    def test_gaps_and_exhausted_subset(self):
+        source, received = material()
+        rows = received["events"]
+        rows[0]["query"]["version"] = None
+        rows[4]["result"] = "failed"
+        source["requests"][11]["role"] = None
+        put(self.case, source, received)
+        report = self.invoke(self.case, 3)
+        self.assertIn("收到 12 条 · 可比 9 条 · 缺口 3 条", report)
+        self.assertIn("E05  B  V01  必做复核  缺口 失败 · 未完成", report)
+        self.assertIn("E12  G  V02  必做复核  缺口 用途不明 · 待核实", report)
+        expected = (FIRST_TABLES.replace("A  总数 3  普通 3", "A  总数 2  普通 2")
+                    .replace("B  总数 3", "B  总数 2").replace("G  总数 1  普通 0\n", "")
+                    .replace("A  重复 2", "A  重复 1").replace("必做复核 1", "必做复核 0"))
+        self.assertTrue(report.endswith(expected), report)
+        for row in rows:
+            row["role"] = None
+        put(self.case, source, received)
+        report = self.invoke(self.case, 3)
+        self.assertIn("部分覆盖", report)
+        self.assertIn("没有可比事件", report)
+        self.assertNotIn("确认空窗口", report)
+
+    def test_empty_and_no_candidates(self):
+        source, received = material("second")
+        for row in source["requests"] + received["events"]:
+            row["role"] = "required"
+        put(self.case, source, received)
+        report = self.invoke(self.case)
+        self.assertIn("J  总数 4  普通 0\nK  总数 4  普通 0\n", report)
+        self.assertIn("可比范围内无候选", report)
+        source.update(count=0, groups={}, requests=[])
+        received.update(count=0, events=[])
+        put(self.case, source, received)
+        report = self.invoke(self.case)
+        self.assertIn("确认空窗口", report)
+        self.assertIn("没有可比事件", report)
+
+    def test_same_bucket_budget(self):
+        source, received = material("second")
+        del source["groups"]["K"]
+        single = received["events"][0]
+        for stage in ("Evaluation", "Output"):
+            source.update(count=100, requests=[])
+            received.update(count=100, events=[])
+            for i in range(1, 101):
+                role = "required" if stage == "Output" and i % 3 == 0 else "ordinary"
+                row = {"eid": f"E{i:02}", "bucket": "J", "role": role}
+                source["requests"].append(row)
+                received["events"].append(dict(single, seq=i, **row))
+            put(self.case, source, received)
+            self.assertEqual(self.invoke(self.case, 2), f"表转换受阻 · tally.rax · 资源超限（{stage} / ValueCells）\n")
 
 
 if __name__ == "__main__":

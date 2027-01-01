@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""仓内 Agent 查阅复盘单第一步。只核对一个公开合成窗口，不执行查阅。"""
+"""核对一个公开合成窗口，离线重放两段查阅统计程序。不执行原查阅。"""
 from dataclasses import dataclass
 import json
 import os
 import re
 import stat
 import sys
+
+from agent_review_tables import TableError, describe_tables, run_tables
 
 
 MAX_BYTES = 64 * 1024
@@ -229,7 +231,7 @@ def read_window(path):
     finally:
         os.close(directory)
     events = verify(source, received)
-    return source["window"], events
+    return source, received, events
 
 
 def describe(window, events):
@@ -253,13 +255,22 @@ def describe(window, events):
 
 
 def run(args):
+    source_only = args[:1] == ["--source-only"]
+    if source_only:
+        args = args[1:]
     if len(args) != 1 or args[0].startswith("-"):
-        return 2, "用法：python3 -B scripts/agent-review.py 合成窗口目录\n"
+        return 2, "用法：python3 -B scripts/agent-review.py [--source-only] 合成窗口目录\n"
     try:
-        window, events = read_window(args[0])
+        source, received, events = read_window(args[0])
     except Rejected as error:
         return 2, f"来源核对受阻 · {error}\n"
-    report, partial = describe(window, events)
+    report, partial = describe(source["window"], events)
+    if not source_only:
+        try:
+            summary, review = run_tables(source, received, events)
+        except TableError as error:
+            return error.code, f"表转换受阻 · {error}\n"
+        report += describe_tables(summary, review)
     return (3 if partial else 0), report
 
 

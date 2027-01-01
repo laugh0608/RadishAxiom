@@ -81,7 +81,7 @@ maintenance: living
 | --- | --- | --- |
 | [四题语料](benchmarks/keyed-finite-table-corpus-v0.md)与[预注册](experiments/agent-representation-preregistration-v0.md) | 固定注册、装置与执行锁 → 分层 H1/H4。装配检查不计为 trial，失败不剔除 | [执行锁缺项](records/2026-12-20-agent-experiment-execution-lock-preflight.md) |
 | [维护者反馈](development-plan.md#agent-装置与人类反馈) | 合成报告 → 定位、修正理解与剩余信任。区分引导试读和自主定位，不改 `strict_success` | [有提示的库存值试读](records/2026-12-19-stock-review.md#维护者体验) · [无提示首读步骤](../crates/axiom-ir/guides/stock-review.md#first-read) · [单行材料复核](records/2026-12-28-stock-first-read.md) |
-| [离线 Agent 查阅复盘单](agent-review-demo-plan.md) | 合成任务清单与查阅记录 → 逐项核对身份、用途、版本与分组。单项缺口与整窗冲突分开报告 | [运行指南](../crates/axiom-ir/examples/rax/review/README.md) · [来源核对与拒绝对照](records/2027-01-01-agent-review-source.md) |
+| [离线 Agent 查阅复盘单](agent-review-demo-plan.md) | 核对合成清单与记录 → 汇总可比事件 → 筛选普通重复候选。逐组核对次数与必做复核 | [运行指南](../crates/axiom-ir/examples/rax/review/README.md) · [来源核对](records/2027-01-01-agent-review-source.md) · [两段表程序与交接](records/2027-01-01-agent-review-tables.md) |
 | [Rattle 与 AnTT](research/agent-oriented-language-design-evidence.md#rattle) | 契约与证明 → 核对实际命题和剩余信任，外部示例不计入本仓验收 | [Rattle 追踪](research/rattle-tracking.md) |
 | [Blood](research/agent-oriented-language-design-evidence.md#blood) | 反例缩减与增量反馈 → 核对失败身份、未触达分支与复用条件，测试结果不替代独立复核 | [Blood 追踪](research/blood-tracking.md) · [区分用例](research/research-plan.md#blood-plan) |
 
