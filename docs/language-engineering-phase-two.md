@@ -1,14 +1,14 @@
 ---
 maintenance: living
 status: partial
-statusNote: 已完成查询计量和四组源码诊断。下一项隔离评估一项查询表示改进，保留现有编码和预算
+statusNote: 前三项完成，保键查找仅在临时副本验证。下一项按现行编码开展独立接手
 ---
 
 # RadishAxiom 第二阶段语言工程开发计划
 
 2027-01-01 · [第一阶段总结](records/language-engineering/phase-one-retrospective.md) · [当前顺位与停止线](status/current.md#下一步) · [两个正式出口](development-plan.md#里程碑与完成标准)
 
-**前两项已完成，查询仍然超限。** [第 19 行保证的分项计量](records/language-engineering/phase-two-01-select-rendering.md#stop)显示，追加第 12,651 条定义时只剩 48 字节，整条需要 160 字节。[四组源码诊断](records/language-engineering/phase-two-02-source-diagnosis.md)区分了编码超限、保证违反、分组不支持和重放耗尽预算。接下来[隔离评估一项查询表示改进](#decision)。本计划未批准变更规范或执行求解。
+**前三项已完成，现行查询仍然超限。** [首项](records/language-engineering/phase-two-01-select-rendering.md#stop)定位了 `select.rax` 第 19 行保证的累计输出拒绝，[第二项](records/language-engineering/phase-two-02-source-diagnosis.md)核对了四类失败。[第三项试算](records/language-engineering/phase-two-03-lookup-slots.md)在原容量和预算下渲染出 329,093 字节的保证全文，值得另行评审。下一项由[无前文维护者独立接手](#handoff)。本计划未批准切换编码或执行求解。
 
 ## 按什么顺序交付
 
@@ -16,7 +16,7 @@ statusNote: 已完成查询计量和四组源码诊断。下一项隔离评估�
 |---|---|---|
 | 1 · [定位查询超限](#rendering) | [三项目标的实测开销](records/language-engineering/phase-two-01-select-rendering.md#sources)、[测试与复跑](records/language-engineering/phase-two-01-select-rendering.md#run) | 已验收。两项成功查询的分项之和等于各自正文长度，保证在累计输出检查被拒，整份计划保持同一首错 |
 | 2 · [把失败定位到源码](#diagnosis) | [逐例诊断与复跑](records/language-engineering/phase-two-02-source-diagnosis.md#run)，核对原件、目标、阶段、资源和后续缺件 | 已验收。区分四类现场，错配时拒绝复用，逐行解释缺失时仅标保证和人工核对位置 |
-| 3 · [评估一项改进](#decision) | 围绕实测开销的一项可检验判断、反例和兼容性审查结论 | 给出是否值得另立版本或实现任务的建议，列明依据与未决风险。允许有依据地停止 |
+| 3 · [评估一项改进](#decision) | [同槽查找的测算、反例与版本影响](records/language-engineering/phase-two-03-lookup-slots.md) | 已验收。288 次有限对照相符，建议另立版本评审，继续保留原版及拒绝 |
 | 4 · [独立接手验收](#handoff) | 无前文维护者的判断、复跑记录和验收者对照 | 能独立指出该查程序还是工具，保留原要求和拒绝，说清哪些材料已经生成、哪些步骤尚未执行 |
 
 每项先复核上一项的可运行材料。若基线漂移或关键归因没有依据，记录最先无法确认的事实和恢复条件，在该处停止。每批同步[当前状态](status/current.md)、[进度图](architecture/architecture-map.html)与[验收记录](records/README.md)。下面的行列只描述基线，工具依完整身份定位。
@@ -79,6 +79,8 @@ statusNote: 已完成查询计量和四组源码诊断。下一项隔离评估�
 
 ## 第三项 · 决定是否值得改进查询表示
 
+已按下列条件完成[保键查找隔离测算](records/language-engineering/phase-two-03-lookup-slots.md#cost)。保证的可达整数载荷选择由 20,000 项减至 200 项。两项范围查询试算后各为 306,624 字节。原查询、请求和重放行为不变。[版本及独立复核影响](records/language-engineering/phase-two-03-lookup-slots.md#decision)另审。
+
 先复跑[第二项的四组诊断](records/language-engineering/phase-two-02-source-diagnosis.md#run)与[第一项的三目标计量](records/language-engineering/phase-two-01-select-rendering.md#run)。保持正确版与错绑副本、逐项探查与整份计划分开。待评估的是正确版的 P3 查询成本。
 
 只围绕第一项有证据支持的主要开销，挑一处可复用的表示变化做隔离测算。先写下可被反例推翻的预期，再对照相同程序的三项目标。用手算小例覆盖命中、缺席、未活动槽、前提不成立和算术故障。保留全部自由符号来源、可达性、严格故障和原容量。不得假定其他义务已成立。
@@ -90,6 +92,8 @@ statusNote: 已完成查询计量和四组源码诊断。下一项隔离评估�
 <a id="handoff"></a>
 
 ## 第四项 · 独立接手与阶段收口
+
+验收者先[复跑第三项](records/language-engineering/phase-two-03-lookup-slots.md#run)，确认隔离试算没有进入现行管线。出题仍用原程序、合成副本及原限额。试算文本不能当作已取得的请求，验收答案与研究记录留在验收侧。
 
 给一位没有前文的维护者提供可重建的合成源码、输入、离线复跑入口和第二项诊断，验收者另留预期与首错。交接材料不标答案。请维护者独立区分保证违反、查询超限、分组缺件与重放资源不足，逐案指出对应原件、可复现的命令、缺失材料和下一步。记录读过的材料、收到的提示、误判和修正次数。验收者按原目标与独立手算复验。
 
