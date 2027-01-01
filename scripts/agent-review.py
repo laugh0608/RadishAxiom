@@ -71,7 +71,7 @@ def load_file(directory, name):
         data = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_fields,
                           parse_int=integer, parse_float=reject_number, parse_constant=reject_number)
         check_depth(data)
-        return data
+        return data, raw
     except Rejected as error:
         raise Rejected(f"{name} {error}") from None
     except RecursionError:
@@ -225,12 +225,12 @@ def read_window(path):
     except OSError:
         raise Rejected("无资料或窗口目录不可读") from None
     try:
-        source = load_file(directory, "source.json")
-        received = load_file(directory, "events.json")
+        source, original = load_file(directory, "source.json")
+        received, exported = load_file(directory, "events.json")
     finally:
         os.close(directory)
     events = verify(source, received)
-    return source, received, events
+    return source, received, events, (original, exported)
 
 
 def run(args):
@@ -240,7 +240,7 @@ def run(args):
     if len(args) != 1 or args[0].startswith("-"):
         return 2, "用法：python3 -B scripts/agent-review.py [--source-only | --tables | --all] 合成窗口目录\n"
     try:
-        source, received, events = read_window(args[0])
+        source, received, events, raw = read_window(args[0])
     except Rejected as error:
         return 2, f"来源核对受阻 · {error}\n"
     state, counts, partial = coverage(events)
@@ -248,7 +248,7 @@ def run(args):
     if mode == "--source-only":
         return code, describe(source["window"], events, state, counts)
     try:
-        summary, review = run_tables(source, received, events)
+        summary, review = run_tables(source, received, events, raw)
     except TableError as error:
         return error.code, f"表转换受阻 · {error} · 窗口 {source['window']} · {counts}\n"
     if mode == "--tables":
@@ -266,10 +266,13 @@ def write_utf8(fd, message):
 
 
 def main(args):
-    code, message = run(args)
+    try:
+        code, message = run(args)
+    except KeyboardInterrupt:
+        code, message = 2, "查阅复盘已取消，未交付结果\n"
     try:
         write_utf8(2 if code else 1, message)
-    except OSError:
+    except (OSError, KeyboardInterrupt):
         try:
             label = "来源核对结果" if args[:1] == ["--source-only"] else "查阅复盘结果"
             write_utf8(2, f"{label}写出失败\n")

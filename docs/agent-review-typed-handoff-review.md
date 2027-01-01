@@ -9,7 +9,7 @@ status: done
 
 **建议每窗由一个 Rust 子进程持有两段计算，Python 保留来源核对、放行权和最终交付。** 第一段返回汇总后停一次，第二段输入绑定后再停一次。Python 从两份原件独立核对，第二次放行只能批准已检查的那份输入，不能传入替代行。两表全部核对并确认进程正常结束后才交付页面。
 
-项目所有者已确认三项建议，见 [ADR 0040](adr/0040-typed-application-handoff.md)、[进程内约定](typed-table-composition.md)和[私有通信 0.1](../contracts/agent-review-handoff/v0.1/README.md)。[普通构建已验](records/language-engineering/phase-four-02-ordinary-build.md)，Python 应用仍启动两个 `rax` 子进程。以下“现有”和“建议”保留审查时的口径。范围限 macOS arm64、既有离线依赖与公开合成资料。
+项目所有者已确认三项建议，见 [ADR 0040](adr/0040-typed-application-handoff.md)、[进程内约定](typed-table-composition.md)和[私有通信 0.1](../contracts/agent-review-handoff/v0.1/README.md)。[普通构建](records/language-engineering/phase-four-02-ordinary-build.md)和[应用迁移](records/language-engineering/phase-four-03-application.md)已分别通过合成验收。以下“现有”和“建议”保留审查时的口径。范围限 macOS arm64、既有离线依赖与公开合成资料。
 
 [现状](#before) · [调用顺序](#flow) · [Rust 边界](#rust) · [消息与身份](#exchange) · [失败](#failure) · [预算](#budget) · [验收与回退](#accept)
 
@@ -17,7 +17,7 @@ status: done
 
 ## 现有调用与方案取舍
 
-[Python 入口](../scripts/agent-review.py)打开窗口、核对清单与实收事件，保留原序。除 `--source-only` 外，[表驱动](../scripts/agent_review_tables.py)按以下顺序工作。
+[Python 入口](../scripts/agent-review.py)打开窗口、核对清单与实收事件，保留原序。除 `--source-only` 外，[原表驱动](../scripts/agent_review_text_baseline.py)按以下顺序工作。
 
 1. 从原件独立计数，另从已核对事件生成可比投影，两条路径比较待送字节。
 2. 调用 `rax run tally.rax --rows -`。核对退出、中文诊断、保证 ID 和展示行，再核对完整键集、守恒和逐组计数。
@@ -101,7 +101,7 @@ status: done
 
 ### 区分实际保证与成功目标
 
-[当前驱动](../scripts/agent_review_tables.py)识别真实违反时不锁旧成功 ID。[现有交接](../crates/axiom-ir/src/surface/handoff.rs)在保证违反时只留下 `Outcome`，不能直接说明违反原因。建议保留同次观察中的实际保证、类别和受限原因，不解析中文、不再次执行。
+[审查时的驱动](../scripts/agent_review_text_baseline.py)识别真实违反时不锁旧成功 ID。[现有交接](../crates/axiom-ir/src/surface/handoff.rs)在保证违反时只留下 `Outcome`，不能直接说明违反原因。建议保留同次观察中的实际保证、类别和受限原因，不解析中文、不再次执行。
 
 1. 编译后仅从本次完整 P2 选出唯一的 `contract-guarantee`。请求必须精确等于它。换入另一请求、外来目标、端口或形状错配、前后身份矛盾一律阻断。成功交付还必须匹配应用登记的原件。
 2. 源码确有改动且编译所得保证已变时，建议允许**只报告失败**的一次重放。仍核对父子读取的源码摘要、全部输入、形状和政策。以登记的原源码摘要判断是否发生修改。原源码未变却发现目标漂移，或仅 IR、P2 漂移而保证 ID 不变，均直接阻断。第一段由固定应用规则限定，第二段在 `Bound` 明示差异，宿主只可批准诊断用途。不得以此方式运行随意指定的目标。须在重放前选择 [diagnose_target](../crates/axiom-ir/src/replay.rs) 或等效的无取表路径。审查时的 `Trace::Handoff` 在未违反时会自动取表，事后丢表可能多收资源甚至改变首错。诊断分支不绑定下游，未违反也返回目标不符。若第一段发生差异，第二段零次。
@@ -122,7 +122,7 @@ status: done
 
 ### 宿主账目
 
-[原驱动](../scripts/agent_review_tables.py)为每个子进程在启动前各起 10 秒单调时钟，发送、排空 stdout 和 stderr 及等待共用该段截止。建议改由 Python 掌握两个绝对截止，任何消息、重试读写或检查成功都不能刷新本段时限。
+[原驱动](../scripts/agent_review_text_baseline.py)为每个子进程在启动前各起 10 秒单调时钟，发送、排空 stdout 和 stderr 及等待共用该段截止。建议改由 Python 掌握两个绝对截止，任何消息、重试读写或检查成功都不能刷新本段时限。
 
 | 资源 | 现有约束 | 建议计费点与超限处理 |
 |---|---|---|
@@ -173,4 +173,4 @@ status: done
 2. **普通构建与字段映射。** 建议开放[受限的 Rust 调用入口](#rust)，保留默认同名全量传递，另准一列非键整数的显式一对一改名，本阶段仅在隔离维护题与对照中使用。这样可以让下游契约保持不变，新增的错绑风险由来源核对和拒绝用例约束。
 3. **兼容、失败与资源。** 建议新生成器单独登记，成功严格锁定原目标，源码变更后的真实违反保留只报失败路径。接受两段各 10 秒、各流累计计费、意外 stderr 即拒绝与新增交接占用剩额。可能比旧应用更早停止，禁止放宽上限或静默回退。
 
-三项已接受。按[第二项验收记录](records/language-engineering/phase-four-02-ordinary-build.md)进入应用迁移，私有管道的运行和宿主保护单独验收。
+三项已接受。进程内交接见[第二项记录](records/language-engineering/phase-four-02-ordinary-build.md)，私有管道和宿主保护见[第三项记录](records/language-engineering/phase-four-03-application.md)。

@@ -4,7 +4,7 @@ maintenance: normative
 
 # 普通构建中的类型化表交接
 
-依据 [ADR 0040](adr/0040-typed-application-handoff.md)。限未发布的仓内 Rust 组件与公开合成资料。[跨进程交付](agent-review-typed-handoff-review.md#exchange)由应用另行验收。
+依据 [ADR 0040](adr/0040-typed-application-handoff.md)。限未发布的仓内 Rust 组件与公开合成资料。[跨进程交付](records/language-engineering/phase-four-03-application.md)限复盘单的固定程序、字段及[私有管道](../contracts/agent-review-handoff/v0.1/README.md)。
 
 ## 在仓内使用
 

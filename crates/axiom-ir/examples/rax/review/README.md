@@ -1,9 +1,9 @@
 # 离线 Agent 查阅复盘单
 
-**找出值得合并的普通查阅，逐次保留必做复核。** 在仓库根运行，一次只读一个公开合成窗口。不执行原查阅，不自动跳过调用。以下命令在 macOS arm64 上使用 Python 3.14.5 标准库和仓内 `rax` 示例。先用 `python3 --version` 确认解释器，系统自带的 Python 3.9 无法加载脚本。
+**找出值得合并的普通查阅，逐次保留必做复核。** 在仓库根运行，一次只读一个公开合成窗口。不执行原查阅，不自动跳过调用。以下命令在 macOS arm64 上使用 Python 3.14.5 标准库和仓内 `agent_review_handoff` 辅助进程。先用 `python3 --version` 确认解释器，系统自带的 Python 3.9 无法加载脚本。
 
 ```sh
-cargo +1.97.1-aarch64-apple-darwin build -p radishaxiom-ir --example rax --locked --offline
+cargo +1.97.1-aarch64-apple-darwin build -p radishaxiom-ir --example agent_review_handoff --locked --offline
 demo=crates/axiom-ir/examples/rax/review
 python3 -B scripts/agent-review.py "$demo/first"
 python3 -B scripts/agent-review.py "$demo/second"
@@ -39,9 +39,9 @@ python3 -B scripts/agent-review.py --all "$demo/second"
 | 2 | 来源冲突或缺失、翻译失败、输入或前提拒绝、超限、交接不符或写出失败 | 标准错误给出阶段与原因。写出中断时弃用已收到的内容 |
 | 3 | 窗口齐全，有不可比事件 | 只向标准错误报告部分覆盖和逐项缺口，默认仅对可比子集运行两段程序。已知必做但失败或截断的项标为未完成 |
 
-每段最多等 10 秒，行输入及两路输出各限 64 KiB。驱动核对本次终端文本的列、主键、计数和保证目标。展示格式变化会中止交接。来源可接受 100 条，但同组百条可能在[逐条检查保证或构造规范观察时超限](../../../../../docs/records/language-engineering/02-minimal-core.md#budget)。不得删行后当成完整结果。
+每个表窗口启动一个 Rust 子进程。Python 先核对实际汇总，再核对绑定的五列、字段来源和两个参数，分别放行。每段最多等 10 秒，行对象和每段各方向的累计通信各限 64 KiB，错误流须为空。只在完整候选、退出状态和两路结束都通过后显示结果。来源可接受 100 条，但同组百条可能在[逐条检查保证或构造规范观察时超限](../../../../../docs/records/language-engineering/02-minimal-core.md#budget)。不得删行后当成完整结果。
 
-[普通构建示例](../../../../../docs/records/language-engineering/phase-four-02-ordinary-build.md#run)可在同一 Rust 进程内直接连接两段表程序，只接受固定合成材料。上面的 Python 命令仍启动两次 `rax`，实际切换前须通过[第四阶段的应用迁移验收](../../../../../docs/language-engineering-phase-four.md#cases)。
+遇到缺制品先运行页首构建命令。遇到身份不符，核对[辅助进程源码和登记](../../../../../docs/records/language-engineering/phase-four-03-application.md#identity)是否同版，再按[迁移复跑入口](../../../../../docs/records/language-engineering/phase-four-03-application.md#run)检查。禁止用本次失败的目标覆盖登记。改 `rax` 的列序或诊断不会改变交接。拒绝后不重试取表，不退回读终端。
 
 ### 换一份合成资料
 
@@ -58,7 +58,10 @@ python3 -B scripts/agent-review.py --all "$demo/second"
 在仓库根完成上面的构建后，按[最小计划](../../../../../docs/agent-review-demo-plan.md#accept)核对两种视图、负例和新旧筛选规则。
 
 ```sh
+cargo +1.97.1-aarch64-apple-darwin build -p radishaxiom-ir --example rax --locked --offline
 python3 -B scripts/test-agent-review.py -v
+python3 -B scripts/test-agent-review-migration.py -v
+python3 -B scripts/test-agent-review-handoff.py -v
 python3 -B scripts/test-agent-review-tables.py -v
 python3 -B scripts/test-agent-review-programs.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"
 ```

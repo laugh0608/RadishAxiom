@@ -1,7 +1,7 @@
 ---
 maintenance: living
 status: partial
-statusNote: 交接决策与普通构建合成验收完成，下一项迁移复盘单。跨进程保护待验
+statusNote: 前三项合成验收完成，下一项为独立维护与阶段验收
 ---
 
 # 第四阶段语言工程开发计划——类型化程序组合与应用级交付
@@ -10,13 +10,13 @@ statusNote: 交接决策与普通构建合成验收完成，下一项迁移复�
 
 **阶段目标。** 让[离线 Agent 查阅复盘单](../crates/axiom-ir/examples/rax/review/README.md)在普通构建中使用两段 `.rax` 的实际结果。只改终端排版时，应用仍能生成同一份复盘单。换错字段、目标或窗口时，即使数值碰巧相同，应用也能在交付前指出错误。最后由一位没有旧对话的维护者完成一次涉及上下游的源码修改。
 
-**前两项已完成。** [三项决策](adr/0040-typed-application-handoff.md)已确认。[普通构建](records/language-engineering/phase-four-02-ordinary-build.md)通过单段、双段和独立用量对照。下一项按[私有通信 0.1](../contracts/agent-review-handoff/v0.1/README.md)迁移复盘单，由 Python 分两次放行。限 macOS arm64、既有离线依赖和公开合成窗口。[真实来源](agent-review-real-source-feasibility.md)独立待审。
+**前三项已完成。** [三项决策](adr/0040-typed-application-handoff.md)已确认。[普通构建](records/language-engineering/phase-four-02-ordinary-build.md)通过单段、双段和独立用量对照。[复盘单已迁移](records/language-engineering/phase-four-03-application.md)，Python 通过[私有通信 0.1](../contracts/agent-review-handoff/v0.1/README.md)分两次放行。下一项做[独立维护与阶段验收](#maintenance)。限 macOS arm64、既有离线依赖和公开合成窗口。[真实来源](agent-review-real-source-feasibility.md)独立待审。
 
 ## 为什么回到应用
 
 [第四十章](records/language-design/40-demo.md#boundary)让宿主调用两段表程序，独立核算后展示候选。W01 的汇总行只少一个空格，或成功诊断只换一个词，[旧驱动就会停止](records/2027-01-01-agent-review-retrospective.md#readback)。这条拒绝防止了误读，也说明维护者改展示时会影响程序组合。
 
-[第一阶段](records/language-engineering/01-typed-handoff.md)在 Rust 库测试内验证了从同一次重放取表、按名称与类型绑定、用剩余预算交接。[前端](../crates/axiom-ir/src/surface.rs)和[重放器](../crates/axiom-ir/src/replay.rs)的交接模块现已进入普通构建。[Python 应用](../scripts/agent_review_tables.py)仍分别调用两次 `rax run --rows -`。一个进程内的请求实例身份不能直接传给另一个进程。
+[第一阶段](records/language-engineering/01-typed-handoff.md)在 Rust 库测试内验证了从同一次重放取表、按名称与类型绑定、用剩余预算交接。[前端](../crates/axiom-ir/src/surface.rs)和[重放器](../crates/axiom-ir/src/replay.rs)的交接模块现已进入普通构建。[原驱动](../scripts/agent_review_text_baseline.py)分别调用两次 `rax run --rows -`，无法直接保留进程内的请求实例身份。[现行驱动](../scripts/agent_review_tables.py)改为每窗启动一个专用进程。
 
 [第三阶段](language-engineering-phase-three.md)已在原预算内为 `select.rax` 规划 16 项义务。当前应用对给定输入重放保证，不依赖生成求解请求。本阶段保留同槽查找的适用范围、显式配对与 v0.5 原拒绝。分组查询缺件和百条输入的重放超限另行处理。
 
@@ -27,8 +27,8 @@ statusNote: 交接决策与普通构建合成验收完成，下一项迁移复�
 | 顺序 | 本项交付物 | 进入下一项的条件 |
 |---|---|---|
 | 1 · [应用级类型化交接设计审查](#review) | 已交付[设计审查](agent-review-typed-handoff-review.md)与[基线反例](records/language-engineering/phase-four-01-application-handoff.md) | 已记录 [ADR 0040](adr/0040-typed-application-handoff.md) 和[进程内约定](typed-table-composition.md) |
-| 2 · [普通构建中的类型化交接](#build) | [普通构建调用与差异报告](records/language-engineering/phase-four-02-ordinary-build.md)已交付 | 进程内合成验收通过。尚未改变 Python 命令及两次子进程调用 |
-| 3 · [复盘单应用迁移](#application) | 现有入口接入、实际进程回归、维护指南与回退说明 | 原窗口与异常矩阵通过。展示扰动不再影响取值，无静默回退，独立核算和宿主保护可复现 |
+| 2 · [普通构建中的类型化交接](#build) | [普通构建调用与差异报告](records/language-engineering/phase-four-02-ordinary-build.md)已交付 | 进程内合成验收通过。应用切换单列在第三项 |
+| 3 · [复盘单应用迁移](#application) | [原入口切换、实测与回退](records/language-engineering/phase-four-03-application.md)已交付 | 原窗口与异常矩阵通过。展示扰动不再影响取值，无静默回退，独立核算和宿主保护可复现 |
 | 4 · [独立维护与阶段验收](#maintenance) | 隔离的合成维护题、无前文交接记录、验收侧复算和阶段总结 | 修改触及程序与上下游交接，能解释保留和改变的要求。按四项分别列出已验、受阻和未覆盖范围 |
 
 每项先复跑前一项交付物。出现原件漂移、错误放行、保护减弱或预算超限时，保留最小区分输入、预期、实测与首个差异，回到引入差异的环节。不得跳过失败继续验收下游。
@@ -69,6 +69,8 @@ statusNote: 交接决策与普通构建合成验收完成，下一项迁移复�
 <a id="application"></a>
 
 ## 第三项 · 复盘单应用迁移
+
+[迁移回归](records/language-engineering/phase-four-03-application.md#run)已通过。W01 → W02 → W01 → W03 四次各核对四种视图。六处终端扰动下实收表和页面保持一致。下一项沿用以下验收矩阵。
 
 使用 [Rust 调用入口](../crates/axiom-ir/src/surface/composition.rs)和[版本化管道契约](../contracts/agent-review-handoff/v0.1/README.md)。另建进程入口和独立生成器身份，严格核对登记模式、汇总及实际绑定。普通构建示例只用于合成验收。沿用[原应用要求](agent-review-demo-plan.md#accept)。先锁定两份来源与实际传入的事件投影，再按下表检查。相同合成资料、相同视图下对照迁移前后的完整页面、两张表、退出码和输出通道。单独扰动面向人的展示时，核对交接值和判断不变。
 
@@ -112,10 +114,10 @@ statusNote: 交接决策与普通构建合成验收完成，下一项迁移复�
 
 ## 现有基线与复跑入口
 
-在仓库根用 Rust 1.97.1、Python 3.14.5 和现有离线依赖运行。以下命令只覆盖迁移前的应用和测试内组件。[普通构建复跑](records/language-engineering/phase-four-02-ordinary-build.md#run)另列，第三项起另补迁移后应用与故障注入的复跑入口。
+在仓库根用 Rust 1.97.1、Python 3.14.5 和现有离线依赖运行。以下命令分别跑旧文本回归、当前应用与组件。[普通构建复跑](records/language-engineering/phase-four-02-ordinary-build.md#run)和[完整迁移回归](records/language-engineering/phase-four-03-application.md#run)另列。
 
 ```sh
-cargo +1.97.1-aarch64-apple-darwin build -p radishaxiom-ir --example rax --locked --offline
+cargo +1.97.1-aarch64-apple-darwin build -p radishaxiom-ir --example rax --example agent_review_handoff --locked --offline
 rax="${CARGO_TARGET_DIR:-target}/debug/examples/rax"
 python3 -B scripts/test-agent-review-programs.py "$rax"
 python3 -B scripts/test-agent-review-tables.py
@@ -124,6 +126,6 @@ python3 -B scripts/test-rax-example.py "$rax"
 cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offline -- surface::tests::review replay::handoff::
 ```
 
-本次复跑中，tally 的 14 项和 select 的 16 项义务连同各自规范 IR、完整 P2 与既有对照逐字节一致。第二段和视图核对 5,150 对计数，完整候选 4,950 对、默认展示 4,851 对。另有 9 项宿主交接、29 项应用进程、`rax` 示例回归以及上述过滤条件下的 27 项 Rust 测试通过。计数组合不代表运行了 5,150 个来源窗口。
+第一项基线复跑中，tally 的 14 项和 select 的 16 项义务连同各自规范 IR、完整 P2 与既有对照逐字节一致。第二段和视图核对 5,150 对计数，完整候选 4,950 对、默认展示 4,851 对。另有 9 项宿主交接、29 项应用进程、`rax` 示例回归以及上述过滤条件下的 27 项 Rust 测试通过。计数组合不代表运行了 5,150 个来源窗口。
 
 各项按[工作区验证入口](status/current.md#验证入口)复核受影响范围并同步验收记录、专题和架构图。保留原语义、IR、P2、查询规则、Evidence 和五态。不开通公共机器格式、机器 CLI 或核心 IO，不引入依赖，不采集真实资料，不启动求解、正式模型实验或部署。[两个正式出口](development-plan.md#里程碑与完成标准)仍单独验收。

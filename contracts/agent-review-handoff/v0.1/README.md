@@ -2,7 +2,7 @@
 
 [ADR 0040](../../../docs/adr/0040-typed-application-handoff.md) · [设计审查](../../../docs/agent-review-typed-handoff-review.md#exchange) · [第三项验收](../../../docs/language-engineering-phase-four.md#cases)
 
-本版仅供一次 Python 宿主与一个 Rust 辅助进程处理一个公开合成窗口。第二项冻结通信契约并核对离线向量。第三项才实施收发、时限、回收及应用迁移。不得从本页推断进程通信已经通过，或将样例当作通用 CLI、Evidence、来源凭证或执行授权。
+本版仅供一次 Python 宿主与一个 Rust 辅助进程处理一个公开合成窗口。第二项冻结通信契约并核对离线向量。[第三项](../../../docs/records/language-engineering/phase-four-03-application.md)已验收收发、时限、回收及应用迁移。辅助进程清单和登记见[生成器身份](../../../docs/records/language-engineering/phase-four-03-application.md#identity)。本版不提供通用 CLI、Evidence、来源凭证或执行授权。
 
 ## 字节与身份
 
@@ -64,4 +64,4 @@ profile 人工登记自 `54faa40` 的两份样例、`rax check`、`rax ir`、`ra
 | Python | 同次 Summary、Bound、Result，通过后可见 J、K 两组。另测 Error 读失败中止 | 汇总漏 K，映射互换两列，常量改成 3，候选漏隐藏组 K，Error 非法退出 1。前三种不得发 Go |
 | 两端 | 完整帧按段累计，不跨次复用 | 重复键、旧版、前帧摘要不对、身份漂移、帧长溢出、提前 EOF、阶段累计多一字节 |
 
-校验摘要本身时保留被破坏的摘要。上述拒绝与进程收尾须由第三项在真实两端复验，脚本不代行。
+校验摘要本身时保留被破坏的摘要。[宿主按实收行复核交接增量](../../../docs/records/language-engineering/phase-four-03-application.md#budget)，另由[两端实测](../../../scripts/test-agent-review-handoff.py)与[宿主边界测试](../../../scripts/test-agent-review-transport.py)分别检查拒绝及进程收尾。向量脚本只验合成编码。

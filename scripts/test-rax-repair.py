@@ -212,11 +212,15 @@ def check_inputs(tmp, rax, fault, fixed, changed, layout):
 
 
 def check_caller(tmp, rax, fault, fixed, changed):
-    # 逐字复制三份宿主脚本和上游程序。只给隔离的脚本目录替换第二段源码。
+    # 逐字复制宿主、登记表和上游程序。只给隔离的脚本目录替换第二段源码。
     driver = tmp / "scripts/agent-review.py"
     driver.parent.mkdir()
-    for name in (driver.name, "agent_review_tables.py", "agent_review_page.py"):
+    for name in (driver.name, "agent_review_tables.py", "agent_review_page.py",
+                 "agent_review_protocol.py", "agent_review_transport.py"):
         shutil.copyfile(ROOT / "scripts" / name, driver.parent / name)
+    profile = Path("contracts/agent-review-handoff/v0.1/profile.json")
+    (tmp / profile.parent).mkdir(parents=True)
+    shutil.copyfile(ROOT / profile, tmp / profile)
     programs = tmp / REVIEW.relative_to(ROOT)
     programs.mkdir(parents=True)
     shutil.copyfile(REVIEW / "tally.rax", programs / "tally.rax")
@@ -259,7 +263,7 @@ def check(tmp, rax, source):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("rax", type=Path, help="同目录已有 offline_review 的 debug/examples/rax")
+    parser.add_argument("rax", type=Path, help="同目录已有 offline_review 和 agent_review_handoff 的 debug/examples/rax")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--prepare", type=Path, help="创建一个新目录，只交付题面与工具")
     mode.add_argument("--returned", type=Path, help="检查维护者交回的整个题目目录")

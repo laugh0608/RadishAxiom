@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""在实际两段调用之间注入故障，核对中止位置与诊断。正常窗口另做独立进程验收。"""
+"""旧路径独立回归。仍实际调用两次 rax，保留对展示行和诊断的严格检查。"""
 import json
 import runpy
 from pathlib import Path
@@ -7,10 +7,15 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-import agent_review_tables as tables
+import agent_review_text_baseline as tables
 
 
 DRIVER = runpy.run_path(str(Path(__file__).with_name("agent-review.py")))
+DRIVER["run"].__globals__.update(
+    TableError=tables.TableError,
+    run_tables=lambda source, received, events, raw: tables.run_tables(source, received, events),
+    describe_tables=tables.describe_tables,
+)
 FIRST = tables.PROGRAMS / "first"
 MARK = b"PRIVATE_SYNTHETIC_MARK"
 SCOPE = " · 窗口 W01 · 收到 12 条 · 可比 12 条 · 缺口 0 条\n"

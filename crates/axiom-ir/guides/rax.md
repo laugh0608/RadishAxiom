@@ -101,7 +101,7 @@ printf '%s\n' '{"seeds":[{"id":"你好，世界"}]}' | ./scripts/rax run "$src/e
 从仓根准备隔离的公开合成副本。使用 Python 3.14.5 和本机已锁定的 Rust。下面的工具链名适用于 macOS arm64。
 
 ```sh
-cargo +1.97.1-aarch64-apple-darwin build -p radishaxiom-ir --example rax --example offline_review --locked --offline
+cargo +1.97.1-aarch64-apple-darwin build -p radishaxiom-ir --example rax --example offline_review --example agent_review_handoff --locked --offline
 rax="${CARGO_TARGET_DIR:-target}/debug/examples/rax"
 work=$(mktemp -d) && python3 -B scripts/test-rax-repair.py "$rax" --prepare "$work/task"
 printf '%s\n' "$work/task"
@@ -117,7 +117,7 @@ printf '%s\n' "$work/task"
 python3 -B scripts/test-rax-repair.py "$rax" --returned "$work/task"
 ```
 
-脚本核对目录、原要求与本题固定的 IR 和完整 P2，并在同一输入上用 [`offline_review compare --check-original-guarantees`](offline-review.md#original-guarantees) 检查候选输出。缺少复核段或只通过改过的保证都不能验收。再用原调用方跑两窗。若只想复跑[已有对照](../../../docs/records/language-engineering/03-source-repair.md#run)，省略 `--returned` 和目录，此时使用仓内正确版。
+脚本核对目录、原要求与本题固定的 IR 和完整 P2，并在同一输入上用 [`offline_review compare --check-original-guarantees`](offline-review.md#original-guarantees) 检查候选输出。缺少复核段或只通过改过的保证都不能验收。再用[现行复盘单](../examples/rax/review/README.md)跑两窗。辅助进程只供验收方使用。若只想复跑[已有对照](../../../docs/records/language-engineering/03-source-repair.md#run)，省略 `--returned` 和目录，此时使用仓内正确版。
 
 ## 再读五个有注释的小程序
 
