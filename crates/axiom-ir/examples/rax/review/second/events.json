@@ -1,0 +1,76 @@
+{
+  "task": "T02",
+  "window": "W02",
+  "actor": "U01",
+  "scope": "S01",
+  "started": true,
+  "ended": true,
+  "truncated": false,
+  "count": 8,
+  "events": [
+    {
+      "seq": 1,
+      "eid": "E01",
+      "bucket": "J",
+      "role": "ordinary",
+      "result": "read",
+      "query": {"op": "read", "file": "F01", "offset": 0, "length": 64, "return": "bytes", "version": "V01"}
+    },
+    {
+      "seq": 2,
+      "eid": "E02",
+      "bucket": "J",
+      "role": "required",
+      "result": "read",
+      "query": {"op": "read", "file": "F01", "offset": 0, "length": 64, "return": "bytes", "version": "V01"}
+    },
+    {
+      "seq": 3,
+      "eid": "E03",
+      "bucket": "J",
+      "role": "ordinary",
+      "result": "read",
+      "query": {"op": "read", "file": "F01", "offset": 0, "length": 64, "return": "bytes", "version": "V01"}
+    },
+    {
+      "seq": 4,
+      "eid": "E04",
+      "bucket": "J",
+      "role": "ordinary",
+      "result": "read",
+      "query": {"op": "read", "file": "F01", "offset": 0, "length": 64, "return": "bytes", "version": "V01"}
+    },
+    {
+      "seq": 5,
+      "eid": "E05",
+      "bucket": "K",
+      "role": "required",
+      "result": "read",
+      "query": {"op": "read", "file": "F01", "offset": 64, "length": 64, "return": "bytes", "version": "V01"}
+    },
+    {
+      "seq": 6,
+      "eid": "E06",
+      "bucket": "K",
+      "role": "ordinary",
+      "result": "read",
+      "query": {"op": "read", "file": "F01", "offset": 64, "length": 64, "return": "bytes", "version": "V01"}
+    },
+    {
+      "seq": 7,
+      "eid": "E07",
+      "bucket": "K",
+      "role": "ordinary",
+      "result": "read",
+      "query": {"op": "read", "file": "F01", "offset": 64, "length": 64, "return": "bytes", "version": "V01"}
+    },
+    {
+      "seq": 8,
+      "eid": "E08",
+      "bucket": "K",
+      "role": "required",
+      "result": "read",
+      "query": {"op": "read", "file": "F01", "offset": 64, "length": 64, "return": "bytes", "version": "V01"}
+    }
+  ]
+}

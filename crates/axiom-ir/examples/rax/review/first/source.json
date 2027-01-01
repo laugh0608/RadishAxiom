@@ -1,0 +1,30 @@
+{
+  "task": "T01",
+  "window": "W01",
+  "actor": "U01",
+  "scope": "S01",
+  "count": 12,
+  "groups": {
+    "A": {"op": "search", "version": "V01", "root": "D01", "members": "M01", "term": "Q01", "match": "fixed", "ignore": "none", "return": "lines"},
+    "B": {"op": "read", "version": "V01", "file": "F07", "offset": 0, "length": 64, "return": "bytes"},
+    "C": {"op": "read", "version": "V01", "file": "F07", "offset": 64, "length": 64, "return": "bytes"},
+    "D": {"op": "search", "version": "V01", "root": "D01", "members": "M01", "term": "Q02", "match": "fixed", "ignore": "none", "return": "lines"},
+    "E": {"op": "search", "version": "V02", "root": "D01", "members": "M01", "term": "Q01", "match": "fixed", "ignore": "none", "return": "lines"},
+    "F": {"op": "search", "version": "V02", "root": "D01", "members": "M01", "term": "Q02", "match": "fixed", "ignore": "none", "return": "lines"},
+    "G": {"op": "read", "version": "V02", "file": "F07", "offset": 0, "length": 64, "return": "bytes"}
+  },
+  "requests": [
+    {"eid": "E01", "bucket": "A", "role": "ordinary"},
+    {"eid": "E02", "bucket": "B", "role": "ordinary"},
+    {"eid": "E03", "bucket": "A", "role": "ordinary"},
+    {"eid": "E04", "bucket": "B", "role": "ordinary"},
+    {"eid": "E05", "bucket": "B", "role": "required"},
+    {"eid": "E06", "bucket": "C", "role": "ordinary"},
+    {"eid": "E07", "bucket": "C", "role": "required"},
+    {"eid": "E08", "bucket": "A", "role": "ordinary"},
+    {"eid": "E09", "bucket": "D", "role": "ordinary"},
+    {"eid": "E10", "bucket": "E", "role": "ordinary"},
+    {"eid": "E11", "bucket": "F", "role": "ordinary"},
+    {"eid": "E12", "bucket": "G", "role": "required"}
+  ]
+}

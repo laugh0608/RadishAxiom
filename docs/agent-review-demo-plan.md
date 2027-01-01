@@ -1,6 +1,7 @@
 ---
 maintenance: living
-status: open
+status: partial
+statusNote: 已核对两个合成窗口的来源，两段表程序、完整展示与独立接手待验
 ---
 
 # 最小开发计划 · 离线 Agent 查阅复盘单
@@ -11,15 +12,15 @@ status: open
 
 ## 文件与边界
 
-拟在 `crates/axiom-ir/examples/rax/review/` 放置以下材料。文件名和运行方式供开发使用，尚无成品入口。合成清单独立于待查记录与程序输出，约定只在样例内使用。
+[样例目录](../crates/axiom-ir/examples/rax/review/README.md)已有两份合成窗口和来源核对指南。清单独立于待查记录与程序输出，约定只在仓内样例使用。两份应用源码尚未接入。
 
 | 文件 | 责任 |
 |---|---|
-| `tally.rax`、`select.rax` | 从[第 39 章](records/language-design/39-replay.md#programs)取出汇总和 V1 筛选两份完整源码，保留各自保证。运行时不读讨论文档、不替换源码 |
+| `tally.rax`、`select.rax`（第 2 步） | 从[第 39 章](records/language-design/39-replay.md#programs)取出汇总和 V1 筛选两份完整源码，保留各自保证。运行时不读讨论文档、不替换源码 |
 | `first/`、`second/` 下各有 `source.json` 与 `events.json` | 前者为手写任务依据，保留窗口、预期事件、顺序、版本、查询条件、用途与分组依据。后者为实际收到的合成记录，带窗口、结束、覆盖与逐项结果。只用受限短号 |
 | `README.md` | 一页交接。给出原要求、运行与换资料办法、两例手算、回查方法、已知限制和失败解释 |
 
-仓根 `scripts/agent-review.py` 拟用 Python 标准库编排现有 `rax` 示例进程。独立进程回归放在 `scripts/test-agent-review.py`，自带手写预期和故障变体。运行入口不得读取回归预期。无新增依赖、公共机器格式、核心 IO、常驻服务、索引或自动复用。保留原有语义、预算、四题及两个正式出口。
+[仓内驱动](../scripts/agent-review.py)用 Python 标准库核对来源，第 2 步再编排现有 `rax` 示例进程。[独立进程回归](../scripts/test-agent-review.py)保留手写预期和故障变体。运行入口不得读取回归预期。无新增依赖、公共机器格式、核心 IO、常驻服务、索引或自动复用。保留原有语义、预算、四题及两个正式出口。
 
 ### 两份记录怎么准备
 
@@ -36,7 +37,7 @@ status: open
 
 每步附相应回归，通过后再使用上一步输出。阶段区分沿用[具体输入的重放边界](../crates/axiom-ir/guides/rax.md#查看表义务和规范原件)。仅对同一组原件重算，禁止跨窗口沿用旧结果。
 
-1. **先核对来源。** 按[两份合成任务](records/language-design/40-demo.md#handoff)准备清单与记录。限定文件、大小、字段和短号，拒绝重复键。只接收单一主体和权限范围内的固定搜索与片段读取。核对窗口、结束、身份集合、逐项用途与版本。按操作、范围、参数、返回约定和快照验证分组。每项只能归入可比或一个明确缺口。交换 E04 与 E05 用途、把 E01 换成 E99、把新版 E10 归入旧组都要在汇总前识别。交付输入检查与对应负例后再接程序。
+1. **先核对来源。** [两份合成任务](records/language-design/40-demo.md#handoff)已通过[本机来源核对](records/2027-01-01-agent-review-source.md)。限定文件、大小、字段和短号，拒绝重复键。只接收单一主体和权限范围内的固定搜索与片段读取。核对窗口、结束、身份集合、逐项用途与版本。按操作、范围、参数、返回约定和快照验证分组。每项只能归入可比或一个明确缺口。交换 E04 与 E05 用途、把 E01 换成 E99、把新版 E10 归入旧组均应在汇总前阻断。
 2. **跑通两份源码。** 用现有 [`check`、`ir`、`obligations` 和 `run --rows -`](../crates/axiom-ir/guides/rax.md) 将提取的两份源码与同工具链重建的第 39 章程序对照，检查规范 IR、完整义务与具体结果。输入只投影可比行，按键升序传递。驱动严格读回本次展示行，按[转接要求](records/language-design/40-demo.md#boundary)核对完整键集、计数、守恒及 `first=1`、`minimum=2` 后转交。第二段对普通次数至少为 2 的组输出普通次数减一与总数减普通次数。按原件直接计数交叉核对，差异即停。测试漏组、重复行、错列、修改参数及违反保证，不能以参考答案代替输出。
 3. **交付第一张完整页。** 从全体原记录回查事件与必做项，结合程序结果显示[完整视图](records/language-design/40-demo.md#question)。连续运行第一、第二、第一窗口，逐项核对 A/B、J/K、A/B 和全部复核，不能只比总数。覆盖[第 39 章 R1–R8](records/language-design/39-application.md#gates)，包括无资料、确认空、完整无候选、部分覆盖与阻断的区别。错误输出不得泄露原文。所有成功条件齐备后才写标准输出。
 4. **交接并验收一次维护。** 只给项目文件、指南和[展示变更要求](records/language-design/40-demo.md#handoff)，不提供旧对话。接手者实现默认只看重复至少两次的组，保留查看全部的入口。按 R9 对照新旧政策、实现和视图。默认分别只列 A、J，只有 K 时提示隐藏，完整视图可找回 K。两段源码、策略、汇总、完整候选、分母和必做清单不变。记录读写范围、复跑、提示、失败与接管。
@@ -45,15 +46,22 @@ status: open
 
 ## 验收入口与停止条件
 
-下列为**计划中的命令**，从仓根执行。第 3 步先验默认完整视图，第 4 步再验新默认与 `--all`。
+目前从仓根执行以下命令，只核对来源。完整与确认空退出 0。受阻退出 2，部分覆盖退出 3，后两者仅写错误流。第 2 步再构建 `rax`，第 3 步验完整视图，第 4 步再验新默认与 `--all`。
 
 ```sh
-cargo +1.97.1-aarch64-apple-darwin build -p radishaxiom-ir --example rax --locked --offline
 demo=crates/axiom-ir/examples/rax/review
 python3 -B scripts/agent-review.py "$demo/first"
 python3 -B scripts/agent-review.py "$demo/second"
-python3 -B scripts/agent-review.py "$demo/second" --all
 python3 -B scripts/test-agent-review.py
+```
+
+后续步骤的命令保留在这里。当前驱动尚未接入表程序与视图选项。
+
+```sh
+# 第 2 步，先构建示例
+cargo +1.97.1-aarch64-apple-darwin build -p radishaxiom-ir --example rax --locked --offline
+# 第 4 步，查看完整候选
+python3 -B scripts/agent-review.py crates/axiom-ir/examples/rax/review/second --all
 ```
 
 - 运行和读回均需有界。缺来源、窗口不完整、内容矛盾、超时、资源或交接失败时非零退出，标准输出为空，错误流标明阶段和原因。保留[100 条同组的两类超限](records/language-design/39-application.md#counts)，不截断、不改限、不静默分批。

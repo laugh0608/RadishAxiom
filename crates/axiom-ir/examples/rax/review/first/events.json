@@ -1,0 +1,108 @@
+{
+  "task": "T01",
+  "window": "W01",
+  "actor": "U01",
+  "scope": "S01",
+  "started": true,
+  "ended": true,
+  "truncated": false,
+  "count": 12,
+  "events": [
+    {
+      "seq": 1,
+      "eid": "E01",
+      "bucket": "A",
+      "role": "ordinary",
+      "result": "hit",
+      "query": {"op": "search", "root": "D01", "members": "M01", "term": "Q01", "match": "fixed", "ignore": "none", "return": "lines", "version": "V01"}
+    },
+    {
+      "seq": 2,
+      "eid": "E02",
+      "bucket": "B",
+      "role": "ordinary",
+      "result": "read",
+      "query": {"op": "read", "file": "F07", "offset": 0, "length": 64, "return": "bytes", "version": "V01"}
+    },
+    {
+      "seq": 3,
+      "eid": "E03",
+      "bucket": "A",
+      "role": "ordinary",
+      "result": "hit",
+      "query": {"op": "search", "root": "D01", "members": "M01", "term": "Q01", "match": "fixed", "ignore": "none", "return": "lines", "version": "V01"}
+    },
+    {
+      "seq": 4,
+      "eid": "E04",
+      "bucket": "B",
+      "role": "ordinary",
+      "result": "read",
+      "query": {"op": "read", "file": "F07", "offset": 0, "length": 64, "return": "bytes", "version": "V01"}
+    },
+    {
+      "seq": 5,
+      "eid": "E05",
+      "bucket": "B",
+      "role": "required",
+      "result": "read",
+      "query": {"op": "read", "file": "F07", "offset": 0, "length": 64, "return": "bytes", "version": "V01"}
+    },
+    {
+      "seq": 6,
+      "eid": "E06",
+      "bucket": "C",
+      "role": "ordinary",
+      "result": "read",
+      "query": {"op": "read", "file": "F07", "offset": 64, "length": 64, "return": "bytes", "version": "V01"}
+    },
+    {
+      "seq": 7,
+      "eid": "E07",
+      "bucket": "C",
+      "role": "required",
+      "result": "read",
+      "query": {"op": "read", "file": "F07", "offset": 64, "length": 64, "return": "bytes", "version": "V01"}
+    },
+    {
+      "seq": 8,
+      "eid": "E08",
+      "bucket": "A",
+      "role": "ordinary",
+      "result": "hit",
+      "query": {"op": "search", "root": "D01", "members": "M01", "term": "Q01", "match": "fixed", "ignore": "none", "return": "lines", "version": "V01"}
+    },
+    {
+      "seq": 9,
+      "eid": "E09",
+      "bucket": "D",
+      "role": "ordinary",
+      "result": "miss",
+      "query": {"op": "search", "root": "D01", "members": "M01", "term": "Q02", "match": "fixed", "ignore": "none", "return": "lines", "version": "V01"}
+    },
+    {
+      "seq": 10,
+      "eid": "E10",
+      "bucket": "E",
+      "role": "ordinary",
+      "result": "hit",
+      "query": {"op": "search", "root": "D01", "members": "M01", "term": "Q01", "match": "fixed", "ignore": "none", "return": "lines", "version": "V02"}
+    },
+    {
+      "seq": 11,
+      "eid": "E11",
+      "bucket": "F",
+      "role": "ordinary",
+      "result": "hit",
+      "query": {"op": "search", "root": "D01", "members": "M01", "term": "Q02", "match": "fixed", "ignore": "none", "return": "lines", "version": "V02"}
+    },
+    {
+      "seq": 12,
+      "eid": "E12",
+      "bucket": "G",
+      "role": "required",
+      "result": "read",
+      "query": {"op": "read", "file": "F07", "offset": 0, "length": 64, "return": "bytes", "version": "V02"}
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "task": "T02",
+  "window": "W02",
+  "actor": "U01",
+  "scope": "S01",
+  "count": 8,
+  "groups": {
+    "J": {"op": "read", "version": "V01", "file": "F01", "offset": 0, "length": 64, "return": "bytes"},
+    "K": {"op": "read", "version": "V01", "file": "F01", "offset": 64, "length": 64, "return": "bytes"}
+  },
+  "requests": [
+    {"eid": "E01", "bucket": "J", "role": "ordinary"},
+    {"eid": "E02", "bucket": "J", "role": "required"},
+    {"eid": "E03", "bucket": "J", "role": "ordinary"},
+    {"eid": "E04", "bucket": "J", "role": "ordinary"},
+    {"eid": "E05", "bucket": "K", "role": "required"},
+    {"eid": "E06", "bucket": "K", "role": "ordinary"},
+    {"eid": "E07", "bucket": "K", "role": "ordinary"},
+    {"eid": "E08", "bucket": "K", "role": "required"}
+  ]
+}

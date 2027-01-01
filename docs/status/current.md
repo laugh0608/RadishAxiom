@@ -35,7 +35,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-**[第一轮语言设计](../records/language-design/01-39-review.md)在[第四十章](../records/language-design/40-demo.md)收官。** 离线 Agent 查阅复盘单已有合成重放，Demo 尚未实现。下一步按[最小开发计划](../agent-review-demo-plan.md#steps)先核对两份合成窗口的身份、用途和版本。当前止于计划，暂不写产品代码。
+**离线 Agent 查阅复盘单已完成[合成来源核对](../records/2027-01-01-agent-review-source.md)。** 两份窗口可[逐条查看](../../crates/axiom-ir/examples/rax/review/README.md)。下一步按[最小计划第 2 步](../agent-review-demo-plan.md#steps)接入两段表转换。完整复盘页和独立接手待验。
 
 [库存首读](../development-plan.md#agent-装置与人类反馈)暂停于 01。`compare` 的[原保证复核](../records/2026-12-28-original-guarantees.md)默认关闭。入口身份已变，旧批次沿用原版本。
 
