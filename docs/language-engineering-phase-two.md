@@ -1,14 +1,14 @@
 ---
 maintenance: living
-status: partial
-statusNote: 前三项完成，保键查找仅在临时副本验证。下一项按现行编码开展独立接手
+status: done
+statusNote: 四项完成，限合成诊断和一次独立接手。同槽查找只在临时副本试算，现行查询仍超限
 ---
 
 # RadishAxiom 第二阶段语言工程开发计划
 
 2027-01-01 · [第一阶段总结](records/language-engineering/phase-one-retrospective.md) · [当前顺位与停止线](status/current.md#下一步) · [两个正式出口](development-plan.md#里程碑与完成标准)
 
-**前三项已完成，现行查询仍然超限。** [首项](records/language-engineering/phase-two-01-select-rendering.md#stop)定位了 `select.rax` 第 19 行保证的累计输出拒绝，[第二项](records/language-engineering/phase-two-02-source-diagnosis.md)核对了四类失败。[第三项试算](records/language-engineering/phase-two-03-lookup-slots.md)在原容量和预算下渲染出 329,093 字节的保证全文，值得另行评审。下一项由[无前文维护者独立接手](#handoff)。本计划未批准切换编码或执行求解。
+**四项已完成，现行查询仍然超限。** [首项](records/language-engineering/phase-two-01-select-rendering.md#stop)定位了 `select.rax` 第 19 行保证的累计输出拒绝，[第二项](records/language-engineering/phase-two-02-source-diagnosis.md)核对了四类失败。[第三项试算](records/language-engineering/phase-two-03-lookup-slots.md)在原容量和预算下渲染出 329,093 字节的保证全文，值得另行评审。[第四项](records/language-engineering/phase-two-04-independent-handoff.md)按原版独立接手，四案最终判断与复验一致。本计划未批准切换编码或执行求解。
 
 ## 按什么顺序交付
 
@@ -17,7 +17,7 @@ statusNote: 前三项完成，保键查找仅在临时副本验证。下一项�
 | 1 · [定位查询超限](#rendering) | [三项目标的实测开销](records/language-engineering/phase-two-01-select-rendering.md#sources)、[测试与复跑](records/language-engineering/phase-two-01-select-rendering.md#run) | 已验收。两项成功查询的分项之和等于各自正文长度，保证在累计输出检查被拒，整份计划保持同一首错 |
 | 2 · [把失败定位到源码](#diagnosis) | [逐例诊断与复跑](records/language-engineering/phase-two-02-source-diagnosis.md#run)，核对原件、目标、阶段、资源和后续缺件 | 已验收。区分四类现场，错配时拒绝复用，逐行解释缺失时仅标保证和人工核对位置 |
 | 3 · [评估一项改进](#decision) | [同槽查找的测算、反例与版本影响](records/language-engineering/phase-two-03-lookup-slots.md) | 已验收。288 次有限对照相符，建议另立版本评审，继续保留原版及拒绝 |
-| 4 · [独立接手验收](#handoff) | 无前文维护者的判断、复跑记录和验收者对照 | 能独立指出该查程序还是工具，保留原要求和拒绝，说清哪些材料已经生成、哪些步骤尚未执行 |
+| 4 · [独立接手验收](#handoff) | [交接经过、逐案复验与阶段总结](records/language-engineering/phase-two-04-independent-handoff.md) | 已验收。一位维护者独立区分四案，保留原要求与拒绝，指出缺件和下一步。两次格式误判均自行修正 |
 
 每项先复核上一项的可运行材料。若基线漂移或关键归因没有依据，记录最先无法确认的事实和恢复条件，在该处停止。每批同步[当前状态](status/current.md)、[进度图](architecture/architecture-map.html)与[验收记录](records/README.md)。下面的行列只描述基线，工具依完整身份定位。
 
@@ -92,6 +92,8 @@ statusNote: 前三项完成，保键查找仅在临时副本验证。下一项�
 <a id="handoff"></a>
 
 ## 第四项 · 独立接手与阶段收口
+
+[无前文接手记录](records/language-engineering/phase-two-04-independent-handoff.md#process) · [验收复跑](records/language-engineering/phase-two-04-independent-handoff.md#run) · [四项总结与后续评审范围](records/language-engineering/phase-two-04-independent-handoff.md#retrospective)。以下保留原验收条件。
 
 验收者先[复跑第三项](records/language-engineering/phase-two-03-lookup-slots.md#run)，确认隔离试算没有进入现行管线。出题仍用原程序、合成副本及原限额。试算文本不能当作已取得的请求，验收答案与研究记录留在验收侧。
 

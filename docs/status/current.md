@@ -35,7 +35,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-第二阶段已完成[保键查找试算](../records/language-engineering/phase-two-03-lookup-slots.md)。仅临时副本能渲染 `select` 保证，现行版本仍超限。[下一项](../language-engineering-phase-two.md#handoff)按原版独立接手。复盘单仍读终端文本，[真实来源审查](../agent-review-real-source-feasibility.md)待授权。
+[第二阶段四项完成](../records/language-engineering/phase-two-04-independent-handoff.md#retrospective)。一位维护者独立区分四案。建议评审[同槽查找的版本影响](../records/language-engineering/phase-two-03-lookup-slots.md#decision)。`select` 保证仍超限。复盘单仍读终端文本，[真实来源审查](../agent-review-real-source-feasibility.md)待授权。
 
 [库存首读](../development-plan.md#agent-装置与人类反馈)暂停于 01。`compare` 的[原保证复核](../records/2026-12-28-original-guarantees.md)默认关闭。入口身份已变，旧批次沿用原版本。
 
