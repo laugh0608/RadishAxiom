@@ -19,6 +19,7 @@ use std::collections::BTreeMap;
 mod cases;
 mod core;
 mod costs;
+mod diagnosis;
 mod pipeline;
 mod rendering;
 

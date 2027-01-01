@@ -8,7 +8,7 @@
 
 **第一阶段语言工程** · 2027-01-01 [类型化结果交接与两段程序验收](language-engineering/01-typed-handoff.md) · [三份表程序的最小核心与百条资源边界](language-engineering/02-minimal-core.md) · [独立修复错绑与原保证复验](language-engineering/03-source-repair.md) · [正式管线对齐](language-engineering/04-verification-alignment.md) · [第一阶段总结](language-engineering/phase-one-retrospective.md)
 
-**第二阶段语言工程** · 2027-01-01 [select 保证查询的字节开销与首次拒绝](language-engineering/phase-two-01-select-rendering.md)
+**第二阶段语言工程** · 2027-01-01 [select 保证查询的字节开销与首次拒绝](language-engineering/phase-two-01-select-rendering.md) · [从失败回查表程序源码](language-engineering/phase-two-02-source-diagnosis.md)
 
 **离线 Agent 查阅复盘单** · 2027-01-01 [合成来源核对](2027-01-01-agent-review-source.md) · [两段表程序与交接](2027-01-01-agent-review-tables.md) · [完整复盘单与 R1–R8](2027-01-01-agent-review-page.md) · [独立接手与 R9](2027-01-01-agent-review-handoff.md) · [阶段总结与语言工程起点](2027-01-01-agent-review-retrospective.md)
 

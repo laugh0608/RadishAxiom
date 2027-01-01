@@ -90,14 +90,12 @@ fn check_single_bucket(events: &[Event], m: &Meter) {
     }
 }
 
-fn sample(
-    name: &str,
+pub(super) fn distribution(
     n: usize,
     groups: usize,
     ordinary: impl Fn(usize) -> bool,
-    failure: Option<ReplayStage>,
-) -> Meter {
-    let events: Vec<_> = (0..n)
+) -> Vec<Event> {
+    (0..n)
         .map(|i| Event {
             id: format!("E{i:03}"),
             bucket: match groups {
@@ -107,7 +105,17 @@ fn sample(
             },
             ordinary: ordinary(i),
         })
-        .collect();
+        .collect()
+}
+
+fn sample(
+    name: &str,
+    n: usize,
+    groups: usize,
+    ordinary: impl Fn(usize) -> bool,
+    failure: Option<ReplayStage>,
+) -> Meter {
+    let events = distribution(n, groups, ordinary);
     let mut expected = Counts::new();
     for e in &events {
         let pair = expected.entry(e.bucket.clone()).or_default();

@@ -28,7 +28,7 @@
 
 ## 当前状态
 
-[第一阶段语言工程总结](docs/records/language-engineering/phase-one-retrospective.md)回顾了两段表程序的类型化交接、三份程序的资源边界、一次独立修复与[正式管线对照](docs/records/language-engineering/04-verification-alignment.md#pipeline)。[第二阶段](docs/language-engineering-phase-two.md)已定位 [`select.rax` 第 19 行保证的查询超限](docs/records/language-engineering/phase-two-01-select-rendering.md#stop)。该保证在给定合成输入上可以重放，原容量查询仍在渲染时受阻。
+[第一阶段语言工程总结](docs/records/language-engineering/phase-one-retrospective.md)回顾了两段表程序的类型化交接、三份程序的资源边界、一次独立修复与[正式管线对照](docs/records/language-engineering/04-verification-alignment.md#pipeline)。[第二阶段](docs/language-engineering-phase-two.md)已定位 [`select.rax` 第 19 行保证的查询超限](docs/records/language-engineering/phase-two-01-select-rendering.md#stop)。[源码诊断对照](docs/records/language-engineering/phase-two-02-source-diagnosis.md)记录了同一位置的两种情况。正确版在生成查询时超限，错绑副本在指定输入上违反保证。
 
 首域为有键有限表的确定性纯转换。目前可用[内部组件](crates/axiom-ir/README.md)核对 IR v0.2、生成义务并在具体输入上重放目标。完整 `raxc` 编译运行入口、产品 checker runtime 和 Agent 收益尚未验收。
 

@@ -22,6 +22,8 @@
 
 ## P4 请求与具体目标重放
 
+[复盘单的 P3 拒绝、P4-A 请求错配与 P4-B 源码诊断](../records/language-engineering/phase-two-02-source-diagnosis.md)
+
 - P4-A · [请求、响应与模型 v0.1](p4-request-response-model-v0.1.md) · [紧凑配对 v0.2](p4-request-response-model-v0.2.md) · [现有 UF 拒绝路径](high-capacity-model-review.md) · [新配对审阅](uf-pairing-review.md) · [离线试验](../records/2026-12-21-p4-uf-pairing.md)
 - P4-B · [map / filter v0.1](p4-concrete-target-replay-v0.1.md) · [join v0.2](p4-concrete-target-replay-v0.2.md)及[审阅](p4-lookup-join-replay-review.md) · [group v0.3](p4-concrete-target-replay-v0.3.md)及[审阅](p4-group-replay-review.md)
 - P4-B 双世界 · [非干扰 v0.1](p4-noninterference-replay-v0.1.md)及[审阅](p4-noninterference-replay-review.md)

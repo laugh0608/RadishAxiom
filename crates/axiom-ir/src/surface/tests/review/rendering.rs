@@ -10,12 +10,14 @@ use crate::{
     verification::{PlanError, plan_compact_verification},
 };
 
-const REVISIT: &str = "sha256:9e2547c0e102be72822fba60deaf6a537cacd73c6cf34833b8ae83cdc6007e89";
-const PROTECTED: &str = "sha256:8f2c5514a4b2dc272dbd03166c0355370e830e6b94a4711c765e2207195f9319";
+pub(super) const REVISIT: &str =
+    "sha256:9e2547c0e102be72822fba60deaf6a537cacd73c6cf34833b8ae83cdc6007e89";
+pub(super) const PROTECTED: &str =
+    "sha256:8f2c5514a4b2dc272dbd03166c0355370e830e6b94a4711c765e2207195f9319";
 
 // 来源列依次为输入键、命中、载荷、其他、跨类共享。每份查询都有两处查找，
 // 每处 100 个探测行 × 100 个槽位 × 3 列。规范化后只剩一套载荷选择。
-fn check_partition(r: &Report, guarantee: bool) {
+pub(super) fn check_partition(r: &Report, guarantee: bool) {
     let payload = Source::Payload as usize;
     assert_eq!(r.raw[payload], 2 * 100 * 100 * 3);
     assert_eq!(r.normalized[payload], 100 * 100 * 3);

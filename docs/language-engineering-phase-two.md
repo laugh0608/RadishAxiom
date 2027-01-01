@@ -1,21 +1,21 @@
 ---
 maintenance: living
 status: partial
-statusNote: 首项已定位保证查询的首次拒绝，保留原预算与失败。下一项在库测试中核对源码诊断
+statusNote: 已完成查询计量和四组源码诊断。下一项隔离评估一项查询表示改进，保留现有编码和预算
 ---
 
 # RadishAxiom 第二阶段语言工程开发计划
 
 2027-01-01 · [第一阶段总结](records/language-engineering/phase-one-retrospective.md) · [当前顺位与停止线](status/current.md#下一步) · [两个正式出口](development-plan.md#里程碑与完成标准)
 
-**首项研究已完成，查询仍然超限。** [第 19 行保证的分项计量](records/language-engineering/phase-two-01-select-rendering.md#stop)显示，追加第 12,651 条定义时只剩 48 字节，整条需要 160 字节。两项范围查询各为 557,363 字节。接下来让维护者能从[不同阶段的失败回查源码](#diagnosis)。本计划未批准变更规范或执行求解。
+**前两项已完成，查询仍然超限。** [第 19 行保证的分项计量](records/language-engineering/phase-two-01-select-rendering.md#stop)显示，追加第 12,651 条定义时只剩 48 字节，整条需要 160 字节。[四组源码诊断](records/language-engineering/phase-two-02-source-diagnosis.md)区分了编码超限、保证违反、分组不支持和重放耗尽预算。接下来[隔离评估一项查询表示改进](#decision)。本计划未批准变更规范或执行求解。
 
 ## 按什么顺序交付
 
 | 顺序 | 交给下一位维护者的材料 | 验收条件 |
 |---|---|---|
 | 1 · [定位查询超限](#rendering) | [三项目标的实测开销](records/language-engineering/phase-two-01-select-rendering.md#sources)、[测试与复跑](records/language-engineering/phase-two-01-select-rendering.md#run) | 已验收。两项成功查询的分项之和等于各自正文长度，保证在累计输出检查被拒，整份计划保持同一首错 |
-| 2 · [把失败定位到源码](#diagnosis) | 仓内测试使用的诊断与回归，串起源码、目标、阶段、资源和后续缺件 | 能区分保证违反、编码超限、分组不支持和具体执行耗尽预算。错绑或定位证据不足时不猜测 |
+| 2 · [把失败定位到源码](#diagnosis) | [逐例诊断与复跑](records/language-engineering/phase-two-02-source-diagnosis.md#run)，核对原件、目标、阶段、资源和后续缺件 | 已验收。区分四类现场，错配时拒绝复用，逐行解释缺失时仅标保证和人工核对位置 |
 | 3 · [评估一项改进](#decision) | 围绕实测开销的一项可检验判断、反例和兼容性审查结论 | 给出是否值得另立版本或实现任务的建议，列明依据与未决风险。允许有依据地停止 |
 | 4 · [独立接手验收](#handoff) | 无前文维护者的判断、复跑记录和验收者对照 | 能独立指出该查程序还是工具，保留原要求和拒绝，说清哪些材料已经生成、哪些步骤尚未执行 |
 
@@ -67,6 +67,8 @@ statusNote: 首项已定位保证查询的首次拒绝，保留原预算与失�
 
 ## 第二项 · 让维护者从失败回查源码
 
+已按下列要求完成[查询与重放对照](records/language-engineering/phase-two-02-source-diagnosis.md)。正确版与错绑副本都指向 `19:5`，后者在 B 上有保证违反观察，赋值仍需人工核对。两份范围请求等长，互换时都被拒绝。`tally` 的计划首错目标在第 20 行，分组节点回指第 27 行。原有查询拒绝和重放预算均保留。
+
 复用第一项测试计量与[义务定位](../crates/axiom-ir/src/verification/explanation/location.rs)，在仓内库测试生成一份供人阅读的对照记录。依次核对本次原件、IR、P2、目标、源码片段、调用阶段、预算与实际结果。把逐项探查和整份计划分别列出。原件错配时拒绝复用，缺少唯一来源时只标已确认的范围。保持现有 CLI、规范诊断和观察字节。
 
 - 用正确的 `select` 和[错绑副本](records/language-engineering/03-source-repair.md#process)区分 P3 查询超限与 B 输入上的 P4-B 保证违反。前者没有失败行，后者需要回查赋值。加空行后应随源码重新定位，换实现后旧目标须被拒绝。
@@ -76,6 +78,8 @@ statusNote: 首项已定位保证查询的首次拒绝，保留原预算与失�
 <a id="decision"></a>
 
 ## 第三项 · 决定是否值得改进查询表示
+
+先复跑[第二项的四组诊断](records/language-engineering/phase-two-02-source-diagnosis.md#run)与[第一项的三目标计量](records/language-engineering/phase-two-01-select-rendering.md#run)。保持正确版与错绑副本、逐项探查与整份计划分开。待评估的是正确版的 P3 查询成本。
 
 只围绕第一项有证据支持的主要开销，挑一处可复用的表示变化做隔离测算。先写下可被反例推翻的预期，再对照相同程序的三项目标。用手算小例覆盖命中、缺席、未活动槽、前提不成立和算术故障。保留全部自由符号来源、可达性、严格故障和原容量。不得假定其他义务已成立。
 
