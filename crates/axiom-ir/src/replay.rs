@@ -6,6 +6,8 @@ pub(crate) mod diagnosis;
 mod engine;
 mod flat;
 mod group;
+#[cfg(test)]
+pub(crate) mod handoff;
 mod input;
 mod join;
 mod noninterference;
@@ -259,6 +261,8 @@ enum Trace<'a> {
     First,
     Recheck(&'a mut original_guarantees::Probe),
     Preview(&'a mut String, Option<preview::Source<'a>>),
+    #[cfg(test)]
+    Handoff(&'a str, &'a mut Option<Vec<handoff::Row>>),
     Comparison {
         lookup: diagnosis::KeyLookup<'a>,
         table: &'a mut diagnosis::ComparedTable,
@@ -454,6 +458,13 @@ fn run(
     {
         b.stage = ReplayStage::Diagnosis;
         preview::render(&engine, output, &mut b)?;
+    }
+    #[cfg(test)]
+    if let Trace::Handoff(port, ref mut output) = trace
+        && outcome == ReplayOutcome::TargetNotViolated
+    {
+        b.stage = ReplayStage::Diagnosis;
+        **output = Some(handoff::capture(&engine, port, &mut b)?);
     }
     // 先完成执行首错、源码绑定与原有输出。只借用这一轮已校验的材料。
     let conflict = if let Trace::Preview(_, Some(src)) = &trace

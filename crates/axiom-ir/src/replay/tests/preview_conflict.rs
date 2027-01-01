@@ -29,6 +29,10 @@ pub(in crate::replay) fn entered() {
     RUNS.set(RUNS.get() + 1);
 }
 
+pub(crate) fn runs() -> usize {
+    RUNS.get()
+}
+
 fn observed(p: &Compiled, world: &[u8], cap: ReplayLimits) -> Result<(DiagnosedReplay, String)> {
     let before = RUNS.get();
     let checks = CHECKS.get();

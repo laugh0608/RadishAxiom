@@ -42,25 +42,72 @@ class Transfer(unittest.TestCase):
         self.assertEqual(len(message.splitlines()), 1)
         self.assertNotIn(MARK.decode(), message)
 
+    def trace(self, window, *options):
+        trace = []
+        invoke = tables.invoke
+
+        def record(stage, data):
+            result = invoke(stage, data)
+            trace.append((stage, data, result))
+            return result
+
+        with patch.object(tables, "invoke", side_effect=record):
+            code, report = DRIVER["run"]([*options, str(tables.PROGRAMS / window)])
+        self.assertEqual(code, 0, report)
+        self.assertEqual([entry[0] for entry in trace], ["tally", "select"])
+        return trace
+
+    def test_second_window_handoff(self):
+        # W02 手算，独立于驱动的投影、编码、参数绑定和读回逻辑。
+        (_, events, tally), (_, summary, select) = self.trace("second", "--tables")
+        self.assertEqual(events, (
+            b'{"events":[{"bucket":"J","eid":"E01","ordinary":"1"},'
+            b'{"bucket":"J","eid":"E02","ordinary":"0"},'
+            b'{"bucket":"J","eid":"E03","ordinary":"1"},'
+            b'{"bucket":"J","eid":"E04","ordinary":"1"},'
+            b'{"bucket":"K","eid":"E05","ordinary":"0"},'
+            b'{"bucket":"K","eid":"E06","ordinary":"1"},'
+            b'{"bucket":"K","eid":"E07","ordinary":"1"},'
+            b'{"bucket":"K","eid":"E08","ordinary":"0"}]}'))
+        self.assertEqual(tally[:2], (0, b'bucket="J"  calls=4  normal=3\nbucket="K"  calls=4  normal=2\n'))
+        self.assertEqual(summary, (
+            b'{"summary":[{"bucket":"J","calls":"4","first":"1","minimum":"2","normal":"3"},'
+            b'{"bucket":"K","calls":"4","first":"1","minimum":"2","normal":"2"}]}'))
+        self.assertEqual(select[:2], (0, b'bucket="J"  protected_count=1  revisit=2\n'
+                                        b'bucket="K"  protected_count=2  revisit=1\n'))
+        for diagnostic, target in (
+            (tally[2], "ae38adc2c2c9c73535f6f75e970bdd6dfcfbd3313d2ebbaf65cb71df083d7283"),
+            (select[2], "94d6d00aa1764b98f857bd34883aa98a355140c956d5abc347993f2fe886142c"),
+        ):
+            self.assertRegex(diagnostic.decode(), r"\A离线重放 · 本次输入未违反保证 · 仅限给定输入，未求解\n"
+                             r"保证 [1-9][0-9]*:[1-9][0-9]*  sha256:" + target + r"\n\Z")
+
+    def test_presentation_only_changes_block_text_handoff(self):
+        # 只改真实返回的排版或措辞。保留数值、字段名和目标，旧路径应在对应阶段停止。
+        for stage, columns, reversed_columns in (
+            ("tally", b"calls=3  normal=2", b"normal=2  calls=3"),
+            ("select", b"protected_count=1  revisit=1", b"revisit=1  protected_count=1"),
+        ):
+            code, raw, err = self.results[stage]
+            self.assertEqual(code, 0)
+            self.assertEqual(raw.count(columns), 1)
+            for changed in (raw.replace(b'bucket="B"  ', b'bucket="B" '),
+                            raw.replace(columns, reversed_columns)):
+                self.assertNotEqual(changed, raw)
+                self.blocked(stage, (code, changed, err), "结果列")
+            wording = err.replace("本次输入".encode(), "此次输入".encode())
+            self.assertNotEqual(wording, err)
+            self.blocked(stage, (code, raw, wording), "成功诊断或保证目标不符")
+
     def test_view_does_not_change_either_call(self):
         # 记录每次真实调用的输入、退出码和两路输出，防止把阈值下推到程序或交接参数。
-        invoke = tables.invoke
         for window in ("first", "second"):
-            traces = []
-
-            def record(stage, data):
-                result = invoke(stage, data)
-                traces[-1].append((stage, data, result))
-                return result
-
-            with patch.object(tables, "invoke", side_effect=record):
-                for options in ([], ["--all"], ["--tables"]):
-                    traces.append([])
-                    code, report = DRIVER["run"]([*options, str(tables.PROGRAMS / window)])
-                    self.assertEqual(code, 0, report)
-            self.assertEqual([entry[0] for entry in traces[0]], ["tally", "select"])
+            traces = [self.trace(window, *options) for options in ([], ["--all"], ["--tables"])]
             self.assertEqual(traces[0], traces[1])
             self.assertEqual(traces[0], traces[2])
+            # 库测试内的跨语言对照只保存公开可比投影。字节必须来自本次已核对的原件。
+            fixture = tables.ROOT / "crates/axiom-ir/tests/fixtures/agent-review" / f"{window}.json"
+            self.assertEqual(fixture.read_bytes(), traces[0][0][1] + b"\n")
             rows = json.loads(traces[0][1][1])["summary"]
             self.assertEqual({(row["first"], row["minimum"]) for row in rows}, {("1", "2")})
 
@@ -143,6 +190,9 @@ class Transfer(unittest.TestCase):
         with patch.object(tables, "TIMEOUT", 0):
             with self.assertRaisesRegex(tables.TableError, "重放超时"):
                 tables.invoke("tally", self.payloads["tally"])
+            with patch.object(tables, "invoke", wraps=tables.invoke) as calls:
+                self.assertEqual(DRIVER["run"]([str(FIRST)]), (2, "表转换受阻 · tally.rax · 重放超时" + SCOPE))
+            calls.assert_called_once_with("tally", self.payloads["tally"])
         with patch.object(tables, "RAX", FIRST / "missing"):
             self.assertEqual(DRIVER["run"](["--source-only", str(FIRST)])[0], 0)
             self.assertEqual(DRIVER["run"]([str(FIRST)]),

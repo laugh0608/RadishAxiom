@@ -28,7 +28,7 @@
 
 ## 当前状态
 
-项目进入[第一阶段语言工程开发](docs/language-engineering-phase-one.md)，首项任务是可靠的类型化结果交接。首域为有键有限表的确定性纯转换。目前可用[内部组件](crates/axiom-ir/README.md)核对 IR v0.2、生成义务并在具体输入上重放目标。完整 `raxc` 编译运行入口、产品 checker runtime 和 Agent 收益尚未验收。
+项目进入[第一阶段语言工程开发](docs/language-engineering-phase-one.md)，两段表程序已在 [Rust 库测试内完成类型化结果交接](docs/records/language-engineering/01-typed-handoff.md)。首域为有键有限表的确定性纯转换。目前可用[内部组件](crates/axiom-ir/README.md)核对 IR v0.2、生成义务并在具体输入上重放目标。完整 `raxc` 编译运行入口、产品 checker runtime 和 Agent 收益尚未验收。
 
 [离线 Agent 查阅复盘单](crates/axiom-ir/examples/rax/review/README.md)用两段 `.rax` 处理公开合成窗口。可查阅[应用开发与独立维护总结](docs/records/2027-01-01-agent-review-retrospective.md)和[真实来源审查范围](docs/agent-review-real-source-feasibility.md)。
 

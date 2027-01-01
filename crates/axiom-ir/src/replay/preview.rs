@@ -5,7 +5,7 @@ use super::{
     Result, Trace,
     engine::{Engine, Val},
 };
-use crate::declarations::Label;
+use crate::declarations::{Field, Label, TableType};
 pub(super) use precondition::PreTrace;
 pub(crate) use precondition::{PreIssue, PreRejection, Precondition, PreconditionKind};
 use std::fmt::{self, Write};
@@ -61,7 +61,14 @@ impl Write for DisplayBudget<'_> {
     }
 }
 
-pub(super) fn render(engine: &Engine<'_>, out: &mut String, b: &mut Budget) -> Result<()> {
+pub(super) struct Output<'a> {
+    pub table: &'a TableType,
+    pub fields: &'a [Field],
+    pub rows: &'a [usize],
+}
+
+/// 终端与内部交接共用公开性和唯一就绪端口检查。空表也必须经过同一路径。
+pub(super) fn public_output<'a>(engine: &'a Engine<'_>) -> Result<(&'a str, Output<'a>)> {
     if engine
         .records
         .values()
@@ -74,26 +81,48 @@ pub(super) fn render(engine: &Engine<'_>, out: &mut String, b: &mut Budget) -> R
         .interfaces
         .iter()
         .filter(|((kind, _), _)| *kind == "output");
-    let Some((_, &node)) = ports.next() else {
+    let Some(((_, port), &node)) = ports.next() else {
         return Err(ReplayError::Internal("no output"));
     };
-    let rows = &engine.computed[node];
+    let rows = engine
+        .computed
+        .get(node)
+        .ok_or(ReplayError::Internal("missing output"))?;
     if ports.next().is_some() || !rows.ok || !rows.ready {
         return Err(ReplayError::Internal("expected one ready output"));
     }
     let table = engine.table_type(node);
     let fields = &engine.records[table.record_type.as_str()].fields;
+    Ok((
+        port,
+        Output {
+            table,
+            fields,
+            rows: &rows.rows,
+        },
+    ))
+}
+
+pub(super) fn render(engine: &Engine<'_>, out: &mut String, b: &mut Budget) -> Result<()> {
+    let (
+        _,
+        Output {
+            table,
+            fields,
+            rows,
+        },
+    ) = public_output(engine)?;
     let cap = b.error(ReplayResource::OutputBytes);
     let mut writer = DisplayBudget {
         text: out,
         budget: b,
     };
-    for &row in rows.rows.iter() {
+    for &row in rows {
         let Val::Record(_, values) = &engine.values[row] else {
             return Err(ReplayError::Internal("output row"));
         };
         // The one-row text view depends on shape alone, never a name or known greeting.
-        if rows.rows.len() == 1
+        if rows.len() == 1
             && fields.len() == 2
             && table.primary_key.len() == 1
             && let Some(i) = fields.iter().position(|f| f.name != table.primary_key[0])

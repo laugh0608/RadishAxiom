@@ -1,5 +1,7 @@
 use super::*;
 
+mod review;
+
 const ORDERS: &str = include_str!("../../examples/rax/orders.rax");
 
 fn code_line(source: &str, needle: &str) -> usize {
