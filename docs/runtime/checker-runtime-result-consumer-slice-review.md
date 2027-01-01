@@ -1,3 +1,8 @@
+---
+maintenance: frozen
+status: done
+---
+
 # Checker runtime Independent Check result consumer 切片审阅单
 
 状态：公共 Independent Check result `0.1` 的单一 Rust 消费边界已物化；真实 checker spawn / isolation 仍未实现
@@ -42,7 +47,7 @@ store 测试把三份既有公共完整 result fixture 只在内存中重绑到�
 
 Rust 自身测试独立接受 28 份公共 canonical result，按锁定错误码拒绝 7 份 result 负例，并复算 strict Evidence rejection fixture 的公共 result document digest；公共语料尚未物化的无 trust `accepted` 正例另以闭合合成值覆盖。其余定向负例覆盖 registration、request、Evidence、TCB 身份漂移、result / invocation failure 类型隔离、外层 request 漂移、输入上限与 JSON 深度。
 
-最终 Cargo、Python oracle、生成契约、schema、仓库与差异门禁的实际结果统一记录在[当前状态](status/current.md)，避免在本审阅单复制易漂移的仓库文件计数。
+最终 Cargo、Python oracle、生成契约、schema、仓库与差异门禁的实际结果统一记录在[当前状态](../status/current.md)，避免在本审阅单复制易漂移的仓库文件计数。
 
 本切片只处理合成内存 bytes 和既有测试临时根；没有读取真实产品根、下载 / 安装 / 执行 checker、解析两层 distribution / candidate 业务 manifest、创建 spawn plan、施加系统资源限制、形成真实 qualification、激活 runtime、修改远程状态、提交或 push。active runtime 保持 0，launcher policy 继续为 `specified-not-implemented`。
 

@@ -23,4 +23,4 @@
 ## 迁移与独立验收
 
 - [M1 首题、M2 分组、M3 历史与角色](evidence-v0.2-minimal-support-review.md#adr-0009-迁移演练) · [M1 阻断与恢复](../records/2026-11-07-ax-b01-evidence-m1-preflight.md#阻断与恢复顺序)
-- [独立 Checker 语义验收与跨仓交接](../development-plan.md#独立-checker-语义验收与跨仓交接) · [结果消费](../checker-runtime-result-consumer-slice-review.md)
+- [独立 Checker 语义验收与跨仓交接](../development-plan.md#独立-checker-语义验收与跨仓交接) · [结果消费](../runtime/checker-runtime-result-consumer-slice-review.md)

@@ -5,7 +5,7 @@
 
 ## 目标与结论
 
-本切片承接[严格 USTAR 切片](checker-runtime-rust-ustar-slice-review.md)，实现 [ADR 0010](adr/0010-checker-runtime-payload-durable-registration.md) 与 [ADR 0011](adr/0011-checker-runtime-launcher-installation-and-activation.md) 已冻结的两层 manifest inventory / identity 复核。实现只消费 `validate_ustar` 已形成的 extraction-free 外层成员及其父归档身份，再从外层原始 `checker-payload-candidate.tar` 切片严格验证内层 USTAR；不提取或写盘任何成员。
+本切片承接[严格 USTAR 切片](runtime/checker-runtime-rust-ustar-slice-review.md)，实现 [ADR 0010](adr/0010-checker-runtime-payload-durable-registration.md) 与 [ADR 0011](adr/0011-checker-runtime-launcher-installation-and-activation.md) 已冻结的两层 manifest inventory / identity 复核。实现只消费 `validate_ustar` 已形成的 extraction-free 外层成员及其父归档身份，再从外层原始 `checker-payload-candidate.tar` 切片严格验证内层 USTAR；不提取或写盘任何成员。
 
 `radishaxiom-checker-runtime` 新增唯一公开入口 `validate_payload_manifests`。成功结果同时保留：
 

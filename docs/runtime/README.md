@@ -28,7 +28,7 @@
 ## Checker 产品运行
 
 - [产品化依赖](../checker-runtime-productization-dependency-review.md) · [精确制品身份](../../contracts/checker-runtime-payloads/v0.1/README.md) · [运行政策与隔离复审](../development-plan.md#darwin-隔离决策的产品化审查)
-- [Rust 首切片](../checker-runtime-rust-first-slice-review.md) · [manifest](../checker-runtime-manifest-parser-slice-review.md) · [ustar](../checker-runtime-rust-ustar-slice-review.md) · [receipt](../checker-runtime-rust-receipt-slice-review.md)
+- [Rust 首切片](../checker-runtime-rust-first-slice-review.md) · [manifest](../checker-runtime-manifest-parser-slice-review.md) · [ustar](checker-runtime-rust-ustar-slice-review.md) · [receipt](checker-runtime-rust-receipt-slice-review.md)
 - [通用存储](../checker-runtime-rust-store-slice-review.md) · [Linux 安装](../checker-runtime-linux-install-slice-review.md) · [Darwin 文件系统](../checker-runtime-darwin-filesystem-review.md) · [Darwin 存储](../checker-runtime-darwin-store-slice-review.md)
 - [启动计划](../checker-runtime-spawn-plan-slice-review.md) · [进程隔离限制](../checker-runtime-darwin-process-isolation-review.md) · [Darwin 硬隔离](../checker-runtime-darwin-hard-isolation-review.md) · [guest 来源与构建](../checker-runtime-guest-source-build-review.md)
-- [Evidence 持久化](../checker-runtime-evidence-store-slice-review.md) · [结果消费](../checker-runtime-result-consumer-slice-review.md) · [独立检查范围](../evidence/README.md)
+- [Evidence 持久化](../checker-runtime-evidence-store-slice-review.md) · [结果消费](checker-runtime-result-consumer-slice-review.md) · [独立检查范围](../evidence/README.md)

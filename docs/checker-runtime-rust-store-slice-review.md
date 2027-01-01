@@ -5,7 +5,7 @@
 
 ## 目标与结论
 
-本切片承接[installation receipt 切片](checker-runtime-rust-receipt-slice-review.md)，实现 [ADR 0012](adr/0012-product-checker-runtime-host-and-persistence-interface.md) 中 `checker-runtime-store-v0.1` 与安装相关的最小连续事务：产品注入唯一 canonical 私有根，调用方持有精确 target lock 后创建 owned staging，写入并验证闭合 slot inventory，再以同文件系统 rename 发布或精确复用既有 slot；持锁调用方还可精确重读 slot，或按 transaction identity 丢弃自身 staging。
+本切片承接[installation receipt 切片](runtime/checker-runtime-rust-receipt-slice-review.md)，实现 [ADR 0012](adr/0012-product-checker-runtime-host-and-persistence-interface.md) 中 `checker-runtime-store-v0.1` 与安装相关的最小连续事务：产品注入唯一 canonical 私有根，调用方持有精确 target lock 后创建 owned staging，写入并验证闭合 slot inventory，再以同文件系统 rename 发布或精确复用既有 slot；持锁调用方还可精确重读 slot，或按 transaction identity 丢弃自身 staging。
 
 本切片没有发现产品安装根，没有网络或 provider credential，不下载或解包真实 distribution，不解析两层业务 manifest，不执行 checker，不形成 qualification / attempt record，也不推进登记状态。所有文件系统测试只操作测试进程创建的 `0700` 临时目录。
 
