@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""通过独立进程核对来源和两段表转换的实际交接。预期手写，不导入驱动。"""
+"""通过独立进程核对来源、两段表转换与整页复盘。预期手写，不导入驱动。"""
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -11,6 +12,7 @@ import unittest
 
 DRIVER = Path(__file__).resolve().with_name("agent-review.py")
 DEMO = DRIVER.parents[1] / "crates/axiom-ir/examples/rax/review"
+PAGES = DRIVER.parents[1] / "docs/records/2027-01-01-agent-review-page.md"
 MARK = "PRIVATE_SYNTHETIC_MARK"
 LIMIT = 65536
 
@@ -87,11 +89,16 @@ class WindowCase(unittest.TestCase):
         self.case = self.root / MARK
         self.case.mkdir()
 
-    def invoke(self, directory, code=0):
-        files = set(self.root.rglob("*"))
-        result = subprocess.run([sys.executable, "-B", DRIVER, *self.options, directory], cwd=self.root,
+    def snapshot(self):
+        return {p: p.read_bytes() if not p.is_symlink() and p.is_file() else None
+                for p in self.root.rglob("*")}
+
+    def invoke(self, directory, code=0, *, options=None):
+        files = self.snapshot()
+        args = self.options if options is None else options
+        result = subprocess.run([sys.executable, "-B", DRIVER, *args, directory], cwd=self.root,
                                 capture_output=True, timeout=self.timeout)
-        self.assertEqual(set(self.root.rglob("*")), files)
+        self.assertEqual(self.snapshot(), files)
         self.assertNotIn(MARK.encode(), result.stdout + result.stderr)
         self.assertNotIn(b"Traceback", result.stderr)
         self.assertEqual(result.returncode, code, result.stderr)
@@ -393,6 +400,7 @@ class Review(WindowCase):
 
 
 class Tables(WindowCase):
+    options = ("--tables",)
     timeout = 25  # 两段程序各有 10 秒期限，另留启动和写出时间。
 
     def test_two_windows_and_return(self):
@@ -457,7 +465,163 @@ class Tables(WindowCase):
                 source["requests"].append(row)
                 received["events"].append(dict(single, seq=i, **row))
             put(self.case, source, received)
-            self.assertEqual(self.invoke(self.case, 2), f"表转换受阻 · tally.rax · 资源超限（{stage} / ValueCells）\n")
+            expected = (f"表转换受阻 · tally.rax · 资源超限（{stage} / ValueCells）"
+                        " · 窗口 W02 · 收到 100 条 · 可比 100 条 · 缺口 0 条\n")
+            self.assertEqual(self.invoke(self.case, 2), expected)
+            self.assertEqual(self.invoke(self.case, 2, options=()), expected)
+
+
+class Page(WindowCase):
+    timeout = 25
+
+    def check_ledger(self, report, source):
+        rows = [s.split() for s in report.splitlines() if re.match(r"^[0-9]+  E", s)]
+        self.assertEqual([(int(row[0]), row[1], row[2]) for row in rows],
+                         [(i, r["eid"], r["bucket"]) for i, r in enumerate(source["requests"], 1)])
+        return rows
+
+    def test_complete_pages(self):
+        # 两份冻结整页逐字核对，再分别对照手写事件表。文档只在这里读作数据。
+        first, second = re.findall(r"^```text\n(.*?)^```$", PAGES.read_text(encoding="utf-8"), re.M | re.S)
+        for name, page, source_text in (("first", first, FIRST), ("second", second, SECOND),
+                                        ("first", first, FIRST)):
+            report = self.invoke(DEMO / name)
+            self.assertEqual(report, page)
+            source, received = material(name)
+            rows = self.check_ledger(report, source)
+            self.assertEqual([row[1:5] + row[-2:] for row in rows],
+                             [line.split() for line in source_text.splitlines()[2:]])
+            received["events"].reverse()
+            put(self.case, source, received)
+            self.assertEqual(self.invoke(self.case), page)
+        self.assertIn("A  同版搜索      重复 2  普通  E01  E03  E08", first)
+        self.assertIn("B  同版片段读取  重复 1  普通  E02  E04  必做 1 次  E05", first)
+        self.assertIn("保留复核（全窗已知 3 次）  E05  E07  E12", first)
+        self.assertIn("J  同版片段读取  重复 2  普通  E01  E03  E04  必做 1 次  E02", second)
+        self.assertIn("K  同版片段读取  重复 1  普通  E06  E07  必做 2 次  E05  E08", second)
+        self.assertIn("保留复核（全窗已知 3 次）  E02  E05  E08", second)
+        self.assertNotIn("换版", second)
+
+    def test_no_records_empty_and_no_candidates(self):
+        self.assertIn("无资料", self.invoke(self.case, 2))
+        source, received = material("second")
+        for row in source["requests"] + received["events"]:
+            row["role"] = "required"
+        put(self.case, source, received)
+        report = self.invoke(self.case)
+        self.assertIn("收到 8 条 · 可比 8 条 · 缺口 0 条", report)
+        self.assertIn("普通查阅 0 次 · 其中重复 0 次 · 必做复核 8 次", report)
+        self.assertIn("可比范围内无候选", report)
+        self.assertIn("保留复核（全窗已知 8 次）  E01  E02  E03  E04  E05  E06  E07  E08", report)
+        self.check_ledger(report, source)
+        source.update(count=0, groups={}, requests=[])
+        received.update(count=0, events=[])
+        put(self.case, source, received)
+        report = self.invoke(self.case)
+        self.assertIn("确认空窗口", report)
+        self.assertIn("本窗口无事件", report)
+        self.assertNotIn("无候选", report)
+        put(self.case, source, dict(received, ended=False))
+        self.assertEqual(self.invoke(self.case, 2), "来源核对受阻 · 窗口未正常结束\n")
+
+    def test_original_order_and_role_swap(self):
+        source, received = material()
+        source["requests"][0]["eid"] = received["events"][0]["eid"] = "E99"
+        received["events"].reverse()
+        put(self.case, source, received)
+        report = self.invoke(self.case)
+        self.assertIn("普通  E99  E03  E08", report)
+        self.assertIn("换版重查  E99 → E10", report)
+        self.check_ledger(report, source)
+        received["events"].reverse()
+        a, b = received["events"][3:5]
+        a["role"], b["role"] = b["role"], a["role"]
+        put(self.case, source, received)
+        self.assertIn("E04 用途冲突", self.invoke(self.case, 2))
+        # 双方都改用途时次数不变，但入选事件与保留清单必须随之改变。
+        source["requests"][3]["role"], source["requests"][4]["role"] = a["role"], b["role"]
+        put(self.case, source, received)
+        report = self.invoke(self.case)
+        self.assertIn("普通  E02  E05  必做 1 次  E04", report)
+        self.assertIn("保留复核（全窗已知 3 次）  E04  E07  E12", report)
+        b["eid"] = a["eid"]
+        put(self.case, source, received)
+        self.assertIn("身份重复", self.invoke(self.case, 2))
+
+    def test_recheck_requires_the_same_search(self):
+        for field, value in (("members", "M02"), ("root", "D02"), ("term", "Q03")):
+            source, received = material()
+            source["groups"]["E"][field] = received["events"][9]["query"][field] = value
+            put(self.case, source, received)
+            report = self.invoke(self.case)
+            self.assertEqual([s for s in report.splitlines() if "→" in s],
+                             ["换版重查  E09 → E11（无匹配 → 命中）"])
+        source, received = material()
+        received["events"][10]["result"] = "miss"
+        put(self.case, source, received)
+        report = self.invoke(self.case)
+        self.assertIn("E01 → E10（命中 → 命中）  E09 → E11（无匹配 → 无匹配）", report)
+        self.assertNotIn("内容已变", report)
+        received["events"][9]["query"]["version"] = None
+        received["events"][10]["result"] = "failed"
+        put(self.case, source, received)
+        self.assertNotIn("换版", self.invoke(self.case, 3))
+
+    def test_partial_keeps_every_known_requirement(self):
+        source, received = material()
+        received["events"][4]["result"] = "failed"
+        received["events"][6]["result"] = "truncated"
+        source["requests"][11]["role"] = None
+        put(self.case, source, received)
+        report = self.invoke(self.case, 3)
+        self.assertIn("部分覆盖 · 仅列可比子集", report)
+        self.assertIn("收到 12 条 · 可比 9 条 · 缺口 3 条", report)
+        self.assertIn("普通查阅 9 次 · 其中重复 3 次 · 必做复核 0 次", report)
+        self.assertIn("保留复核（全窗已知 3 次）  E05（未完成）  E07（未完成）  E12（待核实）", report)
+        self.assertIn("B  同版片段读取  重复 1  普通  E02  E04\n", report)
+        self.check_ledger(report, source)
+        for e in received["events"]:
+            e["query"]["version"] = None
+        put(self.case, source, received)
+        report = self.invoke(self.case, 3)
+        self.assertIn("可比 0 条 · 缺口 12 条", report)
+        self.assertIn("没有可比事件，无法判断", report)
+        self.assertIn("缺口 失败、缺版本 · 未完成", report)
+        self.assertNotRegex(report, "确认空窗口|无候选|重复 0|换版|V01|V02")
+        self.assertTrue(all(row[3] == "未知" for row in self.check_ledger(report, source)))
+        received["truncated"] = True
+        put(self.case, source, received)
+        self.assertIn("导出截断", self.invoke(self.case, 2))
+
+    def test_rejection_and_broken_output(self):
+        source, received = material()
+        received["events"][0]["query"]["term"] = MARK
+        put(self.case, source, received)
+        self.assertEqual(self.invoke(self.case, 2), "来源核对受阻 · 标识须为规定的短号\n")
+        reader, writer = os.pipe()
+        os.close(reader)
+        with os.fdopen(writer, "wb") as sink:
+            result = subprocess.run([sys.executable, "-B", DRIVER, DEMO / "first"], cwd=self.root,
+                                    stdout=sink, stderr=subprocess.PIPE, timeout=self.timeout)
+        self.assertEqual((result.returncode, result.stderr), (2, "查阅复盘结果写出失败\n".encode()))
+
+    def test_long_required_list_and_unknown_roles(self):
+        source, received = material()
+        for request, row in zip(source["requests"], received["events"], strict=True):
+            request["role"], row["role"] = "required", None
+        put(self.case, source, received)
+        report = self.invoke(self.case, 3)
+        self.assertIn("全窗已知 12 次", report)
+        self.assertEqual(re.findall(r"(E[0-9]+)（待核实）", report),
+                         [r["eid"] for r in source["requests"]])
+        self.check_ledger(report, source)
+        self.assertNotIn("换版", report)
+        for request in source["requests"]:
+            request["role"] = None
+        put(self.case, source, received)
+        report = self.invoke(self.case, 3)
+        self.assertIn("全窗没有已知必做复核", report)
+        self.assertTrue(all(row[4] == "待定" for row in self.check_ledger(report, source)))
 
 
 if __name__ == "__main__":

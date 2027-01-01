@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""核对一个公开合成窗口，离线重放两段查阅统计程序。不执行原查阅。"""
+"""核对一个公开合成窗口，离线重放两段表程序并交付查阅复盘单。不执行原查阅。"""
 from dataclasses import dataclass
 import json
 import os
@@ -7,6 +7,7 @@ import re
 import stat
 import sys
 
+from agent_review_page import RESULT, coverage, describe, page
 from agent_review_tables import TableError, describe_tables, run_tables
 
 
@@ -14,8 +15,6 @@ MAX_BYTES = 64 * 1024
 MAX_EVENTS = 100
 WINDOW = {"task": "T", "window": "W", "actor": "U", "scope": "S"}
 REQUEST = {"eid", "bucket", "role"}
-RESULT = {"hit": "命中", "miss": "无匹配", "read": "读取完成",
-          "failed": "失败", "truncated": "单次截断"}
 
 
 class Rejected(Exception):
@@ -234,44 +233,27 @@ def read_window(path):
     return source, received, events
 
 
-def describe(window, events):
-    missing = sum(bool(event.gaps) for event in events)
-    state = "部分覆盖" if missing else "完整覆盖"
-    if not events:
-        state = "确认空窗口"
-    lines = [f"来源核对 · 合成窗口 {window} · {state}",
-             f"收到 {len(events)} 条 · 可比 {len(events) - missing} 条 · 缺口 {missing} 条"]
-    for event in events:
-        version = event.query["version"] or "未知"
-        role = {"ordinary": "普通", "required": "必做复核", None: "待定"}[event.role]
-        if event.gaps:
-            detail = "缺口 " + "、".join(event.gaps)
-            if event.role == "required":
-                detail += " · 未完成" if event.result in ("failed", "truncated") else " · 待核实"
-        else:
-            detail = "可比 " + RESULT[event.result]
-        lines.append(f"{event.eid}  {event.bucket}  {version}  {role}  {detail}")
-    return "\n".join(lines) + "\n", bool(missing)
-
-
 def run(args):
-    source_only = args[:1] == ["--source-only"]
-    if source_only:
+    mode = args[0] if args and args[0] in ("--source-only", "--tables") else None
+    if mode:
         args = args[1:]
     if len(args) != 1 or args[0].startswith("-"):
-        return 2, "用法：python3 -B scripts/agent-review.py [--source-only] 合成窗口目录\n"
+        return 2, "用法：python3 -B scripts/agent-review.py [--source-only | --tables] 合成窗口目录\n"
     try:
         source, received, events = read_window(args[0])
     except Rejected as error:
         return 2, f"来源核对受阻 · {error}\n"
-    report, partial = describe(source["window"], events)
-    if not source_only:
-        try:
-            summary, review = run_tables(source, received, events)
-        except TableError as error:
-            return error.code, f"表转换受阻 · {error}\n"
-        report += describe_tables(summary, review)
-    return (3 if partial else 0), report
+    state, counts, partial = coverage(events)
+    code = 3 if partial else 0
+    if mode == "--source-only":
+        return code, describe(source["window"], events, state, counts)
+    try:
+        summary, review = run_tables(source, received, events)
+    except TableError as error:
+        return error.code, f"表转换受阻 · {error} · 窗口 {source['window']} · {counts}\n"
+    if mode == "--tables":
+        return code, describe(source["window"], events, state, counts) + describe_tables(summary, review)
+    return code, page(source, events, state, counts, summary, review)
 
 
 def write_utf8(fd, message):
@@ -289,7 +271,8 @@ def main(args):
         write_utf8(2 if code else 1, message)
     except OSError:
         try:
-            write_utf8(2, "来源核对结果写出失败\n")
+            label = "来源核对结果" if args[:1] == ["--source-only"] else "查阅复盘结果"
+            write_utf8(2, f"{label}写出失败\n")
         except OSError:
             # 诊断流本身不可用，仍须由退出状态报告失败。
             return 2

@@ -1,7 +1,7 @@
 ---
 maintenance: living
 status: partial
-statusNote: 两个合成窗口已通过来源核对与两段表转换，完整展示与独立接手待验
+statusNote: 两个合成窗口已交付完整复盘单，独立接手与展示变更待验
 ---
 
 # 最小开发计划 · 离线 Agent 查阅复盘单
@@ -12,7 +12,7 @@ statusNote: 两个合成窗口已通过来源核对与两段表转换，完整�
 
 ## 文件与边界
 
-[样例目录](../crates/axiom-ir/examples/rax/review/README.md)已有两份合成窗口、两段应用源码和运行指南。清单独立于待查记录与程序输出，约定只在仓内样例使用。
+[样例目录](../crates/axiom-ir/examples/rax/review/README.md)已有两份合成窗口、两段应用源码和运行指南。[完整复盘单](records/2027-01-01-agent-review-page.md)可按原序回查。清单独立于待查记录与程序输出，约定只在仓内样例使用。
 
 | 文件 | 责任 |
 |---|---|
@@ -39,14 +39,14 @@ statusNote: 两个合成窗口已通过来源核对与两段表转换，完整�
 
 1. **先核对来源。** [两份合成任务](records/language-design/40-demo.md#handoff)已通过[本机来源核对](records/2027-01-01-agent-review-source.md)。限定文件、大小、字段和短号，拒绝重复键。只接收单一主体和权限范围内的固定搜索与片段读取。核对窗口、结束、身份集合、逐项用途与版本。按操作、范围、参数、返回约定和快照验证分组。每项只能归入可比或一个明确缺口。交换 E04 与 E05 用途、把 E01 换成 E99、把新版 E10 归入旧组均应在汇总前阻断。
 2. **跑通两份源码。** 已用 [`check`、`ir`、`obligations` 和 `run --rows -`](../crates/axiom-ir/guides/rax.md) 与同工具链重建的第 39 章程序[对照规范 IR、完整义务与具体结果](records/2027-01-01-agent-review-tables.md)。输入只投影可比行，按键升序传递。驱动严格读回本次展示行，按[转接要求](records/language-design/40-demo.md#boundary)核对完整键集、计数、守恒及 `first=1`、`minimum=2` 后转交。第二段对普通次数至少为 2 的组输出普通次数减一与总数减普通次数。按原件直接计数交叉核对，差异即停。测试漏组、重复行、错列、修改参数及违反保证，不能以参考答案代替输出。
-3. **交付第一张完整页。** 从全体原记录回查事件与必做项，结合程序结果显示[完整视图](records/language-design/40-demo.md#question)。连续运行第一、第二、第一窗口，逐项核对 A/B、J/K、A/B 和全部复核，不能只比总数。覆盖[第 39 章 R1–R8](records/language-design/39-application.md#gates)，包括无资料、确认空、完整无候选、部分覆盖与阻断的区别。错误输出不得泄露原文。所有成功条件齐备后才写标准输出。
+3. **交付第一张完整页。** [展示模块](../scripts/agent_review_page.py)结合全体原记录与程序结果生成[完整视图](records/language-design/40-demo.md#question)。已按第一、第二、第一窗口[核对整页与 R1–R8](records/2027-01-01-agent-review-page.md)，逐项检查 A/B、J/K、A/B、全部已知复核和换版搜索。区分无资料、确认空、完整无候选、部分覆盖与阻断。错误输出不得泄露原文。所有成功条件齐备后才写标准输出。
 4. **交接并验收一次维护。** 只给项目文件、指南和[展示变更要求](records/language-design/40-demo.md#handoff)，不提供旧对话。接手者实现默认只看重复至少两次的组，保留查看全部的入口。按 R9 对照新旧政策、实现和视图。默认分别只列 A、J，只有 K 时提示隐藏，完整视图可找回 K。两段源码、策略、汇总、完整候选、分母和必做清单不变。记录读写范围、复跑、提示、失败与接管。
 
 <a id="accept"></a>
 
 ## 验收入口与停止条件
 
-从仓根执行以下命令，默认核对来源并重放两段表程序。只验来源时在窗口目录前加 `--source-only`。完整与确认空退出 0。违反保证退出 1，其他阻断退出 2，部分覆盖退出 3。非零时仅向错误流报告。
+从仓根执行以下命令，默认核对来源、重放两段表程序并生成复盘单。在窗口目录前加 `--source-only` 只验来源，加 `--tables` 查看来源和两张表。完整与确认空退出 0。违反保证退出 1，其他阻断退出 2，部分覆盖退出 3。非零时仅向错误流报告。
 
 ```sh
 cargo +1.97.1-aarch64-apple-darwin build -p radishaxiom-ir --example rax --locked --offline
@@ -58,7 +58,7 @@ python3 -B scripts/test-agent-review-programs.py "${CARGO_TARGET_DIR:-target}/de
 python3 -B scripts/test-agent-review-tables.py
 ```
 
-第 3 步再验完整复盘页。第 4 步交接时才收紧默认展示并提供 `--all`，这两项尚未交付。
+当前默认列出全部候选。第 4 步交接时才收紧默认展示并提供 `--all`，这两项尚未交付。
 
 - 运行和读回均需有界。缺来源、窗口不完整、内容矛盾、超时、资源或交接失败时非零退出，标准输出为空，错误流标明阶段和原因。保留[100 条同组的两类超限](records/language-design/39-application.md#counts)，不截断、不改限、不静默分批。
 - 若完整窗口内个别事件缺版本、用途不明或失败，只报告可比子集、分母和逐项缺口，显著标出部分覆盖。已知的必做项即使失败也要列出，注明未完成。来源冲突或整批截断不能降为部分覆盖。

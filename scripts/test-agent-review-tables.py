@@ -12,6 +12,7 @@ import agent_review_tables as tables
 DRIVER = runpy.run_path(str(Path(__file__).with_name("agent-review.py")))
 FIRST = tables.PROGRAMS / "first"
 MARK = b"PRIVATE_SYNTHETIC_MARK"
+SCOPE = " · 窗口 W01 · 收到 12 条 · 可比 12 条 · 缺口 0 条\n"
 
 
 class Transfer(unittest.TestCase):
@@ -36,6 +37,7 @@ class Transfer(unittest.TestCase):
                          ["tally"] if stage == "tally" else ["tally", "select"])
         self.assertEqual(code, 2, message)
         self.assertIn(stage + ".rax · " + reason, message)
+        self.assertTrue(message.endswith(SCOPE), message)
         self.assertEqual(len(message.splitlines()), 1)
         self.assertNotIn(MARK.decode(), message)
 
@@ -105,9 +107,9 @@ class Transfer(unittest.TestCase):
             wrong = original.replace("revisit: g.normal - g.first", "revisit: g.calls - g.first")
             with patch.object(tables, "PROGRAMS", path):
                 (path / "select.rax").write_text(wrong, encoding="utf-8")
-                self.assertEqual(DRIVER["run"]([str(FIRST)]), (1, "表转换受阻 · select.rax · 本次输入违反保证\n"))
+                self.assertEqual(DRIVER["run"]([str(FIRST)]), (1, "表转换受阻 · select.rax · 本次输入违反保证" + SCOPE))
                 (path / "select.rax").write_bytes(MARK)
-                self.assertEqual(DRIVER["run"]([str(FIRST)]), (2, "表转换受阻 · select.rax · 源码翻译失败\n"))
+                self.assertEqual(DRIVER["run"]([str(FIRST)]), (2, "表转换受阻 · select.rax · 源码翻译失败" + SCOPE))
 
     def test_limits_and_missing_binary(self):
         with patch.object(tables, "MAX_STREAM", 32):
@@ -120,7 +122,8 @@ class Transfer(unittest.TestCase):
                 tables.invoke("tally", self.payloads["tally"])
         with patch.object(tables, "RAX", FIRST / "missing"):
             self.assertEqual(DRIVER["run"](["--source-only", str(FIRST)])[0], 0)
-            self.assertEqual(DRIVER["run"]([str(FIRST)]), (2, "表转换受阻 · tally.rax · 找不到仓内 rax 示例，请先离线构建\n"))
+            self.assertEqual(DRIVER["run"]([str(FIRST)]),
+                             (2, "表转换受阻 · tally.rax · 找不到仓内 rax 示例，请先离线构建" + SCOPE))
 
 
 if __name__ == "__main__":
