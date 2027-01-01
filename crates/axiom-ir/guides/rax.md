@@ -94,6 +94,31 @@ printf '%s\n' '{"seeds":[{"id":"你好，世界"}]}' | ./scripts/rax run "$src/e
 
 `--rows` 接受以输入端口名为键的 JSON 对象，每个值是一组行。每个端口和字段都必须恰好出现一次。文本、枚举成员名、规范十进制整数用双引号，布尔值写 `true` 或 `false`。按主键升序提供各表行，不能重复。工具根据本次翻译的表和记录类型生成世界，不补字段，不重新排列行。保留原有的规范世界入口，例如 `./scripts/rax run "$src/hello.rax" "$src/hello.world.jcs"`。
 
+<a id="repair"></a>
+
+## 交给另一位维护者修一次表程序
+
+从仓根准备隔离的公开合成副本。使用 Python 3.14.5 和本机已锁定的 Rust。下面的工具链名适用于 macOS arm64。
+
+```sh
+cargo +1.97.1-aarch64-apple-darwin build -p radishaxiom-ir --example rax --example offline_review --locked --offline
+rax="${CARGO_TARGET_DIR:-target}/debug/examples/rax"
+work=$(mktemp -d) && python3 -B scripts/test-rax-repair.py "$rax" --prepare "$work/task"
+printf '%s\n' "$work/task"
+```
+
+验收者只交出新建的 `task` 目录。请维护者先看里面的 [README](rax-repair.md)，只改 `select.rax` 的实现，交回同一目录。别把验收脚本、正确版本或解题记录一起交出。目录已存在时准备命令会停止。
+
+遇到只标出 `forall` 的诊断，先查保证，再按输出字段查它的赋值。在 `check` 列表里用 `numeric-range` 找算术表达式，用 `field-origin` 找输出字段的来源。一个坐标可能对应多种义务。按种类和完整 ID 分别运行 `check SOURCE --target ID`，把片段与手算对上。定位到某个表达式只说明它在源码中的位置。
+
+交回后，在原终端用验收方的工具复核。
+
+```sh
+python3 -B scripts/test-rax-repair.py "$rax" --returned "$work/task"
+```
+
+脚本核对目录、原要求与本题固定的 IR 和完整 P2，并在同一输入上用 [`offline_review compare --check-original-guarantees`](offline-review.md#original-guarantees) 检查候选输出。缺少复核段或只通过改过的保证都不能验收。再用原调用方跑两窗。若只想复跑[已有对照](../../../docs/records/language-engineering/03-source-repair.md#run)，省略 `--returned` 和目录，此时使用仓内正确版。
+
 ## 再读五个有注释的小程序
 
 `demo` 只选择仓内的源码和 JSON 输入。翻译和运行不依赖文件名。下面每一行都可以单独运行。

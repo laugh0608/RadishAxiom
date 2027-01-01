@@ -35,7 +35,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-**Rust 库测试已核对[类型化交接](../records/language-engineering/01-typed-handoff.md)和[最小核心与百条超限](../records/language-engineering/02-minimal-core.md)。** 下一步[独立维护 `.rax`](../language-engineering-phase-one.md#exits)。复盘单仍读终端文本，[真实来源审查](../agent-review-real-source-feasibility.md)待授权。
+**第一阶段前三项已合成验收，含[独立修复 `.rax` 并复验原保证](../records/language-engineering/03-source-repair.md)。** 下一步[对齐正式验证管线](../language-engineering-phase-one.md#exits)。复盘单仍读终端文本，[真实来源审查](../agent-review-real-source-feasibility.md)待授权。
 
 [库存首读](../development-plan.md#agent-装置与人类反馈)暂停于 01。`compare` 的[原保证复核](../records/2026-12-28-original-guarantees.md)默认关闭。入口身份已变，旧批次沿用原版本。
 
