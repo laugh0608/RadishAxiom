@@ -30,9 +30,9 @@ maintenance: living
 
 ## P3-A / B / C / D：map / filter 查询
 
-本节只讨论 map / filter v0.1–v0.5。P3-B 的节点总性、P3-C 的键与容量、P3-D 的双向行覆盖分别见 [ADR 0020](../../../docs/adr/0020-map-filter-node-totality.md)、[ADR 0021](../../../docs/adr/0021-map-filter-key-cardinality.md) 与 [ADR 0022](../../../docs/adr/0022-map-filter-row-coverage.md)。紧凑表示见 [ADR 0027](../../../docs/adr/0027-compact-query-and-p4-binding.md)。
+本节只讨论 map / filter v0.1–v0.6。P3-B 的节点总性、P3-C 的键与容量、P3-D 的双向行覆盖分别见 [ADR 0020](../../../docs/adr/0020-map-filter-node-totality.md)、[ADR 0021](../../../docs/adr/0021-map-filter-key-cardinality.md) 与 [ADR 0022](../../../docs/adr/0022-map-filter-row-coverage.md)。紧凑表示见 [ADR 0027](../../../docs/adr/0027-compact-query-and-p4-binding.md)。
 
-[ADR 0019](../../../docs/adr/0019-map-filter-query-encoding.md) / [正式规则](../../../docs/query/map-filter-query-v0.1.md)接受 IR v0.2、完整只读 P2 集合及一个目标 ID 的内部 `query::encode_query`。当前调用显式提供 `QueryProfile`、文档、完整集合、目标 ID、生成器身份和资源预算；`check_query` 同样显式选择 profile。这五个版本对整份图只接受 `input`、`filter`、`map` 节点。公式支持核心表达式、`forall_rows` 与 `lookup`。v0.1 只编码 numeric-range / contract-guarantee；[ADR 0020 / v0.2](../../../docs/query/map-filter-query-v0.2.md)增加 totality；[ADR 0021 / v0.3](../../../docs/query/map-filter-query-v0.3.md)增加 key-cardinality；[ADR 0022 / v0.4](../../../docs/query/map-filter-query-v0.4.md)增加 row-coverage。这组 profile 显式拒绝其余义务、join / group / 聚合与双世界目标，不删除 P2 位置或返回 Evidence unknown。
+[ADR 0019](../../../docs/adr/0019-map-filter-query-encoding.md) / [正式规则](../../../docs/query/map-filter-query-v0.1.md)接受 IR v0.2、完整只读 P2 集合及一个目标 ID 的内部 `query::encode_query`。当前调用显式提供 `QueryProfile`、文档、完整集合、目标 ID、生成器身份和资源预算；`check_query` 同样显式选择 profile。这六个版本对整份图只接受 `input`、`filter`、`map` 节点。公式支持核心表达式、`forall_rows` 与 `lookup`。v0.1 只编码 numeric-range / contract-guarantee；[ADR 0020 / v0.2](../../../docs/query/map-filter-query-v0.2.md)增加 totality；[ADR 0021 / v0.3](../../../docs/query/map-filter-query-v0.3.md)增加 key-cardinality；[ADR 0022 / v0.4](../../../docs/query/map-filter-query-v0.4.md)增加 row-coverage。这组 profile 显式拒绝其余义务、join / group / 聚合与双世界目标，不删除 P2 位置或返回 Evidence unknown。
 
 数值与 ok 分开传播；算术范围目标保留可达溢出，契约保证要求实际程序及公式成功。输入容量完整展开，filter 不截断来源槽位；Bool / MathInt / Fixed 系数 / Enum / Text / Option / Record 使用类型化 SMT DAG 和平坦复合值。节点 / 类型引用迭代处理，未活动载荷和 None 内值受守卫，Text 不归一化。
 
@@ -49,6 +49,8 @@ P3-D 使用 `WF ∧ Pre ∧ Ready ∧ ¬Coverage`，对所选直接来源与实�
 [ADR 0027 / v0.5](../../../docs/query/map-filter-query-v0.5.md)保持 v0.4 的五类支持集合，以有类型恒等化简、共享、保序短名称和有界代入生成 query0.3，并绑定查询规则摘要。v0.5 的 `QueryBudgets` 必须显式提供七项 `CompactQueryLimits`；旧 profile 携带 compact 预算或 v0.5 缺失该预算均拒绝。原六项账本保留，其中输出字节按新表示实际计入；新增 compact 开销另计，失败不自动切换表示。旧四版的字节与预算行为不变。
 
 [生产验收](../../../docs/records/2026-10-17-compact-query-production-validation.md)实际核对 27 条 AX-B01 原容量查询为 265,107–962,850 字节，均保留 100 槽位与 501 个自由符号；最大值距 1 MiB 上限有 85,726 字节余量。790 条 corpus 记录按原查询绑定进行 12,553 次有限比较，另有 324 次原容量观察。有限检查不证明完整域等价，也不说明任意输入或真实 solver 资源可行。
+
+[ADR 0039](../../../docs/adr/0039-same-slot-lookup.md) 的 [v0.6](../../../docs/query/map-filter-query-v0.6.md) 由 `QueryProfile::MapFilterV0_6` 显式选择。仍须提供基础限额和七项紧凑限额。只在单输入经筛选和直接保键映射、保证中两处查找均取同层主键、目标为该保证或指定减法范围时局部排除异槽命中。合法但不适用时走全表构造，始终绑定 query0.4 和新版规则摘要。现有 P4-A 拒绝该版本。见[原容量验收与独立复跑](../../../docs/records/language-engineering/phase-three-02-same-slot.md#run)。
 
 AX-B04 的 [15 个单世界 v0.5 目标](../../../docs/records/2026-12-21-p3-capacity.tsv)中，三个保证的完整查询超过 1 MiB。[隔离索引试验](../../../docs/records/2026-12-21-b04-index.md)保留原活动输入，分别核对错误筛选和优先级改写。[四个节点总性目标](../../../docs/records/2026-12-22-b04-totality.md)另验筛选故障传播。筛选和下游映射即使原正文相同，也须分别核对目标绑定。这些试验未改变 crate 的查询规则或 P4-A 请求资格，双世界非干扰仍是另一项义务。
 

@@ -256,7 +256,10 @@ impl Encoder<'_> {
                 let mut values = Vec::new();
                 let mut oks = vec![table.ok];
                 path.push("body".to_owned());
-                for slot in &table.slots {
+                for (index, slot) in table.slots.iter().enumerate() {
+                    if let Some(guard) = &mut self.guard {
+                        guard.enter(expression, index, slot, self.arena.slot_meter()?)?;
+                    }
                     let body_reach = self.arena.and(&[reach, table.ok, slot.active])?;
                     env.push(slot.data.clone());
                     let body = self.eval(get(expression, "body"), env, body_reach, anchor, path)?;
@@ -299,8 +302,18 @@ impl Encoder<'_> {
                 .default_value(table.layout, self.literals[""], &mut self.arena)?;
         #[cfg(test)]
         let lookup_start = self.arena.nodes.len();
+        let probe = match &mut self.guard {
+            Some(guard) => Some(guard.probe(
+                expression,
+                env.len(),
+                &keys,
+                table.slots.len(),
+                self.arena.slot_meter()?,
+            )?),
+            None => None,
+        };
         let mut matches = Vec::new();
-        for slot in &table.slots {
+        for (index, slot) in table.slots.iter().enumerate() {
             let mut condition = vec![slot.active];
             for (name, key) in table.keys.iter().zip(&keys) {
                 condition.push(self.layouts.equal(
@@ -310,6 +323,10 @@ impl Encoder<'_> {
                 )?);
             }
             let matched = self.arena.and(&condition)?;
+            let matched = match &probe {
+                Some(probe) => probe.local(slot, index, &mut self.arena, matched)?,
+                None => matched,
+            };
             matches.push(matched);
             payload = self
                 .layouts

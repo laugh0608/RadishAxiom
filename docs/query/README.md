@@ -4,7 +4,7 @@
 
 ## P3 查询版本与审阅依据
 
-[第三阶段计划](../language-engineering-phase-three.md#review) · [同槽查找审查稿](same-slot-lookup-review.md) · [计费](same-slot-lookup-review.md#cost) · [候选配对与待确认事项](same-slot-lookup-review.md#decision) · [现行基线与隔离试算](../language-engineering-phase-three.md#baseline)
+[第三阶段计划](../language-engineering-phase-three.md#review) · [同槽查找审查稿](same-slot-lookup-review.md) · [计费](same-slot-lookup-review.md#cost) · [已确认范围](same-slot-lookup-review.md#decision) · [现行基线与隔离试算](../language-engineering-phase-three.md#baseline)
 
 | 规则 | 设计与验收材料 |
 | --- | --- |
@@ -13,6 +13,7 @@
 | [v0.3 · 键与容量](map-filter-query-v0.3.md) | [唯一性与容量](p3-key-cardinality-review.md) |
 | [v0.4 · 逐行覆盖](map-filter-query-v0.4.md) | [双向关系](p3-row-coverage-review.md) |
 | [v0.5 · 紧凑编码](map-filter-query-v0.5.md) | [复盘单保证查询渲染实测](../records/language-engineering/phase-two-01-select-rendering.md) · [同槽查找试算](../records/language-engineering/phase-two-03-lookup-slots.md) · [四类失败复验](../records/language-engineering/phase-two-04-independent-handoff.md#audit) · [原容量](ax-b01-query-size-review.md) · [压缩](ax-b01-query-compaction-review.md) · [冻结尺寸](compact-query-production-validation/ax-measurements.tsv) |
+| [v0.6 · 同槽查找](map-filter-query-v0.6.md) | [ADR 0039](../adr/0039-same-slot-lookup.md) · [逐项实耗与独立对照](../records/language-engineering/phase-three-02-same-slot.md) · [P4-A 待验](../language-engineering-phase-three.md#requests) |
 | [lookup_join v0.1 · 独立 profile](map-filter-join-query-v0.1.md) | [恰好一次等值连接](../semantics/keyed-finite-table-semantics-v0.2.md#恰好一次等值连接) · [设计审阅](p3-lookup-join-query-review.md) · [原验收](../records/2026-12-20-p3-lookup-join-query-validation.md) · [计数与尺寸勘误](../records/2026-12-21-query-validation-errata.md) |
 
 [连接查询 J5 分组复核](verification-coverage.md#j5) · [原容量字节分解](../records/2026-12-21-p3-capacity.md) · [双端点索引设计审阅](high-capacity-index-review.md) · [B02 双向行覆盖试验](../records/2026-12-22-b02-coverage.md) · [B02 键与容量试验](../records/2026-12-22-b02-cardinality.md) · [B02 连接总性试验](../records/2026-12-22-b02-totality.md) · [B02 连接保证试验](../records/2026-12-21-b02-index.md) · [B04 单世界总性试验](../records/2026-12-22-b04-totality.md) · [B04 单世界保证试验](../records/2026-12-21-b04-index.md)

@@ -30,9 +30,9 @@
 
 [第一阶段语言工程总结](docs/records/language-engineering/phase-one-retrospective.md)回顾了两段表程序的类型化交接、三份程序的资源边界、一次独立修复与[正式管线对照](docs/records/language-engineering/04-verification-alignment.md#pipeline)。
 
-[第二阶段语言工程](docs/language-engineering-phase-two.md)四项已完成。[独立接手与阶段总结](docs/records/language-engineering/phase-two-04-independent-handoff.md)记录了一位维护者如何区分保证违反、查询超限、分组编码缺件与重放资源不足。现行 [`select.rax` 第 19 行保证](docs/records/language-engineering/phase-two-01-select-rendering.md#stop)仍在生成查询时超限。[同槽查找试算](docs/records/language-engineering/phase-two-03-lookup-slots.md)仅在临时副本中渲染出 329,093 字节的全文。
+[第二阶段语言工程](docs/language-engineering-phase-two.md)四项已完成。[独立接手与阶段总结](docs/records/language-engineering/phase-two-04-independent-handoff.md)记录了一位维护者如何区分保证违反、查询超限、分组编码缺件与重放资源不足。v0.5 的 [`select.rax` 第 19 行保证](docs/records/language-engineering/phase-two-01-select-rendering.md#stop)仍在生成查询时超限。[同槽查找试算](docs/records/language-engineering/phase-two-03-lookup-slots.md)仅在临时副本中渲染出 329,093 字节的全文。
 
-[第三阶段语言工程](docs/language-engineering-phase-three.md)已交付[同槽查找设计审查稿](docs/query/same-slot-lookup-review.md)。建议只在能从输入活动位和保键投影推出同槽命中的位置改写。新版本待确认，现行编码不变。
+[第三阶段语言工程](docs/language-engineering-phase-three.md)已完成[同槽查找设计审查](docs/query/same-slot-lookup-review.md)与 [P3 编码和独立对照](docs/records/language-engineering/phase-three-02-same-slot.md)。显式选择 v0.6 可在原预算内生成保证和两项范围查询。现有请求入口仍拒绝新版，下一项将单独验收配对和整份计划。
 
 首域为有键有限表的确定性纯转换。目前可用[内部组件](crates/axiom-ir/README.md)核对 IR v0.2、生成义务并在具体输入上重放目标。完整 `raxc` 编译运行入口、产品 checker runtime 和 Agent 收益尚未验收。
 

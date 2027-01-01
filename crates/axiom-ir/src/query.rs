@@ -1,4 +1,4 @@
-//! ADR 0019–0022、0027 的 P3 查询内部组件；不运行 solver，不产生 Evidence 或证明状态。
+//! ADR 0019–0022、0027、0038、0039 的 P3 查询内部组件；不运行 solver，不产生 Evidence 或证明状态。
 
 mod compact;
 mod compact_budget;
@@ -12,6 +12,7 @@ mod layout;
 mod planning;
 #[cfg(test)]
 pub(crate) mod render_trace;
+mod same_slot;
 mod smt;
 #[cfg(test)]
 mod tests;
@@ -26,6 +27,7 @@ use std::fmt;
 
 pub const QUERY_ARTIFACT: &str = "axiom-smtlib2-qf-uflia-query0.2";
 pub const QUERY_COMPACT_ARTIFACT: &str = "axiom-smtlib2-qf-uflia-query0.3";
+pub const QUERY_SLOT_ARTIFACT: &str = "axiom-smtlib2-qf-uflia-query0.4";
 pub const SOLVER_DIALECT: &str = "SMT-LIB-2.6/QF_UFLIA";
 
 /// 显式选择支持集合；旧 profile 不随实现升级而隐式扩张。
@@ -36,6 +38,7 @@ pub enum QueryProfile {
     MapFilterV0_3,
     MapFilterV0_4,
     MapFilterV0_5,
+    MapFilterV0_6,
     MapFilterJoinV0_1,
 }
 impl QueryProfile {
@@ -46,11 +49,15 @@ impl QueryProfile {
             Self::MapFilterV0_3 => "axiom-p3-map-filter-query-v0.3",
             Self::MapFilterV0_4 => "axiom-p3-map-filter-query-v0.4",
             Self::MapFilterV0_5 => "axiom-p3-map-filter-query-v0.5",
+            Self::MapFilterV0_6 => "axiom-p3-map-filter-query-v0.6",
             Self::MapFilterJoinV0_1 => "axiom-p3-map-filter-join-query-v0.1",
         }
     }
     pub(crate) fn is_compact(self) -> bool {
-        matches!(self, Self::MapFilterV0_5 | Self::MapFilterJoinV0_1)
+        matches!(
+            self,
+            Self::MapFilterV0_5 | Self::MapFilterV0_6 | Self::MapFilterJoinV0_1
+        )
     }
     pub(crate) fn supports_lookup_join(self) -> bool {
         matches!(self, Self::MapFilterJoinV0_1)
@@ -59,6 +66,9 @@ impl QueryProfile {
         match self {
             Self::MapFilterV0_5 => Some(include_bytes!(
                 "../../../docs/query/map-filter-query-v0.5.md"
+            )),
+            Self::MapFilterV0_6 => Some(include_bytes!(
+                "../../../docs/query/map-filter-query-v0.6.md"
             )),
             Self::MapFilterJoinV0_1 => Some(include_bytes!(
                 "../../../docs/query/map-filter-join-query-v0.1.md"
@@ -76,11 +86,15 @@ impl QueryProfile {
                 Self::MapFilterV0_3
                     | Self::MapFilterV0_4
                     | Self::MapFilterV0_5
+                    | Self::MapFilterV0_6
                     | Self::MapFilterJoinV0_1
             ) && kind == ObligationKind::KeyCardinality)
             || (matches!(
                 self,
-                Self::MapFilterV0_4 | Self::MapFilterV0_5 | Self::MapFilterJoinV0_1
+                Self::MapFilterV0_4
+                    | Self::MapFilterV0_5
+                    | Self::MapFilterV0_6
+                    | Self::MapFilterJoinV0_1
             ) && kind == ObligationKind::RowCoverage)
     }
 }
@@ -233,10 +247,13 @@ impl QueryBinding {
         self.query_rules.as_deref()
     }
     pub fn artifact_type(&self) -> &'static str {
-        if self.profile.is_compact() {
-            QUERY_COMPACT_ARTIFACT
-        } else {
-            QUERY_ARTIFACT
+        match self.profile {
+            QueryProfile::MapFilterV0_1
+            | QueryProfile::MapFilterV0_2
+            | QueryProfile::MapFilterV0_3
+            | QueryProfile::MapFilterV0_4 => QUERY_ARTIFACT,
+            QueryProfile::MapFilterV0_5 | QueryProfile::MapFilterJoinV0_1 => QUERY_COMPACT_ARTIFACT,
+            QueryProfile::MapFilterV0_6 => QUERY_SLOT_ARTIFACT,
         }
     }
     pub fn solver_dialect(&self) -> &'static str {

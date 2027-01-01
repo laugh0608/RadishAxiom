@@ -35,6 +35,7 @@ impl Evaluated {
 }
 pub(super) struct Encoder<'a> {
     pub arena: Arena,
+    pub guard: Option<super::same_slot::Guard<'a>>,
     pub layouts: Layouts,
     pub plan: Plan<'a>,
     pub tables: BTreeMap<&'a str, Rc<Table>>,
@@ -83,6 +84,7 @@ pub(super) fn encode(
     };
     let mut encoder = Encoder {
         arena: Arena::new(budget)?,
+        guard: None,
         layouts,
         plan,
         tables: BTreeMap::new(),
@@ -114,6 +116,15 @@ pub(super) fn encode(
     if let Some(limits) = budgets.compact {
         encoder.arena.enable_compact(limits)?;
     }
+    if profile == QueryProfile::MapFilterV0_6 {
+        encoder.guard = super::same_slot::admit(
+            root,
+            &encoder.plan,
+            kind,
+            subject,
+            encoder.arena.slot_meter()?,
+        )?;
+    }
     for &value in &encoder.plan.literals {
         let term = encoder
             .arena
@@ -138,6 +149,9 @@ pub(super) fn encode(
             "lookup_join" => encoder.lookup_join(id, node)?,
             _ => encoder.transform(id, node)?,
         };
+        if let Some(guard) = &mut encoder.guard {
+            guard.table(i, &table, &encoder.layouts, &mut encoder.arena)?;
+        }
         encoder.tables.insert(id, Rc::new(table));
     }
     let all_ok: Vec<_> = encoder.tables.values().map(|t| t.ok).collect();
@@ -170,6 +184,9 @@ pub(super) fn encode(
         } else if id == encoder.target_anchor {
             guarantee = Some(encoder.arena.and(&[program_ok, holds])?);
         }
+    }
+    if let Some(guard) = &encoder.guard {
+        guard.finish(encoder.arena.slot_meter()?)?;
     }
     let violation = match kind {
         ObligationKind::NumericRange => encoder.arena.or(&encoder.violations)?,

@@ -1,27 +1,27 @@
 ---
 maintenance: living
 status: partial
-statusNote: 首项设计审查稿已交付，待项目所有者确认，第二至四项未启动
+statusNote: 第一项获确认，第二项 P3 编码与独立对照完成，下一项为 P4-A 配对与完整计划
 ---
 
 # RadishAxiom 第三阶段语言工程开发计划
 
 2027-01-01 · [第二阶段总结](records/language-engineering/phase-two-04-independent-handoff.md#retrospective) · [当前顺位与停止线](status/current.md#下一步) · [两个正式出口](development-plan.md#里程碑与完成标准)
 
-**第一项已交付[同槽查找设计审查稿](query/same-slot-lookup-review.md)，等待[项目所有者确认](query/same-slot-lookup-review.md#decision)。** 建议以显式新版本处理一个保证和两项范围，保留原构造费用，另计准入工作。当前没有分配版本号或更改已接受的规则。第二至四项未启动。
+**前两项已完成。** [同槽查找审查](query/same-slot-lookup-review.md#decision)的三项建议已获确认，见 [ADR 0039](adr/0039-same-slot-lookup.md)。[P3 实测](records/language-engineering/phase-three-02-same-slot.md)在原预算下生成 329,093 字节的保证与两份各 306,624 字节的范围查询。下一项是 [P4-A 配对与完整计划](#requests)，现有请求入口拒绝新版。
 
-若设计获确认，阶段目标是在容量 100 和原预算下，从同一份 [select.rax](../crates/axiom-ir/examples/rax/review/select.rax) 生成一份完整、可重建的验证计划，再用合成材料复核请求来源和具体重放。现行版本必须仍能复现原来的拒绝。验收止于仓内离线组件，不执行真实求解。
+阶段目标是在容量 100 和原预算下，从同一份 [select.rax](../crates/axiom-ir/examples/rax/review/select.rax) 生成一份完整、可重建的验证计划，再用合成材料复核请求来源和具体重放。现行版本必须仍能复现原来的拒绝。验收止于仓内离线组件，不执行真实求解。
 
 ## 交付顺序与决策点
 
 | 顺序 | 交付物 | 何时可以进入下一项 |
 |---|---|---|
-| 1 · [新版本设计审查](#review) | [已交付审查稿](query/same-slot-lookup-review.md)，含守卫论证、反例、版本配对、计费、影响清单与建议 | 只有项目所有者确认具体规则、计费、兼容性、复核边界和实施范围后，才启动实现 |
-| 2 · [P3 编码与独立对照](#query) | 按获准方案实现的 Rust 查询分支、准入负例、实际查询全文的独立解释与资源账目 | 原容量下三项目标都完成编码，完整断言与独立预期一致，旧版字节和拒绝不变 |
+| 1 · [新版本设计审查](#review) | 已确认守卫、反例、计费、版本和实施边界 | [决策与取舍](adr/0039-same-slot-lookup.md)已归档 |
+| 2 · [P3 编码与独立对照](#query) | [已完成](records/language-engineering/phase-three-02-same-slot.md)。原容量下 288 次对照及两槽反例 9 次相符 | 三项全文可重建，计费与旧版回归通过 |
 | 3 · [P4-A 配对与完整计划](#requests) | 可严格重建的请求、符号与布局，新旧错配结果及整份计划的用量 | 同次计划覆盖全部 16 项义务，首错和预算负例按预期拒绝，无自动换版 |
 | 4 · [P4-B 重放与阶段验收](#replay) | 合成响应到原 IR 的对照、独立复核记录、旧版回归与阶段总结 | 逐项说明通过、受阻及未覆盖范围。单独决定是否值得扩大适用范围 |
 
-第一项可以得出保留现状的结论。若建议不采纳、证据不足或尚未确认，记录原因、最小补证和重开条件，后续项保持未启动。每项先复跑上项交付物。出现反例、字节漂移或超限时，保留原件与首次差异，回到引入差异的步骤。
+每项先复跑上项交付物。出现守卫反例、字节漂移或意外超限时，保留原件与首次差异，回到引入差异的步骤。
 
 <a id="baseline"></a>
 
@@ -42,7 +42,7 @@ statusNote: 首项设计审查稿已交付，待项目所有者确认，第二�
 
 ## 第一项 · 同槽查找的新版本设计审查
 
-本轮[复跑与独立复核要求](query/same-slot-lookup-review.md#audit)记录了 25 项定向测试、288 次隔离对照与原诊断复验。[两槽反例](query/same-slot-lookup-review.md#cases)说明按非键列查输出时，强行限制到同一槽位会改变保证。见[完整目标论证](query/same-slot-lookup-review.md#guard)、[16 项分流](query/same-slot-lookup-review.md#targets)、[计费](query/same-slot-lookup-review.md#cost)、[版本配对](query/same-slot-lookup-review.md#versions)与[入口清单](query/same-slot-lookup-review.md#impact)。下列审查要求保留供后续复验。
+首项[复跑与独立复核要求](query/same-slot-lookup-review.md#audit)记录了 25 项定向测试、288 次隔离对照与原诊断复验。[两槽反例](query/same-slot-lookup-review.md#cases)说明按非键列查输出时，强行限制到同一槽位会改变保证。见[完整目标论证](query/same-slot-lookup-review.md#guard)、[16 项分流](query/same-slot-lookup-review.md#targets)、[计费](query/same-slot-lookup-review.md#cost)、[版本配对](query/same-slot-lookup-review.md#versions)与[入口清单](query/same-slot-lookup-review.md#impact)。下列审查要求保留供后续复验。
 
 ### 为什么可能只查一个槽位
 
@@ -70,13 +70,15 @@ statusNote: 首项设计审查稿已交付，待项目所有者确认，第二�
 |---|---|---|
 | v0.1–v0.4 / query0.2 | 原 query0.2 solver profile，请求 v0.1 | 保留既有字节、计量及拒绝 |
 | v0.5 / query0.3 | 原 query0.3 solver profile，请求 v0.2 | 保留原版首错、旧请求重建与旧模型回归 |
-| 拟议同槽规则 | 尚无已接受的配对 | 新旧双向错配、未知版本、规则摘要或预算不符均须拒绝。不得只改标签复用旧制品 |
+| [v0.6](query/map-filter-query-v0.6.md) / query0.4 | P3 已验，尚无可用请求入口 | 新旧双向错配、未知版本、规则摘要或预算不符均须拒绝。不得只改标签复用旧制品 |
 
-若守卫论证存在反例、准入或费用无法独立核对、旧入口须被静默放宽，停止推荐实施。以下三项为通过审查并获确认后的验收安排。
+守卫论证、计费或旧入口隔离失效时，按[停止条件](query/same-slot-lookup-review.md#decision)回审。
 
 <a id="query"></a>
 
 ## 第二项 · P3 编码与独立对照
+
+已按下列条件验收。见[完整绑定](records/language-engineering/phase-three-02-same-slot.md#identity)、[逐项目标用量](records/language-engineering/phase-three-02-same-slot.md#cost)、[反例与独立解释](records/language-engineering/phase-three-02-same-slot.md#cases)及[复跑命令](records/language-engineering/phase-three-02-same-slot.md#run)。
 
 从规范 IR、完整 P2、精确目标和生成器身份构造查询。按获准规则实现确定性准入、构造、计量和严格重建。保留原始构造开销，不按最终文本大小倒推资源用量。研究脚本只作对照。
 
@@ -87,6 +89,8 @@ statusNote: 首项设计审查稿已交付，待项目所有者确认，第二�
 <a id="requests"></a>
 
 ## 第三项 · P4-A 配对与完整计划
+
+下一项先复跑 [P3 验收](records/language-engineering/phase-three-02-same-slot.md#run)，再按 [ADR 0039](adr/0039-same-slot-lookup.md)为 query0.4 单独冻结请求 0.3 原文并隔离入口。第三、四项均未启动。
 
 1. **逐件重建。** 核对查询规则、IR 原字节与文档身份、完整 P2、目标、语义、生成器、工具、协议和预算。由真实 IR 重建布局，保留原容量与所有接口。核对全量自由符号的类型和来源，包括未活动槽及适用的 `None` 叶。派生清单只收实际输出的定义。单独检查 P4-A 的 stdin 上限 1,048,576 字节。
 2. **交换与篡改。** 以两项等长范围查询为对照，逐项交换目标、查询、请求、符号与布局，再对新旧配对做双向错配。另改规则摘要、来源、预算或工具身份，记录首个拒绝。旧版保证没有完整查询或请求，不能为该项虚构旧件。裸字节相同的情况按实际绑定和来源判断。

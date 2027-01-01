@@ -3,6 +3,9 @@ use super::*;
 mod cardinality;
 mod join;
 mod row_coverage;
+mod slot_admission;
+mod slot_budgets;
+mod slot_export;
 mod totality;
 use crate::{
     declarations,
