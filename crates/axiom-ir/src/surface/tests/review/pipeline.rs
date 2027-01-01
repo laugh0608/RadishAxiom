@@ -13,7 +13,25 @@ use crate::{
 
 const USAGE_ROWS: &[u8] = include_bytes!("../../../../examples/rax/usage.json");
 
-fn review_generator() -> GeneratorIdentity {
+// 在加入渲染计数前由 9fef61f 复跑取得。请求绑定目标、原件与生成器，按 P2 顺序比对。
+pub(super) const PROTECTED_REQUEST: &str =
+    "sha256:f1427099784c04ff8d0a31de5537299aadfc46b314ef70df23180011e77ea73e";
+pub(super) const REVISIT_REQUEST: &str =
+    "sha256:88dd817663bbba388e3131a4b8eb16f42944404211dcd3c72f0d00e2a92d46d5";
+const SELECT_REQUESTS: [&str; 10] = [
+    "sha256:ea5bf5fcc54b6eab66cc6df6515879041ea9367e4376ff12957b3559bb2acf27",
+    "sha256:ac15032691e68375d1fc6dfe84aa5b95e89e59e84c72187498bd7be1c87a400d",
+    "sha256:9fa6e36062963beca467e179499786dfaa0c7e213788c320ffa21e29da6592a2",
+    "sha256:c3dfbb68d8c79dfae70da1e35f207bf7e565ec47225ee3d6ca40ae9270b18775",
+    "sha256:769c6bc1408f8250e9b9435fe26cedbaf886f75f95b77e56d955b7f1f7487fb9",
+    PROTECTED_REQUEST,
+    REVISIT_REQUEST,
+    "sha256:453d7b1f470645fdc0020ed85b3b76bc3218482b3eeccd55d0a51674f4a2150a",
+    "sha256:c09a2293c7669d02433203de1043e31ad4b877b36491aa809f7d45ce6159a9f1",
+    "sha256:29bd0538059298b4a8711777a1254b196f0b9b0f80aac7df9c54cbbb5bb156f1",
+];
+
+pub(super) fn review_generator() -> GeneratorIdentity {
     GeneratorIdentity::new(&raw_digest(include_bytes!(
         "../../../../examples/offline_review/main.rs"
     )))
@@ -179,18 +197,22 @@ fn source_to_concrete_observations() {
     }
 }
 
+pub(super) fn review_tool() -> SolverToolIdentity {
+    // 沿用 offline_review batch 的合成声明，仅用于本地绑定。
+    SolverToolIdentity::new(
+        "macos-arm64",
+        &format!("sha256:{}", "b".repeat(64)),
+        &format!("sha256:{}", "c".repeat(64)),
+    )
+    .unwrap()
+}
+
 // 按原容量、原预算逐项试编，避免把整份计划的首个错误误算成每项目标的错误。
 #[test]
 fn compact_requests_and_plan_stop() {
     let g = review_generator();
     assert_eq!(PLAN.solver.query.max_output_bytes, 1 << 20);
-    // 沿用 offline_review batch 的合成声明，仅用于本地绑定。
-    let tool = SolverToolIdentity::new(
-        "macos-arm64",
-        &format!("sha256:{}", "b".repeat(64)),
-        &format!("sha256:{}", "c".repeat(64)),
-    )
-    .unwrap();
+    let tool = review_tool();
     for (name, src) in [("tally", TALLY), ("select", SELECT), ("usage", USAGE)] {
         let p = compile(src).unwrap();
         let doc = p.document();
@@ -239,6 +261,7 @@ fn compact_requests_and_plan_stop() {
                     .unwrap();
                     assert_eq!(request.query().binding().obligation(), id);
                     assert_eq!(request.stdin_bytes(), query.bytes());
+                    assert_eq!(request.artifact_digest(), SELECT_REQUESTS[planned.len()]);
                     println!(
                         "{key} bytes={} request={}",
                         query.bytes().len(),

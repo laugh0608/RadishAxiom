@@ -34,7 +34,7 @@ statusNote: 已确认统一语义模型和长期表达方向，有限上下文�
 
 **第一阶段语言工程。** [四项任务](language-engineering-phase-one.md)完成。[阶段总结](records/language-engineering/phase-one-retrospective.md)从一次错绑修复回看类型化交接、最小核心、原保证与[正式管线缺件](records/language-engineering/04-verification-alignment.md#pipeline)。同一条保证在具体输入上能复验，在原容量下仍可能无法生成查询。
 
-**第二阶段语言工程。** [开发计划](language-engineering-phase-two.md)从 `select.rax` 第 19 行保证的渲染超限出发。先用同一程序的两项范围义务核对开销，再把失败定位回源码，评估一项表示改进，最后由无前文维护者独立判断失败原因。沿用原容量、限额与版本。应用的[真实来源审查](agent-review-real-source-feasibility.md)、日常收益和两个正式出口分别验收。
+**第二阶段语言工程。** [开发计划](language-engineering-phase-two.md)从 `select.rax` 第 19 行保证的渲染超限出发。已对照两项范围义务[查明渲染开销及首次拒绝](records/language-engineering/phase-two-01-select-rendering.md)。接下来把失败定位回源码，评估一项表示改进，最后由无前文维护者独立判断失败原因。沿用原容量、限额与版本。应用的[真实来源审查](agent-review-real-source-feasibility.md)、日常收益和两个正式出口分别验收。
 
 **工程验收仍沿用同一份义务串起定位、重放与缩减。** [横向开发路线](#horizontal)贯通架构、语言和工具链。生产验收先完成[首题两个出口](#里程碑与完成标准)，再以同一生产路径覆盖四题。语言收益、真实验证交付与运行资格分别验收。
 

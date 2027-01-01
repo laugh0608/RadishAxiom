@@ -254,6 +254,8 @@ impl Encoder<'_> {
             wf.push(self.arena.implies(active, row_wf)?);
             slots.push(Slot { active, data });
         }
+        #[cfg(test)]
+        let keys_start = self.arena.nodes.len();
         for (i, left) in slots.iter().enumerate() {
             for right in &slots[..i] {
                 let mut keys = Vec::new();
@@ -270,6 +272,10 @@ impl Encoder<'_> {
                 wf.push(self.arena.implies(both, different)?);
             }
         }
+        #[cfg(test)]
+        super::render_trace::record(&self.arena, |t| {
+            t.input_keys(keys_start, self.arena.nodes.len())
+        });
         Ok(Table {
             slots,
             layout,

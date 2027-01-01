@@ -1,5 +1,7 @@
 //! 可达裁剪、保序自由名称与固定成本代入。
 use super::{Arena, Dag, Node, QueryResource, QueryStage, QuerySymbol, R, Result};
+#[cfg(test)]
+use crate::query::render_trace::record;
 
 fn digits(mut n: usize) -> usize {
     let mut count = 1;
@@ -27,14 +29,20 @@ fn output(
     arena: &mut Arena,
 ) -> Result<()> {
     d.meter.work(1)?;
+    #[cfg(test)]
+    record(arena, |t| t.attempt(*total, &value, d.meter.usage));
     *total = total
         .checked_add(value.len())
         .ok_or_else(|| arena.budget.error(QueryResource::OutputBytes))?;
     // 最终制品预算在拷贝至最终制品前累计；行缓冲仍单独计临时字节。
     if *total > arena.budget.limits.max_output_bytes {
+        #[cfg(test)]
+        record(arena, |t| t.output_limit(*total));
         return Err(arena.budget.error(QueryResource::OutputBytes));
     }
     d.meter.cells(1)?;
+    #[cfg(test)]
+    record(arena, |t| t.accept(*total));
     lines.push(value);
     Ok(())
 }
@@ -44,6 +52,8 @@ pub(super) fn render(
     mapping: &[usize],
     arena: &mut Arena,
 ) -> Result<(Vec<u8>, Vec<QuerySymbol>)> {
+    #[cfg(test)]
+    record(arena, |t| t.normalized(d.meter.usage));
     d.meter.stage = QueryStage::Rendering;
     let n = d.nodes.len();
     d.meter.cells(d.meter.mul(n, 4, R::ScratchCells)?)?;
@@ -75,6 +85,17 @@ pub(super) fn render(
             }
         }
     }
+    #[cfg(test)]
+    record(arena, |t| {
+        t.graph(mapping, root, &reachable, &uses);
+        for (id, node) in d.nodes.iter().enumerate() {
+            if reachable[id]
+                && let Node::App(sort, super::Op::Ite, args) = node
+            {
+                t.choice(id, *sort, args[0]);
+            }
+        }
+    });
     // 自由项以旧完整ASCII名排序。前缀完全相同，因此只需比较原term ID十进制。
     let count = arena.symbols.len();
     d.meter.cells(count)?;
@@ -201,6 +222,8 @@ pub(super) fn render(
         };
         // No allocation of expression text occurs before its full checked length is known.
         if length > arena.budget.limits.max_output_bytes {
+            #[cfg(test)]
+            record(arena, |t| t.expression_limit(id, length, d.meter.usage));
             return Err(arena.budget.error(QueryResource::OutputBytes));
         }
         d.meter.bytes(length)?;
@@ -249,6 +272,10 @@ pub(super) fn render(
             candidate.len(),
             &mut d.meter,
         )?;
+        #[cfg(test)]
+        record(arena, |t| {
+            t.expression(id, node.args(), expression.len(), inline)
+        });
         if inline {
             references[id] = Some(expression);
             heights[id] = height;
@@ -276,12 +303,18 @@ pub(super) fn render(
         &mut total,
         arena,
     )?;
+    #[cfg(test)]
+    record(arena, |t| t.charging(total, d.meter.usage));
     arena.budget.charge(QueryResource::OutputBytes, total)?;
+    #[cfg(test)]
+    record(arena, |t| t.charged(arena.budget.usage));
     let mut bytes = Vec::with_capacity(total);
     for line in lines {
         d.meter.work(line.len())?;
         bytes.extend_from_slice(line.as_bytes());
     }
+    #[cfg(test)]
+    record(arena, |t| t.complete(d.meter.usage));
     Ok((bytes, symbols))
 }
 fn compare_ids(a: usize, b: usize, d: &mut Dag) -> Result<std::cmp::Ordering> {

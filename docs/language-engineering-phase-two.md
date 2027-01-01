@@ -1,19 +1,20 @@
 ---
 maintenance: living
-status: open
+status: partial
+statusNote: 首项已定位保证查询的首次拒绝，保留原预算与失败。下一项在库测试中核对源码诊断
 ---
 
 # RadishAxiom 第二阶段语言工程开发计划
 
 2027-01-01 · [第一阶段总结](records/language-engineering/phase-one-retrospective.md) · [当前顺位与停止线](status/current.md#下一步) · [两个正式出口](development-plan.md#里程碑与完成标准)
 
-**先研究 `select.rax` 第 19 行保证的查询超限。** 本阶段要让接手者能从源码查到受阻的义务，解释编码器为何停下，并据实判断是否值得改进查询表示。当前只复核了第一阶段基线，渲染分项尚未测量。下面是仓内开发计划，未批准变更规范或执行求解。
+**首项研究已完成，查询仍然超限。** [第 19 行保证的分项计量](records/language-engineering/phase-two-01-select-rendering.md#stop)显示，追加第 12,651 条定义时只剩 48 字节，整条需要 160 字节。两项范围查询各为 557,363 字节。接下来让维护者能从[不同阶段的失败回查源码](#diagnosis)。本计划未批准变更规范或执行求解。
 
 ## 按什么顺序交付
 
 | 顺序 | 交给下一位维护者的材料 | 验收条件 |
 |---|---|---|
-| 1 · [定位查询超限](#rendering) | 同一程序三个目标的分项计量、首个拒绝点和可复跑测试 | 两项成功查询的分项之和等于各自正文长度，超限能定位到具体检查，整份计划仍在同一目标停止 |
+| 1 · [定位查询超限](#rendering) | [三项目标的实测开销](records/language-engineering/phase-two-01-select-rendering.md#sources)、[测试与复跑](records/language-engineering/phase-two-01-select-rendering.md#run) | 已验收。两项成功查询的分项之和等于各自正文长度，保证在累计输出检查被拒，整份计划保持同一首错 |
 | 2 · [把失败定位到源码](#diagnosis) | 仓内测试使用的诊断与回归，串起源码、目标、阶段、资源和后续缺件 | 能区分保证违反、编码超限、分组不支持和具体执行耗尽预算。错绑或定位证据不足时不猜测 |
 | 3 · [评估一项改进](#decision) | 围绕实测开销的一项可检验判断、反例和兼容性审查结论 | 给出是否值得另立版本或实现任务的建议，列明依据与未决风险。允许有依据地停止 |
 | 4 · [独立接手验收](#handoff) | 无前文维护者的判断、复跑记录和验收者对照 | 能独立指出该查程序还是工具，保留原要求和拒绝，说清哪些材料已经生成、哪些步骤尚未执行 |
@@ -23,6 +24,8 @@ status: open
 <a id="rendering"></a>
 
 ## 首项研究 · 第 19 行的查询在哪里超过预算
+
+以下保留首项研究的假设和验收条件。实测发现，保证要比较查找结果中的两列整数，保留了 20,000 个可达载荷选择项。两项范围查询都裁掉了这些项。详见[来源分解及其边界](records/language-engineering/phase-two-01-select-rendering.md#sources)。
 
 ### 复现同一份程序、三个不同的问题
 
@@ -92,7 +95,7 @@ status: open
 
 ## 从仓根复跑已有基线
 
-macOS arm64，使用已锁定的 Rust 与离线依赖。第一条复跑两项管线测试，完整目标、位置和请求摘要见测试输出。第二条复查现有紧凑查询与请求的 15 项测试，含资源边界、绑定拒绝和 AX-B01 原容量回归。这些命令尚不输出首项所需的渲染分项。
+macOS arm64，使用已锁定的 Rust 与离线依赖。第一条复跑两项管线测试，完整目标、位置和请求摘要见测试输出。第二条复查现有紧凑查询与请求的 15 项测试，含资源边界、绑定拒绝和 AX-B01 原容量回归。渲染分项另按[首项复跑入口](records/language-engineering/phase-two-01-select-rendering.md#run)核对。
 
 ```sh
 cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offline surface::tests::review::pipeline -- --show-output

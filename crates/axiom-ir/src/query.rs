@@ -10,6 +10,8 @@ mod encode;
 mod expressions;
 mod layout;
 mod planning;
+#[cfg(test)]
+pub(crate) mod render_trace;
 mod smt;
 #[cfg(test)]
 mod tests;

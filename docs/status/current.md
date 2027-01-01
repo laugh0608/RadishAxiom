@@ -35,7 +35,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-**[第二阶段首项研究](../language-engineering-phase-two.md#rendering)** 按原容量与预算复跑 `select.rax` 第 19 行保证，对照第 24、25 行范围目标。P3 渲染超限待归因。复盘单仍读终端文本，[真实来源审查](../agent-review-real-source-feasibility.md)待授权。
+第二阶段[首项计量](../records/language-engineering/phase-two-01-select-rendering.md)完成。`select.rax` 第 19 行保证在追加 160 字节时只余 48 字节，仍超限。**[下一项](../language-engineering-phase-two.md#diagnosis)** 从失败回查源码。复盘单仍读终端文本，[真实来源审查](../agent-review-real-source-feasibility.md)待授权。
 
 [库存首读](../development-plan.md#agent-装置与人类反馈)暂停于 01。`compare` 的[原保证复核](../records/2026-12-28-original-guarantees.md)默认关闭。入口身份已变，旧批次沿用原版本。
 

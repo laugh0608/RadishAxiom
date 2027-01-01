@@ -328,6 +328,8 @@ pub(super) fn render(
         "missing compact construction meter",
     ))?;
     debug_assert_eq!(meter.limits, limits);
+    #[cfg(test)]
+    super::render_trace::record(&arena, |t| t.constructed(&arena, meter.usage));
     let mut dag = Dag::new(meter);
     dag.meter.stage = QueryStage::Normalization;
     let n = arena.nodes.len();

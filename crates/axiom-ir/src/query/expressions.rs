@@ -297,6 +297,8 @@ impl Encoder<'_> {
         let mut payload =
             self.layouts
                 .default_value(table.layout, self.literals[""], &mut self.arena)?;
+        #[cfg(test)]
+        let lookup_start = self.arena.nodes.len();
         let mut matches = Vec::new();
         for slot in &table.slots {
             let mut condition = vec![slot.active];
@@ -319,6 +321,8 @@ impl Encoder<'_> {
             .charge(QueryResource::ValueCells, self.layouts.entries[layout].len)?;
         let mut lanes = Vec::with_capacity(self.layouts.entries[layout].len);
         lanes.push(self.arena.or(&matches)?);
+        #[cfg(test)]
+        super::render_trace::record(&self.arena, |t| t.lookup(lookup_start, &self.arena.nodes));
         lanes.extend_from_slice(self.layouts.slice(&payload));
         let ok = self.arena.and(&oks)?;
         Ok(Evaluated {
