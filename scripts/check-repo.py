@@ -626,7 +626,6 @@ def check_workflow_contract(errors: list[str]) -> None:
         "      - master",
         "name: Repo Hygiene",
         "name: Candidate Quality",
-        "run: bash .radish-layout/check.sh --audit",
         "run: python3 -B scripts/test-contract-layout.py",
         "./scripts/check-repo.sh",
     )
@@ -639,6 +638,21 @@ def check_workflow_contract(errors: list[str]) -> None:
     for job, body in jobs.items():
         if re.findall(r"^    runs-on: (.+)$", body, re.M) != ["ubuntu-24.04"]:
             errors.append(f"{job} must run on ubuntu-24.04 Linux amd64")
+
+    layout_step = """\
+      - name: Check repository layout
+        shell: bash
+        env:
+          RADISH_LAYOUT_BASE: ${{ github.event.pull_request.base.sha }}
+          RADISH_LAYOUT_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ -n "$RADISH_LAYOUT_BASE" && -n "$RADISH_LAYOUT_HEAD" ]]; then
+            bash .radish-layout/check.sh --range "$RADISH_LAYOUT_BASE" "$RADISH_LAYOUT_HEAD"
+          fi
+          bash .radish-layout/check.sh --audit
+"""
+    if layout_step not in jobs.get("repo-hygiene", ""):
+        errors.append("Repo Hygiene must run the PR layout range check and unconditional audit")
 
     rust_steps = {
         "rust-quality": (
