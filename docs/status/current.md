@@ -8,18 +8,18 @@ maintenance: living
 
 [.rax 原型](../../crates/axiom-ir/guides/rax.md)可运行 `./scripts/rax demo greet`。[三题九份 IR 与完整 P2](../records/2026-12-25-rax-examples.md)匹配基线，111 项可定位源码。四题 IR 可定位 144 项，仅订单支持离线批次。表转换冲突需显式加 [`--show-conflict`](../records/2026-12-27-rax-show-conflict.md)。
 
-AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readback)，[55 组跨仓对照](../records/2026-12-25-ax-b01-launch.md)通过。尚缺合格制品、运行宿主、实际结果与完整 Evidence 的同摘要复核。
+AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readback)，[55 组跨仓对照](../records/2026-12-25-ax-b01-launch.md)通过。合格制品和宿主仍缺。
 
 [两个出口与里程碑](../development-plan.md#里程碑与完成标准) · [专题归属](../topics.md) · [架构与进度图](../architecture/architecture-map.html) · [四题覆盖](../query/verification-coverage.md) · [历史记录](../records/README.md)
 
 ## 当前阶段与能力边界
 
-第一阶段语言工程四项任务完成，限组件与合成验收。首域为有键有限表的确定性纯转换。完整 `raxc` 管线、产品 runtime 与 Agent 收益尚未验收。
+[第一阶段语言工程](../records/language-engineering/phase-one-retrospective.md)四项完成，限组件和合成验收。首域为有键有限表的确定性纯转换。完整 `raxc`、产品 runtime 和 Agent 收益待验。
 
 | 主线 | 已验证范围 | 缺口与限制 |
 | --- | --- | --- |
-| [语义与 IR](../topics.md#semantics-ir) | P1 / P2 内部组件，四题十二候选[义务族回归](../../crates/axiom-ir/tests/obligations.rs) | B04 的 `noninterference` 与 `contract-guarantee` 分开，组件通过不代表生产管线通过 |
-| [验证管线](../topics.md#verification-pipeline) | B01 每候选 13 项义务、4 项结构材料、9 份请求，已做[离线批次交接](../records/2026-12-20-offline-verification-batch.md)和限定 P5 本机接受。四题 P4-B 具体重放、诊断与缩减有本机记录 | B01 的 27 份请求均缺真实结果 |
+| [语义与 IR](../topics.md#semantics-ir) | P1 / P2 组件，四题十二候选[义务族回归](../../crates/axiom-ir/tests/obligations.rs) | B04 的 `noninterference` 与 `contract-guarantee` 分开，生产管线待验 |
+| [验证管线](../topics.md#verification-pipeline) | B01 每候选 13 项义务，4 项结构、9 份请求。[离线批次](../records/2026-12-20-offline-verification-batch.md)与限定 P5 本机接受。四题 P4-B 重放、诊断与缩减有本机记录 | B01 缺全部 27 项真实结果 |
 | [查询与请求](../query/verification-coverage.md#四题矩阵) | B02 的 [J5](../query/verification-coverage.md#j5) 已做小域核对。B04 有 12 项可规划 | P4-A 拒绝 B02 的 join 版本，B04 的 3 项保证超限。B03 分组与 B04 双世界缺对应查询 |
 | [隔离索引试验](../query/high-capacity-index-review.md#完整查询试验) | B02 为 12 / 12，B04 为 7 / 15。19 份试验正文在原容量下均小于 1 MiB | 容量 100 仅验结构和定向样例。[函数模型配对](../query/uf-pairing-review.md)未开放 |
 | [Evidence 与 Checker](../topics.md#independent-checker) | v0.1 受限读取，v0.2 有[合成首题独立复核](../records/2026-11-22-ax-b01-checker-and-solver-path-review.md#合成-ax-b01-独立复核)及五类归因。分仓 `c988329` 清单 765 项，旧制品不重绑 | 独立证明数为 0，真实来源、M1 与公共迁移待验 |
@@ -35,7 +35,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-**[下一次接手](../records/language-engineering/04-verification-alignment.md#handoff)** 可先核对 `select` 保证的查询超限。两个正式出口仍受阻。复盘单仍读终端文本，[真实来源审查](../agent-review-real-source-feasibility.md)待授权。
+**[第二阶段首项研究](../language-engineering-phase-two.md#rendering)** 按原容量与预算复跑 `select.rax` 第 19 行保证，对照第 24、25 行范围目标。P3 渲染超限待归因。复盘单仍读终端文本，[真实来源审查](../agent-review-real-source-feasibility.md)待授权。
 
 [库存首读](../development-plan.md#agent-装置与人类反馈)暂停于 01。`compare` 的[原保证复核](../records/2026-12-28-original-guarantees.md)默认关闭。入口身份已变，旧批次沿用原版本。
 
@@ -47,7 +47,7 @@ Checker 用干净树交接。v0.2 后端仅限 `simulation`，单件 1 MiB、合
 
 ### 近期边界与恢复条件
 
-- **维持[两级出口](../development-plan.md#里程碑与完成标准)**。先为 `correct` 闭合 9 项实际结果、4 项结构支持及同摘要独立复核，再完成 P0–P9。[E5 / E6](../query/solver-execution-implementation-plan.md#e6-scope)仅是校准与单次诊断。
+- **[两个出口](../development-plan.md#里程碑与完成标准)仍受阻。** 先核对 `correct` 的 9 项实际结果与 4 项结构支持，完整 Evidence 经同摘要独立复核，再验 P0–P9。[E5 / E6](../query/solver-execution-implementation-plan.md#e6-scope)仅是校准与单次诊断。
 - **日常范围**。在 macOS 推进语义、语言设计与工具链。原型限 A 类源码与测试内机器输入，仅用公开合成材料。暂停新增机器语法与机器 CLI，不开放公共格式与核心 IO。公开 `raxc`、语法定稿、SDK / IDE、通用 guest / runner、headers / GCC / Binutils 补证与正式实验后置。Linux / Windows 兼容留到发布准备期。[Rattle](../research/rattle-tracking.md) 与 [Blood](../research/blood-tracking.md) 每四周复核，不引入依赖。
 
 <a id="b04-index-pause"></a>
@@ -108,4 +108,4 @@ CARGO_PROFILE_TEST_OPT_LEVEL=1 CARGO_PROFILE_TEST_DEBUG_ASSERTIONS=true CARGO_PR
 cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-checker-runtime -p radishaxiom-checker-runtime-darwin-store --all-targets --locked --offline
 ```
 
-更多文档与历史入口见 [docs/README.md](../README.md)、[ADR 索引](../adr/README.md)与[机器契约索引](../../contracts/README.md)。
+[文档与历史](../README.md) · [ADR](../adr/README.md) · [机器契约](../../contracts/README.md)

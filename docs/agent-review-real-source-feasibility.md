@@ -5,7 +5,7 @@ status: open
 
 # 离线 Agent 查阅复盘单真实来源可行性审查
 
-2027-01-01 · [阶段总结](records/2027-01-01-agent-review-retrospective.md) · [合成应用与验收](agent-review-demo-plan.md#accept) · [语言工程主线](language-engineering-phase-one.md) · [当前状态](status/current.md)
+2027-01-01 · [阶段总结](records/2027-01-01-agent-review-retrospective.md) · [合成应用与验收](agent-review-demo-plan.md#accept) · [语言工程主线](language-engineering-phase-two.md) · [当前状态](status/current.md)
 
 **真实来源待核，尚不能开始试用。** 本次仅按仓内材料核对输入要求，未读取真实任务的会话导出、日志、文件内容或设备数据。合成窗口中的清单、版本和用途都是事先给定的。现有工具能否提供这些依据，仍是待回答的问题。
 

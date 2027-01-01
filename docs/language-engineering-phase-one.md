@@ -8,6 +8,8 @@ statusNote: 四项工程任务完成，限仓内组件与合成验收。应用�
 
 2027-01-01 · [当前顺位与停止线](status/current.md#下一步) · [首个应用阶段总结](records/2027-01-01-agent-review-retrospective.md) · [开发目标与两个出口](development-plan.md#里程碑与完成标准)
 
+[第一阶段总结](records/language-engineering/phase-one-retrospective.md) · [第二阶段计划](language-engineering-phase-two.md)
+
 **第一阶段四项任务已完成。** 目标是让维护者能编写和连接两个表程序，改动后能定位错误并复验原要求。Rust 库测试已验收从 `tally.rax` 到 `select.rax` 的[类型化交接](records/language-engineering/01-typed-handoff.md)，并用账户用量汇总[核对共用能力](records/language-engineering/02-minimal-core.md)。一位无前文维护者在副本中[独立修复了错绑](records/language-engineering/03-source-repair.md)。第四批已把[44 项义务与实际观察](records/language-engineering/04-verification-alignment.md#targets)对到正式管线。普通构建和 Python 应用尚未接入交接。第一轮语言设计到[第四十章](records/language-design/40-demo.md)结束。
 
 ## 从已有组件开始

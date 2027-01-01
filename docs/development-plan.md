@@ -32,7 +32,9 @@ statusNote: 已确认统一语义模型和长期表达方向，有限上下文�
 
 **第一个仓内应用。** [第一轮总结](records/language-design/01-39-review.md)与[第四十章](records/language-design/40-demo.md)把接手问题落到离线 Agent 查阅复盘单。[最小开发计划](agent-review-demo-plan.md)已完成两份公开合成资料的复盘和[一次无前文的独立接手](records/2027-01-01-agent-review-handoff.md)。这次只改了 Python 展示策略，保留完整候选与逐事件复核。
 
-**第一阶段语言工程。** 从[应用开发与独立维护总结](records/2027-01-01-agent-review-retrospective.md)出发，Rust 库测试已核对[类型化交接](records/language-engineering/01-typed-handoff.md)和[三份程序的最小核心与资源边界](records/language-engineering/02-minimal-core.md)。无前文维护者已在合成副本[修复一次 `.rax` 错绑并复验原保证](records/language-engineering/03-source-repair.md)。[工程计划](language-engineering-phase-one.md)四项完成，已逐项记录[可复用组件和正式管线缺件](records/language-engineering/04-verification-alignment.md#pipeline)。两个长期出口仍受阻。应用另按[真实来源可行性审查](agent-review-real-source-feasibility.md)判断是否值得试用。日常收益与正式验证分别验收。
+**第一阶段语言工程。** [四项任务](language-engineering-phase-one.md)完成。[阶段总结](records/language-engineering/phase-one-retrospective.md)从一次错绑修复回看类型化交接、最小核心、原保证与[正式管线缺件](records/language-engineering/04-verification-alignment.md#pipeline)。同一条保证在具体输入上能复验，在原容量下仍可能无法生成查询。
+
+**第二阶段语言工程。** [开发计划](language-engineering-phase-two.md)从 `select.rax` 第 19 行保证的渲染超限出发。先用同一程序的两项范围义务核对开销，再把失败定位回源码，评估一项表示改进，最后由无前文维护者独立判断失败原因。沿用原容量、限额与版本。应用的[真实来源审查](agent-review-real-source-feasibility.md)、日常收益和两个正式出口分别验收。
 
 **工程验收仍沿用同一份义务串起定位、重放与缩减。** [横向开发路线](#horizontal)贯通架构、语言和工具链。生产验收先完成[首题两个出口](#里程碑与完成标准)，再以同一生产路径覆盖四题。语言收益、真实验证交付与运行资格分别验收。
 

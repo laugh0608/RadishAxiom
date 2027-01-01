@@ -5,10 +5,11 @@
 | 要回答的问题 | 从这里开始 |
 | --- | --- |
 | 为什么创造这门语言 | [初心原文](records/2026-12-28-founding-intent.md) · [设计目标与总体架构](architecture/language-design.md) · [长期规划](development-plan.md#language-roadmap) · [方向复审五问](architecture/language-design.md#course-check) |
-| 如何开始语言工程开发 | [首个应用阶段总结](records/2027-01-01-agent-review-retrospective.md) · [第一阶段计划](language-engineering-phase-one.md) · [类型化结果交接与验收](records/language-engineering/01-typed-handoff.md) · [最小核心与百条资源边界](records/language-engineering/02-minimal-core.md) · [真实来源可行性审查](agent-review-real-source-feasibility.md) |
+| 语言工程接下来做什么 | [第一阶段总结](records/language-engineering/phase-one-retrospective.md) · [第二阶段计划](language-engineering-phase-two.md) · [第 19 行查询超限](language-engineering-phase-two.md#rendering) · [复跑基线](language-engineering-phase-two.md#run) |
 | 如何独立修复一份表程序 | [维护者操作指南](../crates/axiom-ir/guides/rax-repair.md) · [准备副本与验收](../crates/axiom-ir/guides/rax.md#repair) · [接手记录与原保证复验](records/language-engineering/03-source-repair.md) |
-| 第一阶段能复用什么，还缺什么 | [44 项义务与观察](records/language-engineering/04-verification-alignment.md#targets) · [正式管线缺件](records/language-engineering/04-verification-alignment.md#pipeline) · [下一次接手](records/language-engineering/04-verification-alignment.md#handoff) |
+| 第一阶段能复用什么，还缺什么 | [第一阶段计划](language-engineering-phase-one.md) · [类型化交接](records/language-engineering/01-typed-handoff.md) · [最小核心与百条资源边界](records/language-engineering/02-minimal-core.md) · [44 项义务](records/language-engineering/04-verification-alignment.md#targets) · [管线缺件](records/language-engineering/04-verification-alignment.md#pipeline) |
 | 第一个 Demo 怎样使用 | [第一轮总结](records/language-design/01-39-review.md) · [收官章与反例](records/language-design/40-demo.md) · [最小开发计划](agent-review-demo-plan.md) · [运行与回查](../crates/axiom-ir/examples/rax/review/README.md) · [独立接手与默认展示](records/2027-01-01-agent-review-handoff.md) · [完整复盘单](records/2027-01-01-agent-review-page.md) |
+| 应用能否走向真实试用 | [首个应用阶段总结](records/2027-01-01-agent-review-retrospective.md) · [真实来源可行性审查](agent-review-real-source-feasibility.md) |
 | 现在做什么，何时停下 | [当前状态](status/current.md) · [恢复依据](status/current.md#实际验证恢复条件) · [验证命令](status/current.md#验证入口) · [日终交接](records/README.md#closeouts) |
 | 如何贯通语言和开发工具 | [架构与能力缺口审阅](records/2026-12-22-architecture-review.md) · [横向开发路线](development-plan.md#horizontal) · [四题文件操作](query/verification-coverage.md#files) · [对照库存修正与契约变化](../crates/axiom-ir/guides/offline-review.md#stock) · [从义务回到原条件](research/obligation-location.md) |
 | 为谁解决什么问题，怎样验收 | [产品定义](product-definition.md) · [开发目标与两个出口](development-plan.md#里程碑与完成标准) |
