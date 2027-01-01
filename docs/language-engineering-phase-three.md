@@ -1,14 +1,13 @@
 ---
 maintenance: living
-status: partial
-statusNote: 前三项完成，下一项验收 P4-B 合成重放和阶段结果
+status: done
 ---
 
 # RadishAxiom 第三阶段语言工程开发计划
 
 2027-01-01 · [第二阶段总结](records/language-engineering/phase-two-04-independent-handoff.md#retrospective) · [当前顺位与停止线](status/current.md#下一步) · [两个正式出口](development-plan.md#里程碑与完成标准)
 
-**前三项已完成。** [同槽查找方案](adr/0039-same-slot-lookup.md)获确认后，[P3 编码](records/language-engineering/phase-three-02-same-slot.md)通过原容量对照。[独立的 P4-A 0.3 计划](records/language-engineering/phase-three-03-slot-plan.md)一次覆盖 16 项义务，5 项结构材料和 11 份请求合计 5,717,276 字节。下一项为 [P4-B 重放与阶段验收](#replay)。
+**四项均已完成，限仓内离线组件。** [同槽查找方案](adr/0039-same-slot-lookup.md)获确认后，[P3 编码](records/language-engineering/phase-three-02-same-slot.md)通过原容量对照。[独立的 P4-A 0.3 计划](records/language-engineering/phase-three-03-slot-plan.md)一次覆盖 16 项义务，5 项结构材料和 11 份请求合计 5,717,276 字节。[P4-B 合成重放](#replay)核对 288 次直接观察和 240 次模型候选观察。见[阶段总结与适用边界](records/language-engineering/phase-three-04-slot-replay.md#retrospective)。
 
 阶段目标是在容量 100 和原预算下，从同一份 [select.rax](../crates/axiom-ir/examples/rax/review/select.rax) 生成一份完整、可重建的验证计划，再用合成材料复核请求来源和具体重放。v0.5 必须仍能复现原来的拒绝。验收止于仓内离线组件，不执行真实求解。
 
@@ -19,7 +18,7 @@ statusNote: 前三项完成，下一项验收 P4-B 合成重放和阶段结果
 | 1 · [新版本设计审查](#review) | 已确认守卫、反例、计费、版本和实施边界 | [决策与取舍](adr/0039-same-slot-lookup.md)已归档 |
 | 2 · [P3 编码与独立对照](#query) | [已完成](records/language-engineering/phase-three-02-same-slot.md)。原容量下 288 次对照及两槽反例 9 次相符 | 三项全文可重建，计费与旧版回归通过 |
 | 3 · [P4-A 配对与完整计划](#requests) | [已完成](records/language-engineering/phase-three-03-slot-plan.md)。独立核对每份请求、符号、布局及累计用量 | 同次规划覆盖 16 项，原件交换与预算负例按预期拒绝 |
-| 4 · [P4-B 重放与阶段验收](#replay) | 合成响应到原 IR 的对照、独立复核记录、旧版回归与阶段总结 | 逐项说明通过、受阻及未覆盖范围。单独决定是否值得扩大适用范围 |
+| 4 · [P4-B 重放与阶段验收](#replay) | [已完成](records/language-engineering/phase-three-04-slot-replay.md)。八版各 12 组赋值与三个精确目标，另有两版独立抽查 | 旧版行为不变。暂不扩大适用范围，真实求解与独立证明另审 |
 
 每项先复跑上项交付物。出现守卫反例、字节漂移或意外超限时，保留原件与首次差异，回到引入差异的步骤。
 
@@ -70,7 +69,7 @@ statusNote: 前三项完成，下一项验收 P4-B 合成重放和阶段结果
 |---|---|---|
 | v0.1–v0.4 / query0.2 | 原 query0.2 solver profile，请求 v0.1 | 保留既有字节、计量及拒绝 |
 | v0.5 / query0.3 | 原 query0.3 solver profile，请求 v0.2 | 保留原版首错、旧请求重建与旧模型回归 |
-| [v0.6](query/map-filter-query-v0.6.md) / query0.4 | 独占 query0.4 solver profile，[请求 v0.3](query/p4-request-response-model-v0.3.md) | 仅验离线请求与完整计划，模型来源与合成重放待验 |
+| [v0.6](query/map-filter-query-v0.6.md) / query0.4 | 独占 query0.4 solver profile，[请求 v0.3](query/p4-request-response-model-v0.3.md) | 离线计划、合成响应、模型候选与 map/filter v0.1 重放已验 |
 
 守卫论证、计费或旧入口隔离失效时，按[停止条件](query/same-slot-lookup-review.md#decision)回审。
 
@@ -102,7 +101,7 @@ statusNote: 前三项完成，下一项验收 P4-B 合成重放和阶段结果
 
 ## 第四项 · P4-B 重放与阶段验收
 
-第四项未启动。先按[上项复跑命令](records/language-engineering/phase-three-03-slot-plan.md#run)确认原件，再用独立入口和公开合成材料分别验收请求来源、候选值和目标结果。旧解析、解码和重放入口保持原有类型边界。
+已按[上项复跑命令](records/language-engineering/phase-three-03-slot-plan.md#run)确认原件。使用独立入口和公开合成材料完成以下验收。旧解析、解码和重放入口保持原有类型边界。见[逐版结果](records/language-engineering/phase-three-04-slot-replay.md#cases)、[独立抽查](records/language-engineering/phase-three-04-slot-replay.md#audit)、[边界与拒绝](records/language-engineering/phase-three-04-slot-replay.md#negative)及[复跑命令](records/language-engineering/phase-three-04-slot-replay.md#run)。
 
 - 为正确版及错绑、算术故障、漏选、误选等变体构造能区分结果的赋值，先写预期。用本次请求解析合成响应，符合条件的 `sat` 模型才进入世界解码。对照[原 IR 的具体重放](query/p4-concrete-target-replay-v0.1.md)，逐项核对 WF、全部前提和精确目标。直接提供的世界与模型候选分列。同一赋值可对应相同世界字节，候选和观察仍需核对各自来源。
 - 将已绑定的响应、模型、候选或观察换到另一请求或目标，检查重建拒绝。单独覆盖遗漏符号、错类型、交换来源、截断、非零退出和合成超时。`unknown` 即使附模型也不解码，`unsat` 不提供反例世界。纯解析不能认证裸 stdout 来自哪一次执行。

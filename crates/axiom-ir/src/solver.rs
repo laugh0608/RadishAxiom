@@ -628,12 +628,28 @@ struct ResponseRecord {
     digest: String,
     request: String,
 }
-pub struct SatModel {
+pub type SatModel = BoundSatModel<SolverProfile>;
+
+/// 只能从 0.3 请求的完整 sat 响应取得。旧解码器不能消费此模型。
+///
+/// ```compile_fail,E0308
+/// use radishaxiom_ir::solver::{SolverRequest, SlotSatModel, decode_model_world};
+/// fn reject(r: &SolverRequest, model: &SlotSatModel) {
+///     let _ = decode_model_world(r, model);
+/// }
+/// ```
+pub type SlotSatModel = BoundSatModel<SlotSolverProfile>;
+
+pub struct BoundSatModel<P> {
+    profile: P,
     record: Arc<ResponseRecord>,
     values: BTreeMap<String, Arc<ModelValue>>,
     usage: SolverUsage,
 }
-impl SatModel {
+impl<P: Copy> BoundSatModel<P> {
+    pub fn profile(&self) -> P {
+        self.profile
+    }
     pub fn response_bytes(&self) -> &[u8] {
         &self.record.bytes
     }
@@ -644,18 +660,21 @@ impl SatModel {
         &self.usage
     }
 }
-pub struct SolverResponse {
+pub type SolverResponse = BoundSolverResponse<SolverProfile>;
+pub type SlotSolverResponse = BoundSolverResponse<SlotSolverProfile>;
+
+pub struct BoundSolverResponse<P> {
     status: SolverStatus,
     record: Arc<ResponseRecord>,
-    model: Option<SatModel>,
+    model: Option<BoundSatModel<P>>,
     usage: SolverUsage,
     model_present: bool,
 }
-impl SolverResponse {
+impl<P> BoundSolverResponse<P> {
     pub fn status(&self) -> SolverStatus {
         self.status
     }
-    pub fn sat_model(&self) -> Option<&SatModel> {
+    pub fn sat_model(&self) -> Option<&BoundSatModel<P>> {
         self.model.as_ref()
     }
     pub fn model_present(&self) -> bool {
@@ -678,14 +697,56 @@ pub fn parse_solver_response(
     protocol::parse(request, input)
 }
 
-pub struct ModelWorldCandidate {
+/// 仅解析 0.3 请求的合成响应。裸流不认证来源，也不意味着模型满足断言。
+pub fn parse_slot_solver_response(
+    request: &SlotSolverRequest,
+    input: SolverResponseInput<'_>,
+) -> Result<SlotSolverResponse> {
+    protocol::parse(request, input)
+}
+
+/// 从本次请求、原始流及终止信息重建响应观察，不从观察反序列化模型。
+pub fn check_slot_solver_response(
+    bytes: &[u8],
+    request: &SlotSolverRequest,
+    input: SolverResponseInput<'_>,
+) -> Result<SlotSolverResponse> {
+    if bytes.len() > request.limits.response_bytes {
+        return Err(SolverError::ResourceLimit {
+            stage: SolverStage::Response,
+            resource: SolverResource::ResponseBytes,
+        });
+    }
+    let response = parse_slot_solver_response(request, input)?;
+    compare(bytes, response.canonical_bytes(), "response")?;
+    Ok(response)
+}
+
+pub type ModelWorldCandidate = BoundModelWorldCandidate<SolverProfile>;
+
+/// 世界字节可以独立提供，但不能把 0.3 候选交给旧的模型来源入口。
+///
+/// ```compile_fail,E0308
+/// use radishaxiom_ir::solver::{SolverRequest, SatModel, SlotModelWorldCandidate};
+/// use radishaxiom_ir::replay::ReplayWorldInput;
+/// fn reject(request: &SolverRequest, model: &SatModel, candidate: &SlotModelWorldCandidate) {
+///     let _ = ReplayWorldInput::ModelCandidate { request, model, candidate };
+/// }
+/// ```
+pub type SlotModelWorldCandidate = BoundModelWorldCandidate<SlotSolverProfile>;
+
+pub struct BoundModelWorldCandidate<P> {
+    profile: P,
     bytes: Vec<u8>,
     world: Vec<u8>,
     classes: Vec<u8>,
     digest: String,
     usage: SolverUsage,
 }
-impl ModelWorldCandidate {
+impl<P: Copy> BoundModelWorldCandidate<P> {
+    pub fn profile(&self) -> P {
+        self.profile
+    }
     pub fn canonical_bytes(&self) -> &[u8] {
         &self.bytes
     }
@@ -713,13 +774,36 @@ pub fn check_model_world(
     request: &SolverRequest,
     model: &SatModel,
 ) -> Result<ModelWorldCandidate> {
+    check_candidate(bytes, request, model)
+}
+
+pub fn decode_slot_model_world(
+    request: &SlotSolverRequest,
+    model: &SlotSatModel,
+) -> Result<SlotModelWorldCandidate> {
+    world::decode(request, model)
+}
+
+pub fn check_slot_model_world(
+    bytes: &[u8],
+    request: &SlotSolverRequest,
+    model: &SlotSatModel,
+) -> Result<SlotModelWorldCandidate> {
+    check_candidate(bytes, request, model)
+}
+
+pub(crate) fn check_candidate<P: Copy>(
+    bytes: &[u8],
+    request: &BoundRequest<P>,
+    model: &BoundSatModel<P>,
+) -> Result<BoundModelWorldCandidate<P>> {
     if bytes.len() > request.limits.candidate_bytes {
         return Err(SolverError::ResourceLimit {
             stage: SolverStage::Decode,
             resource: SolverResource::CandidateBytes,
         });
     }
-    let candidate = decode_model_world(request, model)?;
+    let candidate = world::decode(request, model)?;
     compare(bytes, candidate.canonical_bytes(), "world-candidate")?;
     Ok(candidate)
 }

@@ -59,14 +59,14 @@ fn exhausted(resource: R) -> SolverError {
     }
 }
 
-struct Case {
+pub(super) struct Case {
     doc: CanonicalDocument,
     set: ObligationSet,
     query: EncodedQuery,
     tool: SolverToolIdentity,
 }
 impl Case {
-    fn new(name: &str) -> Self {
+    pub(super) fn new(name: &str) -> Self {
         let path = format!("contracts/map-filter-query/v0.1/inputs/{name}.jcs");
         let (doc, set, old) = setup(&path, PLAN.solver);
         let query = encode_query(
@@ -96,7 +96,7 @@ impl Case {
             tool: &self.tool,
         }
     }
-    fn plan(&self, limits: SolverBudgets) -> Result<SlotSolverRequest> {
+    pub(super) fn plan(&self, limits: SolverBudgets) -> Result<SlotSolverRequest> {
         plan_slot_solver_request(SLOT, self.input(), limits)
     }
 }

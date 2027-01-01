@@ -23,8 +23,12 @@ use crate::{
     document::CanonicalDocument,
     json::{self, JsonError, JsonLimits, Value},
     obligations::{ObligationKind, ObligationSet, raw_digest},
-    query::GeneratorIdentity,
-    solver::{ModelWorldCandidate, SatModel, SolverError, SolverRequest, check_model_world},
+    query::{GeneratorIdentity, QueryProfile},
+    solver::{
+        BoundModelWorldCandidate, BoundRequest, BoundSatModel, ModelWorldCandidate, SatModel,
+        SlotModelWorldCandidate, SlotSatModel, SlotSolverRequest, SolverError, SolverRequest,
+        check_candidate,
+    },
     version::IrVersion,
 };
 pub(crate) use budget::Budget;
@@ -198,14 +202,53 @@ pub enum ReplayWorldInput<'a> {
         candidate: &'a ModelWorldCandidate,
     },
 }
+pub type ReplayInput<'a> = BoundReplayInput<'a, ReplayWorldInput<'a>>;
+
+/// 请求 0.3 的模型来源。调用者独立指定预期的查询生成器，和重放生成器分别核对。
+///
+/// ```compile_fail,E0308
+/// use radishaxiom_ir::replay::{SlotReplayInput, ReplayLimits, ReplayProfile, replay_target};
+/// fn reject(input: SlotReplayInput<'_>, limits: ReplayLimits) {
+///     let _ = replay_target(ReplayProfile::MapFilterV0_1, input, limits);
+/// }
+/// ```
+pub type SlotReplayInput<'a> = BoundReplayInput<'a, SlotModelInput<'a>>;
+
 #[derive(Clone, Copy)]
-pub struct ReplayInput<'a> {
+pub struct SlotModelInput<'a> {
+    pub query_generator: &'a GeneratorIdentity,
+    pub request: &'a SlotSolverRequest,
+    pub model: &'a SlotSatModel,
+    pub candidate: &'a SlotModelWorldCandidate,
+}
+
+#[derive(Clone, Copy)]
+pub struct BoundReplayInput<'a, W> {
     pub document: &'a CanonicalDocument,
     pub obligations: &'a ObligationSet,
     pub obligation_id: &'a str,
     pub generator: &'a GeneratorIdentity,
-    pub world: ReplayWorldInput<'a>,
+    pub world: W,
 }
+
+impl<'a, W> BoundReplayInput<'a, W> {
+    fn map_world<T>(self, f: impl FnOnce(W) -> T) -> BoundReplayInput<'a, T> {
+        BoundReplayInput {
+            document: self.document,
+            obligations: self.obligations,
+            obligation_id: self.obligation_id,
+            generator: self.generator,
+            world: f(self.world),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Source<'a> {
+    Legacy(ReplayWorldInput<'a>),
+    Slot(SlotModelInput<'a>),
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ReplayOutcome {
     InputRejected,
@@ -274,6 +317,56 @@ fn run(
     profile: ReplayProfile,
     input: ReplayInput<'_>,
     limits: ReplayLimits,
+    trace: Trace<'_>,
+) -> Result<DiagnosedReplay> {
+    run_bound(profile, input.map_world(Source::Legacy), limits, trace)
+}
+
+/// 只允许 map/filter v0.1 的原 IR 具体求值，不接入预览、诊断或批次。
+pub fn replay_slot_target(
+    input: SlotReplayInput<'_>,
+    limits: ReplayLimits,
+) -> Result<TargetReplayObservation> {
+    Ok(run_bound(
+        ReplayProfile::MapFilterV0_1,
+        input.map_world(Source::Slot),
+        limits,
+        Trace::Off,
+    )?
+    .observation)
+}
+
+type WorldSource<'a> = (&'a [u8], Vec<(&'static str, &'a str)>);
+
+fn checked_model<'a, P: Copy>(
+    input: &BoundReplayInput<'_, Source<'_>>,
+    request: &'a BoundRequest<P>,
+    model: &'a BoundSatModel<P>,
+    candidate: &'a BoundModelWorldCandidate<P>,
+) -> Result<WorldSource<'a>> {
+    let binding = request.query().binding();
+    if !binding.matches_target(input.document, input.obligations, input.obligation_id) {
+        return Err(ReplayError::BindingMismatch);
+    }
+    check_candidate(candidate.canonical_bytes(), request, model).map_err(ReplayError::Model)?;
+    Ok((
+        candidate.world_bytes(),
+        vec![
+            ("kind", "model-candidate"),
+            ("request", request.artifact_digest()),
+            ("response", model.response_digest()),
+            ("candidate", candidate.artifact_digest()),
+            ("query", request.query().artifact_digest()),
+            ("query_profile", binding.encoding_profile()),
+            ("query_generator", binding.generator().source_digest()),
+        ],
+    ))
+}
+
+fn run_bound(
+    profile: ReplayProfile,
+    input: BoundReplayInput<'_, Source<'_>>,
+    limits: ReplayLimits,
     mut trace: Trace<'_>,
 ) -> Result<DiagnosedReplay> {
     #[cfg(test)]
@@ -329,31 +422,23 @@ fn run(
         json::parse(target.canonical_definition(), limits.ir_json).map_err(ReplayError::Json)?;
     let mut b = Budget::new(limits);
     scan(&ir, profile, &mut b)?;
-    let (world, source) = match &input.world {
-        ReplayWorldInput::Provided(world) => (*world, vec![("kind", "provided-world")]),
-        ReplayWorldInput::ModelCandidate {
+    let (world, source) = match input.world {
+        Source::Legacy(ReplayWorldInput::Provided(world)) => {
+            (world, vec![("kind", "provided-world")])
+        }
+        Source::Legacy(ReplayWorldInput::ModelCandidate {
             request,
             model,
             candidate,
-        } => {
-            let binding = request.query().binding();
-            if !binding.matches_target(input.document, input.obligations, input.obligation_id) {
+        }) => checked_model(&input, request, model, candidate)?,
+        Source::Slot(slot) => {
+            let binding = slot.request.query().binding();
+            if binding.encoding_profile() != QueryProfile::MapFilterV0_6.as_str()
+                || binding.generator() != slot.query_generator
+            {
                 return Err(ReplayError::BindingMismatch);
             }
-            check_model_world(candidate.canonical_bytes(), request, model)
-                .map_err(ReplayError::Model)?;
-            (
-                candidate.world_bytes(),
-                vec![
-                    ("kind", "model-candidate"),
-                    ("request", request.artifact_digest()),
-                    ("response", model.response_digest()),
-                    ("candidate", candidate.artifact_digest()),
-                    ("query", request.query().artifact_digest()),
-                    ("query_profile", binding.encoding_profile()),
-                    ("query_generator", binding.generator().source_digest()),
-                ],
-            )
+            checked_model(&input, slot.request, slot.model, slot.candidate)?
         }
     };
     b.stage = ReplayStage::World;
@@ -361,9 +446,11 @@ fn run(
     let (world_json, root) = Json::parse(world, &mut b)?;
     b.stage = ReplayStage::Input;
     let mut engine = engine::Engine::new(input.document, &ir, &definition, target.kind(), &mut b)?;
-    let origin = match &mut trace {
-        Trace::Recheck(probe) if target.kind() == ObligationKind::ContractGuarantee => {
-            probe.begin(profile, input, &engine)
+    let origin = match (&mut trace, input.world) {
+        (Trace::Recheck(probe), Source::Legacy(world))
+            if target.kind() == ObligationKind::ContractGuarantee =>
+        {
+            probe.begin(profile, input.map_world(|_| world), &engine)
         }
         _ => None,
     };
@@ -534,13 +621,29 @@ pub fn check_target_replay(
     input: ReplayInput<'_>,
     limits: ReplayLimits,
 ) -> Result<TargetReplayObservation> {
+    check_observation(bytes, limits, || replay_target(profile, input, limits))
+}
+
+pub fn check_slot_target_replay(
+    bytes: &[u8],
+    input: SlotReplayInput<'_>,
+    limits: ReplayLimits,
+) -> Result<TargetReplayObservation> {
+    check_observation(bytes, limits, || replay_slot_target(input, limits))
+}
+
+fn check_observation(
+    bytes: &[u8],
+    limits: ReplayLimits,
+    rebuild: impl FnOnce() -> Result<TargetReplayObservation>,
+) -> Result<TargetReplayObservation> {
     if bytes.len() > limits.output_bytes {
         return Err(ReplayError::ResourceLimit {
             stage: ReplayStage::Output,
             resource: ReplayResource::OutputBytes,
         });
     }
-    let observed = replay_target(profile, input, limits)?;
+    let observed = rebuild()?;
     if bytes != observed.canonical_bytes() {
         return Err(ReplayError::NonCanonicalObservation {
             offset: difference(bytes, observed.canonical_bytes()),

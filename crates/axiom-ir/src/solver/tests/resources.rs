@@ -22,7 +22,7 @@ fn deep_shared_type_and_graph_layout_is_linear_and_world_is_iterative() {
     );
 }
 
-fn set_limit(l: &mut SolverLimits, r: SolverResource, n: usize) {
+pub(super) fn set_limit(l: &mut SolverLimits, r: SolverResource, n: usize) {
     use SolverResource::*;
     match r {
         RequestBytes => l.request_bytes = n,

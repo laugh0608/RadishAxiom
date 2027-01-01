@@ -15,6 +15,7 @@ pub(crate) mod preview_conflict;
 #[path = "tests_reduction.rs"]
 mod reduction;
 mod selected_budget;
+mod slot_export;
 use crate::{
     document::check_canonical_document,
     obligations::{ObligationLimits, ObligationProfile, generate_obligations},

@@ -14,7 +14,9 @@ mod compact_replay;
 mod independent;
 mod legacy;
 mod resources;
+mod slot_binding;
 mod slot_request;
+mod slot_response;
 pub(crate) mod verification;
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -132,7 +134,7 @@ fn request(name: &str) -> SolverRequest {
     );
     plan(&d, &s, &q, l).unwrap()
 }
-fn response<'a>(req: &'a SolverRequest, stdout: &'a [u8]) -> SolverResponseInput<'a> {
+fn response<'a, P: Copy>(req: &'a BoundRequest<P>, stdout: &'a [u8]) -> SolverResponseInput<'a> {
     SolverResponseInput {
         request_digest: req.artifact_digest(),
         stdout,
@@ -143,7 +145,7 @@ fn response<'a>(req: &'a SolverRequest, stdout: &'a [u8]) -> SolverResponseInput
         outer_termination: OuterTermination::None,
     }
 }
-fn synthetic(req: &SolverRequest, active: bool) -> String {
+fn synthetic<P>(req: &BoundRequest<P>, active: bool) -> String {
     // 合成所有活动值为零的模型；具体世界期望在独立测试或手算断言中确定。
     let mut text = "sat\n(\n".to_owned();
     let mut literal = 0usize;
@@ -173,7 +175,7 @@ fn synthetic(req: &SolverRequest, active: bool) -> String {
     text.push_str(")\n");
     text
 }
-fn replace_value(req: &SolverRequest, stdout: &str, name: &str, value: &str) -> String {
+fn replace_value<P>(req: &BoundRequest<P>, stdout: &str, name: &str, value: &str) -> String {
     let sort = req.catalogue[name].name();
     let prefix = format!("(define-fun {name} () {sort} ");
     let mut found = false;
@@ -191,7 +193,7 @@ fn replace_value(req: &SolverRequest, stdout: &str, name: &str, value: &str) -> 
     assert!(found);
     lines.join("\n") + "\n"
 }
-fn input_symbol(req: &SolverRequest, slot: usize, component: Option<usize>) -> String {
+fn input_symbol<P>(req: &BoundRequest<P>, slot: usize, component: Option<usize>) -> String {
     req.query.symbols().iter().find(|s|matches!(s.origin(),crate::query::SymbolOrigin::Input{slot:i,component:c,..} if *i==slot&&*c==component)).unwrap().name().to_owned()
 }
 #[test]

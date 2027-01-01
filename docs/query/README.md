@@ -28,7 +28,7 @@
 [复盘单的 P3 拒绝、P4-A 请求错配与 P4-B 源码诊断](../records/language-engineering/phase-two-02-source-diagnosis.md)
 
 - P4-A · [请求、响应与模型 v0.1](p4-request-response-model-v0.1.md) · [紧凑配对 v0.2](p4-request-response-model-v0.2.md) · [同槽请求 v0.3](p4-request-response-model-v0.3.md) · [现有 UF 拒绝路径](high-capacity-model-review.md) · [新配对审阅](uf-pairing-review.md) · [离线试验](../records/2026-12-21-p4-uf-pairing.md)
-- P4-B · [map / filter v0.1](p4-concrete-target-replay-v0.1.md) · [join v0.2](p4-concrete-target-replay-v0.2.md)及[审阅](p4-lookup-join-replay-review.md) · [group v0.3](p4-concrete-target-replay-v0.3.md)及[审阅](p4-group-replay-review.md)
+- P4-B · [map / filter v0.1](p4-concrete-target-replay-v0.1.md) · [同槽请求的合成来源与原 IR 重放](../records/language-engineering/phase-three-04-slot-replay.md) · [join v0.2](p4-concrete-target-replay-v0.2.md)及[审阅](p4-lookup-join-replay-review.md) · [group v0.3](p4-concrete-target-replay-v0.3.md)及[审阅](p4-group-replay-review.md)
 - P4-B 双世界 · [非干扰 v0.1](p4-noninterference-replay-v0.1.md)及[审阅](p4-noninterference-replay-review.md)
 - [本机诊断、订单修正与反例缩减验收](ax-b01-diagnostic-acceptance.md) · [四题回归与重放记录](../records/README.md#validation)
 

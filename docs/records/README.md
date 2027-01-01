@@ -10,7 +10,7 @@
 
 **第二阶段语言工程** · 2027-01-01 [select 保证查询的字节开销与首次拒绝](language-engineering/phase-two-01-select-rendering.md) · [从失败回查表程序源码](language-engineering/phase-two-02-source-diagnosis.md) · [保键查找的隔离测算](language-engineering/phase-two-03-lookup-slots.md) · [独立接手与阶段总结](language-engineering/phase-two-04-independent-handoff.md)
 
-**第三阶段语言工程** · 2027-01-01 [同槽查找设计审查](../query/same-slot-lookup-review.md) · [P3 编码与独立对照](language-engineering/phase-three-02-same-slot.md) · [P4-A 配对与完整计划](language-engineering/phase-three-03-slot-plan.md)
+**第三阶段语言工程** · 2027-01-01 [同槽查找设计审查](../query/same-slot-lookup-review.md) · [P3 编码与独立对照](language-engineering/phase-three-02-same-slot.md) · [P4-A 配对与完整计划](language-engineering/phase-three-03-slot-plan.md) · [P4-B 合成重放与阶段总结](language-engineering/phase-three-04-slot-replay.md)
 
 **离线 Agent 查阅复盘单** · 2027-01-01 [合成来源核对](2027-01-01-agent-review-source.md) · [两段表程序与交接](2027-01-01-agent-review-tables.md) · [完整复盘单与 R1–R8](2027-01-01-agent-review-page.md) · [独立接手与 R9](2027-01-01-agent-review-handoff.md) · [阶段总结与语言工程起点](2027-01-01-agent-review-retrospective.md)
 

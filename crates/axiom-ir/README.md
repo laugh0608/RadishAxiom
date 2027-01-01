@@ -59,7 +59,7 @@
 
 ### P4-B 具体目标重放
 
-[选择单世界或双世界重放入口](guides/verification.md#p4-b-具体目标重放) · [连接与分组](guides/verification.md#单世界连接与分组) · [双世界预览](guides/verification.md#双世界非干扰与预览)
+[选择单世界或双世界重放入口](guides/verification.md#p4-b-具体目标重放) · [请求 0.3 合成重放](../../docs/records/language-engineering/phase-three-04-slot-replay.md#run) · [连接与分组](guides/verification.md#单世界连接与分组) · [双世界预览](guides/verification.md#双世界非干扰与预览)
 
 ## 核对宿主回执和 Evidence
 

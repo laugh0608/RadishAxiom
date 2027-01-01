@@ -138,7 +138,7 @@ struct Definition {
     offset: usize,
 }
 
-fn value(p: &mut Parser<'_, '_>, sort: Sort, request: &SolverRequest) -> Result<Term> {
+fn value<P>(p: &mut Parser<'_, '_>, sort: Sort, request: &BoundRequest<P>) -> Result<Term> {
     let t = p.take()?;
     let constant = match (sort, t.text) {
         (Sort::Bool, "true") => Some(ModelValue::Bool(true)),
@@ -186,7 +186,10 @@ fn value(p: &mut Parser<'_, '_>, sort: Sort, request: &SolverRequest) -> Result<
     p.budget.charge(SolverResource::AliasEdges, 1)?;
     Ok(Term::Alias(p.budget.copy(t.text)?))
 }
-fn model(p: &mut Parser<'_, '_>, request: &SolverRequest) -> Result<BTreeMap<String, Definition>> {
+fn model<P>(
+    p: &mut Parser<'_, '_>,
+    request: &BoundRequest<P>,
+) -> Result<BTreeMap<String, Definition>> {
     p.expect("(")?;
     let mut definitions = BTreeMap::new();
     while p.peek()?.is_some_and(|t| t.text != ")") {
@@ -280,8 +283,8 @@ fn resolve(
     }
     Ok(values)
 }
-fn record(
-    request: &SolverRequest,
+fn record<P: Copy>(
+    request: &BoundRequest<P>,
     input: &SolverResponseInput<'_>,
     b: &mut Budget,
 ) -> Result<Arc<ResponseRecord>> {
@@ -313,10 +316,10 @@ fn record(
         request: request.artifact_digest().into(),
     }))
 }
-pub(super) fn parse(
-    request: &SolverRequest,
+pub(super) fn parse<P: Copy>(
+    request: &BoundRequest<P>,
     input: SolverResponseInput<'_>,
-) -> Result<SolverResponse> {
+) -> Result<BoundSolverResponse<P>> {
     if input.request_digest != request.artifact_digest() {
         return Err(SolverError::BindingMismatch);
     }
@@ -422,7 +425,8 @@ pub(super) fn parse(
         BTreeMap::new()
     };
     let model = if status == SolverStatus::Sat {
-        Some(SatModel {
+        Some(BoundSatModel {
+            profile: request.profile(),
             record: record.clone(),
             values,
             usage: b.usage.clone(),
@@ -430,7 +434,7 @@ pub(super) fn parse(
     } else {
         None
     };
-    Ok(SolverResponse {
+    Ok(BoundSolverResponse {
         status,
         record,
         model,

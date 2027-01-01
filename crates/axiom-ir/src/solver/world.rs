@@ -14,9 +14,9 @@ struct TextClasses<'a> {
     replacements: BTreeMap<&'a str, String>,
     groups: Vec<(&'a str, Vec<&'a str>)>,
 }
-fn text_classes<'a>(
-    request: &'a SolverRequest,
-    model: &'a SatModel,
+fn text_classes<'a, P>(
+    request: &'a BoundRequest<P>,
+    model: &'a BoundSatModel<P>,
     b: &mut Budget,
 ) -> Result<TextClasses<'a>> {
     let mut groups: BTreeMap<&str, (Option<&str>, Vec<&str>)> = BTreeMap::new();
@@ -110,14 +110,14 @@ struct WorldTable<'a> {
     input: &'a Input,
     rows: Vec<(usize, usize)>,
 }
-struct Materializer<'a, 'b> {
-    request: &'a SolverRequest,
-    model: &'a SatModel,
+struct Materializer<'a, 'b, P> {
+    request: &'a BoundRequest<P>,
+    model: &'a BoundSatModel<P>,
     budget: &'b mut Budget,
     values: Vec<WorldValue>,
     used_text: BTreeSet<&'a str>,
 }
-impl<'a> Materializer<'a, '_> {
+impl<'a, P> Materializer<'a, '_, P> {
     fn push(&mut self, value: WorldValue) -> Result<usize> {
         self.budget.charge(SolverResource::ValueCells, 1)?;
         let id = self.values.len();
@@ -346,7 +346,10 @@ impl<'a> Materializer<'a, '_> {
     }
 }
 
-pub(super) fn decode(request: &SolverRequest, model: &SatModel) -> Result<ModelWorldCandidate> {
+pub(super) fn decode<P: Copy>(
+    request: &BoundRequest<P>,
+    model: &BoundSatModel<P>,
+) -> Result<BoundModelWorldCandidate<P>> {
     if model.record.request != request.artifact_digest() {
         return Err(SolverError::BindingMismatch);
     }
@@ -428,7 +431,8 @@ pub(super) fn decode(request: &SolverRequest, model: &SatModel) -> Result<ModelW
         out(&world);
         out(b"}");
     })?;
-    Ok(ModelWorldCandidate {
+    Ok(BoundModelWorldCandidate {
+        profile: request.profile(),
         digest: raw_digest(&bytes),
         bytes,
         world,
@@ -436,8 +440,8 @@ pub(super) fn decode(request: &SolverRequest, model: &SatModel) -> Result<ModelW
         usage: b.usage,
     })
 }
-fn emit_tables(
-    m: &Materializer<'_, '_>,
+fn emit_tables<P>(
+    m: &Materializer<'_, '_, P>,
     tables: &[WorldTable<'_>],
     texts: &TextClasses<'_>,
     out: &mut dyn FnMut(&[u8]),

@@ -31,7 +31,7 @@ maintenance: living
 - 查询单独传输时，用 `check_request_artifacts` 核对整批 `RequestArtifacts`。除请求正文外，每项还要匹配义务 ID 和 stdin 原字节。数量不符时报告预期和实际数量，单项错配时报告从零开始的请求序号和预期义务 ID。仅有结构义务时，空批次合法且没有可选的求解目标。
 - 各组件预算照常生效。`max_total_artifact_bytes` 另计规范 IR、P2 全集、推导、请求正文、查询、符号与布局的累计字节，查询兼作 stdin 只计一次。该值不计临时分配或进程内存。超限、不支持或绑定错误都会中止整批，保留原因和适用的目标 ID。
 
-[同槽计划](../../../docs/records/language-engineering/phase-three-03-slot-plan.md)另用 `verification::plan_slot_verification`，输入参数与原计划相同。一份计划的所有动态目标固定使用 v0.6 / 请求 0.3，包括仍作全表查找的目标。结构推导与整份累计计费沿用原计划。`SlotVerificationPlan::check_request_artifacts` 需要按顺序交接 `SlotRequestArtifacts`。每件包含 `request: RequestArtifacts`、`symbol_bytes` 和 `layout_bytes`。先核份数与所有请求正文，再逐项核目标和 stdin，最后逐项核符号与布局。只用于离线审阅，不能传给带计划预览、批次或执行宿主。运行 `python3 -B scripts/check-select-requests.py` 可复算全部 11 份请求。
+[同槽计划](../../../docs/records/language-engineering/phase-three-03-slot-plan.md)另用 `verification::plan_slot_verification`，输入参数与原计划相同。一份计划的所有动态目标固定使用 v0.6 / 请求 0.3，包括仍作全表查找的目标。结构推导与整份累计计费沿用原计划。`SlotVerificationPlan::check_request_artifacts` 需要按顺序交接 `SlotRequestArtifacts`。每件包含 `request: RequestArtifacts`、`symbol_bytes` 和 `layout_bytes`。先核份数与所有请求正文，再逐项核目标和 stdin，最后逐项核符号与布局。单件请求可用于[合成重放](#slot-replay)。整份计划不能传给带计划预览、批次或执行宿主。运行 `python3 -B scripts/check-select-requests.py` 可复算全部 11 份请求。
 
 [AX-B01 三候选测试](../src/solver/tests/compact.rs)从各自 IR 准备计划后才对照[冻结测量](../../../docs/query/compact-query-production-validation/ax-measurements.tsv)。每份计划的四项结构材料和九份请求来自实际义务集。测试使用合成身份，另有[整批拒绝用例](../src/solver/tests/verification.rs)及[手算输入重放](../src/solver/tests/compact_replay.rs)。[诊断宿主](../../../docs/query/solver-execution-implementation-plan.md#验证计划与单目标启动声明)核完全部请求后，只为指定目标重建一份离线启动声明。该路径不认证工具来源、不执行求解器、不产生 Evidence 五态、不开放 P6。
 
@@ -63,6 +63,19 @@ cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --release --lock
 总定义性记录目标自身及依赖失败；键 / 基数与覆盖使用局部 Ready 和容量前完整行；范围观察保存真实 Reach、操作数与数学结果；guarantee 区分程序故障、公式故障和 false。全部 assume 成立前不产生目标违反，其他 guarantee 的失败不会污染所选目标。
 
 运行 `cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir replay --lib --locked --offline` 可重跑合成与本机验收。测试用既有 Python 具体解释器及新增动态位置观察独立核对完整有限见证；局部重复键 / 覆盖注入明确不是完整合法程序反例。费用由生产预算精确边界回归核对，独立 Python 只核对费用上限与输入绑定，不重建 Rust 分配费用。v0.1 详见[验收记录](../../../docs/records/2026-10-13-p4b-validation.md)。
+
+<a id="slot-replay"></a>
+
+### 同槽查询的离线合成重放
+
+按 [ADR 0039](../../../docs/adr/0039-same-slot-lookup.md)显式选用 `SlotSolverRequest`，从已核对的计划中取同一目标的请求。新旧类型不能互转。下列操作在内存中完成，不执行工具。
+
+1. 调用 `solver::parse_slot_solver_response`，传入请求与 `SolverResponseInput`。核对外来观察时用 `check_slot_solver_response` 交回原始流、完整性与终止信息。请求摘要绑定本次声明，纯解析不能认证裸 stdout 的执行来源。
+2. 仅 `SlotSolverResponse::sat_model()` 返回 `Some` 时，才可用该请求调用 `decode_slot_model_world`。用 `check_slot_model_world` 重建候选字节。解析和解码沿用请求绑定的组件预算。解码不检验断言是否为真。
+3. 构造 `replay::SlotReplayInput`，传入规范 IR、完整 P2、目标 ID、重放生成器。`world` 取 `SlotModelInput`，独立提供预期的查询生成器、请求、模型和候选。调用 `replay_slot_target(input, limits)`，核对观察用 `check_slot_target_replay(bytes, input, limits)`。固定按 map/filter v0.1 重放，先核对绑定并重新解码，再用重放预算检查世界、前提与目标。
+4. 单独供给规范世界仍走 `replay_target` 的 `Provided`。同一输入与目标可以有相同的 `result_bytes()`，来源和完整观察分别核对。合成响应不进入预览、批次、诊断宿主或 Evidence。
+
+运行 `python3 -B scripts/check-select-replay.py` 复验[八版合成对照](../../../docs/records/language-engineering/phase-three-04-slot-replay.md#cases)。[互换测试](../src/solver/tests/slot_binding.rs)另核等长目标、换生成器及与旧配对共享查询正文的情况。
 
 ### 单世界连接与分组
 
