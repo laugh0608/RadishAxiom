@@ -14,7 +14,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 当前阶段与能力边界
 
-[第一阶段](../records/language-engineering/phase-one-retrospective.md)与[第二阶段](../records/language-engineering/phase-two-04-independent-handoff.md#retrospective)完成，限组件与合成验收。首域为有键有限表的确定性纯转换。完整 `raxc`、产品 runtime 和 Agent 收益待验。
+[前三阶段](../development-plan.md#language-roadmap)完成，限离线组件与合成验收。[同槽查找](../records/language-engineering/phase-three-04-slot-replay.md#retrospective)不扩围，v0.5 仍超限。首域为有键有限表的确定性纯转换。完整 `raxc`、产品 runtime 和 Agent 收益待验。
 
 | 主线 | 已验证范围 | 缺口与限制 |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-[第三阶段](../language-engineering-phase-three.md)四项完成。[同槽规划和合成重放](../records/language-engineering/phase-three-04-slot-replay.md#retrospective)已验，v0.5 仍超限。暂不扩围。复盘单仍读终端文本，[真实来源审查](../agent-review-real-source-feasibility.md)待授权。
+**[第四阶段首项](../language-engineering-phase-four.md#review)先审查应用级类型化交接。** 核对第二段前的独立核算、末端结果和逐段限制，确认后再实施。复盘单仍读终端文本，[真实来源审查](../agent-review-real-source-feasibility.md)待授权。
 
 [库存首读](../development-plan.md#agent-装置与人类反馈)暂停于 01。`compare` 的[原保证复核](../records/2026-12-28-original-guarantees.md)默认关闭。入口身份已变，旧批次沿用原版本。
 

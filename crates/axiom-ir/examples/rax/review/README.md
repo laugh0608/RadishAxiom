@@ -41,7 +41,7 @@ python3 -B scripts/agent-review.py --all "$demo/second"
 
 每段最多等 10 秒，行输入及两路输出各限 64 KiB。驱动核对本次终端文本的列、主键、计数和保证目标。展示格式变化会中止交接。来源可接受 100 条，但同组百条可能在[逐条检查保证或构造规范观察时超限](../../../../../docs/records/language-engineering/02-minimal-core.md#budget)。不得删行后当成完整结果。
 
-另有一条 [Rust 库测试内的类型化交接路径](../../../../../docs/records/language-engineering/01-typed-handoff.md#run)，直接连接两段表程序。它尚未接入此处的 Python 命令。
+另有一条 [Rust 库测试内的类型化交接路径](../../../../../docs/records/language-engineering/01-typed-handoff.md#run)，直接连接两段表程序。它尚未接入此处的 Python 命令。实际切换前须通过[第四阶段的应用迁移验收](../../../../../docs/language-engineering-phase-four.md#cases)。
 
 ### 换一份合成资料
 

@@ -5,7 +5,7 @@ status: done
 
 # RadishAxiom 第三阶段语言工程开发计划
 
-2027-01-01 · [第二阶段总结](records/language-engineering/phase-two-04-independent-handoff.md#retrospective) · [当前顺位与停止线](status/current.md#下一步) · [两个正式出口](development-plan.md#里程碑与完成标准)
+2027-01-01 · [第二阶段总结](records/language-engineering/phase-two-04-independent-handoff.md#retrospective) · [第四阶段计划](language-engineering-phase-four.md) · [当前顺位与停止线](status/current.md#下一步) · [两个正式出口](development-plan.md#里程碑与完成标准)
 
 **四项均已完成，限仓内离线组件。** [同槽查找方案](adr/0039-same-slot-lookup.md)获确认后，[P3 编码](records/language-engineering/phase-three-02-same-slot.md)通过原容量对照。[独立的 P4-A 0.3 计划](records/language-engineering/phase-three-03-slot-plan.md)一次覆盖 16 项义务，5 项结构材料和 11 份请求合计 5,717,276 字节。[P4-B 合成重放](#replay)核对 288 次直接观察和 240 次模型候选观察。见[阶段总结与适用边界](records/language-engineering/phase-three-04-slot-replay.md#retrospective)。
 

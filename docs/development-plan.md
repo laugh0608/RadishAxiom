@@ -38,7 +38,24 @@ statusNote: 已确认统一语义模型和长期表达方向，有限上下文�
 
 **第三阶段语言工程。** [同槽查找方案](adr/0039-same-slot-lookup.md)获确认后，[P3 编码与独立对照](records/language-engineering/phase-three-02-same-slot.md)在容量 100 与原预算下逐项生成 `select.rax` 的 11 份查询。[P4-A 0.3 完整计划](records/language-engineering/phase-three-03-slot-plan.md)已在同一次规划中覆盖 5 项结构义务和 11 项动态义务。v0.5 仍在第 10 项拒绝。[P4-B 合成重放](records/language-engineering/phase-three-04-slot-replay.md)核对了 288 次直接世界和 240 次模型候选观察。四项完成，限离线组件。按[阶段总结](records/language-engineering/phase-three-04-slot-replay.md#retrospective)保留现行准入，扩展应用形状或真实求解另审。
 
+**第四阶段语言工程。** [类型化程序组合与应用级交付](language-engineering-phase-four.md)已列入计划。先[审查两段程序的交接](language-engineering-phase-four.md#review)，确认后再依次验收普通构建、复盘单迁移与无前文维护。关键问题是保留第二段启动前的独立核算，让程序取值不再依赖终端排版。现有类型化交接仍限 Rust 库测试。
+
 **工程验收仍沿用同一份义务串起定位、重放与缩减。** [横向开发路线](#horizontal)贯通架构、语言和工具链。生产验收先完成[首题两个出口](#里程碑与完成标准)，再以同一生产路径覆盖四题。语言收益、真实验证交付与运行资格分别验收。
+
+<a id="language-next"></a>
+
+### 第四阶段以后的建议路线
+
+以下为建议顺序，尚未立项。第四阶段结束时先用实际维护记录和[方向复审五问](architecture/language-design.md#course-check)重新排序。每次保留受阻程序、已有做法、能区分结果的输入和停止条件。实际顺位以[当前状态](status/current.md#下一步)为准。
+
+| 建议方向 | 先查什么 | 如何决定是否继续 |
+|---|---|---|
+| 第五阶段 · 分组程序重放资源治理 | 从 [tally 同组百条](records/language-engineering/02-minimal-core.md#budget)开始，固定容量与原限额，对比分布变化下的重复计数、求和、十进制运算和观察构造。分开计量目标求值与取表 | 对照完整重算，检查动态可达性、严格求值、故障首因、观察身份与成本。若改动会改变计费或既有拒绝，先审查版本和兼容边界。未证实收益前保留原路径 |
+| 第六阶段 · 分组查询与守恒义务 | 按 [tally、usage 的完整 P2](records/language-engineering/04-verification-alignment.md#targets)分别核对普通目标缺少分组编码、守恒目标缺少对应查询两类缺口。用漏组、错值和空输入区分守恒与业务保证 | 先审语义范围、资源和版本，再对照手算、原 IR 与实际断言。仅在预算和独立对照均通过的范围考虑请求配对。具体重放成功不补记查询覆盖 |
+| 后续工程 · 多轮软件演化 | 沿用[独立维护](language-engineering-phase-four.md#maintenance)的上下游，连续做插入、改名、实现修改和契约变更。记录每轮局部阅读、连带编辑、依赖和失效结论 | 用完整重建查漏。没有可靠失效依据就继续完整复查。只有实测重复工作足以影响维护时，再评估持久索引与增量验证 |
+| 长期研究 · 机器原生表达与人机双向转译 | 对同一维护任务固定要求、反馈与上下文预算，比较直接源码、机器表达及工程师读回的类型、绑定和契约 | 同时计入转译、修复、回归与人工审阅成本。受控 Agent 实验另做设计和授权，不修改[既有预注册](experiments/agent-representation-preregistration-v0.md) |
+
+[真实来源可行性](agent-review-real-source-feasibility.md#scope)可单独停止，先经授权核对一个既有窗口，再决定是否试用。[正式验证与交付](#里程碑与完成标准)仍先验 AX-B01 的真实结果和同摘要独立复核，再验 P0–P9。上述建议不解除工具、宿主、来源或执行限制。
 
 <a id="horizontal"></a>
 
