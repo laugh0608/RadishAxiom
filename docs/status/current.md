@@ -4,11 +4,9 @@ maintenance: living
 
 # RadishAxiom 当前状态
 
-更新日期：2026-12-28
+更新日期：2027-01-01
 
-[.rax 原型](../../crates/axiom-ir/guides/rax.md)可运行 `./scripts/rax demo greet`。 [三题九份 IR 与完整 P2](../records/2026-12-25-rax-examples.md)匹配基线，111 项可定位源码。四题 IR 可定位 144 项，仅订单支持离线批次。
-
-[`--show-conflict`](../records/2026-12-27-rax-show-conflict.md) 查看默认隐藏的表转换冲突。
+[.rax 原型](../../crates/axiom-ir/guides/rax.md)可运行 `./scripts/rax demo greet`。[三题九份 IR 与完整 P2](../records/2026-12-25-rax-examples.md)匹配基线，111 项可定位源码。四题 IR 可定位 144 项，仅订单支持离线批次。表转换冲突需显式加 [`--show-conflict`](../records/2026-12-27-rax-show-conflict.md)。
 
 AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readback)，[55 组跨仓对照](../records/2026-12-25-ax-b01-launch.md)通过。尚缺合格制品、运行宿主、实际结果与完整 Evidence 的同摘要复核。
 
@@ -37,7 +35,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-**先做[语言设计复审](../architecture/language-design.md#change)，暂不写代码。** 用转运签推导一次修改中 Agent 需要读什么、工具必须重查什么。回看[初心](../records/2026-12-28-founding-intent.md)。
+**[第一轮语言设计](../records/language-design/01-39-review.md)在[第四十章](../records/language-design/40-demo.md)收官。** 离线 Agent 查阅复盘单已有合成重放，Demo 尚未实现。下一步按[最小开发计划](../agent-review-demo-plan.md#steps)先核对两份合成窗口的身份、用途和版本。当前止于计划，暂不写产品代码。
 
 [库存首读](../development-plan.md#agent-装置与人类反馈)暂停于 01。`compare` 的[原保证复核](../records/2026-12-28-original-guarantees.md)默认关闭。入口身份已变，旧批次沿用原版本。
 
@@ -93,7 +91,7 @@ bash .radish-layout/check.sh --audit
 python3 -B scripts/test-doc-checks.py
 ```
 
-[离线审阅复跑](../../crates/axiom-ir/guides/offline-review.md#预算与复现) · [架构与能力缺口审阅](../records/2026-12-22-architecture-review.md) · [订单对照基线](../../crates/axiom-ir/guides/order-results.md#ax-b01-订单修正前后对照) · [既有索引复跑](../records/2026-12-22-b04-totality.md#复跑) · [原容量与请求](../query/verification-coverage.md#四题矩阵)
+[离线审阅复跑](../../crates/axiom-ir/guides/offline-review.md#预算与复现) · [订单对照基线](../../crates/axiom-ir/guides/order-results.md#ax-b01-订单修正前后对照) · [既有索引复跑](../records/2026-12-22-b04-totality.md#复跑)
 
 [PR Rust 命令](../records/2026-12-22-pr10-ci.md)在 macOS 换用 `1.97.1-aarch64-apple-darwin`。
 

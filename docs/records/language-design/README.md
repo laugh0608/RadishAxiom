@@ -2,6 +2,8 @@
 
 [初心原文](../2026-12-28-founding-intent.md) · [设计纲要](../../architecture/language-design.md) · [当前状态](../../status/current.md) · [历史记录](../README.md)
 
+[第一轮阶段性总结](01-39-review.md) · [第四十章收官](40-demo.md#question) · [最小开发计划](../../agent-review-demo-plan.md)
+
 ## 逐章推导与方向确认
 
 | 章 | 讨论 | 原理 |
@@ -44,7 +46,8 @@
 | 36 | [Agent 原生的程序阅读和修改方式](36-agent.md#question) · [八项方向及后续确认](37-library.md#confirmation) | 233–240 |
 | 37 | [最小可用标准库与宿主交互](37-library.md#question) · [八项方向及后续确认](38-core.md#confirmation) | 241–248 |
 | 38 | [第一版语言核心的能力范围](38-core.md#question) · [八项方向及后续确认](39-application.md#confirmation) | 249–256 |
-| 39 | [第一个实际应用的选择、需求与验收](39-application.md#question) · [八项方向及后续确认](#ch-39-confirmed) | 257–264 |
+| 39 | [第一个实际应用的选择、需求与验收](39-application.md#question) · [八项方向及后续确认](40-demo.md#confirmation) | 257–264 |
+| 40 | [从语言设计走向第一个可用 Demo](40-demo.md) · [合成复核](40-demo.md#runs) | 收官 |
 
 ### 第十三章导读
 
@@ -188,4 +191,4 @@
 
 <a id="ch-39-confirmed"></a>
 
-2026-12-31，项目所有者确认[第三十九章八项方向](39-application.md#proposal)，采用 C，保留 A 作为第一版直接实现与长期复核路径，B 作为取得实际收益依据后的长期研究方向。下次续谈第四十章「从语言设计走向第一个可用 Demo」。
+[第三十九章确认原文](40-demo.md#confirmation) · [身份错接反例](40-demo.md#counterexample) · [换资料与接手](40-demo.md#handoff)
