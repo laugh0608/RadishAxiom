@@ -5,7 +5,7 @@
 | 要回答的问题 | 从这里开始 |
 | --- | --- |
 | 为什么创造这门语言 | [初心原文](records/2026-12-28-founding-intent.md) · [设计目标与总体架构](architecture/language-design.md) · [长期规划](development-plan.md#language-roadmap) · [方向复审五问](architecture/language-design.md#course-check) |
-| 第一个 Demo 要做什么 | [第一轮总结](records/language-design/01-39-review.md) · [收官章与反例](records/language-design/40-demo.md) · [查阅复盘单最小开发计划](agent-review-demo-plan.md) · [运行与回查](../crates/axiom-ir/examples/rax/review/README.md) · [两张完整复盘单](records/2027-01-01-agent-review-page.md) |
+| 第一个 Demo 怎样使用 | [第一轮总结](records/language-design/01-39-review.md) · [收官章与反例](records/language-design/40-demo.md) · [最小开发计划](agent-review-demo-plan.md) · [运行与回查](../crates/axiom-ir/examples/rax/review/README.md) · [独立接手与默认展示](records/2027-01-01-agent-review-handoff.md) · [完整复盘单](records/2027-01-01-agent-review-page.md) |
 | 现在做什么，何时停下 | [当前状态](status/current.md) · [恢复依据](status/current.md#实际验证恢复条件) · [验证命令](status/current.md#验证入口) · [日终交接](records/README.md#closeouts) |
 | 如何贯通语言和开发工具 | [架构与能力缺口审阅](records/2026-12-22-architecture-review.md) · [横向开发路线](development-plan.md#horizontal) · [四题文件操作](query/verification-coverage.md#files) · [对照库存修正与契约变化](../crates/axiom-ir/guides/offline-review.md#stock) · [从义务回到原条件](research/obligation-location.md) |
 | 为谁解决什么问题，怎样验收 | [产品定义](product-definition.md) · [开发目标与两个出口](development-plan.md#里程碑与完成标准) |

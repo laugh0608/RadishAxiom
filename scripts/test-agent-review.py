@@ -473,6 +473,7 @@ class Tables(WindowCase):
 
 class Page(WindowCase):
     timeout = 25
+    hidden_one = "候选共 2 组，已隐藏 1 组。用 --all 查看全部。"
 
     def check_ledger(self, report, source):
         rows = [s.split() for s in report.splitlines() if re.match(r"^[0-9]+  E", s)]
@@ -483,24 +484,72 @@ class Page(WindowCase):
     def test_complete_pages(self):
         # 两份冻结整页逐字核对，再分别对照手写事件表。文档只在这里读作数据。
         first, second = re.findall(r"^```text\n(.*?)^```$", PAGES.read_text(encoding="utf-8"), re.M | re.S)
-        for name, page, source_text in (("first", first, FIRST), ("second", second, SECOND),
-                                        ("first", first, FIRST)):
-            report = self.invoke(DEMO / name)
+        b = "B  同版片段读取  重复 1  普通  E02  E04  必做 1 次  E05"
+        k = "K  同版片段读取  重复 1  普通  E06  E07  必做 2 次  E05  E08"
+        for name, page, source_text, hidden in (("first", first, FIRST, b), ("second", second, SECOND, k),
+                                                ("first", first, FIRST, b)):
+            report = self.invoke(DEMO / name, options=("--all",))
             self.assertEqual(report, page)
+            expected = page.replace("全部候选", "普通重复至少 2 次").replace(hidden, self.hidden_one)
+            self.assertEqual(self.invoke(DEMO / name), expected)
             source, received = material(name)
             rows = self.check_ledger(report, source)
             self.assertEqual([row[1:5] + row[-2:] for row in rows],
                              [line.split() for line in source_text.splitlines()[2:]])
             received["events"].reverse()
             put(self.case, source, received)
-            self.assertEqual(self.invoke(self.case), page)
+            self.assertEqual(self.invoke(self.case, options=("--all",)), page)
+            self.assertEqual(self.invoke(self.case), expected)
         self.assertIn("A  同版搜索      重复 2  普通  E01  E03  E08", first)
-        self.assertIn("B  同版片段读取  重复 1  普通  E02  E04  必做 1 次  E05", first)
+        self.assertIn(b, first)
         self.assertIn("保留复核（全窗已知 3 次）  E05  E07  E12", first)
         self.assertIn("J  同版片段读取  重复 2  普通  E01  E03  E04  必做 1 次  E02", second)
-        self.assertIn("K  同版片段读取  重复 1  普通  E06  E07  必做 2 次  E05  E08", second)
+        self.assertIn(k, second)
         self.assertIn("保留复核（全窗已知 3 次）  E02  E05  E08", second)
         self.assertNotIn("换版", second)
+
+    def test_only_k_is_hidden_but_still_counted(self):
+        # 单独声明完整窗口。保留 K 的四个事件号，只重排窗口内的序号。
+        source, received = material("second")
+        source.update(window="W03", count=4, groups={"K": source["groups"]["K"]},
+                      requests=source["requests"][4:])
+        received.update(window="W03", count=4, events=received["events"][4:])
+        for seq, row in enumerate(received["events"], 1):
+            row["seq"] = seq
+        put(self.case, source, received)
+        default = self.invoke(self.case)
+        full = self.invoke(self.case, options=("--all",))
+        for report in (default, full):
+            self.assertIn("W03 · 完整覆盖", report)
+            self.assertIn("收到 4 条 · 可比 4 条 · 缺口 0 条", report)
+            self.assertIn("普通查阅 2 次 · 其中重复 1 次 · 必做复核 2 次", report)
+            self.assertIn("保留复核（全窗已知 2 次）  E05  E08", report)
+            self.assertIn("分组汇总（可比总数/普通）  K 4/2", report)
+            self.check_ledger(report, source)
+        self.assertIn("候选共 1 组，已隐藏 1 组。用 --all 查看全部。", default)
+        self.assertNotRegex(default, "无候选|确认空|同版片段读取|下次先核对")
+        self.assertIn("K  同版片段读取  重复 1  普通  E06  E07  必做 2 次  E05  E08", full)
+        self.assertIn("下次先核对 K 组", full)
+        self.assertNotIn("隐藏", full)
+
+    def test_first_visible_candidate_and_above_threshold(self):
+        source, received = material("second")
+        for rows in (source["requests"], received["events"]):
+            rows[0]["role"] = "required"
+            rows[4]["role"] = rows[7]["role"] = "ordinary"
+        put(self.case, source, received)
+        default = self.invoke(self.case)
+        self.assertIn("K  同版片段读取  重复 3  普通  E05  E06  E07  E08", default)
+        self.assertIn("下次先核对 K 组", default)
+        self.assertIn("保留复核（全窗已知 2 次）  E01  E02", default)
+        self.assertNotIn("J  同版片段读取", default)
+        full = self.invoke(self.case, options=("--all",))
+        self.assertIn("J  同版片段读取  重复 1  普通  E03  E04  必做 2 次  E01  E02", full)
+        self.assertIn("下次先核对 J 组", full)
+
+    def test_view_options_are_exclusive(self):
+        for options in (("--all", "--tables"), ("--source-only", "--all"), ("--all", "--all")):
+            self.assertIn("--all", self.invoke(DEMO / "first", 2, options=options))
 
     def test_no_records_empty_and_no_candidates(self):
         self.assertIn("无资料", self.invoke(self.case, 2))
@@ -514,6 +563,8 @@ class Page(WindowCase):
         self.assertIn("可比范围内无候选", report)
         self.assertIn("保留复核（全窗已知 8 次）  E01  E02  E03  E04  E05  E06  E07  E08", report)
         self.check_ledger(report, source)
+        self.assertNotIn("隐藏", report)
+        self.assertEqual(self.invoke(self.case, options=("--all",)), report.replace("普通重复至少 2 次", "全部候选"))
         source.update(count=0, groups={}, requests=[])
         received.update(count=0, events=[])
         put(self.case, source, received)
@@ -521,6 +572,8 @@ class Page(WindowCase):
         self.assertIn("确认空窗口", report)
         self.assertIn("本窗口无事件", report)
         self.assertNotIn("无候选", report)
+        self.assertNotIn("隐藏", report)
+        self.assertEqual(self.invoke(self.case, options=("--all",)), report.replace("普通重复至少 2 次", "全部候选"))
         put(self.case, source, dict(received, ended=False))
         self.assertEqual(self.invoke(self.case, 2), "来源核对受阻 · 窗口未正常结束\n")
 
@@ -541,7 +594,10 @@ class Page(WindowCase):
         # 双方都改用途时次数不变，但入选事件与保留清单必须随之改变。
         source["requests"][3]["role"], source["requests"][4]["role"] = a["role"], b["role"]
         put(self.case, source, received)
-        report = self.invoke(self.case)
+        default = self.invoke(self.case)
+        self.assertNotIn("B  同版片段读取", default)
+        self.assertIn("保留复核（全窗已知 3 次）  E04  E07  E12", default)
+        report = self.invoke(self.case, options=("--all",))
         self.assertIn("普通  E02  E05  必做 1 次  E04", report)
         self.assertIn("保留复核（全窗已知 3 次）  E04  E07  E12", report)
         b["eid"] = a["eid"]
@@ -573,13 +629,16 @@ class Page(WindowCase):
         received["events"][6]["result"] = "truncated"
         source["requests"][11]["role"] = None
         put(self.case, source, received)
-        report = self.invoke(self.case, 3)
+        report = self.invoke(self.case, 3, options=("--all",))
         self.assertIn("部分覆盖 · 仅列可比子集", report)
         self.assertIn("收到 12 条 · 可比 9 条 · 缺口 3 条", report)
         self.assertIn("普通查阅 9 次 · 其中重复 3 次 · 必做复核 0 次", report)
         self.assertIn("保留复核（全窗已知 3 次）  E05（未完成）  E07（未完成）  E12（待核实）", report)
         self.assertIn("B  同版片段读取  重复 1  普通  E02  E04\n", report)
         self.check_ledger(report, source)
+        expected = (report.replace("仅列可比子集", "仅列可比子集 · 普通重复至少 2 次")
+                    .replace("B  同版片段读取  重复 1  普通  E02  E04\n", self.hidden_one + "\n"))
+        self.assertEqual(self.invoke(self.case, 3), expected)
         for e in received["events"]:
             e["query"]["version"] = None
         put(self.case, source, received)

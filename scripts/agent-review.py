@@ -234,11 +234,11 @@ def read_window(path):
 
 
 def run(args):
-    mode = args[0] if args and args[0] in ("--source-only", "--tables") else None
+    mode = args[0] if args and args[0] in ("--source-only", "--tables", "--all") else None
     if mode:
         args = args[1:]
     if len(args) != 1 or args[0].startswith("-"):
-        return 2, "用法：python3 -B scripts/agent-review.py [--source-only | --tables] 合成窗口目录\n"
+        return 2, "用法：python3 -B scripts/agent-review.py [--source-only | --tables | --all] 合成窗口目录\n"
     try:
         source, received, events = read_window(args[0])
     except Rejected as error:
@@ -253,7 +253,7 @@ def run(args):
         return error.code, f"表转换受阻 · {error} · 窗口 {source['window']} · {counts}\n"
     if mode == "--tables":
         return code, describe(source["window"], events, state, counts) + describe_tables(summary, review)
-    return code, page(source, events, state, counts, summary, review)
+    return code, page(source, events, state, counts, summary, review, show_all=mode == "--all")
 
 
 def write_utf8(fd, message):

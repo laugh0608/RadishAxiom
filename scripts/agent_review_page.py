@@ -87,8 +87,13 @@ def candidates(events, review):
         yield from rows(f"{key}  {kind}  重复 {revisit}", items)
 
 
-def page(source, events, state, counts, summary, review):
-    view = "仅列可比子集" if any(e.gaps for e in events) else "全部候选"
+def page(source, events, state, counts, summary, review, *, show_all):
+    # 只筛选候选行和随行建议。重复总数仍取自完整的筛选结果。
+    visible = {k: (protected, revisit) for k, (protected, revisit) in review.items()
+               if show_all or revisit >= 2}
+    view = "全部候选" if show_all else "普通重复至少 2 次"
+    if any(e.gaps for e in events):
+        view = "仅列可比子集" if show_all else f"仅列可比子集 · {view}"
     lines = [f"Agent 查阅复盘单 · 合成窗口 {source['window']} · {state} · {view}", counts]
     if summary:
         ordinary = sum(n for _, n in summary.values())
@@ -97,7 +102,10 @@ def page(source, events, state, counts, summary, review):
         lines.append(f"可比范围  普通查阅 {ordinary} 次 · 其中重复 {repeats} 次 · 必做复核 {required} 次")
         lines.append("")
         if review:
-            lines.extend(candidates(events, review))
+            lines.extend(candidates(events, visible))
+            hidden = len(review) - len(visible)
+            if hidden:
+                lines.append(f"候选共 {len(review)} 组，已隐藏 {hidden} 组。用 --all 查看全部。")
         else:
             lines.append("可比范围内无候选。")
     elif events:
@@ -117,8 +125,8 @@ def page(source, events, state, counts, summary, review):
         lines.append("全窗没有已知必做复核。")
     changes = list(rechecks(events))
     lines.extend(rows("换版重查", changes))
-    if review:
-        lines.append(f"下次先核对 {next(iter(review))} 组的普通查阅能否合并。必做复核逐次保留。")
+    if visible:
+        lines.append(f"下次先核对 {next(iter(visible))} 组的普通查阅能否合并。必做复核逐次保留。")
 
     if summary:
         lines.extend(rows("分组汇总（可比总数/普通）", (f"{k} {n}/{o}" for k, (n, o) in summary.items())))

@@ -6,7 +6,7 @@
 
 **语言设计讨论** · [逐章推导、反例与方向确认](language-design/README.md)
 
-**离线 Agent 查阅复盘单** · [2027-01-01 两份合成窗口的来源核对](2027-01-01-agent-review-source.md) · [2027-01-01 两段表程序与交接核对](2027-01-01-agent-review-tables.md) · [2027-01-01 完整复盘单与 R1–R8](2027-01-01-agent-review-page.md)
+**离线 Agent 查阅复盘单** · 2027-01-01 [合成来源核对](2027-01-01-agent-review-source.md) · [两段表程序与交接](2027-01-01-agent-review-tables.md) · [完整复盘单与 R1–R8](2027-01-01-agent-review-page.md) · [独立接手与 R9](2027-01-01-agent-review-handoff.md)
 
 2026 年各批记录只反映当时的计划与验收范围，后续执行须另核权限。
 

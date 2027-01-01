@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""以第 39 章冻结的源码和手算结果对照两段表程序。只调用仓内 rax 示例。"""
+"""以第 39 章冻结的源码和手算结果对照两段表程序及两种展示。"""
 import argparse
 import ast
 from hashlib import sha256
@@ -8,6 +8,9 @@ from pathlib import Path
 import re
 import subprocess
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+
+from agent_review_page import page
 
 
 if not __debug__:
@@ -89,7 +92,7 @@ def summary(groups):
                         for k, n, m in groups]}
 
 
-def check_windows(run, programs):
+def check_windows(run, programs, old_select):
     for name, spec, groups, selected in WINDOWS:
         original = json.loads((DEMO / name / "events.json").read_bytes())
         rows = sorted(original["events"], key=lambda row: row["eid"])
@@ -104,9 +107,56 @@ def check_windows(run, programs):
             assert run("run", tally, data=events) == summed
             # 第二段输入取手算汇总，独立于第一段的实际结果。实际转接另测。
             assert run("run", select, data=summary(groups)) == picked
+        # R9 · 旧保证与旧实现配套时排除所有混合组。J 在新默认页仍可见。
+        previous = b'bucket="A"  protected_count=0  revisit=2\n' if name == "first" else b""
+        assert run("run", old_select, data=summary(groups)) == previous
     for tally, select in programs:
         assert run("run", tally, data={"events": []}) == b""
         assert run("run", select, data=summary([])) == b""
+
+
+def check_views(key, total, normal):
+    # 单组展示的局部测试。直接构造已分类事件，不代表这些规模均能通过第一段的执行预算。
+    source = dict(window="W00", task="T00", actor="U00", scope="S00")
+    query = {"op": "read", "file": "F00", "version": "V00", "offset": 0, "length": 1, "return": "bytes"}
+    events = [SimpleNamespace(eid=f"E{i:02}", bucket=key, query=query, result="read", gaps=(),
+                              role="ordinary" if i <= normal else "required") for i in range(1, total + 1)]
+    repeats, protected = max(0, normal - 1), total - normal
+    original = {key: (protected, repeats)} if repeats else {}
+    full = original.copy()
+    displayed = []
+    for show_all, minimum in ((True, 2), (False, 3)):
+        report = page(source, events, "完整覆盖", f"可比 {total} 条", {key: (total, normal)}, full, show_all=show_all)
+        shown = [s for s in report.splitlines() if s.startswith(key + "  ")]
+        assert len(shown) == int(normal >= minimum), (total, normal, show_all)
+        if shown:
+            assert f"重复 {repeats}  " in shown[0]
+        assert f"普通查阅 {normal} 次 · 其中重复 {repeats} 次 · 必做复核 {protected} 次" in report
+        assert ("已隐藏" in report) == (not show_all and normal == 2)
+        assert full == original
+        displayed.append(len(shown))
+    return displayed
+
+
+def check_policies(run, old_select):
+    # 每对次数代表独立的组，不把不同试验拼成一次查阅窗口。只为第二段按容量分批送入。
+    pairs = [(total, normal) for total in range(1, 101) for normal in range(total + 1)]
+    counts = [0, 0, 0]
+    for start in range(0, len(pairs), 100):
+        batch = [(f"K{i:02}", n, m) for i, (n, m) in enumerate(pairs[start:start + 100])]
+        v0 = [(k, 0, m - 1) for k, n, m in batch if m >= 2 and n == m]
+        v1 = [(k, n - m, m - 1) for k, n, m in batch if m >= 2]
+        for path, expected in ((old_select, v0), (DEMO / "select.rax", v1)):
+            output = run("run", path, data=summary(batch))
+            assert output == "".join(f'bucket="{k}"  protected_count={p}  revisit={r}\n'
+                                     for k, p, r in expected).encode()
+        counts[0] += len(v0)
+        for key, total, normal in batch:
+            full, visible = check_views(key, total, normal)
+            counts[1] += full
+            counts[2] += visible
+    assert len(pairs) == 5150 and counts == [99, 4950, 4851]
+    print("5150 对独立计数 · 旧策略 99 · 完整候选 4950 · 默认展示 4851")
 
 
 def negative_cases(run, tmp, old, current):
@@ -157,9 +207,12 @@ def main():
             reference = tmp / f"{name}.rax"
             reference.write_text(code, encoding="utf-8")
             check_program(run, reference, DEMO / reference.name, count)
-        check_windows(run, [(d / "tally.rax", d / "select.rax") for d in (tmp, DEMO)])
+        old_select = tmp / "old.rax"
+        old_select.write_text(old, encoding="utf-8")
+        check_windows(run, [(d / "tally.rax", d / "select.rax") for d in (tmp, DEMO)], old_select)
+        check_policies(run, old_select)
         negative_cases(run, tmp, old, current)
-    print("两窗口与空表、四份保证违反、前提拒绝和两类同组百条超限均符合预期。")
+    print("两窗口新旧策略与现行空表、四份保证违反、前提拒绝和两类同组百条超限均符合预期。")
 
 
 if __name__ == "__main__":

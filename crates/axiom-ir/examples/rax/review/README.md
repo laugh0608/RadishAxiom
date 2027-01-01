@@ -1,15 +1,20 @@
 # 离线 Agent 查阅复盘单
 
-**找出值得合并的普通查阅，逐次保留必做复核。** 在仓库根运行，一次只读一个公开合成窗口。当前完成[最小计划前三步](../../../../../docs/agent-review-demo-plan.md#steps)，在 macOS arm64 上使用 Python 标准库和仓内 `rax` 示例。不执行原查阅，不自动跳过调用。
+**找出值得合并的普通查阅，逐次保留必做复核。** 在仓库根运行，一次只读一个公开合成窗口。不执行原查阅，不自动跳过调用。以下命令在 macOS arm64 上使用 Python 3.14.5 标准库和仓内 `rax` 示例。先用 `python3 --version` 确认解释器，系统自带的 Python 3.9 无法加载脚本。
 
 ```sh
 cargo +1.97.1-aarch64-apple-darwin build -p radishaxiom-ir --example rax --locked --offline
 demo=crates/axiom-ir/examples/rax/review
 python3 -B scripts/agent-review.py "$demo/first"
 python3 -B scripts/agent-review.py "$demo/second"
+python3 -B scripts/agent-review.py --all "$demo/second"
 ```
 
-查看实际输出 [W01 搜索与读取](../../../../../docs/records/2027-01-01-agent-review-page.md#first) · [W02 相邻片段](../../../../../docs/records/2027-01-01-agent-review-page.md#second)。默认展示全部候选。排查来源时在目录前加 `--source-only`，无需构建。加 `--tables` 可以查看来源和两段表程序的逐项结果。
+默认只展开**普通重复至少 2 次**的候选组，即同组至少 3 次可比的普通查阅。W01 只展开 A，W02 只展开 J。用 `--all` 查看原完整页，包括 [W01 的 B](../../../../../docs/records/2027-01-01-agent-review-page.md#first) 和 [W02 的 K](../../../../../docs/records/2027-01-01-agent-review-page.md#second)。筛选只影响候选行与核对建议。分母、各项次数、必做清单、分组汇总和原序回查均不变。
+
+只含 K 的完整窗口会提示 1 组候选已隐藏，仍有 1 次普通重复，E05 和 E08 仍须复核。仅在确实没有候选时才报告“可比范围内无候选”。
+
+排查来源时在目录前加 `--source-only`，无需构建。加 `--tables` 可以查看来源和两段表程序的完整结果。三个选项每次至多使用一个。
 
 ### 从候选回到原请求
 
@@ -46,4 +51,14 @@ python3 -B scripts/agent-review.py "$demo/second"
 - 搜索结果为 `hit / miss`，读取为 `read`。单次 `failed / truncated` 只计缺口。清单给出完整版本，实收版本未知显式写 `null`。用途为 `ordinary / required`，任一侧未知写 `null`。缺字段或已知事实矛盾会阻断。多个原因只占一条缺口。
 - 每份材料限 64 KiB 的 UTF-8 JSON 普通文件，容器至多四层。拒绝文件符号链接、重复键和未声明字段。输出仅供人阅读。
 
-复跑命令与限制见[来源核对](../../../../../docs/records/2027-01-01-agent-review-source.md)、[表程序验收](../../../../../docs/records/2027-01-01-agent-review-tables.md)和[整页回归](../../../../../docs/records/2027-01-01-agent-review-page.md#复现与对照)。清单是本次合成任务的对照依据。工具无法从短号证明真实来源，不能判定两份材料一起被改错，也不验证搜索结果原文。具体输入的重放没有求解义务。
+### 离线回归
+
+在仓库根完成上面的构建后，按[最小计划](../../../../../docs/agent-review-demo-plan.md#accept)核对两种视图、负例和新旧筛选规则。
+
+```sh
+python3 -B scripts/test-agent-review.py -v
+python3 -B scripts/test-agent-review-tables.py -v
+python3 -B scripts/test-agent-review-programs.py "${CARGO_TARGET_DIR:-target}/debug/examples/rax"
+```
+
+历史对照见[来源核对](../../../../../docs/records/2027-01-01-agent-review-source.md)、[表程序验收](../../../../../docs/records/2027-01-01-agent-review-tables.md)和[原完整页回归](../../../../../docs/records/2027-01-01-agent-review-page.md#复现与对照)。清单是本次合成任务的对照依据。工具无法从短号证明真实来源，不能判定两份材料一起被改错，也不验证搜索结果原文。具体输入的重放没有求解义务。

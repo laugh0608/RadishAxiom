@@ -30,7 +30,7 @@ statusNote: 已确认统一语义模型和长期表达方向，有限上下文�
 
 这些研究问题不改写[72 组预注册实验](experiments/agent-representation-preregistration-v0.md)。新增多轮任务、指标或模型对照须另行设计。机器表示、模块系统和增量检查的具体方案仍待审阅。
 
-**第一个仓内应用。** [第一轮总结](records/language-design/01-39-review.md)与[第四十章](records/language-design/40-demo.md)把接手问题落到离线 Agent 查阅复盘单。按[最小开发计划](agent-review-demo-plan.md)用两份公开合成资料验收同一套程序，再交给没有前文的维护者收紧默认视图。来源、逐事件用途、完整计数与展示分别核对。应用交付、日常收益与正式验证分别验收。
+**第一个仓内应用。** [第一轮总结](records/language-design/01-39-review.md)与[第四十章](records/language-design/40-demo.md)把接手问题落到离线 Agent 查阅复盘单。[最小开发计划](agent-review-demo-plan.md)已完成两份公开合成资料的复盘和[一次无前文的独立接手](records/2027-01-01-agent-review-handoff.md)。改动仅收紧默认展示，保留完整候选与逐事件复核。日常收益与正式验证仍须分别验收。
 
 **工程验收仍沿用同一份义务串起定位、重放与缩减。** [横向开发路线](#horizontal)贯通架构、语言和工具链。生产验收先完成[首题两个出口](#里程碑与完成标准)，再以同一生产路径覆盖四题。语言收益、真实验证交付与运行资格分别验收。
 

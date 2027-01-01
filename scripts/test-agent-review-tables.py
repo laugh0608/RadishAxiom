@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """在实际两段调用之间注入故障，核对中止位置与诊断。正常窗口另做独立进程验收。"""
+import json
 import runpy
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -40,6 +41,28 @@ class Transfer(unittest.TestCase):
         self.assertTrue(message.endswith(SCOPE), message)
         self.assertEqual(len(message.splitlines()), 1)
         self.assertNotIn(MARK.decode(), message)
+
+    def test_view_does_not_change_either_call(self):
+        # 记录每次真实调用的输入、退出码和两路输出，防止把阈值下推到程序或交接参数。
+        invoke = tables.invoke
+        for window in ("first", "second"):
+            traces = []
+
+            def record(stage, data):
+                result = invoke(stage, data)
+                traces[-1].append((stage, data, result))
+                return result
+
+            with patch.object(tables, "invoke", side_effect=record):
+                for options in ([], ["--all"], ["--tables"]):
+                    traces.append([])
+                    code, report = DRIVER["run"]([*options, str(tables.PROGRAMS / window)])
+                    self.assertEqual(code, 0, report)
+            self.assertEqual([entry[0] for entry in traces[0]], ["tally", "select"])
+            self.assertEqual(traces[0], traces[1])
+            self.assertEqual(traces[0], traces[2])
+            rows = json.loads(traces[0][1][1])["summary"]
+            self.assertEqual({(row["first"], row["minimum"]) for row in rows}, {("1", "2")})
 
     def test_unreadable_or_incomplete_rows(self):
         for stage, (_, raw, err) in self.results.items():

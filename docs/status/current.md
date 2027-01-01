@@ -35,7 +35,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-**离线 Agent 查阅复盘单已交付[两个合成窗口的完整页](../records/2027-01-01-agent-review-page.md)。** [运行与回查](../../crates/axiom-ir/examples/rax/review/README.md)。下一步按[最小计划第 4 步](../agent-review-demo-plan.md#steps)验收独立接手与展示变更。
+**离线 Agent 查阅复盘单[四步合成验收完成](../records/2027-01-01-agent-review-handoff.md)。** [默认页与 `--all`](../../crates/axiom-ir/examples/rax/review/README.md)。[最小计划](../agent-review-demo-plan.md#accept)到此结束。真实来源与试用另审。
 
 [库存首读](../development-plan.md#agent-装置与人类反馈)暂停于 01。`compare` 的[原保证复核](../records/2026-12-28-original-guarantees.md)默认关闭。入口身份已变，旧批次沿用原版本。
 
