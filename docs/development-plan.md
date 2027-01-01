@@ -36,7 +36,7 @@ statusNote: 已确认统一语义模型和长期表达方向，有限上下文�
 
 **第二阶段语言工程。** [开发计划](language-engineering-phase-two.md)从 `select.rax` 第 19 行保证的渲染超限出发。已对照两项范围义务[查明渲染开销及首次拒绝](records/language-engineering/phase-two-01-select-rendering.md)。[源码诊断](records/language-engineering/phase-two-02-source-diagnosis.md)已核对四类失败、原件错配与定位边界。[保键查找试算](records/language-engineering/phase-two-03-lookup-slots.md)支持另行评审。[无前文接手与阶段总结](records/language-engineering/phase-two-04-independent-handoff.md)记录了四案复验及两次自行修正。四项完成。沿用原容量、限额与版本。应用的[真实来源审查](agent-review-real-source-feasibility.md)、日常收益和两个正式出口分别验收。
 
-**第三阶段语言工程。** [开发计划](language-engineering-phase-three.md)首项审查[同槽查找的新版本设计](language-engineering-phase-three.md#review)。若方案获确认，依次验收 P3 实际编码、P4-A 显式配对与整份计划、P4-B 合成重放和独立对照。目标是在容量 100 与原预算内一次处理 `select.rax` 的 5 项结构义务和 11 项动态义务，保留 v0.5 原拒绝。新版本尚未决定，未授权真实求解。
+**第三阶段语言工程。** [首项审查稿](query/same-slot-lookup-review.md)建议仅对同源、保键且受活动位保护的两处查找排除异槽命中。[方案获确认](query/same-slot-lookup-review.md#decision)后，按[开发计划](language-engineering-phase-three.md)依次验收 P3 编码、P4-A 显式配对与整份计划、P4-B 合成重放和独立对照。目标是在容量 100 与原预算内一次处理 `select.rax` 的 5 项结构义务和 11 项动态义务，保留 v0.5 原拒绝。未切换版本，未授权真实求解。
 
 **工程验收仍沿用同一份义务串起定位、重放与缩减。** [横向开发路线](#horizontal)贯通架构、语言和工具链。生产验收先完成[首题两个出口](#里程碑与完成标准)，再以同一生产路径覆盖四题。语言收益、真实验证交付与运行资格分别验收。
 

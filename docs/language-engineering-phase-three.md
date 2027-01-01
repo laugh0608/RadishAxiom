@@ -1,13 +1,14 @@
 ---
 maintenance: living
-status: open
+status: partial
+statusNote: 首项设计审查稿已交付，待项目所有者确认，第二至四项未启动
 ---
 
 # RadishAxiom 第三阶段语言工程开发计划
 
 2027-01-01 · [第二阶段总结](records/language-engineering/phase-two-04-independent-handoff.md#retrospective) · [当前顺位与停止线](status/current.md#下一步) · [两个正式出口](development-plan.md#里程碑与完成标准)
 
-**第一项是[同槽查找的新版本设计审查](#review)，尚未作出版本决定。** 本计划供查询编码、验证管线与独立复核的维护者使用。先回答在什么条件下可以只查同一槽位，再决定这项改写是否值得以独立版本接入。当前只排定工作，不分配版本号、不改已接受的规则或生产路径。
+**第一项已交付[同槽查找设计审查稿](query/same-slot-lookup-review.md)，等待[项目所有者确认](query/same-slot-lookup-review.md#decision)。** 建议以显式新版本处理一个保证和两项范围，保留原构造费用，另计准入工作。当前没有分配版本号或更改已接受的规则。第二至四项未启动。
 
 若设计获确认，阶段目标是在容量 100 和原预算下，从同一份 [select.rax](../crates/axiom-ir/examples/rax/review/select.rax) 生成一份完整、可重建的验证计划，再用合成材料复核请求来源和具体重放。现行版本必须仍能复现原来的拒绝。验收止于仓内离线组件，不执行真实求解。
 
@@ -15,7 +16,7 @@ status: open
 
 | 顺序 | 交付物 | 何时可以进入下一项 |
 |---|---|---|
-| 1 · [新版本设计审查](#review) | 一份审查稿，含守卫论证、反例、版本配对表、计费方案、影响清单与明确建议 | 风险与未决项有记录。只有项目所有者确认具体规则、计费、兼容性、复核边界和实施范围后，才启动实现 |
+| 1 · [新版本设计审查](#review) | [已交付审查稿](query/same-slot-lookup-review.md)，含守卫论证、反例、版本配对、计费、影响清单与建议 | 只有项目所有者确认具体规则、计费、兼容性、复核边界和实施范围后，才启动实现 |
 | 2 · [P3 编码与独立对照](#query) | 按获准方案实现的 Rust 查询分支、准入负例、实际查询全文的独立解释与资源账目 | 原容量下三项目标都完成编码，完整断言与独立预期一致，旧版字节和拒绝不变 |
 | 3 · [P4-A 配对与完整计划](#requests) | 可严格重建的请求、符号与布局，新旧错配结果及整份计划的用量 | 同次计划覆盖全部 16 项义务，首错和预算负例按预期拒绝，无自动换版 |
 | 4 · [P4-B 重放与阶段验收](#replay) | 合成响应到原 IR 的对照、独立复核记录、旧版回归与阶段总结 | 逐项说明通过、受阻及未覆盖范围。单独决定是否值得扩大适用范围 |
@@ -41,7 +42,7 @@ status: open
 
 ## 第一项 · 同槽查找的新版本设计审查
 
-先跑[基线](#run)。交付一份独立审查稿，逐项写明已有依据、拟议规则、能推翻判断的例子、尚缺材料与推荐结论。审查先使用本仓原件和离线合成材料。若建议采纳，集中列出待确认的决定、受影响入口与退回现行版本的方式。审查稿在作出决定前保持提案状态。
+本轮[复跑与独立复核要求](query/same-slot-lookup-review.md#audit)记录了 25 项定向测试、288 次隔离对照与原诊断复验。[两槽反例](query/same-slot-lookup-review.md#cases)说明按非键列查输出时，强行限制到同一槽位会改变保证。见[完整目标论证](query/same-slot-lookup-review.md#guard)、[16 项分流](query/same-slot-lookup-review.md#targets)、[计费](query/same-slot-lookup-review.md#cost)、[版本配对](query/same-slot-lookup-review.md#versions)与[入口清单](query/same-slot-lookup-review.md#impact)。下列审查要求保留供后续复验。
 
 ### 为什么可能只查一个槽位
 

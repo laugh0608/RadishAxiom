@@ -4,7 +4,7 @@
 
 ## P3 查询版本与审阅依据
 
-[第三阶段计划 · 同槽查找的新版本设计审查](../language-engineering-phase-three.md#review) · [现行基线与隔离试算](../language-engineering-phase-three.md#baseline)
+[第三阶段计划](../language-engineering-phase-three.md#review) · [同槽查找审查稿](same-slot-lookup-review.md) · [计费](same-slot-lookup-review.md#cost) · [候选配对与待确认事项](same-slot-lookup-review.md#decision) · [现行基线与隔离试算](../language-engineering-phase-three.md#baseline)
 
 | 规则 | 设计与验收材料 |
 | --- | --- |
