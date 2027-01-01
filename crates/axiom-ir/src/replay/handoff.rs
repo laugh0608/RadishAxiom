@@ -16,12 +16,18 @@ pub(crate) enum Cell {
 
 pub(crate) type Row = BTreeMap<String, Cell>;
 
+pub(crate) struct Report {
+    pub replay: DiagnosedReplay,
+    pub rows: Result<Option<Vec<Row>>>,
+}
+
 pub(crate) fn evaluate(
     profile: ReplayProfile,
     input: ReplayInput<'_>,
-    port: &str,
+    port: Option<&str>,
     limits: ReplayLimits,
-) -> Result<(DiagnosedReplay, Option<Vec<Row>>)> {
+    precheck: usize,
+) -> Result<Report> {
     if !input
         .obligations
         .obligations()
@@ -30,12 +36,24 @@ pub(crate) fn evaluate(
     {
         return Err(ReplayError::BindingMismatch);
     }
-    let mut rows = None;
-    let replay = super::run(profile, input, limits, Trace::Handoff(port, &mut rows))?;
-    if rows.is_some() != (replay.observation.outcome() == ReplayOutcome::TargetNotViolated) {
+    let mut rows = Err(ReplayError::Internal("missing capture"));
+    let replay = super::run(
+        profile,
+        input,
+        limits,
+        Trace::Handoff {
+            port,
+            precheck,
+            output: &mut rows,
+        },
+    )?;
+    if let Ok(table) = &rows
+        && table.is_some()
+            != (port.is_some() && replay.observation.outcome() == ReplayOutcome::TargetNotViolated)
+    {
         return Err(ReplayError::Internal("inconsistent table outcome"));
     }
-    Ok((replay, rows))
+    Ok(Report { replay, rows })
 }
 
 fn cell(value: &Val<'_>, ty: &ValueType, b: &mut Budget) -> Result<Cell> {

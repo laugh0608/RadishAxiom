@@ -35,7 +35,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-**[应用级类型化交接审查稿](../agent-review-typed-handoff-review.md#decision)待确认。** 确认后记录决策与契约，再做[普通构建](../language-engineering-phase-four.md#build)。复盘单仍读终端文本，[真实来源](../agent-review-real-source-feasibility.md)待授权。
+**[普通构建交接已验](../records/language-engineering/phase-four-02-ordinary-build.md)，下一项是[复盘单迁移](../language-engineering-phase-four.md#application)。** Python 仍读终端文本。仅准[私有管道](../../contracts/agent-review-handoff/v0.1/README.md)，[真实来源](../agent-review-real-source-feasibility.md)待授权。
 
 [库存首读](../development-plan.md#agent-装置与人类反馈)暂停于 01。`compare` 的[原保证复核](../records/2026-12-28-original-guarantees.md)默认关闭。入口身份已变，旧批次沿用原版本。
 

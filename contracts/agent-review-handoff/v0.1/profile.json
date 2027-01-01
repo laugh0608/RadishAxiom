@@ -1,0 +1,81 @@
+{
+  "version": "0.1",
+  "common": ["call", "context", "previous", "step", "version"],
+  "steps": {
+    "Open": ["generator", "limits", "rows", "rows_digest", "source"],
+    "Summary": ["binding", "record", "rows", "rows_digest"],
+    "Prepare": ["source"],
+    "Bound": ["binding", "first_total", "mapping", "rows", "rows_digest"],
+    "Go": ["purpose"],
+    "Result": ["binding", "record", "rows", "rows_digest"],
+    "Error": ["at", "detail", "reason", "resource", "trace"]
+  },
+  "binding": ["actual", "approved", "generator", "input", "limits", "output", "purpose", "rows_digest", "stage", "world"],
+  "record": ["observation", "outcome", "total", "usage"],
+  "stages": {
+    "tally": {
+      "source": "sha256:d7d4c8d1dad13e0ae4bc10be65c5c8103797edad0a612e3d237285b7382093bd",
+      "document": "sha256:03b8f51ce1ec81b2a9b039642c4b9d5b98ab697d4ab501ca4daa0b2c7f88f49f",
+      "ir": "sha256:f965468c818500b43c0ded973997aebfa41fc0e8bd5faf03c6f8cebbb85df176",
+      "p2": "sha256:35f55a70f315a36dea20d9dd0a3b4e0acee4d2969fa058515e9bcac1e294063f",
+      "profile": "axiom-p4-map-filter-join-group-replay-v0.3",
+      "target": "sha256:ae38adc2c2c9c73535f6f75e970bdd6dfcfbd3313d2ebbaf65cb71df083d7283"
+    },
+    "select": {
+      "source": "sha256:6b86662e975c1e2c652cc6744944e3a77f0d63fb237313a52ac5eac6c40b95bc",
+      "document": "sha256:eadbfb14073b796cd9ee1a88fb1c33a423e94551c81215278aa8cd07ccc6f72e",
+      "ir": "sha256:2c064b8498e330ddacef84cd57c79c594b19318e89d409a9f0acea5415342bfe",
+      "p2": "sha256:0f98913f7e547dcb80fcbe1af55518091e8507ccc37dddd799f8b2f5bb1281bd",
+      "profile": "axiom-p4-map-filter-replay-v0.1",
+      "target": "sha256:94d6d00aa1764b98f857bd34883aa98a355140c956d5abc347993f2fe886142c"
+    }
+  },
+  "shapes": {
+    "tally": {
+      "input": {
+        "port": "events", "key": "eid", "capacity": "100",
+        "fields": {"bucket": "Text", "eid": "Text", "ordinary": "Int<0..=1>"}
+      },
+      "output": {
+        "port": "summary", "key": "bucket", "capacity": "100",
+        "fields": {"bucket": "Text", "calls": "Int<0..=100>", "normal": "Int<0..=100>"}
+      }
+    },
+    "select": {
+      "input": {
+        "port": "summary", "key": "bucket", "capacity": "100",
+        "fields": {
+          "bucket": "Text", "calls": "Int<0..=100>", "first": "Int<0..=100>",
+          "minimum": "Int<0..=100>", "normal": "Int<0..=100>"
+        }
+      },
+      "output": {
+        "port": "review", "key": "bucket", "capacity": "100",
+        "fields": {"bucket": "Text", "protected_count": "Int<0..=100>", "revisit": "Int<0..=100>"}
+      }
+    }
+  },
+  "mapping": {
+    "bucket": {"same": "bucket"},
+    "calls": {"same": "calls"},
+    "first": {"constant": "1"},
+    "minimum": {"constant": "2"},
+    "normal": {"same": "normal"}
+  },
+  "limits": {
+    "ir_json": {"max_input_bytes": "1048576", "max_values": "100000", "max_nesting": "128"},
+    "world_bytes": "1048576",
+    "world_nodes": "100000",
+    "world_depth": "128",
+    "type_items": "100000",
+    "rows": "10000",
+    "value_cells": "1000000",
+    "evaluation_steps": "1000000",
+    "comparisons": "1000000",
+    "integer_digits": "1000",
+    "digit_work": "10000000",
+    "text_bytes": "4194304",
+    "path_bytes": "4194304",
+    "output_bytes": "2097152"
+  }
+}

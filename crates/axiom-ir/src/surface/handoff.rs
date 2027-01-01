@@ -1,11 +1,14 @@
 //! 仓内单进程交接。请求借用本次原件，结果不能脱离请求或重新贴上另一窗口的身份。
+mod mapping;
+use mapping::check_mapping;
+pub use mapping::{FromField, Mapping};
+
 use super::{
     Compiled, GeneratorIdentity, ReplayError, ReplayInput, ReplayLimits, ReplayWorldInput,
     raw_digest,
 };
 use crate::{
     declarations::{Field, Label, TableType, ValueType},
-    integer::Integer,
     json,
     replay::{
         Budget, ReplayOutcome, ReplayResource as R, ReplayStage, ReplayUsage,
@@ -15,7 +18,11 @@ use crate::{
 };
 
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum Error {
+pub enum Error {
+    Compile,
+    Input,
+    RowLimit,
+    Rejected,
     Binding,
     Outcome(ReplayOutcome),
     Replay(ReplayError),
@@ -29,13 +36,19 @@ impl From<ReplayError> for Error {
 
 type Result<T> = std::result::Result<T, Error>;
 
-pub(super) struct Shape<'a> {
+#[derive(Clone, Copy)]
+pub struct Shape<'a> {
     pub table: &'a TableType,
     pub fields: &'a [Field],
 }
 
 impl<'a> Shape<'a> {
-    fn get(program: &'a Compiled, input: bool, port: &str, budget: &mut Budget) -> Result<Self> {
+    pub(super) fn get(
+        program: &'a Compiled,
+        input: bool,
+        port: &str,
+        budget: &mut Budget,
+    ) -> Result<Self> {
         let graph = program.document().components().analysis().graph();
         let types = graph.types();
         for cost in [
@@ -116,7 +129,17 @@ pub(super) struct Delivery<'a> {
 }
 
 impl Request<'_> {
+    #[cfg(test)]
     pub fn run(&self) -> Result<Delivery<'_>> {
+        self.execute(false, None, |_| {})
+    }
+
+    pub(super) fn execute<'a>(
+        &'a self,
+        diagnostic_only: bool,
+        inspected: Option<(Shape<'a>, usize)>,
+        rejected: impl FnOnce(&crate::replay::DiagnosedReplay),
+    ) -> Result<Delivery<'a>> {
         if self.source.len() > super::SOURCE_LIMIT
             || raw_digest(self.source.as_bytes()) != self.program.source_digest()
             || self.program.guarantee()?.id() != self.target
@@ -140,15 +163,39 @@ impl Request<'_> {
             world: ReplayWorldInput::Provided(self.world),
             generator: self.generator,
         };
-        let (replay, rows) =
-            handoff::evaluate(self.program.profile, input, self.port, self.limits)?;
-        let rows = rows.ok_or(Error::Outcome(replay.observation.outcome()))?;
+        let handoff::Report { mut replay, rows } = handoff::evaluate(
+            self.program.profile,
+            input,
+            (!diagnostic_only).then_some(self.port),
+            self.limits,
+            inspected.map_or(0, |(_, cost)| cost),
+        )?;
+        let rows = match rows {
+            Ok(Some(rows)) => rows,
+            Err(error) => {
+                rejected(&replay);
+                return Err(error.into());
+            }
+            Ok(None) => {
+                rejected(&replay);
+                return Err(match replay.observation.outcome() {
+                    ReplayOutcome::TargetNotViolated => Error::Binding,
+                    outcome => Error::Outcome(outcome),
+                });
+            }
+        };
         let mut budget = Budget {
             limits: self.limits,
             stage: ReplayStage::Diagnosis,
-            usage: replay.usage,
+            usage: std::mem::take(&mut replay.usage),
         };
-        let shape = Shape::get(self.program, false, self.port, &mut budget)?;
+        let shape = match inspected {
+            Some((shape, _)) => shape,
+            None => Shape::get(self.program, false, self.port, &mut budget).inspect_err(|_| {
+                replay.usage = std::mem::take(&mut budget.usage);
+                rejected(&replay);
+            })?,
+        };
         Ok(Delivery {
             shape,
             origin: self,
@@ -159,64 +206,9 @@ impl Request<'_> {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum FromField<'a> {
-    Same(&'a str),
-    Constant(&'a str),
-}
+pub(super) const ROW_LIMIT: usize = 64 * 1024;
 
-pub(super) type Mapping<'a> = &'a [(&'a str, FromField<'a>)];
-
-/// 只支持同名、同类型的完整传递和额外的有界整数常量。空表同样先检查全体字段。
-fn check_mapping<'a>(
-    from: &Shape<'_>,
-    to: &Shape<'_>,
-    map: Mapping<'a>,
-    b: &mut Budget,
-) -> Result<Vec<FromField<'a>>> {
-    if from.table.capacity != to.table.capacity
-        || from.table.primary_key != to.table.primary_key
-        || map.len() != to.fields.len()
-    {
-        return Err(Error::Binding);
-    }
-    let mut copied = 0;
-    b.charge(R::ValueCells, map.len())?;
-    let mut sources = Vec::with_capacity(map.len());
-    for field in to.fields {
-        b.step()?;
-        let name = field.name.as_str();
-        b.charge(R::Comparisons, map.len())?;
-        let (_, src) = map
-            .iter()
-            .find(|(dest, _)| *dest == name)
-            .ok_or(Error::Binding)?;
-        b.charge(R::Comparisons, from.fields.len())?;
-        let old = from.fields.iter().find(|f| f.name == name);
-        match (old, *src, &field.value_type) {
-            (Some(previous), FromField::Same(key), _) if key == name && previous == field => {
-                copied += 1
-            }
-            (None, FromField::Constant(n), ValueType::Int { lower, upper }) => {
-                b.observe(R::IntegerDigits, n.trim_start_matches('-').len())?;
-                b.charge(R::DigitWork, n.len())?;
-                b.charge(R::ValueCells, n.len())?;
-                let i = Integer::parse(n).ok_or(Error::Binding)?;
-                if &i < lower || &i > upper {
-                    return Err(Error::Binding);
-                }
-            }
-            _ => return Err(Error::Binding),
-        }
-        sources.push(*src);
-    }
-    if copied != from.fields.len() {
-        return Err(Error::Binding);
-    }
-    Ok(sources)
-}
-
-// 只在进入已有 input_world 时使用行输入字节。逐块计量转义后的 UTF-8，失败丢弃整个缓冲。
+// 绑定与导出共用编码。先收重放开销，再在分配之前限制实际转义后的行字节。
 struct Writer<'a> {
     bytes: Vec<u8>,
     budget: &'a mut Budget,
@@ -224,8 +216,8 @@ struct Writer<'a> {
 impl Writer<'_> {
     fn push(&mut self, bytes: &[u8]) -> Result<()> {
         self.budget.charge(R::OutputBytes, bytes.len())?;
-        if bytes.len() > super::JSON.max_input_bytes - self.bytes.len() {
-            return Err(self.budget.error(R::WorldBytes).into());
+        if bytes.len() > ROW_LIMIT - self.bytes.len() {
+            return Err(Error::RowLimit);
         }
         self.bytes.extend_from_slice(bytes);
         Ok(())
@@ -246,6 +238,7 @@ impl Writer<'_> {
 /// 行字节只能通过这次绑定的接收程序展开。诊断或展示字符串不进入这里。
 pub(super) struct BoundInput<'a> {
     receiver: &'a Compiled,
+    pub(super) mapping: Vec<(&'a str, FromField<'a>)>,
     shape: Shape<'a>,
     bytes: Vec<u8>,
 }
@@ -266,8 +259,8 @@ impl BoundInput<'_> {
     }
 }
 
-impl Delivery<'_> {
-    pub fn shape(&self) -> &Shape<'_> {
+impl<'origin> Delivery<'origin> {
+    pub fn shape(&self) -> &Shape<'origin> {
         &self.shape
     }
     // 一个请求实例只对应一个调用上下文。即使所有字节相同也拒绝跨调用替换。
@@ -289,46 +282,87 @@ impl Delivery<'_> {
         request: &Request<'_>,
         receiver: &'a Compiled,
         port: &str,
-        map: Mapping<'_>,
+        map: Mapping<'a>,
     ) -> Result<BoundInput<'a>> {
         self.rows(request)?;
         let input = Shape::get(receiver, true, port, &mut self.budget)?;
         let sources = check_mapping(&self.shape, &input, map, &mut self.budget)?;
+        let bytes = Writer::table(&mut self.budget, port, &self.rows, &input, Some(&sources))?;
+        Ok(BoundInput {
+            receiver,
+            mapping: sources,
+            shape: input,
+            bytes,
+        })
+    }
+
+    pub(super) fn export(&mut self, request: &Request<'_>) -> Result<Vec<u8>> {
+        self.rows(request)?;
+        let shape = *self.shape();
+        Writer::table(&mut self.budget, request.port, &self.rows, &shape, None)
+    }
+
+    pub(super) fn inspect<'a>(
+        &mut self,
+        program: &'a Compiled,
+        input: bool,
+        port: &str,
+    ) -> Result<Shape<'a>> {
+        Shape::get(program, input, port, &mut self.budget)
+    }
+}
+
+impl<'a> Writer<'a> {
+    fn table(
+        budget: &'a mut Budget,
+        port: &str,
+        rows: &[Row],
+        shape: &Shape<'_>,
+        mapping: Option<Mapping<'_>>,
+    ) -> Result<Vec<u8>> {
         let mut out = Writer {
             bytes: Vec::new(),
-            budget: &mut self.budget,
+            budget,
         };
         out.push(b"{")?;
         out.string(port)?;
         out.push(b":[")?;
-        for (i, row) in self.rows.iter().enumerate() {
+        for (i, row) in rows.iter().enumerate() {
             out.budget.charge(R::Rows, 1)?;
+            if mapping.is_none() {
+                // 新增导出逐行访问已有单元。绑定沿用原版映射和字符串费用。
+                out.budget.charge(R::ValueCells, shape.fields.len())?;
+                out.budget.step()?;
+                out.budget.charge(R::Comparisons, shape.fields.len())?;
+            }
             if i > 0 {
                 out.push(b",")?;
             }
             out.push(b"{")?;
-            for (j, (field, source)) in input.fields.iter().zip(&sources).enumerate() {
+            for (j, field) in shape.fields.iter().enumerate() {
                 if j > 0 {
                     out.push(b",")?;
                 }
                 out.string(&field.name)?;
                 out.push(b":")?;
-                let value = match *source {
+                let source = match mapping {
+                    Some(resolved) => resolved.get(j).ok_or(Error::Binding)?.1,
+                    None => FromField::Same(&field.name),
+                };
+                let value = match source {
                     FromField::Constant(n) => n,
-                    FromField::Same(name) => match row.get(name).ok_or(Error::Binding)? {
-                        Cell::Text(s) => s,
-                        Cell::Int(n) => n.as_str(),
-                    },
+                    FromField::Same(name) | FromField::Rename(name) => {
+                        match row.get(name).ok_or(Error::Binding)? {
+                            Cell::Text(s) => s,
+                            Cell::Int(n) => n.as_str(),
+                        }
+                    }
                 };
                 out.string(value)?;
             }
             out.push(b"}")?;
         }
         out.push(b"]}")?;
-        Ok(BoundInput {
-            receiver,
-            shape: input,
-            bytes: out.bytes,
-        })
+        Ok(out.bytes)
     }
 }

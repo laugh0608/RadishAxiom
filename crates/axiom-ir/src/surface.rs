@@ -1,7 +1,7 @@
 //! 仓内 A 类源码原型。只接收公开合成材料。仅表转换进入 IR v0.2。
 mod ast;
 mod check;
-#[cfg(test)]
+pub mod composition;
 mod handoff;
 mod locations;
 mod lower;

@@ -1,6 +1,6 @@
 use super::*;
 
-mod review;
+pub(super) mod review;
 
 const ORDERS: &str = include_str!("../../examples/rax/orders.rax");
 

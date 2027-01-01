@@ -35,7 +35,7 @@ const SELECT_ID: &str = "sha256:94d6d00aa1764b98f857bd34883aa98a355140c956d5abc3
 fn generator() -> GeneratorIdentity {
     GeneratorIdentity::new(&raw_digest(include_bytes!("../../../examples/rax/main.rs"))).unwrap()
 }
-const LIMITS: ReplayLimits = ReplayLimits {
+pub(in crate::surface) const LIMITS: ReplayLimits = ReplayLimits {
     ir_json: JSON,
     world_bytes: 1 << 20,
     world_nodes: 100_000,

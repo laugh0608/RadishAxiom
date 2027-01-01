@@ -1,7 +1,7 @@
 ---
 maintenance: living
 status: partial
-statusNote: 第一项审查稿已交付，三项建议待确认。普通构建和应用迁移未启动
+statusNote: 交接决策与普通构建合成验收完成，下一项迁移复盘单。跨进程保护待验
 ---
 
 # 第四阶段语言工程开发计划——类型化程序组合与应用级交付
@@ -10,13 +10,13 @@ statusNote: 第一项审查稿已交付，三项建议待确认。普通构建�
 
 **阶段目标。** 让[离线 Agent 查阅复盘单](../crates/axiom-ir/examples/rax/review/README.md)在普通构建中使用两段 `.rax` 的实际结果。只改终端排版时，应用仍能生成同一份复盘单。换错字段、目标或窗口时，即使数值碰巧相同，应用也能在交付前指出错误。最后由一位没有旧对话的维护者完成一次涉及上下游的源码修改。
 
-**[第一项审查稿](agent-review-typed-handoff-review.md)已交付，[三项建议](agent-review-typed-handoff-review.md#decision)待确认。** 建议由单个 Rust 子进程持有两段计算，Python 依次核对实收汇总和实际绑定输入，放行后才能执行第二段。第二至四项未启动。验收限 macOS arm64、既有离线依赖和公开合成窗口。[真实来源](agent-review-real-source-feasibility.md)独立待审。
+**前两项已完成。** [三项决策](adr/0040-typed-application-handoff.md)已确认。[普通构建](records/language-engineering/phase-four-02-ordinary-build.md)通过单段、双段和独立用量对照。下一项按[私有通信 0.1](../contracts/agent-review-handoff/v0.1/README.md)迁移复盘单，由 Python 分两次放行。限 macOS arm64、既有离线依赖和公开合成窗口。[真实来源](agent-review-real-source-feasibility.md)独立待审。
 
 ## 为什么回到应用
 
 [第四十章](records/language-design/40-demo.md#boundary)让宿主调用两段表程序，独立核算后展示候选。W01 的汇总行只少一个空格，或成功诊断只换一个词，[旧驱动就会停止](records/2027-01-01-agent-review-retrospective.md#readback)。这条拒绝防止了误读，也说明维护者改展示时会影响程序组合。
 
-[第一阶段](records/language-engineering/01-typed-handoff.md)在 Rust 库测试内验证了从同一次重放取表、按名称与类型绑定、用剩余预算交接。[前端](../crates/axiom-ir/src/surface.rs)和[重放器](../crates/axiom-ir/src/replay.rs)的交接模块仍受 `cfg(test)` 限制。[Python 应用](../scripts/agent_review_tables.py)仍分别调用两次 `rax run --rows -`。一个进程内的请求实例身份不能直接传给另一个进程。
+[第一阶段](records/language-engineering/01-typed-handoff.md)在 Rust 库测试内验证了从同一次重放取表、按名称与类型绑定、用剩余预算交接。[前端](../crates/axiom-ir/src/surface.rs)和[重放器](../crates/axiom-ir/src/replay.rs)的交接模块现已进入普通构建。[Python 应用](../scripts/agent_review_tables.py)仍分别调用两次 `rax run --rows -`。一个进程内的请求实例身份不能直接传给另一个进程。
 
 [第三阶段](language-engineering-phase-three.md)已在原预算内为 `select.rax` 规划 16 项义务。当前应用对给定输入重放保证，不依赖生成求解请求。本阶段保留同槽查找的适用范围、显式配对与 v0.5 原拒绝。分组查询缺件和百条输入的重放超限另行处理。
 
@@ -26,8 +26,8 @@ statusNote: 第一项审查稿已交付，三项建议待确认。普通构建�
 
 | 顺序 | 本项交付物 | 进入下一项的条件 |
 |---|---|---|
-| 1 · [应用级类型化交接设计审查](#review) | 已交付[设计审查](agent-review-typed-handoff-review.md)与[基线反例](records/language-engineering/phase-four-01-application-handoff.md) | 项目所有者确认进程与信任、普通构建与映射、兼容与资源边界，再记录决策和契约 |
-| 2 · [普通构建中的类型化交接](#build) | 受限的 Rust 组合能力、普通构建调用用例及与原测试路径的差异报告 | 无需测试专用代码即可运行。两段各执行一次，身份、类型、原观察与用量可复核，异常不交付部分结果 |
+| 1 · [应用级类型化交接设计审查](#review) | 已交付[设计审查](agent-review-typed-handoff-review.md)与[基线反例](records/language-engineering/phase-four-01-application-handoff.md) | 已记录 [ADR 0040](adr/0040-typed-application-handoff.md) 和[进程内约定](typed-table-composition.md) |
+| 2 · [普通构建中的类型化交接](#build) | [普通构建调用与差异报告](records/language-engineering/phase-four-02-ordinary-build.md)已交付 | 进程内合成验收通过。尚未改变 Python 命令及两次子进程调用 |
 | 3 · [复盘单应用迁移](#application) | 现有入口接入、实际进程回归、维护指南与回退说明 | 原窗口与异常矩阵通过。展示扰动不再影响取值，无静默回退，独立核算和宿主保护可复现 |
 | 4 · [独立维护与阶段验收](#maintenance) | 隔离的合成维护题、无前文交接记录、验收侧复算和阶段总结 | 修改触及程序与上下游交接，能解释保留和改变的要求。按四项分别列出已验、受阻和未覆盖范围 |
 
@@ -53,6 +53,8 @@ statusNote: 第一项审查稿已交付，三项建议待确认。普通构建�
 
 ## 第二项 · 普通构建中的类型化交接
 
+[普通示例与库测试](records/language-engineering/phase-four-02-ordinary-build.md#run)均已通过。6 次双段成功与一次单段成功共核对 13 份观察，另有 4 次拒绝。W02 两段交接后分别用了 2,049 和 1,931 个输出字节，尚未计入进程通信。下列条件保留作回归。
+
 以[请求与绑定](../crates/axiom-ir/src/surface/handoff.rs)、[同次取表](../crates/axiom-ir/src/replay/handoff.rs)及[测试内调用方](../crates/axiom-ir/src/surface/tests/review.rs)为起点。将通用检查和应用政策分开，保持业务字段名、窗口短号和阈值在应用侧。用普通构建制品实际运行获准的调用路径，另跑库测试作对照。仅去掉条件编译标记或仅构建成功均不足以验收。
 
 | 检查点 | 必须保留的行为 |
@@ -68,7 +70,7 @@ statusNote: 第一项审查稿已交付，三项建议待确认。普通构建�
 
 ## 第三项 · 复盘单应用迁移
 
-沿用[原应用要求](agent-review-demo-plan.md#accept)。先锁定两份来源与实际传入的事件投影，再按下表检查。相同合成资料、相同视图下对照迁移前后的完整页面、两张表、退出码和输出通道。单独扰动面向人的展示时，核对交接值和判断不变。
+使用 [Rust 调用入口](../crates/axiom-ir/src/surface/composition.rs)和[版本化管道契约](../contracts/agent-review-handoff/v0.1/README.md)。另建进程入口和独立生成器身份，严格核对登记模式、汇总及实际绑定。普通构建示例只用于合成验收。沿用[原应用要求](agent-review-demo-plan.md#accept)。先锁定两份来源与实际传入的事件投影，再按下表检查。相同合成资料、相同视图下对照迁移前后的完整页面、两张表、退出码和输出通道。单独扰动面向人的展示时，核对交接值和判断不变。
 
 | 步骤 | 来自本次计算的值 | 独立检查与停止位置 |
 |---|---|---|
@@ -100,7 +102,7 @@ statusNote: 第一项审查稿已交付，三项建议待确认。普通构建�
 
 ## 第四项 · 独立维护与阶段验收
 
-按[有限上下文下的维护目标](architecture/language-design.md#course-check)验收一次跨程序修改。在独立合成副本准备任务。现有绑定只支持同名传递与新增整数常量。[显式改名建议](agent-review-typed-handoff-review.md#rust)获确认并通过对照后，才可让上游改一个非键计数列名，同步修改该段源码和调用方绑定，下游输入约定、业务要求、政策与展示保持不变。改名前后分别从实际源码重建 IR、完整 P2 和目标，保留旧绑定失败及接收方未改的依据。题目与答案分开，公开 W01–W03 只作回归。
+按[有限上下文下的维护目标](architecture/language-design.md#course-check)验收一次跨程序修改。在独立合成副本准备任务。[显式改名规则](typed-table-composition.md)已通过合成对照。另选未公开答案的题目，让上游改一个非键计数列名，同步修改该段源码和调用方绑定，下游输入约定、业务要求、政策与展示保持不变。改名前后分别从实际源码重建 IR、完整 P2 和目标，保留旧绑定失败及接收方未改的依据。题目与答案分开，公开 W01–W03 只作回归。
 
 - 接手者只拿任务、项目文件、原要求、调用约定和复跑入口。记录读写范围、定位依据、第一处失败、自行修正、修复轮数与人工提示，不靠历史对话补全规则。
 - 验收者独立从原事件手算，至少用一组同值和一组区分输入。核对上游改动、实际绑定与未改下游的可观察行为，区分正确适配、同型错绑、只改保证和只改显示。名称变化时按原业务要求核对新旧字段对应关系，不能把新目标成功直接记为旧保证成立。
@@ -110,7 +112,7 @@ statusNote: 第一项审查稿已交付，三项建议待确认。普通构建�
 
 ## 现有基线与复跑入口
 
-在仓库根用 Rust 1.97.1、Python 3.14.5 和现有离线依赖运行。以下命令只覆盖迁移前的应用和测试内组件。第二项起应补普通构建的实际调用命令，第三项起另补迁移后应用与故障注入的复跑入口。
+在仓库根用 Rust 1.97.1、Python 3.14.5 和现有离线依赖运行。以下命令只覆盖迁移前的应用和测试内组件。[普通构建复跑](records/language-engineering/phase-four-02-ordinary-build.md#run)另列，第三项起另补迁移后应用与故障注入的复跑入口。
 
 ```sh
 cargo +1.97.1-aarch64-apple-darwin build -p radishaxiom-ir --example rax --locked --offline

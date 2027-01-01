@@ -50,3 +50,4 @@
 - [ADR 0037：P4 具体输入与精确目标重放扩展双世界 `noninterference`（Accepted）](0037-p4-noninterference-concrete-replay.md)
 - [ADR 0038：P3 `lookup_join` 紧凑 SMT 查询编码（Accepted）](0038-p3-lookup-join-query-encoding.md)
 - [ADR 0039：保键转换后受活动位保护的同槽查找（Accepted）](0039-same-slot-lookup.md)
+- [ADR 0040：受限的类型化表交接与应用放行（Accepted）](0040-typed-application-handoff.md)

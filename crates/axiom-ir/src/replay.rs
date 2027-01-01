@@ -6,7 +6,6 @@ pub(crate) mod diagnosis;
 mod engine;
 mod flat;
 mod group;
-#[cfg(test)]
 pub(crate) mod handoff;
 mod input;
 mod join;
@@ -304,8 +303,11 @@ enum Trace<'a> {
     First,
     Recheck(&'a mut original_guarantees::Probe),
     Preview(&'a mut String, Option<preview::Source<'a>>),
-    #[cfg(test)]
-    Handoff(&'a str, &'a mut Option<Vec<handoff::Row>>),
+    Handoff {
+        port: Option<&'a str>,
+        precheck: usize,
+        output: &'a mut Result<Option<Vec<handoff::Row>>>,
+    },
     Comparison {
         lookup: diagnosis::KeyLookup<'a>,
         table: &'a mut diagnosis::ComparedTable,
@@ -548,12 +550,22 @@ fn run_bound(
         b.stage = ReplayStage::Diagnosis;
         preview::render(&engine, output, &mut b)?;
     }
-    #[cfg(test)]
-    if let Trace::Handoff(port, ref mut output) = trace
-        && outcome == ReplayOutcome::TargetNotViolated
+    if let Trace::Handoff {
+        port,
+        precheck,
+        ref mut output,
+    } = trace
     {
         b.stage = ReplayStage::Diagnosis;
-        **output = Some(handoff::capture(&engine, port, &mut b)?);
+        // 观察已固定。先扣声明预检费用再取表，失败仍保留观察身份和实际用量。
+        **output = b
+            .charge(ReplayResource::TypeItems, precheck)
+            .and_then(|()| match (port, outcome) {
+                (Some(name), ReplayOutcome::TargetNotViolated) => {
+                    handoff::capture(&engine, name, &mut b).map(Some)
+                }
+                _ => Ok(None),
+            });
     }
     // 先完成执行首错、源码绑定与原有输出。只借用这一轮已校验的材料。
     let conflict = if let Trace::Preview(_, Some(src)) = &trace

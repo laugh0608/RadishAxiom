@@ -10,7 +10,7 @@ statusNote: 四项工程任务完成，限仓内组件与合成验收。应用�
 
 [第一阶段总结](records/language-engineering/phase-one-retrospective.md) · [第二阶段计划](language-engineering-phase-two.md)
 
-**第一阶段四项任务已完成。** 目标是让维护者能编写和连接两个表程序，改动后能定位错误并复验原要求。Rust 库测试已验收从 `tally.rax` 到 `select.rax` 的[类型化交接](records/language-engineering/01-typed-handoff.md)，并用账户用量汇总[核对共用能力](records/language-engineering/02-minimal-core.md)。一位无前文维护者在副本中[独立修复了错绑](records/language-engineering/03-source-repair.md)。第四批已把[44 项义务与实际观察](records/language-engineering/04-verification-alignment.md#targets)对到正式管线。普通构建和 Python 应用尚未接入交接。第一轮语言设计到[第四十章](records/language-design/40-demo.md)结束。
+**第一阶段四项任务已完成。** 目标是让维护者能编写和连接两个表程序，改动后能定位错误并复验原要求。Rust 库测试已验收从 `tally.rax` 到 `select.rax` 的[类型化交接](records/language-engineering/01-typed-handoff.md)，并用账户用量汇总[核对共用能力](records/language-engineering/02-minimal-core.md)。一位无前文维护者在副本中[独立修复了错绑](records/language-engineering/03-source-repair.md)。第四批已把[44 项义务与实际观察](records/language-engineering/04-verification-alignment.md#targets)对到正式管线。[第四阶段](language-engineering-phase-four.md#build)已完成普通构建交接，Python 应用尚未迁移。第一轮语言设计到[第四十章](records/language-design/40-demo.md)结束。
 
 ## 从已有组件开始
 
@@ -67,7 +67,7 @@ statusNote: 四项工程任务完成，限仓内组件与合成验收。应用�
 | 空输入、全必做、单次普通、未就绪、前提拒绝、违反保证、资源耗尽 | 只在成功且独立预期为空时交付空表。失败不交付部分行，区分失败阶段，诊断不含合成敏感标记 |
 | [同组百条](records/language-design/39-application.md#counts)、交接复制超限、进程超时 | 分别核对混合组输出、全普通求值与新增交接的耗用。保留现有限额、拒绝和无残留结果，不分批绕过。进程超时由原宿主路径测 |
 
-**组件验收和[第四阶段应用迁移](language-engineering-phase-four.md#application)分别记账。** Rust 仓内私有路径与回归已交付，限 `cfg(test)`。Python 目前跨进程取值，私有 Rust 值不能直接交给它。[第四阶段审查稿](agent-review-typed-handoff-review.md#decision)已提出两段计算、结果交付、独立核对与逐段保护方案，仍待确认。涉及新机器接口、公共格式、信任或兼容性变化须先说明影响并确认。未解决前保留原应用，明确标记迁移未完成。
+**组件验收和[第四阶段应用迁移](language-engineering-phase-four.md#application)分别记账。** 第一阶段限 `cfg(test)`。后续按 [ADR 0040](adr/0040-typed-application-handoff.md)完成了[普通构建的进程内交接](records/language-engineering/phase-four-02-ordinary-build.md)。Python 目前仍跨进程读取终端展示，私有通信和逐段宿主保护须另验。
 
 切换应用时再核对默认页、`--all`、`--tables`、`--source-only` 和 [R1–R9](records/language-design/39-application.md#gates)。旧宿主每段 10 秒、各流 64 KiB 的保护不得静默取消。只有实际运行不再解析展示和中文诊断，且事件、分母、复核、失败行为均一致，才可登记迁移完成。新路径失败时禁止静默退回文本解析。
 
@@ -97,7 +97,7 @@ cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir --lib --locked --offli
 
 第三批[合成复验](records/language-engineering/03-source-repair.md#run)区分了修改实现、修改要求和只改展示。错绑时普通数恰好等于总数的 A 仍通过，B 和 W02 能暴露差异。只改保证能通过自身检查，仍违反原保证。一次接手的读写范围、定位和修复轮数仅适用于本题。正式模型实验仍按[预注册](experiments/agent-representation-preregistration-v0.md)另验。
 
-第四批按[四题矩阵](query/verification-coverage.md#四题矩阵)复查。当时三份程序都没有形成完整紧凑验证计划。分组缺查询配对，`select` 在 v0.5 下能逐项规划 10 份离线请求，保证目标在渲染时超限。后续 [v0.6 完整计划](records/language-engineering/phase-three-03-slot-plan.md)另验。Python 应用迁移和真实来源试用分别待审，独立证明数仍为 0。下面两个出口沿用[长期标准](development-plan.md#里程碑与完成标准)。
+第四批按[四题矩阵](query/verification-coverage.md#四题矩阵)复查。当时三份程序都没有形成完整紧凑验证计划。分组缺查询配对，`select` 在 v0.5 下能逐项规划 10 份离线请求，保证目标在渲染时超限。后续 [v0.6 完整计划](records/language-engineering/phase-three-03-slot-plan.md)另验。Python 应用待迁移，真实来源试用另审，独立证明数仍为 0。下面两个出口沿用[长期标准](development-plan.md#里程碑与完成标准)。
 
 - **第一出口**要求 AX-B01 `correct` 的 9 项实际后端结果与 4 项结构支持形成完整 Evidence v0.2，按同一摘要独立复核。E0 仍限本地诊断，G0 后置，工具、宿主、预算与实际执行沿用[恢复条件](status/current.md#实际验证恢复条件)。
 - **第二出口**要求实际 P0–P9 覆盖正确、两个错误候选、非法输入、超时及篡改。随后沿同一生产路径覆盖四题。P4-B 具体输入未违反保证不增加独立证明数，不改变五态、P6 门控或运行资格。

@@ -38,7 +38,7 @@ statusNote: 已确认统一语义模型和长期表达方向，有限上下文�
 
 **第三阶段语言工程。** [同槽查找方案](adr/0039-same-slot-lookup.md)获确认后，[P3 编码与独立对照](records/language-engineering/phase-three-02-same-slot.md)在容量 100 与原预算下逐项生成 `select.rax` 的 11 份查询。[P4-A 0.3 完整计划](records/language-engineering/phase-three-03-slot-plan.md)已在同一次规划中覆盖 5 项结构义务和 11 项动态义务。v0.5 仍在第 10 项拒绝。[P4-B 合成重放](records/language-engineering/phase-three-04-slot-replay.md)核对了 288 次直接世界和 240 次模型候选观察。四项完成，限离线组件。按[阶段总结](records/language-engineering/phase-three-04-slot-replay.md#retrospective)保留现行准入，扩展应用形状或真实求解另审。
 
-**第四阶段语言工程。** [类型化程序组合与应用级交付](language-engineering-phase-four.md)已交付[应用级交接审查稿](agent-review-typed-handoff-review.md#decision)。[跨窗与改版试验](records/language-engineering/phase-four-01-application-handoff.md#cases)表明，表值相同仍须区分调用与目标。建议 Python 先核对实收汇总，再核对已绑定的输入，由同一 Rust 子进程持有两段计算。确认后依次验收普通构建、复盘单迁移与无前文维护。现有交接仍限库测试。
+**第四阶段语言工程。** [类型化程序组合与应用级交付](language-engineering-phase-four.md)已完成[设计审查](agent-review-typed-handoff-review.md#decision)与[普通构建验收](records/language-engineering/phase-four-02-ordinary-build.md)。按 [ADR 0040](adr/0040-typed-application-handoff.md)保留汇总和实际绑定的两次核对。接下来迁移 Python 复盘单，逐段复查进程保护，再由无前文维护者修改一处上下游交接。
 
 **工程验收仍沿用同一份义务串起定位、重放与缩减。** [横向开发路线](#horizontal)贯通架构、语言和工具链。生产验收先完成[首题两个出口](#里程碑与完成标准)，再以同一生产路径覆盖四题。语言收益、真实验证交付与运行资格分别验收。
 
