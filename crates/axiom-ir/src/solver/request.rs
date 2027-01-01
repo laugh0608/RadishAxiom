@@ -113,28 +113,60 @@ fn arguments() -> Value {
     strings(ARGUMENT_TOKENS)
 }
 
-pub(super) fn plan(
-    profile: SolverProfile,
+// 协议原文、请求版本和可接受查询由同一个选择决定，不能按紧凑预算推断。
+pub(super) struct Schema {
+    id: &'static str,
+    version: &'static str,
+    rules: &'static [u8],
+    queries: &'static [QueryProfile],
+    artifact: &'static str,
+}
+
+impl From<SolverProfile> for Schema {
+    fn from(profile: SolverProfile) -> Self {
+        use QueryProfile::*;
+        match profile {
+            SolverProfile::Cvc5Query0_2ModelV0_1 => Self {
+                id: profile.as_str(),
+                version: "0.1",
+                rules: RULES,
+                queries: &[MapFilterV0_1, MapFilterV0_2, MapFilterV0_3, MapFilterV0_4],
+                artifact: crate::query::QUERY_ARTIFACT,
+            },
+            SolverProfile::Cvc5Query0_3ModelV0_1 => Self {
+                id: profile.as_str(),
+                version: "0.2",
+                rules: COMPACT_RULES,
+                queries: &[MapFilterV0_5],
+                artifact: crate::query::QUERY_COMPACT_ARTIFACT,
+            },
+        }
+    }
+}
+
+impl From<SlotSolverProfile> for Schema {
+    fn from(profile: SlotSolverProfile) -> Self {
+        match profile {
+            SlotSolverProfile::Cvc5Query0_4ModelV0_1 => Self {
+                id: profile.as_str(),
+                version: "0.3",
+                rules: SLOT_RULES,
+                queries: &[QueryProfile::MapFilterV0_6],
+                artifact: crate::query::QUERY_SLOT_ARTIFACT,
+            },
+        }
+    }
+}
+
+pub(super) fn plan<P: Copy + Into<Schema>>(
+    profile: P,
     input: SolverRequestInput<'_>,
     budgets: SolverBudgets,
-) -> Result<SolverRequest> {
-    // 新分支的配对检查先于尺寸或 strict；旧合法配对的错误顺序保持。
-    let paired = match profile {
-        SolverProfile::Cvc5Query0_2ModelV0_1 => {
-            matches!(
-                input.query_profile,
-                QueryProfile::MapFilterV0_1
-                    | QueryProfile::MapFilterV0_2
-                    | QueryProfile::MapFilterV0_3
-                    | QueryProfile::MapFilterV0_4
-            ) && input.query.binding().artifact_type() == crate::query::QUERY_ARTIFACT
-        }
-        SolverProfile::Cvc5Query0_3ModelV0_1 => {
-            input.query_profile == QueryProfile::MapFilterV0_5
-                && input.query.binding().artifact_type() == crate::query::QUERY_COMPACT_ARTIFACT
-        }
-    };
-    if !paired {
+) -> Result<BoundRequest<P>> {
+    let schema = profile.into();
+    if !schema.queries.contains(&input.query_profile)
+        || input.query.binding().artifact_type() != schema.artifact
+    {
         return Err(SolverError::ProfileMismatch);
     }
     let limits = budgets.base;
@@ -239,7 +271,7 @@ pub(super) fn plan(
         ("raw_digest", s(query.artifact_digest())),
         ("byte_length", s(query.bytes().len().to_string())),
     ];
-    if profile == SolverProfile::Cvc5Query0_3ModelV0_1 {
+    if input.query_profile.is_compact() {
         query_fields.push((
             "query_rules",
             s(binding.query_rules().ok_or(SolverError::BindingMismatch)?),
@@ -247,16 +279,9 @@ pub(super) fn plan(
     }
     let value = obj(vec![
         ("format", s("axiom-p4-solver-request")),
-        (
-            "version",
-            s(if profile == SolverProfile::Cvc5Query0_3ModelV0_1 {
-                "0.2"
-            } else {
-                "0.1"
-            }),
-        ),
-        ("profile", s(profile.as_str())),
-        ("protocol_rules", s(raw_digest(profile.rules()))),
+        ("version", s(schema.version)),
+        ("profile", s(schema.id)),
+        ("protocol_rules", s(raw_digest(schema.rules))),
         ("query", obj(query_fields)),
         (
             "binding",
@@ -298,7 +323,7 @@ pub(super) fn plan(
     ]);
     let bytes = encoding::canonical(&value, SolverResource::RequestBytes, &mut b)?;
     let raw_digest = raw_digest(&bytes);
-    Ok(SolverRequest {
+    Ok(BoundRequest {
         bytes,
         raw_digest,
         symbol_bytes,

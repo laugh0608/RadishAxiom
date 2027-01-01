@@ -37,8 +37,9 @@ use crate::{
     origins::{OriginDerivation, OriginError, OriginLimits, OriginProfile, derive_field_origin},
     query::{CompactQueryLimits, GeneratorIdentity, QueryError, QueryProfile, encode_query},
     solver::{
-        SolverError, SolverLimits, SolverProfile, SolverRequest, SolverRequestInput,
-        SolverToolIdentity, plan_solver_request,
+        BoundRequest, SlotSolverProfile, SolverBudgets, SolverError, SolverLimits, SolverProfile,
+        SolverRequest, SolverRequestInput, SolverToolIdentity, plan_slot_solver_request,
+        plan_solver_request,
     },
 };
 use std::fmt;
@@ -61,6 +62,14 @@ pub struct RequestArtifacts<'a> {
     pub obligation_id: &'a str,
     pub request_bytes: &'a [u8],
     pub query_bytes: &'a [u8],
+}
+
+/// 0.3 交接还必须逐件核对外来符号和布局原件。
+#[derive(Clone, Copy)]
+pub struct SlotRequestArtifacts<'a> {
+    pub request: RequestArtifacts<'a>,
+    pub symbol_bytes: &'a [u8],
+    pub layout_bytes: &'a [u8],
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -134,25 +143,40 @@ pub enum VerificationStep<B = Box<SolverRequest>> {
     Solve(B),
 }
 
+pub type VerificationPlan = BoundPlan<SolverProfile>;
+
+/// 仅供核对本次 P4-A 计划，不能交给接受旧请求的预览和批次入口。
+///
+/// ```compile_fail,E0308
+/// use radishaxiom_ir::query::GeneratorIdentity;
+/// use radishaxiom_ir::verification::{SlotVerificationPlan, PreviewLimits, preview_verification};
+/// fn reject(p: &SlotVerificationPlan, g: &GeneratorIdentity, limits: PreviewLimits) {
+///     let _ = preview_verification(b"", b"", g, Some(p), limits);
+/// }
+/// ```
+pub type SlotVerificationPlan = BoundPlan<SlotSolverProfile>;
+
 /// 步骤与不可变的 P2 全集逐项对应，不接收外部目标清单或部分成功缓存。
-pub struct VerificationPlan {
+pub struct BoundPlan<P> {
     document: CanonicalDocument,
     obligations: ObligationSet,
-    steps: Vec<VerificationStep>,
+    steps: Vec<VerificationStep<Box<BoundRequest<P>>>>,
     total_artifact_bytes: usize,
 }
 
-impl VerificationPlan {
+impl<P: Copy> BoundPlan<P> {
     pub fn document(&self) -> &CanonicalDocument {
         &self.document
     }
     pub fn obligations(&self) -> &ObligationSet {
         &self.obligations
     }
-    pub fn steps(&self) -> impl ExactSizeIterator<Item = (&Obligation, &VerificationStep)> {
+    pub fn steps(
+        &self,
+    ) -> impl ExactSizeIterator<Item = (&Obligation, &VerificationStep<Box<BoundRequest<P>>>)> {
         self.obligations.obligations().iter().zip(&self.steps)
     }
-    pub fn requests(&self) -> impl Iterator<Item = &SolverRequest> {
+    pub fn requests(&self) -> impl Iterator<Item = &BoundRequest<P>> {
         self.steps.iter().filter_map(|step| match step {
             VerificationStep::Solve(request) => Some(request.as_ref()),
             _ => None,
@@ -162,14 +186,11 @@ impl VerificationPlan {
         self.total_artifact_bytes
     }
 
-    /// 按 P2 目标顺序逐字节核对交接的请求正文，不从外来字节恢复可用请求。
-    pub fn check_requests(&self, requests: &[&[u8]]) -> Result<(), PlanError> {
-        self.check_request_bodies(requests.iter().copied())
-    }
-
-    /// 即使不同候选的查询字节相同，也必须分别匹配本计划的请求正文和目标。
-    pub fn check_request_artifacts(&self, batch: &[RequestArtifacts<'_>]) -> Result<(), PlanError> {
-        self.check_request_bodies(batch.iter().map(|item| item.request_bytes))?;
+    fn check_artifacts<'a>(
+        &self,
+        batch: impl ExactSizeIterator<Item = RequestArtifacts<'a>> + Clone,
+    ) -> Result<(), PlanError> {
+        self.check_request_bodies(batch.clone().map(|item| item.request_bytes))?;
         for (index, (request, item)) in self.requests().zip(batch).enumerate() {
             let obligation = request.query().binding().obligation();
             if item.obligation_id != obligation {
@@ -213,6 +234,37 @@ impl VerificationPlan {
     }
 }
 
+impl VerificationPlan {
+    /// 按 P2 目标顺序逐字节核对交接的请求正文，不从外来字节恢复可用请求。
+    pub fn check_requests(&self, requests: &[&[u8]]) -> Result<(), PlanError> {
+        self.check_request_bodies(requests.iter().copied())
+    }
+
+    /// 即使不同候选的查询字节相同，也必须分别匹配本计划的请求正文和目标。
+    pub fn check_request_artifacts(&self, batch: &[RequestArtifacts<'_>]) -> Result<(), PlanError> {
+        self.check_artifacts(batch.iter().copied())
+    }
+}
+
+impl SlotVerificationPlan {
+    /// 先复核整批正文，再核对各项目标和 stdin。最后按同一顺序检查两个附属原件。
+    pub fn check_request_artifacts(
+        &self,
+        batch: &[SlotRequestArtifacts<'_>],
+    ) -> Result<(), PlanError> {
+        self.check_artifacts(batch.iter().map(|item| item.request))?;
+        for (request, item) in self.requests().zip(batch) {
+            request
+                .check_symbols_and_layout(item.symbol_bytes, item.layout_bytes)
+                .map_err(|source| PlanError::Request {
+                    obligation: request.query().binding().obligation().to_owned(),
+                    source,
+                })?;
+        }
+        Ok(())
+    }
+}
+
 /// 仅选用 IR / 义务 v0.2、紧凑查询 v0.5 和 P4-A v0.2。身份由调用方显式声明。
 /// 任一目标准备失败时整批返回错误，不跳过不支持的目标，也不退回旧查询。
 pub fn plan_compact_verification(
@@ -221,6 +273,43 @@ pub fn plan_compact_verification(
     tool: &SolverToolIdentity,
     limits: VerificationLimits,
 ) -> Result<VerificationPlan, PlanError> {
+    build_plan(
+        ir,
+        generator,
+        tool,
+        limits,
+        QueryProfile::MapFilterV0_5,
+        |input, budgets| plan_solver_request(SolverProfile::Cvc5Query0_3ModelV0_1, input, budgets),
+    )
+}
+
+/// 显式选择 map/filter v0.6 全集及请求 0.3。所有目标共用同一配对，无失败回退。
+pub fn plan_slot_verification(
+    ir: &[u8],
+    generator: &GeneratorIdentity,
+    tool: &SolverToolIdentity,
+    limits: VerificationLimits,
+) -> Result<SlotVerificationPlan, PlanError> {
+    build_plan(
+        ir,
+        generator,
+        tool,
+        limits,
+        QueryProfile::MapFilterV0_6,
+        |input, budgets| {
+            plan_slot_solver_request(SlotSolverProfile::Cvc5Query0_4ModelV0_1, input, budgets)
+        },
+    )
+}
+
+fn build_plan<P: Copy>(
+    ir: &[u8],
+    generator: &GeneratorIdentity,
+    tool: &SolverToolIdentity,
+    limits: VerificationLimits,
+    query_profile: QueryProfile,
+    prepare: impl Fn(SolverRequestInput<'_>, SolverBudgets) -> Result<BoundRequest<P>, SolverError>,
+) -> Result<BoundPlan<P>, PlanError> {
     let mut remaining = limits.max_total_artifact_bytes;
     let (document, obligations) = read_targets(ir, limits.obligations, &mut remaining)?;
     let mut steps = Vec::with_capacity(obligations.obligations().len());
@@ -238,7 +327,6 @@ pub fn plan_compact_verification(
             step
         } else {
             // 支持集合只由选定的查询 profile 决定，保留其 UnsupportedKind 等错误。
-            let query_profile = QueryProfile::MapFilterV0_5;
             let query = encode_query(
                 query_profile,
                 &document,
@@ -252,8 +340,7 @@ pub fn plan_compact_verification(
                 source,
             })?;
             charge(&mut remaining, query.bytes(), Some(id))?;
-            let request = plan_solver_request(
-                SolverProfile::Cvc5Query0_3ModelV0_1,
+            let request = prepare(
                 SolverRequestInput {
                     document: &document,
                     obligations: &obligations,
@@ -281,7 +368,7 @@ pub fn plan_compact_verification(
         };
         steps.push(step);
     }
-    Ok(VerificationPlan {
+    Ok(BoundPlan {
         document,
         obligations,
         steps,

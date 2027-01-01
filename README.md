@@ -32,7 +32,7 @@
 
 [第二阶段语言工程](docs/language-engineering-phase-two.md)四项已完成。[独立接手与阶段总结](docs/records/language-engineering/phase-two-04-independent-handoff.md)记录了一位维护者如何区分保证违反、查询超限、分组编码缺件与重放资源不足。v0.5 的 [`select.rax` 第 19 行保证](docs/records/language-engineering/phase-two-01-select-rendering.md#stop)仍在生成查询时超限。[同槽查找试算](docs/records/language-engineering/phase-two-03-lookup-slots.md)仅在临时副本中渲染出 329,093 字节的全文。
 
-[第三阶段语言工程](docs/language-engineering-phase-three.md)已完成[同槽查找设计审查](docs/query/same-slot-lookup-review.md)与 [P3 编码和独立对照](docs/records/language-engineering/phase-three-02-same-slot.md)。显式选择 v0.6 可在原预算内生成保证和两项范围查询。现有请求入口仍拒绝新版，下一项将单独验收配对和整份计划。
+[第三阶段语言工程](docs/language-engineering-phase-three.md)已完成[同槽查找设计](docs/query/same-slot-lookup-review.md)、[P3 编码与对照](docs/records/language-engineering/phase-three-02-same-slot.md)和 [P4-A 离线规划](docs/records/language-engineering/phase-three-03-slot-plan.md)。显式选择 v0.6 / 请求 0.3，可在原预算下一次准备 `select.rax` 的 5 项结构材料与 11 份请求。尚无求解响应，下一项使用合成材料验收重放。
 
 首域为有键有限表的确定性纯转换。目前可用[内部组件](crates/axiom-ir/README.md)核对 IR v0.2、生成义务并在具体输入上重放目标。完整 `raxc` 编译运行入口、产品 checker runtime 和 Agent 收益尚未验收。
 

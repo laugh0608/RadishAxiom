@@ -14,6 +14,8 @@ maintenance: living
 
 [P4-A v0.2](../../../docs/query/p4-request-response-model-v0.2.md)新增 `Cvc5Query0_3ModelV0_1`，只接受 v0.5 / query0.3；原 `Cvc5Query0_2ModelV0_1` 只接受旧四版。请求新版本绑定 query 规则与显式 compact 预算，混配拒绝；模型文法、世界候选格式、十二项参数及进程限值保持。新内部 adapter 为 `planned-not-calibrated`，旧 query 字节和 registry 保留。unknown 附带模型仍不能成为 SatModel；模型缺项、冲突、别名环、未知语法、活动范围 / Enum / 键错误与资源不足均拒绝。Text 只保持本域精确相等语义，None / inactive 载荷不外部化。类型 DAG、深字段路径、物化值与编码工作栈均显式有界；候选可能包含超过 IR 文档 JSON 深度的记录嵌套，严格候选复核通过重建字节，不将现有文档 parser 当作通用 world parser。
 
+[P4-A v0.3](../../../docs/query/p4-request-response-model-v0.3.md) 只接受 `MapFilterV0_6` / query0.4。使用 `SlotSolverProfile::Cvc5Query0_4ModelV0_1`、`plan_slot_solver_request` 和 `check_slot_solver_request`。输入沿用 `SolverRequestInput`，预算需显式包含紧凑限制。检查外来正文先核请求字节上限。规划按配对、stdin、严格重建、绑定、布局、符号和请求的顺序检查。返回的 `SlotSolverRequest` 不能交给旧解析、解码或重放入口。见[原件与错配测试](../src/solver/tests/slot_request.rs)。
+
 [合成材料与独立有限核对](../../../contracts/solver-model/v0.1/README.md)区分手算值、协议解析、世界候选和真实反例。AX-B01 原容量旧四版查询仍受既有 1 MiB stdin 上限拒绝，新 v0.5 请求已通过字节门槛，不缩小容量或增限。运行 `cargo +1.97.1-aarch64-apple-darwin test -p radishaxiom-ir solver --lib --locked --offline` 可复核本组件；合成模型已接续下文 P4-B，真实执行与完整 Evidence 仍待验收。
 
 [只读尺寸诊断](../examples/inspect_ax_b01_queries.rs)实际生成 AX-B01 三候选 / 四 profile 的 72 份原查询，输出尺寸、DAG 可达项与相同项共享的字节估算；它不输出改写 SMT，不规划请求或运行工具。运行 / 复现与结果见[尺寸审阅](../../../docs/query/ax-b01-query-size-review.md)。P4-B 的已接受范围见[规则](../../../docs/query/p4-concrete-target-replay-v0.1.md)。
@@ -22,12 +24,14 @@ maintenance: living
 
 ## 本地验证计划
 
-[`verification::plan_compact_verification`](../src/verification.rs) 接收规范 IR 原字节、生成器与求解器身份声明和显式 `VerificationLimits`。P1 严格读取，P2 从 IR v0.2 生成完整义务集。旧 IR 须先显式迁移。计划按 P2 的 ID 顺序返回只读的 `(Obligation, VerificationStep)`，不接收目标清单。
+[`verification::plan_compact_verification`](../src/verification.rs) 固定采用 v0.5 / 请求 0.2，接收规范 IR 原字节、生成器与求解器身份声明和显式 `VerificationLimits`。P1 严格读取，P2 从 IR v0.2 生成完整义务集。旧 IR 须先显式迁移。计划按 P2 的 ID 顺序返回只读的 `(Obligation, VerificationStep)`，不接收目标清单。
 
 - `IrStructure` 使用计划中的严格规范文档。空效果和每个输出字段的来源分别保留 P3-E / F 推导原件。
 - 其余目标交给 query v0.5 编码，P4-A v0.2 逐项重建绑定并生成请求。`requests()` 只枚举这些待求解请求。`check_requests` 按同一顺序核对整批请求正文的数量和规范字节，拒绝遗漏、重复、错序和身份错配。
 - 查询单独传输时，用 `check_request_artifacts` 核对整批 `RequestArtifacts`。除请求正文外，每项还要匹配义务 ID 和 stdin 原字节。数量不符时报告预期和实际数量，单项错配时报告从零开始的请求序号和预期义务 ID。仅有结构义务时，空批次合法且没有可选的求解目标。
 - 各组件预算照常生效。`max_total_artifact_bytes` 另计规范 IR、P2 全集、推导、请求正文、查询、符号与布局的累计字节，查询兼作 stdin 只计一次。该值不计临时分配或进程内存。超限、不支持或绑定错误都会中止整批，保留原因和适用的目标 ID。
+
+[同槽计划](../../../docs/records/language-engineering/phase-three-03-slot-plan.md)另用 `verification::plan_slot_verification`，输入参数与原计划相同。一份计划的所有动态目标固定使用 v0.6 / 请求 0.3，包括仍作全表查找的目标。结构推导与整份累计计费沿用原计划。`SlotVerificationPlan::check_request_artifacts` 需要按顺序交接 `SlotRequestArtifacts`。每件包含 `request: RequestArtifacts`、`symbol_bytes` 和 `layout_bytes`。先核份数与所有请求正文，再逐项核目标和 stdin，最后逐项核符号与布局。只用于离线审阅，不能传给带计划预览、批次或执行宿主。运行 `python3 -B scripts/check-select-requests.py` 可复算全部 11 份请求。
 
 [AX-B01 三候选测试](../src/solver/tests/compact.rs)从各自 IR 准备计划后才对照[冻结测量](../../../docs/query/compact-query-production-validation/ax-measurements.tsv)。每份计划的四项结构材料和九份请求来自实际义务集。测试使用合成身份，另有[整批拒绝用例](../src/solver/tests/verification.rs)及[手算输入重放](../src/solver/tests/compact_replay.rs)。[诊断宿主](../../../docs/query/solver-execution-implementation-plan.md#验证计划与单目标启动声明)核完全部请求后，只为指定目标重建一份离线启动声明。该路径不认证工具来源、不执行求解器、不产生 Evidence 五态、不开放 P6。
 

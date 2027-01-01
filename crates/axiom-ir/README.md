@@ -37,7 +37,7 @@
 
 ### P3-A / B / C / D：map / filter 查询
 
-[按 v0.1–v0.5 选择目标和预算](guides/obligations-and-queries.md#p3-a--b--c--dmap--filter-查询) · [lookup_join 查询仅到 P3](guides/obligations-and-queries.md#p3-的-lookup_join-查询) · [J5 预选输入对照与待补小域穷举](../../docs/records/2026-12-21-query-validation-errata.md)
+[按 v0.1–v0.6 选择目标和预算](guides/obligations-and-queries.md#p3-a--b--c--dmap--filter-查询) · [lookup_join 查询仅到 P3](guides/obligations-and-queries.md#p3-的-lookup_join-查询) · [J5 预选输入对照与待补小域穷举](../../docs/records/2026-12-21-query-validation-errata.md)
 
 ### 空效果结构推导
 
@@ -55,7 +55,7 @@
 
 ### 本地验证计划
 
-[准备紧凑查询和整批请求](guides/verification.md#本地验证计划) · [离线批次交接](guides/verification.md#离线批次交接)
+[准备紧凑查询和整批请求](guides/verification.md#本地验证计划) · [同槽计划验收](../../docs/records/language-engineering/phase-three-03-slot-plan.md) · [离线批次交接](guides/verification.md#离线批次交接)
 
 ### P4-B 具体目标重放
 

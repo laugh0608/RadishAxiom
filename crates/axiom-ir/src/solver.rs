@@ -1,4 +1,4 @@
-//! ADR 0025 / 0027 的 P4-A 纯组件。请求身份是声明，解析不认证来源，世界候选尚未重放。
+//! ADR 0025 / 0027 / 0039 的 P4-A 纯组件。请求身份是声明，解析不认证来源，世界候选尚未重放。
 
 mod encoding;
 mod layout;
@@ -21,6 +21,8 @@ use std::{collections::BTreeMap, fmt, sync::Arc};
 
 pub const PROFILE: &str = "axiom-p4-cvc5-1.3.4-query0.2-model-v0.1";
 pub const COMPACT_PROFILE: &str = "axiom-p4-cvc5-1.3.4-query0.3-model-v0.1";
+pub const SLOT_PROFILE: &str = "axiom-p4-cvc5-1.3.4-query0.4-model-v0.1";
+const SLOT_RULES: &[u8] = include_bytes!("../../../docs/query/p4-request-response-model-v0.3.md");
 const COMPACT_RULES: &[u8] =
     include_bytes!("../../../docs/query/p4-request-response-model-v0.2.md");
 const RULES: &[u8] = include_bytes!("../../../docs/query/p4-request-response-model-v0.1.md");
@@ -49,10 +51,23 @@ impl SolverProfile {
             Self::Cvc5Query0_3ModelV0_1 => COMPACT_PROFILE,
         }
     }
-    fn rules(self) -> &'static [u8] {
+}
+
+/// 只用于请求 0.3。旧 SolverProfile 的解析和消费者不接受这个身份。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SlotSolverProfile {
+    Cvc5Query0_4ModelV0_1,
+}
+impl SlotSolverProfile {
+    pub fn from_id(id: &str) -> Result<Self> {
+        match id {
+            SLOT_PROFILE => Ok(Self::Cvc5Query0_4ModelV0_1),
+            _ => Err(SolverError::UnsupportedProfile),
+        }
+    }
+    pub fn as_str(self) -> &'static str {
         match self {
-            Self::Cvc5Query0_2ModelV0_1 => RULES,
-            Self::Cvc5Query0_3ModelV0_1 => COMPACT_RULES,
+            Self::Cvc5Query0_4ModelV0_1 => SLOT_PROFILE,
         }
     }
 }
@@ -324,7 +339,21 @@ pub struct SolverRequestInput<'a> {
     pub generator: &'a GeneratorIdentity,
     pub tool: &'a SolverToolIdentity,
 }
-pub struct SolverRequest {
+
+pub type SolverRequest = BoundRequest<SolverProfile>;
+
+/// 只读的 0.3 请求。没有向旧请求的转换，不能进入旧模型解析器。
+///
+/// ```compile_fail,E0308
+/// use radishaxiom_ir::solver::{SlotSolverRequest, SolverResponseInput, parse_solver_response};
+/// fn reject(r: &SlotSolverRequest, input: SolverResponseInput<'_>) {
+///     let _ = parse_solver_response(r, input);
+/// }
+/// ```
+pub type SlotSolverRequest = BoundRequest<SlotSolverProfile>;
+
+/// 由规划器构造。类型参数区分可进入各消费路径的请求，字段不向调用者开放。
+pub struct BoundRequest<P> {
     bytes: Vec<u8>,
     raw_digest: String,
     symbol_bytes: Vec<u8>,
@@ -334,7 +363,7 @@ pub struct SolverRequest {
     catalogue: BTreeMap<String, Sort>,
     limits: SolverLimits,
     budgets: SolverBudgets,
-    profile: SolverProfile,
+    profile: P,
     usage: SolverUsage,
     tool: SolverToolIdentity,
 }
@@ -372,7 +401,7 @@ pub const ARGUMENT_TOKENS: [&str; 12] = [
     "--rlimit-per=1000000",
     "--tlimit-per=5000",
 ];
-impl SolverRequest {
+impl<P: Copy> BoundRequest<P> {
     pub fn tool(&self) -> &SolverToolIdentity {
         &self.tool
     }
@@ -403,13 +432,22 @@ impl SolverRequest {
     pub fn usage(&self) -> &SolverUsage {
         &self.usage
     }
-    pub fn profile(&self) -> SolverProfile {
+    pub fn profile(&self) -> P {
         self.profile
     }
     pub fn budgets(&self) -> SolverBudgets {
         self.budgets
     }
 }
+
+impl SlotSolverRequest {
+    /// 原件由本次严格规划产生。两个摘要均不能代替逐字节核对。
+    pub fn check_symbols_and_layout(&self, symbols: &[u8], layout: &[u8]) -> Result<()> {
+        compare(symbols, self.symbol_bytes(), "symbols")?;
+        compare(layout, self.layout_bytes(), "layout")
+    }
+}
+
 pub fn plan_solver_request(
     profile: SolverProfile,
     input: SolverRequestInput<'_>,
@@ -424,14 +462,41 @@ pub fn check_solver_request(
     input: SolverRequestInput<'_>,
     limits: impl Into<SolverBudgets>,
 ) -> Result<SolverRequest> {
-    let limits = limits.into();
+    check_request(bytes, profile, input, limits.into())
+}
+
+/// 仅允许 map/filter v0.6 与 query0.4，使用独立请求类型，不支持执行。
+pub fn plan_slot_solver_request(
+    profile: SlotSolverProfile,
+    input: SolverRequestInput<'_>,
+    limits: impl Into<SolverBudgets>,
+) -> Result<SlotSolverRequest> {
+    request::plan(profile, input, limits.into())
+}
+
+/// 先限外来请求正文，再从同一组原件、身份和显式预算重建。
+pub fn check_slot_solver_request(
+    bytes: &[u8],
+    profile: SlotSolverProfile,
+    input: SolverRequestInput<'_>,
+    limits: impl Into<SolverBudgets>,
+) -> Result<SlotSolverRequest> {
+    check_request(bytes, profile, input, limits.into())
+}
+
+fn check_request<P: Copy + Into<request::Schema>>(
+    bytes: &[u8],
+    profile: P,
+    input: SolverRequestInput<'_>,
+    limits: SolverBudgets,
+) -> Result<BoundRequest<P>> {
     if bytes.len() > limits.base.request_bytes {
         return Err(SolverError::ResourceLimit {
             stage: SolverStage::Request,
             resource: SolverResource::RequestBytes,
         });
     }
-    let request = plan_solver_request(profile, input, limits)?;
+    let request = request::plan(profile, input, limits)?;
     compare(bytes, request.canonical_bytes(), "request")?;
     Ok(request)
 }

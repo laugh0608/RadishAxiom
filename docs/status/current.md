@@ -35,7 +35,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-[第三阶段](../language-engineering-phase-three.md)前两项完成。[v0.6 已逐项编码 select](../records/language-engineering/phase-three-02-same-slot.md)，v0.5 保证仍超限。下一项为 P4-A 配对与完整计划。复盘单仍读终端文本，[真实来源审查](../agent-review-real-source-feasibility.md)待授权。
+[第三阶段](../language-engineering-phase-three.md)前三项完成。[select 同次规划通过](../records/language-engineering/phase-three-03-slot-plan.md)，v0.5 仍超限。下一项为 P4-B 合成重放与验收。复盘单仍读终端文本，[真实来源审查](../agent-review-real-source-feasibility.md)待授权。
 
 [库存首读](../development-plan.md#agent-装置与人类反馈)暂停于 01。`compare` 的[原保证复核](../records/2026-12-28-original-guarantees.md)默认关闭。入口身份已变，旧批次沿用原版本。
 

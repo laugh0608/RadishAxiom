@@ -36,7 +36,7 @@ statusNote: 已确认统一语义模型和长期表达方向，有限上下文�
 
 **第二阶段语言工程。** [开发计划](language-engineering-phase-two.md)从 `select.rax` 第 19 行保证的渲染超限出发。已对照两项范围义务[查明渲染开销及首次拒绝](records/language-engineering/phase-two-01-select-rendering.md)。[源码诊断](records/language-engineering/phase-two-02-source-diagnosis.md)已核对四类失败、原件错配与定位边界。[保键查找试算](records/language-engineering/phase-two-03-lookup-slots.md)支持另行评审。[无前文接手与阶段总结](records/language-engineering/phase-two-04-independent-handoff.md)记录了四案复验及两次自行修正。四项完成。沿用原容量、限额与版本。应用的[真实来源审查](agent-review-real-source-feasibility.md)、日常收益和两个正式出口分别验收。
 
-**第三阶段语言工程。** [同槽查找方案](adr/0039-same-slot-lookup.md)已确认。[P3 编码与独立对照](records/language-engineering/phase-three-02-same-slot.md)在容量 100 与原预算下逐项生成 `select.rax` 的 11 份查询，其中 3 份改写，8 份保留常规正文。v0.5 仍在第 10 项拒绝。下一项按[开发计划](language-engineering-phase-three.md#requests)验收 P4-A 独占配对及同次覆盖 5 项结构义务和 11 项动态义务的计划，随后验收 P4-B 合成重放。未授权真实求解。
+**第三阶段语言工程。** [同槽查找方案](adr/0039-same-slot-lookup.md)获确认后，[P3 编码与独立对照](records/language-engineering/phase-three-02-same-slot.md)在容量 100 与原预算下逐项生成 `select.rax` 的 11 份查询。[P4-A 0.3 完整计划](records/language-engineering/phase-three-03-slot-plan.md)已在同一次规划中覆盖 5 项结构义务和 11 项动态义务。v0.5 仍在第 10 项拒绝。下一项按[开发计划](language-engineering-phase-three.md#replay)验收 P4-B 合成来源、具体重放及阶段结果。未授权真实求解。
 
 **工程验收仍沿用同一份义务串起定位、重放与缩减。** [横向开发路线](#horizontal)贯通架构、语言和工具链。生产验收先完成[首题两个出口](#里程碑与完成标准)，再以同一生产路径覆盖四题。语言收益、真实验证交付与运行资格分别验收。
 

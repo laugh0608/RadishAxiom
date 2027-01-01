@@ -13,6 +13,8 @@ mod batch;
 mod dual_world;
 mod explanation;
 mod labels;
+mod slot_export;
+mod slot_plan;
 mod stock;
 
 const AX_B01: [&str; 3] = [

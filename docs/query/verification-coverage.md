@@ -22,9 +22,9 @@ maintenance: living
 
 ## 四题矩阵
 
-[第一阶段语言工程第四项](../records/language-engineering/04-verification-alignment.md#benchmarks)按目标将三份表程序与下表对照。`usage` 与 B03 正确版的 IR、P2 逐字节匹配，`tally` 和 `select` 是基准外程序。`select` 的 10 份逐项离线请求不计入 B01。保证查询超限时整份计划停止，仍可做[指定输入的具体重放](../records/language-engineering/04-verification-alignment.md#targets)。[第二阶段实测](../records/language-engineering/phase-two-01-select-rendering.md#stop)显示，同一 IR 的两份范围查询各为 557,363 字节，保证在追加定义时触发 P3 累计输出上限。
+[第一阶段语言工程第四项](../records/language-engineering/04-verification-alignment.md#benchmarks)按目标将三份表程序与下表对照。`usage` 与 B03 正确版的 IR、P2 逐字节匹配，`tally` 和 `select` 是基准外程序。`select` 在 v0.5 下的 10 份逐项离线请求不计入 B01。保证查询超限时整份计划停止，仍可做[指定输入的具体重放](../records/language-engineering/04-verification-alignment.md#targets)。[第二阶段实测](../records/language-engineering/phase-two-01-select-rendering.md#stop)显示，同一 IR 的两份范围查询各为 557,363 字节，保证在追加定义时触发 P3 累计输出上限。
 
-[源码诊断对照](../records/language-engineering/phase-two-02-source-diagnosis.md)另验同长请求错配、指定输入上的保证违反和两种重放超限。`tally` 的计划先停在计数范围目标，P3 拒绝的特性是分组。上述诊断仅在库测试内复跑，不改变下表的覆盖。 [保键查找试算](../records/language-engineering/phase-two-03-lookup-slots.md)仅在临时副本渲染，未进入 P4-A 或四题统计。
+[源码诊断对照](../records/language-engineering/phase-two-02-source-diagnosis.md)另验同长请求错配、指定输入上的保证违反和两种重放超限。`tally` 的计划先停在计数范围目标，P3 拒绝的特性是分组。上述诊断仅在库测试内复跑，不改变下表的覆盖。 [保键查找试算](../records/language-engineering/phase-two-03-lookup-slots.md)仅在临时副本渲染。第三阶段另用 [v0.6 与请求 0.3](../records/language-engineering/phase-three-03-slot-plan.md)一次规划 `select` 的 16 项义务。11 份待求解请求不进入四题统计，未执行求解器。
 
 P2 数量按表中候选顺序，第一项均为 `correct`。见[十二候选测试](../../crates/axiom-ir/tests/obligations.rs)、[义务族记录](../records/2026-12-20-four-benchmark-obligation-family-regression.md)与[映射后的规范输入](../../crates/axiom-ir/tests/fixtures/v0.2/migrated/)。P4-B 可以由具体世界直接进入。得到有限观察不要求已经从 P4-A 获得模型。
 
