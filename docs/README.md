@@ -5,7 +5,7 @@
 | 要回答的问题 | 从这里开始 |
 | --- | --- |
 | 为什么创造这门语言 | [初心原文](records/2026-12-28-founding-intent.md) · [设计目标与总体架构](architecture/language-design.md) · [长期规划](development-plan.md#language-roadmap) · [方向复审五问](architecture/language-design.md#course-check) |
-| 语言工程接下来做什么 | [第四阶段计划](language-engineering-phase-four.md) · [首项设计审查](language-engineering-phase-four.md#review) · [复跑基线](language-engineering-phase-four.md#baseline) · [后续建议路线](development-plan.md#language-next) |
+| 语言工程接下来做什么 | [第四阶段计划](language-engineering-phase-four.md) · [应用级交接审查](agent-review-typed-handoff-review.md) · [待确认事项](agent-review-typed-handoff-review.md#decision) · [基线与反例](records/language-engineering/phase-four-01-application-handoff.md) · [后续建议路线](development-plan.md#language-next) |
 | 第三阶段交付了什么 | [第三阶段计划](language-engineering-phase-three.md) · [同槽查找决策](adr/0039-same-slot-lookup.md) · [P3 编码](records/language-engineering/phase-three-02-same-slot.md) · [P4-A 计划与复跑](records/language-engineering/phase-three-03-slot-plan.md#run) · [P4-B 合成重放与阶段总结](records/language-engineering/phase-three-04-slot-replay.md#retrospective) |
 | 前两阶段交付了什么 | [第一阶段总结](records/language-engineering/phase-one-retrospective.md) · [第二阶段计划](language-engineering-phase-two.md) · [第 19 行查询超限实测](records/language-engineering/phase-two-01-select-rendering.md) · [失败与源码定位](records/language-engineering/phase-two-02-source-diagnosis.md) · [保键查找试算](records/language-engineering/phase-two-03-lookup-slots.md) · [独立接手与阶段总结](records/language-engineering/phase-two-04-independent-handoff.md) |
 | 如何独立修复一份表程序 | [维护者操作指南](../crates/axiom-ir/guides/rax-repair.md) · [准备副本与验收](../crates/axiom-ir/guides/rax.md#repair) · [接手记录与原保证复验](records/language-engineering/03-source-repair.md) |

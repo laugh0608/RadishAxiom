@@ -12,6 +12,8 @@
 
 **第三阶段语言工程** · 2027-01-01 [同槽查找设计审查](../query/same-slot-lookup-review.md) · [P3 编码与独立对照](language-engineering/phase-three-02-same-slot.md) · [P4-A 配对与完整计划](language-engineering/phase-three-03-slot-plan.md) · [P4-B 合成重放与阶段总结](language-engineering/phase-three-04-slot-replay.md)
 
+**第四阶段语言工程** · 2027-01-01 [应用级类型化交接设计审查](../agent-review-typed-handoff-review.md) · [现有调用、跨窗与改版反例](language-engineering/phase-four-01-application-handoff.md)
+
 **离线 Agent 查阅复盘单** · 2027-01-01 [合成来源核对](2027-01-01-agent-review-source.md) · [两段表程序与交接](2027-01-01-agent-review-tables.md) · [完整复盘单与 R1–R8](2027-01-01-agent-review-page.md) · [独立接手与 R9](2027-01-01-agent-review-handoff.md) · [阶段总结与语言工程起点](2027-01-01-agent-review-retrospective.md)
 
 2026 年各批记录只反映当时的计划与验收范围，后续执行须另核权限。
