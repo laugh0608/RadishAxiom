@@ -34,7 +34,7 @@
 
 [第三阶段语言工程](docs/language-engineering-phase-three.md)已完成[同槽查找设计](docs/query/same-slot-lookup-review.md)、[P3 编码与对照](docs/records/language-engineering/phase-three-02-same-slot.md)、[P4-A 离线规划](docs/records/language-engineering/phase-three-03-slot-plan.md)和 [P4-B 合成重放](docs/records/language-engineering/phase-three-04-slot-replay.md)。显式选择 v0.6 / 请求 0.3，可在原预算下一次准备 `select.rax` 的 5 项结构材料与 11 份请求。八版合成材料中，240 份候选与直接世界的重放结果一致，48 份非法输入未生成候选。未运行求解器。
 
-[第四阶段语言工程](docs/language-engineering-phase-four.md)已按 [ADR 0040](docs/adr/0040-typed-application-handoff.md)完成[普通构建的类型化交接](docs/records/language-engineering/phase-four-02-ordinary-build.md#run)。[复盘单](docs/records/language-engineering/phase-four-03-application.md)已改用一个 Rust 子进程，Python 核对汇总和实际绑定后放行第二段。下一项是[独立维护与阶段验收](docs/language-engineering-phase-four.md#maintenance)。[后续建议路线](docs/development-plan.md#language-next)单独记录。
+[第四阶段语言工程](docs/language-engineering-phase-four.md)已按 [ADR 0040](docs/adr/0040-typed-application-handoff.md)完成[普通构建的类型化交接](docs/records/language-engineering/phase-four-02-ordinary-build.md#run)。[复盘单](docs/records/language-engineering/phase-four-03-application.md)已改用一个 Rust 子进程，Python 核对汇总和实际绑定后放行第二段。[独立维护与阶段验收](docs/records/language-engineering/phase-four-04-independent-maintenance.md#retrospective)已完成。六窗改名前后保持下游行为，改名仅限隔离副本。[后续建议路线](docs/development-plan.md#language-next)单独记录。
 
 首域为有键有限表的确定性纯转换。目前可用[内部组件](crates/axiom-ir/README.md)核对 IR v0.2、生成义务并在具体输入上重放目标。完整 `raxc` 编译运行入口、产品 checker runtime 和 Agent 收益尚未验收。
 

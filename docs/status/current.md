@@ -14,7 +14,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 当前阶段与能力边界
 
-[前三阶段](../development-plan.md#language-roadmap)完成，限离线组件与合成验收。[同槽查找](../records/language-engineering/phase-three-04-slot-replay.md#retrospective)不扩围，v0.5 仍超限。首域为有键有限表的确定性纯转换。完整 `raxc`、产品 runtime 和 Agent 收益待验。
+[前四阶段](../development-plan.md#language-roadmap)完成，限离线组件与合成验收。[同槽查找](../records/language-engineering/phase-three-04-slot-replay.md#retrospective)不扩围，v0.5 仍超限。首域为有键有限表的确定性纯转换。完整 `raxc`、产品 runtime 和 Agent 收益待验。
 
 | 主线 | 已验证范围 | 缺口与限制 |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-**[复盘单迁移已验](../records/language-engineering/phase-four-03-application.md)，下一项是[独立维护与阶段验收](../language-engineering-phase-four.md#maintenance)。** 仅准[私有管道](../../contracts/agent-review-handoff/v0.1/README.md)，[真实来源](../agent-review-real-source-feasibility.md)待授权。
+**[第四阶段已验](../records/language-engineering/phase-four-04-independent-maintenance.md#retrospective)。建议拟定[第五阶段分组重放资源治理计划](../development-plan.md#language-next)。** 改名限隔离副本，原限额不变。[真实来源](../agent-review-real-source-feasibility.md)待授权。
 
 [库存首读](../development-plan.md#agent-装置与人类反馈)暂停于 01。`compare` 的[原保证复核](../records/2026-12-28-original-guarantees.md)默认关闭。入口身份已变，旧批次沿用原版本。
 

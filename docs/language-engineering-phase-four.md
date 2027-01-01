@@ -1,7 +1,6 @@
 ---
 maintenance: living
-status: partial
-statusNote: 前三项合成验收完成，下一项为独立维护与阶段验收
+status: done
 ---
 
 # 第四阶段语言工程开发计划——类型化程序组合与应用级交付
@@ -10,7 +9,7 @@ statusNote: 前三项合成验收完成，下一项为独立维护与阶段验�
 
 **阶段目标。** 让[离线 Agent 查阅复盘单](../crates/axiom-ir/examples/rax/review/README.md)在普通构建中使用两段 `.rax` 的实际结果。只改终端排版时，应用仍能生成同一份复盘单。换错字段、目标或窗口时，即使数值碰巧相同，应用也能在交付前指出错误。最后由一位没有旧对话的维护者完成一次涉及上下游的源码修改。
 
-**前三项已完成。** [三项决策](adr/0040-typed-application-handoff.md)已确认。[普通构建](records/language-engineering/phase-four-02-ordinary-build.md)通过单段、双段和独立用量对照。[复盘单已迁移](records/language-engineering/phase-four-03-application.md)，Python 通过[私有通信 0.1](../contracts/agent-review-handoff/v0.1/README.md)分两次放行。下一项做[独立维护与阶段验收](#maintenance)。限 macOS arm64、既有离线依赖和公开合成窗口。[真实来源](agent-review-real-source-feasibility.md)独立待审。
+**四项均已完成。** [三项决策](adr/0040-typed-application-handoff.md)已确认。[普通构建](records/language-engineering/phase-four-02-ordinary-build.md)通过单段、双段和独立用量对照。[复盘单已迁移](records/language-engineering/phase-four-03-application.md)，Python 通过[私有通信 0.1](../contracts/agent-review-handoff/v0.1/README.md)分两次放行。[独立维护与阶段总结](records/language-engineering/phase-four-04-independent-maintenance.md#retrospective)记录了无前文改名、同值错绑和六窗对照。限 macOS arm64、既有离线依赖和公开合成窗口。[真实来源](agent-review-real-source-feasibility.md)独立待审。
 
 ## 为什么回到应用
 
@@ -29,7 +28,7 @@ statusNote: 前三项合成验收完成，下一项为独立维护与阶段验�
 | 1 · [应用级类型化交接设计审查](#review) | 已交付[设计审查](agent-review-typed-handoff-review.md)与[基线反例](records/language-engineering/phase-four-01-application-handoff.md) | 已记录 [ADR 0040](adr/0040-typed-application-handoff.md) 和[进程内约定](typed-table-composition.md) |
 | 2 · [普通构建中的类型化交接](#build) | [普通构建调用与差异报告](records/language-engineering/phase-four-02-ordinary-build.md)已交付 | 进程内合成验收通过。应用切换单列在第三项 |
 | 3 · [复盘单应用迁移](#application) | [原入口切换、实测与回退](records/language-engineering/phase-four-03-application.md)已交付 | 原窗口与异常矩阵通过。展示扰动不再影响取值，无静默回退，独立核算和宿主保护可复现 |
-| 4 · [独立维护与阶段验收](#maintenance) | 隔离的合成维护题、无前文交接记录、验收侧复算和阶段总结 | 修改触及程序与上下游交接，能解释保留和改变的要求。按四项分别列出已验、受阻和未覆盖范围 |
+| 4 · [独立维护与阶段验收](#maintenance) | [题包、接手记录与复跑](records/language-engineering/phase-four-04-independent-maintenance.md#run)已交付 | 一轮修正，六窗改名前后行为一致，错接同值政策列仍拒绝。按[阶段总结](records/language-engineering/phase-four-04-independent-maintenance.md#retrospective)保留现行边界 |
 
 每项先复跑前一项交付物。出现原件漂移、错误放行、保护减弱或预算超限时，保留最小区分输入、预期、实测与首个差异，回到引入差异的环节。不得跳过失败继续验收下游。
 
@@ -70,7 +69,7 @@ statusNote: 前三项合成验收完成，下一项为独立维护与阶段验�
 
 ## 第三项 · 复盘单应用迁移
 
-[迁移回归](records/language-engineering/phase-four-03-application.md#run)已通过。W01 → W02 → W01 → W03 四次各核对四种视图。六处终端扰动下实收表和页面保持一致。下一项沿用以下验收矩阵。
+[迁移回归](records/language-engineering/phase-four-03-application.md#run)已通过。W01 → W02 → W01 → W03 四次各核对四种视图。六处终端扰动下实收表和页面保持一致。以下为应用回归矩阵。
 
 使用 [Rust 调用入口](../crates/axiom-ir/src/surface/composition.rs)和[版本化管道契约](../contracts/agent-review-handoff/v0.1/README.md)。另建进程入口和独立生成器身份，严格核对登记模式、汇总及实际绑定。普通构建示例只用于合成验收。沿用[原应用要求](agent-review-demo-plan.md#accept)。先锁定两份来源与实际传入的事件投影，再按下表检查。相同合成资料、相同视图下对照迁移前后的完整页面、两张表、退出码和输出通道。单独扰动面向人的展示时，核对交接值和判断不变。
 
@@ -103,6 +102,8 @@ statusNote: 前三项合成验收完成，下一项为独立维护与阶段验�
 <a id="maintenance"></a>
 
 ## 第四项 · 独立维护与阶段验收
+
+[无前文接手](records/language-engineering/phase-four-04-independent-maintenance.md#process)已完成。维护者在隔离副本改名并更新绑定，原接收方不动。验收侧按[原始窗口与反例](records/language-engineering/phase-four-04-independent-maintenance.md#cases)分别核对实收表、实际映射、程序身份和页面。下列要求留作回归依据。
 
 按[有限上下文下的维护目标](architecture/language-design.md#course-check)验收一次跨程序修改。在独立合成副本准备任务。[显式改名规则](typed-table-composition.md)已通过合成对照。另选未公开答案的题目，让上游改一个非键计数列名，同步修改该段源码和调用方绑定，下游输入约定、业务要求、政策与展示保持不变。改名前后分别从实际源码重建 IR、完整 P2 和目标，保留旧绑定失败及接收方未改的依据。题目与答案分开，公开 W01–W03 只作回归。
 

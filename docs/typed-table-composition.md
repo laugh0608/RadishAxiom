@@ -8,7 +8,7 @@ maintenance: normative
 
 ## 在仓内使用
 
-[入口](../crates/axiom-ir/src/surface/composition.rs)为 `radishaxiom_ir::surface::composition`。它对未发布的库调用方可见，不能用隐藏文档隔离访问。最小例子见[一段账户用量](../crates/axiom-ir/examples/typed_handoff/main.rs)和[两段复盘单](../crates/axiom-ir/examples/typed_handoff/windows.rs)。用[复跑命令](records/language-engineering/phase-four-02-ordinary-build.md#run)重建独立示例。
+[入口](../crates/axiom-ir/src/surface/composition.rs)为 `radishaxiom_ir::surface::composition`。它对未发布的库调用方可见，不能用隐藏文档隔离访问。最小例子见[一段账户用量](../crates/axiom-ir/examples/typed_handoff/main.rs)和[两段复盘单](../crates/axiom-ir/examples/typed_handoff/windows.rs)。用[复跑命令](records/language-engineering/phase-four-02-ordinary-build.md#run)重建独立示例。另见[隔离改名验收](records/language-engineering/phase-four-04-independent-maintenance.md#cases)。即使五列行与预期逐字相同，仍需核对普通次数和政策常量各自的实际来源。
 
 | 入口 | 何时得到什么 | 调用方怎样拒绝 |
 |---|---|---|
