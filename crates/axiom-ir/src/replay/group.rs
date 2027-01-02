@@ -280,6 +280,8 @@ impl<'a> Engine<'a> {
         let op = text(e, "op");
         let table = get(e, "table");
         let node = self.interfaces[&(text(table, "kind"), text(table, "name"))];
+        #[cfg(test)]
+        let mut trial = super::tests::opportunities::enter(self, e, env, anchor, path, b);
         let computed = &self.computed[node];
         if !computed.ok {
             return Ok(Err(computed.cause.expect("table fault")));
@@ -298,6 +300,10 @@ impl<'a> Engine<'a> {
             let mut first_fault = None;
             for &row in table_rows.iter() {
                 b.step()?;
+                #[cfg(test)]
+                if let Some(t) = &mut trial {
+                    t.rows += 1;
+                }
                 self.context_push(node, row, b)?;
                 env.push(row);
                 b.charge(R::ValueCells, 1)?;
@@ -310,6 +316,10 @@ impl<'a> Engine<'a> {
                         matched_rows = matched_rows
                             .checked_add(1)
                             .ok_or_else(|| b.error(R::EvaluationSteps))?;
+                        #[cfg(test)]
+                        if let Some(t) = &mut trial {
+                            t.matches += 1;
+                        }
                         if op == "sum_where" {
                             match self.child(e, "value", env, anchor, path, b)? {
                                 Err(c) => {
@@ -318,6 +328,10 @@ impl<'a> Engine<'a> {
                                 Ok(val_id) => {
                                     let (n, _) = self.numeric_integer(val_id)?;
                                     sum = arithmetic::calculate(&sum, n, false, b)?;
+                                    #[cfg(test)]
+                                    if let Some(t) = &mut trial {
+                                        t.adds += 1;
+                                    }
                                 }
                             }
                         }
@@ -366,6 +380,10 @@ impl<'a> Engine<'a> {
                 });
             }
             return Ok(Err(self.cause(Cause::Range(location), b)?));
+        }
+        #[cfg(test)]
+        if let Some(t) = &mut trial {
+            t.success(self, val_id, b);
         }
         #[cfg(test)]
         super::tests::metering::record(|m| {

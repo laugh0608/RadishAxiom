@@ -14,7 +14,7 @@
 
 **第四阶段语言工程** · 2027-01-01 [应用级类型化交接设计审查](../agent-review-typed-handoff-review.md) · [现有调用、跨窗与改版反例](language-engineering/phase-four-01-application-handoff.md) · [普通构建的类型化交接与差异](language-engineering/phase-four-02-ordinary-build.md) · [复盘单应用迁移](language-engineering/phase-four-03-application.md) · [独立维护与阶段总结](language-engineering/phase-four-04-independent-maintenance.md)
 
-**第五阶段语言工程** · 2027-01-02 [分组重放资源与兼容性审查](language-engineering/phase-five-01-replay-resources.md)
+**第五阶段语言工程** · 2027-01-02 [分组重放资源与兼容性审查](language-engineering/phase-five-01-replay-resources.md) · [聚合重复量、首错和原路径差分](language-engineering/phase-five-02-aggregate-comparison.md)
 
 **离线 Agent 查阅复盘单** · 2027-01-01 [合成来源核对](2027-01-01-agent-review-source.md) · [两段表程序与交接](2027-01-01-agent-review-tables.md) · [完整复盘单与 R1–R8](2027-01-01-agent-review-page.md) · [独立接手与 R9](2027-01-01-agent-review-handoff.md) · [阶段总结与语言工程起点](2027-01-01-agent-review-retrospective.md)
 

@@ -35,7 +35,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-**第五阶段[分组重放审查](../records/language-engineering/phase-five-01-replay-resources.md)完成。接着[对照计算结构](../language-engineering-phase-five.md#comparison)，先在测试中统计重复聚合。** 保留原计费和限额，改名限隔离副本。[真实来源](../agent-review-real-source-feasibility.md)待授权。
+**第五阶段[差分](../records/language-engineering/phase-five-02-aggregate-comparison.md)完成，保留完整重算和原预算。下一项验[接手流程](../language-engineering-phase-five.md#experience)。** 改名限隔离副本。[真实来源](../agent-review-real-source-feasibility.md)待授权。
 
 [库存首读](../development-plan.md#agent-装置与人类反馈)暂停于 01。`compare` 的[原保证复核](../records/2026-12-28-original-guarantees.md)默认关闭。入口身份已变，旧批次沿用原版本。
 

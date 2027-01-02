@@ -23,6 +23,8 @@ pub(crate) struct Meter {
     pub interrupted_sum: Option<usize>,
     // 第一次拒绝时已经扣除的量和本次未获准的申请量。
     pub denied: Option<(usize, usize)>,
+    // 任一维度首次拒绝时的已用量和申请量。observe 的申请量为请求的峰值。
+    pub refused: Option<(crate::replay::ReplayResource, usize, usize)>,
 }
 
 impl Meter {

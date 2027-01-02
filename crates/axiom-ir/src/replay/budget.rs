@@ -45,9 +45,12 @@ impl Budget {
         let (used, max) = self.slot(r);
         let Some(next) = used.checked_add(n).filter(|v| *v <= max) else {
             #[cfg(test)]
-            if r == R::ValueCells {
-                super::tests::metering::record(|m| m.denied = Some((*used, n)));
-            }
+            super::tests::metering::record(|m| {
+                m.refused.get_or_insert((r, *used, n));
+                if r == R::ValueCells {
+                    m.denied = Some((*used, n));
+                }
+            });
             return Err(self.error(r));
         };
         *used = next;
@@ -56,6 +59,10 @@ impl Budget {
     pub fn observe(&mut self, r: R, n: usize) -> Result<()> {
         let (used, max) = self.slot(r);
         if n > max {
+            #[cfg(test)]
+            super::tests::metering::record(|m| {
+                m.refused.get_or_insert((r, *used, n));
+            });
             return Err(self.error(r));
         }
         *used = (*used).max(n);

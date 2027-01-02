@@ -373,6 +373,8 @@ fn run_bound(
 ) -> Result<DiagnosedReplay> {
     #[cfg(test)]
     tests::preview_conflict::entered();
+    #[cfg(test)]
+    let _opportunities = tests::opportunities::new_request();
     match profile {
         ReplayProfile::MapFilterV0_1
         | ReplayProfile::MapFilterJoinV0_2

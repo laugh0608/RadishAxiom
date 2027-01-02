@@ -17,6 +17,7 @@ use handoff::{
 use lower::{object, text};
 use std::collections::BTreeMap;
 mod cases;
+mod comparison;
 mod core;
 mod costs;
 mod diagnosis;

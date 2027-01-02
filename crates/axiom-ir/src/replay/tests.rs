@@ -10,6 +10,7 @@ pub(crate) mod metering;
 mod model;
 #[path = "tests_noninterference.rs"]
 mod noninterference;
+pub(crate) mod opportunities;
 pub(in crate::replay) mod original_guarantees;
 pub(crate) mod preview_conflict;
 #[path = "tests_reduction.rs"]

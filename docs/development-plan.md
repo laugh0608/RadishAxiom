@@ -50,7 +50,7 @@ statusNote: 已确认统一语义模型和长期表达方向，有限上下文�
 
 | 阶段 | 先交付什么 | 继续条件 |
 |---|---|---|
-| [五 · 分组重放、Agent 开发体验与连续维护](language-engineering-phase-five.md#steps) | [分组重放审查](records/language-engineering/phase-five-01-replay-resources.md)完成。先在测试中统计重复工作，再验证定位、修订、重放、复核和连续接手 | 核对严格求值、动态可达性、首因、观察身份和原限额。改计费或拒绝须先审版本。工程个案单独报告 |
+| [五 · 分组重放、Agent 开发体验与连续维护](language-engineering-phase-five.md#steps) | [分组重放审查](records/language-engineering/phase-five-01-replay-resources.md)和[计算结构差分](records/language-engineering/phase-five-02-aggregate-comparison.md)完成，保留完整重算。下一步验证定位、修订、重放、复核和连续接手 | 核对严格求值、动态可达性、首因、观察身份和原限额。改计费或拒绝须先审版本。工程个案单独报告 |
 | 六 · 分组查询与守恒 | 分开补查 [tally 与 usage 的普通分组和守恒目标](records/language-engineering/04-verification-alignment.md#targets)。用漏组、错值和空表区分直接来源与原业务保证 | 按原容量独立核对 IR、断言和预算，再审请求配对。重放不补查询 |
 | 七 · 多轮软件演化 | 扩大到插入、改名、功能与契约变化、跨轮修复和换人。跟踪远端依赖、连带编辑与失效结论 | 用完整重建查漏，先量重复工作，再决定是否研究索引和增量复用 |
 | 八 · 机器原生表达与双向转译 | 同任务、信息、反馈与预算下比较源码、完整结构和局部语义编辑，核对人类读回的绑定与契约 | 比较生成、查找、转译、修复、回归和审阅总成本。无净收益保留源码，受控实验另行登记 |

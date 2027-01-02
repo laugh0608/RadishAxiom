@@ -1,14 +1,14 @@
 ---
 maintenance: living
 status: partial
-statusNote: 第一项资源与兼容性审查完成，第二项先统计实际到达的重复聚合。
+statusNote: 前两项完成，保留完整重算和原计费。下一项验证接手者的开发流程。
 ---
 
 # 第五阶段语言工程开发计划——分组重放资源治理、Agent 开发体验与连续维护
 
 2027-01-02 · 工程基线 `5435143` · [路线调整](development-plan.md#language-next) · [第四阶段总结](records/language-engineering/phase-four-04-independent-maintenance.md#retrospective) · [当前顺位与停止线](status/current.md#下一步)
 
-本计划供重放器实现者、复盘单维护者和独立验收者使用。**第一项完成，接下来做[计算结构与原路径差分](#comparison)。** 本阶段用同一个[离线应用](../crates/axiom-ir/examples/rax/review/README.md)回答两个问题。
+本计划供重放器实现者、复盘单维护者和独立验收者使用。**前两项完成，接下来验证[接手者的开发流程](#experience)。** 本阶段用同一个[离线应用](../crates/axiom-ir/examples/rax/review/README.md)回答两个问题。
 
 1. 保证检查反复扫描同一批事件，哪些工作可以省？省下实际计算后，原预算下的拒绝是否仍然成立？
 2. 下一位 Agent 没有前文时，能否定位应该改的规则，修复问题，并保留前几轮已经验收的行为？
@@ -22,7 +22,7 @@ statusNote: 第一项资源与兼容性审查完成，第二项先统计实际�
 | 顺序 | 从哪里开始 | 本项交付和进入下一项的条件 |
 | --- | --- | --- |
 | 1 · [分组重放资源与兼容性审查](#review) | 已完成两套键序的逐段计量与首错复核 | [审查记录](records/language-engineering/phase-five-01-replay-resources.md) · [可试范围](records/language-engineering/phase-five-01-replay-resources.md#scope) · [版本边界](records/language-engineering/phase-five-01-replay-resources.md#compatibility) |
-| 2 · [计算结构与原路径差分](#comparison) | 使用第一项锁定的输入、预算和期望 | 交付可复跑的测试、首差及成本报告。明确保留原路径的理由，或列出另审接入所需的证据 |
+| 2 · [计算结构与原路径差分](#comparison) | 已完成测试统计和原路径对照，保留完整重算 | [实测重复量](records/language-engineering/phase-five-02-aggregate-comparison.md#counts) · [首错](records/language-engineering/phase-five-02-aggregate-comparison.md#denials) · [成本与决定](records/language-engineering/phase-five-02-aggregate-comparison.md#decision) |
 | 3 · [接手者的开发流程](#experience) | 用现行普通构建和同一批边界案例，从症状查回声明 | 交付分开的练习材料、验收材料和复跑指南。能区分改错规则、数据错绑、超限与工具缺件 |
 | 4 · [连续维护与阶段验收](#maintenance) | 从第三项验过的合成副本逐轮交接 | 交付连续版本、独立复算和维护记录。用末版重跑历轮要求，逐项登记通过、失败与未覆盖范围 |
 
@@ -61,6 +61,8 @@ statusNote: 第一项资源与兼容性审查完成，第二项先统计实际�
 
 ## 第二项 · 计算结构与原路径差分
 
+[第二项验收](records/language-engineering/phase-five-02-aggregate-comparison.md)完成。同组百条后置窗中，计数和求和各重复成功 99 次。前置窗第 100 遍求和能查到同键结果，实际仍会超限。百组各一条没有重复，测试索引仍需 1,330 次键比较。统计开关两侧的观察、用量、交接和首错一致。保留原路径，未启用跳过扫描的优化。
+
 按[规划与实现分开核对](architecture/language-design.md#edit-scope)的原则，先分析同一份保证的重复工作。用 `tally` 发现问题，用[账户用量](../crates/axiom-ir/examples/rax/usage.rax)检验是否误把 0/1、列名或单个业务样例当成通用条件。
 
 ### 固定对照方法
@@ -92,7 +94,7 @@ statusNote: 第一项资源与兼容性审查完成，第二项先统计实际�
 
 ## 第三项 · 接手者的开发流程
 
-交付一份能在空白会话中使用的短指南和对应的离线回归。接手者拿到任务、已确认要求、允许编辑的副本、现有命令和一个练习窗口。验收者另持基线、区分输入、故障构造与独立期望。公开过答案的任务只作回归。先让接手者用普通源码和文本差异完成同一任务，记录还要人工查哪些资料，避免把额外提示带来的帮助归给语言表示。
+沿用[第二项的区分输入](records/language-engineering/phase-five-02-aggregate-comparison.md#controls)和[两类资源首错](records/language-engineering/phase-five-02-aggregate-comparison.md#denials)，接手者使用普通构建。交付一份能在空白会话中使用的短指南和对应的离线回归。接手者拿到任务、已确认要求、允许编辑的副本、现有命令和一个练习窗口。验收者另持基线、区分输入、故障构造与独立期望。公开过答案的任务只作回归。先让接手者用普通源码和文本差异完成同一任务，记录还要人工查哪些资料，避免把额外提示带来的帮助归给语言表示。
 
 | 从哪里着手 | 接手者的操作 | 验收者检查 |
 | --- | --- | --- |

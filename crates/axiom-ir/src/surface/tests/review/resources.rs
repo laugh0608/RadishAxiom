@@ -5,7 +5,7 @@ use crate::replay::{
     tests::metering::{Meter, measure},
 };
 
-fn application(ordinary: impl Fn(usize) -> bool) -> Vec<Event> {
+pub(super) fn application(ordinary: impl Fn(usize) -> bool) -> Vec<Event> {
     let mut keys: Vec<_> = (1..=100).map(|i| format!("E{i:02}")).collect();
     keys.sort();
     assert_eq!(keys[9..12], ["E10", "E100", "E11"]);
@@ -20,7 +20,7 @@ fn application(ordinary: impl Fn(usize) -> bool) -> Vec<Event> {
 }
 
 // 与普通交接探针的 Open 帧对齐，库内原基线仍用 rax 入口身份。
-fn application_generator() -> GeneratorIdentity {
+pub(super) fn application_generator() -> GeneratorIdentity {
     GeneratorIdentity::new(
         "sha256:24f4d8b7e45fbd85ecec287f308e53d75cc4aad3a6c416e5844d922b9a60ba23",
     )
