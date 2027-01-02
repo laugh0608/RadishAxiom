@@ -131,7 +131,7 @@ class Probe(unittest.TestCase):
             override.start()
             cls.addClassCleanup(override.stop)
 
-    def trial(self, path, *, status=0, sent=SENT, targets=(TALLY, SELECT), fault=None, options=()):
+    def trial(self, path, *, status=0, sent=SENT, targets=(TALLY, SELECT), fault=None, options=(), sizes=None):
         """分别核对父进程发送动作、实际进入同一辅助进程的目标、外层交付。"""
         before = self.log.stat().st_size
         children, messages, injected = [], {}, []
@@ -147,6 +147,8 @@ class Probe(unittest.TestCase):
             body = json.loads(raw[4:])
             self.assertNotIn(body["step"], messages)
             messages[body["step"]] = body
+            if sizes is not None:
+                sizes[body["step"]] = len(raw)
             return body
 
         def transmit(pipe, raw, *, last=False):
@@ -295,14 +297,49 @@ class Probe(unittest.TestCase):
         for ordinary, stage in ((lambda i: i >= 34, None), (lambda i: i % 3 != 0, "Output"),
                                 (lambda i: i < 66, "Evaluation"), (lambda i: True, "Evaluation")):
             path = window(self.tmp, "second", "J", ordinary)
+            sizes = {}
+            if stage:
+                report, trace = self.trial(path, status=2, sent=SENT[:1], targets=(TALLY,), sizes=sizes)
+                self.assertIn(f"资源超限（{stage} / ValueCells）", report)
+                self.assertNotIn("record", trace["Error"]["trace"])
+                self.assertEqual(sizes, {"Open": 4741, "Error": 1561 if stage == "Output" else 1565})
+            else:
+                _, trace = self.trial(path, sizes=sizes)
+                self.assertEqual(sizes, {"Open": 4741, "Summary": 2284, "Prepare": 332,
+                                         "Bound": 2113, "Go": 264, "Result": 2316})
+                first, second = (trace[step]["record"] for step in ("Summary", "Result"))
+                self.assertEqual(first["observation"],
+                                 "sha256:5eaa0a03282d6a0097d52b2b592b2e0734438d5861878d243531f2deb7ea4b50")
+                self.assertEqual(second["observation"],
+                                 "sha256:9f9a7c8ebb69b0e8713b206d017577b0933fb0866256a63be5915201eea2cade")
+                totals = [first["usage"], first["total"], trace["Bound"]["first_total"],
+                          second["usage"], second["total"]]
+                self.assertEqual([(int(u["value_cells"]), int(u["output_bytes"])) for u in totals],
+                                 [(989700, 1783), (989731, 1862), (989738, 1944), (4298, 1752), (4339, 1850)])
+                self.assertEqual(trace["Result"]["rows"]["review"],
+                                 [{"bucket": "J", "protected_count": "34", "revisit": "65"}])
+        self.trial(DEMO / "second")
+
+    def test_order_and_budget_edges(self):
+        # 与库内逐个 k 的核算分开，观察普通进程的放行和拒绝。
+        for k, stage in ((12, "Evaluation"), (13, "Output"), (18, "Output"), (19, None)):
+            path = window(self.tmp, "second", "J", lambda i: k - 10 <= i < k + 56)
             if stage:
                 report, _ = self.trial(path, status=2, sent=SENT[:1], targets=(TALLY,))
                 self.assertIn(f"资源超限（{stage} / ValueCells）", report)
             else:
-                _, trace = self.trial(path)
-                self.assertEqual(trace["Result"]["rows"]["review"],
-                                 [{"bucket": "J", "protected_count": "34", "revisit": "65"}])
-        self.trial(DEMO / "second")
+                _, baseline = self.trial(path)
+                self.assertEqual(baseline["Bound"]["first_total"]["value_cells"], "999838")
+                for name, key in (("source.json", "requests"), ("events.json", "events")):
+                    file = path / name
+                    data = json.loads(file.read_bytes())
+                    data[key].reverse()
+                    if key == "events":
+                        for index, event in enumerate(data[key], 1):
+                            event["seq"] = index
+                    file.write_bytes(encode(data))
+                _, reordered = self.trial(path)
+                self.assertEqual(reordered, baseline)
 
     def test_display_only(self):
         path = DEMO / "first"

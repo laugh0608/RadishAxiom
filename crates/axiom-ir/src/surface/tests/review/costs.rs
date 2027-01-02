@@ -15,7 +15,8 @@ fn measured<'a>(
     assert_eq!(runs() - before, 1);
     let port = request.port;
     let prefix = format!(
-        "{name} {port} input={} pre={} nodes={}",
+        "{name} {port} world={} input={} pre={} nodes={}",
+        raw_digest(request.world),
         m.input,
         m.pre - m.input,
         m.nodes - m.pre
@@ -46,10 +47,11 @@ fn measured<'a>(
     let output = table.observation().usage().value_cells;
     let copy = table.usage().value_cells;
     println!(
-        "{prefix} target={} output={} copy={} total={copy} {scans}",
+        "{prefix} target={} output={} copy={} total={copy} {scans} observation={}",
         target - m.nodes,
         output - target,
-        copy - output
+        copy - output,
+        table.observation().artifact_digest()
     );
     // 另走一次未启用计量的既有预览，只作对照，不能作为任一段的输入。
     let baseline = request

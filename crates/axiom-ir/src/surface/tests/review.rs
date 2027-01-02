@@ -22,6 +22,7 @@ mod costs;
 mod diagnosis;
 mod pipeline;
 mod rendering;
+mod resources;
 
 const TALLY: &str = include_str!("../../../examples/rax/review/tally.rax");
 const SELECT: &str = include_str!("../../../examples/rax/review/select.rax");
@@ -141,6 +142,10 @@ fn events(ledger: &str) -> Vec<Event> {
 fn project(events: &[Event]) -> Vec<u8> {
     let mut order: Vec<_> = events.iter().collect();
     order.sort_by_key(|e| &e.id);
+    encode_events(order)
+}
+
+fn encode_events<'a>(order: impl IntoIterator<Item = &'a Event>) -> Vec<u8> {
     let rows = order
         .into_iter()
         .map(|e| {

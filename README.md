@@ -36,7 +36,7 @@
 
 [第四阶段语言工程](docs/language-engineering-phase-four.md)已按 [ADR 0040](docs/adr/0040-typed-application-handoff.md)完成[普通构建的类型化交接](docs/records/language-engineering/phase-four-02-ordinary-build.md#run)。[复盘单](docs/records/language-engineering/phase-four-03-application.md)已改用一个 Rust 子进程，Python 核对汇总和实际绑定后放行第二段。[独立维护与阶段验收](docs/records/language-engineering/phase-four-04-independent-maintenance.md#retrospective)已完成。六窗改名前后保持下游行为，改名仅限隔离副本。
 
-[第五阶段计划](docs/language-engineering-phase-five.md)从同组百条的重放超限出发，用复盘单检验 Agent 如何定位修改、复核原要求和连续接手。四项待执行。
+[第五阶段](docs/language-engineering-phase-five.md)已完成[分组重放资源审查](docs/records/language-engineering/phase-five-01-replay-resources.md)。接下来在原预算下对照计算结构，再用复盘单验证 Agent 开发体验与连续维护。
 
 首域为有键有限表的确定性纯转换。目前可用[内部组件](crates/axiom-ir/README.md)核对 IR v0.2、生成义务并在具体输入上重放目标。完整 `raxc` 编译运行入口、产品 checker runtime 和 Agent 收益尚未验收。
 
