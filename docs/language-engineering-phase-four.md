@@ -5,7 +5,7 @@ status: done
 
 # 第四阶段语言工程开发计划——类型化程序组合与应用级交付
 
-2027-01-01 · 起点 `2572811` · [当前顺位与停止线](status/current.md#下一步) · [第三阶段总结](records/language-engineering/phase-three-04-slot-replay.md#retrospective) · [后续建议路线](development-plan.md#language-next)
+2027-01-01 · 起点 `2572811` · [当前顺位与停止线](status/current.md#下一步) · [第三阶段总结](records/language-engineering/phase-three-04-slot-replay.md#retrospective) · [后续路线](development-plan.md#language-next)
 
 **阶段目标。** 让[离线 Agent 查阅复盘单](../crates/axiom-ir/examples/rax/review/README.md)在普通构建中使用两段 `.rax` 的实际结果。只改终端排版时，应用仍能生成同一份复盘单。换错字段、目标或窗口时，即使数值碰巧相同，应用也能在交付前指出错误。最后由一位没有旧对话的维护者完成一次涉及上下游的源码修改。
 

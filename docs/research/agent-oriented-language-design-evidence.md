@@ -11,7 +11,7 @@ authority: reference
 
 不包含：正式语法、实现语言、验证后端、产品路线或已经接受的架构决策。本文是非规范性研究备忘；正式口径仍以产品定义、ADR 和专题规范为准。
 
-更新日期：2026-12-24
+更新日期：2027-01-02
 
 ## 当前结论
 
@@ -105,6 +105,20 @@ Rattle 纳入长期技术对标，但不成为 AX-B01 的运行前置，也不�
 | [离线指南](https://github.com/anomalyco/blood/blob/ace65a3d88fa65017cdff9783bb3189b9ce610e8/docs/guide/README.md)随工具提供，配套示例纳入编译检查 | 研究如何把版本、适用范围、拒绝原因和下一次重放入口放在一起，先用[库存案例](../../crates/axiom-ir/guides/offline-review.md#stock)核对 | 示例能运行不说明读者理解了修正。不能给正式 H4 的一侧额外提示或把参考答案泄露给模型 |
 
 **尤其要分清测试断言与证据。** Blood 的 [`Proof<A>`](https://github.com/anomalyco/blood/blob/ace65a3d88fa65017cdff9783bb3189b9ce610e8/pkg/verify/model.blood#L675-L682) 包含 `Proved`、`Bounded`、`Sampled`、`Violated` 和 `Unknown`。[断言实现](https://github.com/anomalyco/blood/blob/ace65a3d88fa65017cdff9783bb3189b9ce610e8/pkg/verify/assert.blood#L41-L65)中，`assert_ok` 接受模型内证明或抽样通过，`assert_proved` 只接受前者。搜索到达深度或状态数上限会留下截断信息。这些结果与 Axiom Evidence 的 `proved`、`checked`、`unknown`、`failed`、`trusted` 没有逐项映射。即便穷尽所建模型，也要另查模型是否忠实于规范、实际目标是否绑定正确，以及独立 Checker 能复核哪些材料。
+
+<a id="planning-and-editing"></a>
+
+### 从算子优化和影片修改看 Agent 怎样守住设计
+
+2027-01-02 讨论了[软件所的三项研究](https://mp.weixin.qq.com/s/w7jdyYD2wiaRxSGDc7KtLQ)和[用 Bloodshot 修改影片的案例](https://mp.weixin.qq.com/s/x3p__gFNAoRWi1LqZ-Opxw)。两篇文章分别引出了两个问题。实现通过了测试，规划中关键的关系还在吗？让 Agent 只改一个参数，怎样看出它还动了什么？
+
+**规划与实现。** [QiMeng-KernelAgent 论文 v2，表 33、34](https://arxiv.org/pdf/2612.18369v2#page=51)先用 PlanDSL 描述并行分解、数据流与流水线，评估后固定规划，再审查实现、核对数值和实测调优。DSA 案例中两份实现都通过 23 组数值检查。丢掉分派、分段合并等结构的实现相对参考取得 3.54 倍几何平均加速，完整流程得到的实现为 75.64 倍。另在 A800 的 FlashInferBench-10 上，固定规划并移除结构审查后，论文报告的加速从 5.24 倍降至 1.36 倍。两组基准分开解读，审查和计时均不能给出程序等价性证明。
+
+[软件所同期通报](https://is.cas.cn/xwdt/kyjz/202612/t20261231_8335736.html)还介绍了 KernelStruct 先比较计算结构、再独立调优，以及 SFG 在错误扩散前优先查证高风险硬件假设。本仓可分别用重复扫描和错误的后端能力假设检验这两种做法。提前核对只改变发现问题的顺序，完整验收仍要覆盖原来的责任。
+
+**修改与观察。** 在手表案例中，作者把表盘颜色单列为参数，换色后对照刻度、指针与镜头。青瓷杯案例则提醒我们，调整光源宽度还会改变阴影。Anomaly 的 [Bloodshot 架构](https://github.com/anomalyco/bloodshot/blob/ac83b8d8954307bd9f9a422d1a8dc7c485c01ee5/ARCHITECTURE.md)把场景写成时间到画面的纯函数。[同版操作指南](https://github.com/anomalyco/bloodshot/blob/ac83b8d8954307bd9f9a422d1a8dc7c485c01ee5/skills/bloodshot/SKILL.md)让 Agent 先检查场景、单独调参并检查指定帧和局部，再观看片段、渲染并检查成片。局部预览能缩短反馈路径，仍需列出没看过的范围。
+
+**本仓对照。** [同值错绑](../records/language-engineering/phase-four-04-independent-maintenance.md#cases)用实际来源补足结果比较，[两个门槛](../architecture/language-design.md#edit-scope)用完整候选检验局部修改，[同组百条](../records/language-engineering/02-minimal-core.md#budget)用首错和计量检验计算策略。只引用外部报告和公开文档，未运行上游、引入代码或复现性能。具体取舍见[语言工程路线](../development-plan.md#language-next)，Agent 收益须在本仓另验。
 
 ### Anka：受约束 DSL 的窄域实验
 

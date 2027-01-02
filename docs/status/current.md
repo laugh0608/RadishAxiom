@@ -4,7 +4,7 @@ maintenance: living
 
 # RadishAxiom 当前状态
 
-更新日期：2027-01-01
+更新日期：2027-01-02
 
 [.rax 原型](../../crates/axiom-ir/guides/rax.md)可运行 `./scripts/rax demo greet`。[三题九份 IR 与完整 P2](../records/2026-12-25-rax-examples.md)匹配基线，111 项可定位源码。四题 IR 可定位 144 项，仅订单支持离线批次。表转换冲突需显式加 [`--show-conflict`](../records/2026-12-27-rax-show-conflict.md)。
 
@@ -35,7 +35,7 @@ AX-B01 已核对 [E0 原件绑定](../query/solver-tool-acceptance-plan.md#readb
 
 ## 接下来的事项
 
-**[第四阶段已验](../records/language-engineering/phase-four-04-independent-maintenance.md#retrospective)。建议拟定[第五阶段分组重放资源治理计划](../development-plan.md#language-next)。** 改名限隔离副本，原限额不变。[真实来源](../agent-review-real-source-feasibility.md)待授权。
+**[第四阶段已验](../records/language-engineering/phase-four-04-independent-maintenance.md#retrospective)。按[新路线](../development-plan.md#language-next)拟定第五阶段计划，覆盖分组重放、Agent 开发体验与连续维护。** 改名限隔离副本，原限额不变。[真实来源](../agent-review-real-source-feasibility.md)待授权。
 
 [库存首读](../development-plan.md#agent-装置与人类反馈)暂停于 01。`compare` 的[原保证复核](../records/2026-12-28-original-guarantees.md)默认关闭。入口身份已变，旧批次沿用原版本。
 

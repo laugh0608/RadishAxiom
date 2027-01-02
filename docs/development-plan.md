@@ -6,7 +6,7 @@ statusNote: 已确认统一语义模型和长期表达方向，有限上下文�
 
 # RadishAxiom 开发目标与验收计划
 
-更新日期：2027-01-01
+更新日期：2027-01-02
 
 本计划供项目所有者、实现者与复核者判断交付是否完成。产品工作流见[产品定义](product-definition.md)，归属见[能力专题地图](topics.md)，排期与暂停条件只查[当前状态](status/current.md)。本页不授予执行权限，不改变语义、信任、公共格式或[既有决策](adr/README.md)。
 
@@ -36,26 +36,28 @@ statusNote: 已确认统一语义模型和长期表达方向，有限上下文�
 
 **第二阶段语言工程。** [开发计划](language-engineering-phase-two.md)从 `select.rax` 第 19 行保证的渲染超限出发。已对照两项范围义务[查明渲染开销及首次拒绝](records/language-engineering/phase-two-01-select-rendering.md)。[源码诊断](records/language-engineering/phase-two-02-source-diagnosis.md)已核对四类失败、原件错配与定位边界。[保键查找试算](records/language-engineering/phase-two-03-lookup-slots.md)支持另行评审。[无前文接手与阶段总结](records/language-engineering/phase-two-04-independent-handoff.md)记录了四案复验及两次自行修正。四项完成。沿用原容量、限额与版本。应用的[真实来源审查](agent-review-real-source-feasibility.md)、日常收益和两个正式出口分别验收。
 
-**第三阶段语言工程。** [同槽查找方案](adr/0039-same-slot-lookup.md)获确认后，[P3 编码与独立对照](records/language-engineering/phase-three-02-same-slot.md)在容量 100 与原预算下逐项生成 `select.rax` 的 11 份查询。[P4-A 0.3 完整计划](records/language-engineering/phase-three-03-slot-plan.md)已在同一次规划中覆盖 5 项结构义务和 11 项动态义务。v0.5 仍在第 10 项拒绝。[P4-B 合成重放](records/language-engineering/phase-three-04-slot-replay.md)核对了 288 次直接世界和 240 次模型候选观察。四项完成，限离线组件。按[阶段总结](records/language-engineering/phase-three-04-slot-replay.md#retrospective)保留现行准入，扩展应用形状或真实求解另审。
+**第三阶段语言工程。** [同槽查找](adr/0039-same-slot-lookup.md)已完成 [P3 编码与对照](records/language-engineering/phase-three-02-same-slot.md)、[P4-A 0.3 规划](records/language-engineering/phase-three-03-slot-plan.md)和 [P4-B 合成重放](records/language-engineering/phase-three-04-slot-replay.md#retrospective)。容量 100 下可一次规划 `select.rax` 的 5 项结构义务和 11 项动态义务。v0.5 仍在第 10 项拒绝。已核对 288 次直接世界和 240 次模型候选观察，不扩围。
 
-**第四阶段语言工程。** [类型化程序组合与应用级交付](language-engineering-phase-four.md)已完成[设计审查](agent-review-typed-handoff-review.md#decision)与[普通构建验收](records/language-engineering/phase-four-02-ordinary-build.md)。按 [ADR 0040](adr/0040-typed-application-handoff.md)保留汇总和实际绑定的两次核对。[Python 复盘单](records/language-engineering/phase-four-03-application.md)已切换并逐段复查进程保护。[独立维护与阶段总结](records/language-engineering/phase-four-04-independent-maintenance.md#retrospective)记录无前文改名和六窗对照。四项完成，改名仅限隔离副本。
+**第四阶段语言工程。** [类型化交接](language-engineering-phase-four.md)完成[设计审查](agent-review-typed-handoff-review.md#decision)。按 [ADR 0040](adr/0040-typed-application-handoff.md)在[普通构建](records/language-engineering/phase-four-02-ordinary-build.md)与[复盘单](records/language-engineering/phase-four-03-application.md)中核对汇总和实际绑定，分次放行。[独立维护与总结](records/language-engineering/phase-four-04-independent-maintenance.md#retrospective)记录了无前文改名和六窗对照。四项完成，改名仅限隔离副本。
 
 **工程验收仍沿用同一份义务串起定位、重放与缩减。** [横向开发路线](#horizontal)贯通架构、语言和工具链。生产验收先完成[首题两个出口](#里程碑与完成标准)，再以同一生产路径覆盖四题。语言收益、真实验证交付与运行资格分别验收。
 
 <a id="language-next"></a>
 
-### 第四阶段以后的建议路线
+### 第五至第八阶段的语言工程路线
 
-以下为建议顺序，尚未立项。按[方向复审五问](architecture/language-design.md#course-check)复核后维持下列顺序。改名已有同值错绑的拒绝依据，同组百条的分布变化仍可能阻断应用。每次保留受阻程序、已有做法、能区分结果的输入和停止条件。实际顺位以[当前状态](status/current.md#下一步)为准。
+2027-01-02 确认[修改范围与分层反馈](architecture/language-design.md#edit-scope)的研究方向。第五阶段起在同一复盘单上连续交接，每次保留原要求、实际差异、区分输入、失败与复跑入口。阶段顺序见下表，执行范围以[当前状态](status/current.md#下一步)为准。
 
-| 建议方向 | 先查什么 | 如何决定是否继续 |
+| 阶段 | 先交付什么 | 继续条件 |
 |---|---|---|
-| 第五阶段 · 分组程序重放资源治理 | 从 [tally 同组百条](records/language-engineering/02-minimal-core.md#budget)开始，固定容量与原限额，对比分布变化下的重复计数、求和、十进制运算和观察构造。分开计量目标求值与取表 | 对照完整重算，检查动态可达性、严格求值、故障首因、观察身份与成本。若改动会改变计费或既有拒绝，先审查版本和兼容边界。未证实收益前保留原路径 |
-| 第六阶段 · 分组查询与守恒义务 | 按 [tally、usage 的完整 P2](records/language-engineering/04-verification-alignment.md#targets)分别核对普通目标缺少分组编码、守恒目标缺少对应查询两类缺口。用漏组、错值和空输入区分守恒与业务保证 | 先审语义范围、资源和版本，再对照手算、原 IR 与实际断言。仅在预算和独立对照均通过的范围考虑请求配对。具体重放成功不补记查询覆盖 |
-| 后续工程 · 多轮软件演化 | 沿用[独立维护](records/language-engineering/phase-four-04-independent-maintenance.md#process)的上下游，连续做插入、改名、实现修改和契约变更。记录每轮局部阅读、连带编辑、依赖和失效结论 | 用完整重建查漏。没有可靠失效依据就继续完整复查。只有实测重复工作足以影响维护时，再评估持久索引与增量验证 |
-| 长期研究 · 机器原生表达与人机双向转译 | 对同一维护任务固定要求、反馈与上下文预算，比较直接源码、机器表达及工程师读回的类型、绑定和契约 | 同时计入转译、修复、回归与人工审阅成本。受控 Agent 实验另做设计和授权，不修改[既有预注册](experiments/agent-representation-preregistration-v0.md) |
+| 五 · 分组重放与 Agent 开发体验 | 对照[百条首错](records/language-engineering/02-minimal-core.md#budget)与完整重算，分开实耗和计费。用现有工具串起定位、修订、重放、复核和连续接手 | 核对严格求值、动态可达性、首因、观察身份和原限额。改计费或拒绝须先审版本。工程个案单独报告 |
+| 六 · 分组查询与守恒 | 分开补查 [tally 与 usage 的普通分组和守恒目标](records/language-engineering/04-verification-alignment.md#targets)。用漏组、错值和空表区分直接来源与原业务保证 | 按原容量独立核对 IR、断言和预算，再审请求配对。重放不补查询 |
+| 七 · 多轮软件演化 | 扩大到插入、改名、功能与契约变化、跨轮修复和换人。跟踪远端依赖、连带编辑与失效结论 | 用完整重建查漏，先量重复工作，再决定是否研究索引和增量复用 |
+| 八 · 机器原生表达与双向转译 | 同任务、信息、反馈与预算下比较源码、完整结构和局部语义编辑，核对人类读回的绑定与契约 | 比较生成、查找、转译、修复、回归和审阅总成本。无净收益保留源码，受控实验另行登记 |
 
-[真实来源可行性](agent-review-real-source-feasibility.md#scope)可单独停止，先经授权核对一个既有窗口，再决定是否试用。[正式验证与交付](#里程碑与完成标准)仍先验 AX-B01 的真实结果和同摘要独立复核，再验 P0–P9。上述建议不解除工具、宿主、来源或执行限制。
+后续按实测缺口安排模块、函数、标准库与效果。预注册、正式交付和真实来源各自验收。
+
+[真实来源可行性](agent-review-real-source-feasibility.md#scope)可单独停止，先经授权核对一个既有窗口，再决定是否试用。[正式验证与交付](#里程碑与完成标准)仍先验 AX-B01 的真实结果和同摘要独立复核，再验 P0–P9。路线调整不解除工具、宿主、来源或执行限制。
 
 <a id="horizontal"></a>
 
