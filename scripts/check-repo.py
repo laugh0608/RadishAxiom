@@ -348,6 +348,7 @@ ALLOWED_MERGE_COMMIT = re.compile(
 FRONTMATTER_EXEMPT = {"AGENTS.md", "CLAUDE.md", "README.md", "CHANGELOG.md", "SKILL.md"}
 VALID_FRONTMATTER_MAINTENANCE = {"frozen", "living", "normative"}
 VALID_FRONTMATTER_STATUS = {"open", "partial", "done", "blocked", "closed"}
+VALID_FRONTMATTER_PROJECT_LIFECYCLE = {"active", "maintenance", "paused", "frozen"}
 
 
 def git(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -533,6 +534,28 @@ def check_doc_frontmatter(new_docs: set[Path], errors: list[str]) -> None:
             errors.append(
                 f"invalid frontmatter authority in {rel}: {fields['authority']!r}"
             )
+
+        lifecycle = fields.get("projectLifecycle")
+        if lifecycle is not None and lifecycle not in VALID_FRONTMATTER_PROJECT_LIFECYCLE:
+            errors.append(
+                f"invalid frontmatter projectLifecycle in {rel}: {lifecycle!r}"
+            )
+
+        needs_lifecycle_note = lifecycle in {"paused", "frozen"}
+        if needs_lifecycle_note and not fields.get("lifecycleNote"):
+            errors.append(
+                f"frontmatter projectLifecycle={lifecycle} in {rel} requires non-empty lifecycleNote"
+            )
+
+        if "lifecycleNote" in fields:
+            if "projectLifecycle" not in fields:
+                errors.append(
+                    f"frontmatter lifecycleNote in {rel} requires projectLifecycle"
+                )
+            if not fields["lifecycleNote"] and not needs_lifecycle_note:
+                errors.append(
+                    f"frontmatter lifecycleNote in {rel} must be non-empty"
+                )
 
 
 def check_agent_files(errors: list[str]) -> None:

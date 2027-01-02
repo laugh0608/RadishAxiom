@@ -1,5 +1,6 @@
 ---
 maintenance: living
+projectLifecycle: active
 ---
 
 # RadishAxiom 当前状态
